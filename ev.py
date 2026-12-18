@@ -1,0 +1,46 @@
+"""Known-card all-in adjusted result with per-pot locks and coverage."""
+import ctypes, sys, os
+from pathlib import Path
+from functools import lru_cache
+
+def card_id(c): return '23456789TJQKA'.index(c[0])*4+'cdhs'.index(c[1])
+@lru_cache(maxsize=1)
+def library():
+    p=Path(getattr(sys,'_MEIPASS',Path(__file__).parent))/('equity.dll' if os.name=='nt' else 'equity.so')
+    lib=ctypes.CDLL(str(p)); f=lib.exact_payout; ptr=ctypes.POINTER(ctypes.c_int)
+    f.argtypes=[ctypes.c_int,ptr,ctypes.c_int,ptr,ctypes.c_int,ptr,ptr]; f.restype=ctypes.c_double
+    return lib
+
+def payout(players,board,masks,amounts):
+    arr=lambda x:(ctypes.c_int*len(x))(*x)
+    return library().exact_payout(len(players),arr([card_id(c) for p in players for c in p.cards]),len(board),arr([card_id(c) for c in board]),len(masks),arr(masks),arr(amounts))
+
+def adjusted(h):
+    hero=h.hero; actual=hero.won-hero.paid
+    if hero.folded: return float(actual),'actual'
+    live=[n for n,p in h.players.items() if not p.folded]
+    if len(live)<2 or not any(h.players[n].allin for n in live): return float(actual),'actual'
+    names=['Hero']+[n for n in live if n!='Hero']; players=[h.players[n] for n in names]
+    if any(len(p.cards)!=2 for p in players) or h.rake or len(h.board)!=5: return float(actual),'unresolved'
+    groups={}; unresolved=False; last=0
+    for level in sorted({p.paid for p in h.players.values() if p.paid>0}):
+        low=last; last=level; amount=(level-low)*sum(p.paid>=level for p in h.players.values()); eligible={n for n in names if h.players[n].paid>=level}
+        if 'Hero' not in eligible or len(eligible)<2: continue
+        if not any(h.players[n].allin for n in eligible): continue
+        mask=sum(1<<i for i,n in enumerate(names) if n in eligible)
+        board_lock=None
+        for board,snapshot in h.snapshots:
+            if not all(snapshot[n][0]>=level and not snapshot[n][1] for n in eligible): continue
+            if not any(snapshot[n][2] for n in eligible): continue
+            if any(not fold and paid>=level and n not in eligible for n,(paid,fold,_) in snapshot.items()): continue
+            if sum(max(0,min(paid,level)-low) for paid,_,_ in snapshot.values())!=amount: continue
+            board_lock=board; break
+        if board_lock is None: unresolved=True; continue
+        if len(board_lock)==5: continue
+        masks,amounts=groups.setdefault(board_lock,([],[])); masks.append(mask); amounts.append(amount)
+    delta=0.0
+    for board,(masks,amounts) in groups.items():
+        expected=payout(players,board,masks,amounts); observed=payout(players,h.board,masks,amounts)
+        if min(expected,observed)<0: unresolved=True; continue
+        delta+=expected-observed
+    return float(actual)+delta,('partial' if groups else 'unresolved') if unresolved else ('adjusted' if groups else 'river')

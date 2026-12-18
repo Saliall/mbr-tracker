@@ -1,0 +1,73 @@
+"""Local SQLite storage; imports are incremental and conflict-aware."""
+import sqlite3, json, hashlib, os
+from pathlib import Path
+from collections import Counter
+from core import parse, texts, hands
+from ev import adjusted
+
+SCHEMA='''
+CREATE TABLE IF NOT EXISTS hands(id TEXT PRIMARY KEY,tournament TEXT NOT NULL,stage TEXT NOT NULL,table_size INTEGER,played TEXT,buyin TEXT,level INTEGER,bb INTEGER,raw TEXT NOT NULL,digest TEXT NOT NULL,board TEXT,actions TEXT,net INTEGER,ev REAL,ev_status TEXT);
+CREATE TABLE IF NOT EXISTS players(hand_id TEXT REFERENCES hands(id) ON DELETE CASCADE,name TEXT,seat INTEGER,position TEXT,stack INTEGER,effective_bb REAL,paid INTEGER,won INTEGER,cards TEXT,folded INTEGER,PRIMARY KEY(hand_id,name));
+CREATE TABLE IF NOT EXISTS stats(hand_id TEXT,name TEXT,stat TEXT,hits INTEGER,opps INTEGER,PRIMARY KEY(hand_id,name,stat),FOREIGN KEY(hand_id,name) REFERENCES players(hand_id,name) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS hands_filter ON hands(stage,played,buyin,level);
+CREATE INDEX IF NOT EXISTS players_filter ON players(name,position,effective_bb,hand_id);
+CREATE INDEX IF NOT EXISTS stats_filter ON stats(name,hand_id,stat);
+'''
+def db_path():
+    p=Path(os.environ.get('LOCALAPPDATA',Path.home()/'.local/share'))/'MBRTracker'; p.mkdir(parents=True,exist_ok=True); return p/'tracker.sqlite3'
+def connect(path=None):
+    c=sqlite3.connect(path or db_path(),timeout=30); c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON'); c.execute('PRAGMA journal_mode=WAL'); c.executescript(SCHEMA); return c
+
+def import_paths(c,paths,progress=lambda n:None):
+    counts=Counter(); errors=[]
+    def fail(msg):
+        counts['errors']+=1
+        if len(errors)<500: errors.append(msg)
+    for path in paths:
+        try:
+            for source,txt in texts(path):
+                for raw in hands(txt):
+                    try:
+                        digest=hashlib.sha256(raw.encode()).hexdigest(); ident=raw.split(':',1)[0].split('#')[-1]
+                        row=c.execute('SELECT digest FROM hands WHERE id=?',(ident,)).fetchone()
+                        if row:
+                            if row[0]!=digest: raise ValueError('conflicting duplicate')
+                            counts['duplicates']+=1; continue
+                        h=parse(raw); actual=h.hero.won-h.hero.paid
+                        ev,status=adjusted(h) if h.stage=='rush' else (None,'not analyzed')
+                        with c:
+                            c.execute('INSERT INTO hands VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(h.id,h.tournament,h.stage,h.table_size,h.date,h.buyin,h.level,h.bb,h.raw,digest,json.dumps(h.board),json.dumps(h.actions),actual,ev,status))
+                            for n,p in h.players.items():
+                                eff=min(p.stack,max((q.stack for m,q in h.players.items() if m!=n),default=0))/h.bb
+                                c.execute('INSERT INTO players VALUES(?,?,?,?,?,?,?,?,?,?)',(h.id,n,p.seat,p.position,p.stack,eff,p.paid,p.won,json.dumps(p.cards),int(p.folded)))
+                                if h.stage=='rush': c.executemany('INSERT INTO stats VALUES(?,?,?,?,?)',[(h.id,n,k,a,b) for k,(a,b) in p.stats.items()])
+                        counts[h.stage]+=1
+                        if sum(counts.values())%100==0: progress(dict(counts))
+                    except (ValueError,KeyError,IndexError,sqlite3.Error) as e: fail(f'{source}: {raw.splitlines()[0]}: {e}')
+        except (OSError,ValueError,RuntimeError) as e: fail(f'{path}: {e}')
+    return dict(counts),errors
+
+def selection(position='',min_bb=None,max_bb=None,buyin='',date_from='',date_to='',level=None):
+    where=["h.stage='rush'","p.name='Hero'"]; args=[]
+    for cond,val in [('p.position=?',position),('p.effective_bb>=?',min_bb),('p.effective_bb<?',max_bb),('h.buyin=?',buyin),('h.played>=?',date_from),('h.played<?',date_to),('h.level=?',level)]:
+        if val is not None and val!='': where.append(cond);args.append(val)
+    return ' FROM hands h JOIN players p ON p.hand_id=h.id WHERE '+' AND '.join(where),args
+
+def report(c,**filters):
+    q,args=selection(**filters)
+    row=c.execute('SELECT count(*) n,coalesce(sum(h.net),0) chips,coalesce(sum(h.ev),0) ev,coalesce(100*avg(1.0*h.net/h.bb),0) bb100,coalesce(100*avg(h.ev/h.bb),0) evbb100,sum(h.ev_status IN (\'unresolved\',\'partial\')) unresolved'+q,args).fetchone()
+    st=c.execute('SELECT s.stat,sum(s.hits) hits,sum(s.opps) opps FROM stats s JOIN (SELECT h.id'+q+') x ON s.hand_id=x.id WHERE s.name=\'Hero\' GROUP BY s.stat ORDER BY s.stat',args).fetchall()
+    return dict(row),[dict(r) for r in st]
+
+def list_hands(c,**filters):
+    q,args=selection(**filters)
+    return c.execute('SELECT h.id,h.played,p.position,p.effective_bb,h.net,h.ev,h.ev_status'+q+' ORDER BY h.played DESC,h.id DESC LIMIT 1000',args).fetchall()
+
+def graph(c,**filters):
+    q,args=selection(**filters)
+    rows=c.execute('SELECT h.net*1.0/h.bb actual,h.ev/h.bb ev'+q+' ORDER BY h.played,h.id',args).fetchall()
+    out=[(0,0)]; a=b=0; step=max(1,len(rows)//800)
+    for i,r in enumerate(rows,1):
+        a+=r[0]; b+=r[1]
+        if i%step==0 or i==len(rows): out.append((a,b))
+    return out
