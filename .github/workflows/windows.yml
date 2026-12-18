@@ -23,8 +23,18 @@ jobs:
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
           call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
           cl /nologo /O2 /std:c++17 /LD equity.cpp /Fe:equity.dll
-      - name: Test
-        run: python -m unittest -v test_core
+      - name: Install development checks
+        run: python -m pip install -r requirements-dev.txt
+      - name: Lint
+        run: |
+          python -m ruff check .
+          python -m ruff check --select E9,F tests tools
+      - name: Tests and benchmark
+        run: python -m pytest --benchmark-json=benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MBRTracker-benchmark
+          path: benchmark.json
       - name: Package
         run: |
           python -m pip install -r requirements-build.txt

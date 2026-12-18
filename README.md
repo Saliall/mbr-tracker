@@ -14,3 +14,24 @@ The SQLite database lives outside the application. Do not commit any private han
 - 5-max Rush only; other table sizes are stored but excluded from Rush reports.
 - Validation on a private reference sample: 2319 Rush hands, +26568 chips, 22.6289 BB/100. EV 14.9236 BB/100 vs H2N 15.4: discrepancy is open. Do not treat alpha statistics as fully validated.
 - No ICM, bounty EV, range analysis, or real-time advice.
+
+## Quality checks and profiling
+
+Development-only dependencies do not ship with the EXE:
+```sh
+python -m pip install -r requirements-dev.txt
+python -m ruff check .
+python -m ruff check --select E9,F tests tools
+python -m pytest --benchmark-disable
+python -m pytest --benchmark-only --benchmark-json=benchmark.json
+python tools/profile_import.py private/PokerCraft_hands.zip
+```
+
+Compile native equity first as described above. The profiler imports into a
+fresh temporary disk database and reports aggregate counts, stats and cumulative
+timings; `--output private/import.prof` optionally saves a local profile.
+Synthetic benchmarks cover parsing, exact preflop EV and 300-hand in-memory
+SQLite import; compare runs on equivalent hardware. GitHub Actions checks
+correctness and attaches synthetic benchmark JSON before EXE packaging.
+See [AGENTS.md](AGENTS.md) for development rules and
+[REGRESSION.md](REGRESSION.md) for H2N3 reference results and open discrepancies.

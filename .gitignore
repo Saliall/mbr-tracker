@@ -22,3 +22,11 @@ private/
 data/
 samples/
 .env
+!requirements-dev.txt
+!requirements-build.txt
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+.benchmarks/
+*.prof
+benchmark.json
