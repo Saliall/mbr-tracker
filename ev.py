@@ -22,11 +22,12 @@ def adjusted(h):
     if len(live)<2 or not any(h.players[n].allin for n in live): return float(actual),'actual'
     names=['Hero']+[n for n in live if n!='Hero']; players=[h.players[n] for n in names]
     if any(len(p.cards)!=2 for p in players) or h.rake or len(h.board)!=5: return float(actual),'unresolved'
-    groups={}; unresolved=False; last=0
+    groups={}; unresolved=False; complete=True; guaranteed=0; last=0
     for level in sorted({p.paid for p in h.players.values() if p.paid>0}):
         low=last; last=level; amount=(level-low)*sum(p.paid>=level for p in h.players.values()); eligible={n for n in names if h.players[n].paid>=level}
-        if 'Hero' not in eligible or len(eligible)<2: continue
-        if not any(h.players[n].allin for n in eligible): continue
+        if 'Hero' not in eligible: continue
+        if len(eligible)==1: guaranteed+=amount; continue
+        if not any(h.players[n].allin for n in eligible): complete=False; continue
         mask=sum(1<<i for i,n in enumerate(names) if n in eligible)
         board_lock=None
         for board,snapshot in h.snapshots:
@@ -35,12 +36,16 @@ def adjusted(h):
             if any(not fold and paid>=level and n not in eligible for n,(paid,fold,_) in snapshot.items()): continue
             if sum(max(0,min(paid,level)-low) for paid,_,_ in snapshot.values())!=amount: continue
             board_lock=board; break
-        if board_lock is None: unresolved=True; continue
-        if len(board_lock)==5: continue
+        if board_lock is None: unresolved=True; complete=False; continue
+        if len(board_lock)==5: complete=False; continue
         masks,amounts=groups.setdefault(board_lock,([],[])); masks.append(mask); amounts.append(amount)
-    delta=0.0
+    delta=0.0; expected_total=0.0; resolved=0
     for board,(masks,amounts) in groups.items():
         expected=payout(players,board,masks,amounts); observed=payout(players,h.board,masks,amounts)
-        if min(expected,observed)<0: unresolved=True; continue
-        delta+=expected-observed
-    return float(actual)+delta,('partial' if groups else 'unresolved') if unresolved else ('adjusted' if groups else 'river')
+        if min(expected,observed)<0: unresolved=True; complete=False; continue
+        delta+=expected-observed; expected_total+=expected; resolved+=1
+    # If all contested winnings are covered, replace the actual collected
+    # chips outright. A theoretical river split can differ from actual
+    # integer odd-chip awards. Keep delta method for partially covered pots.
+    if complete and resolved: delta=expected_total+guaranteed-hero.won
+    return float(actual)+delta,('partial' if resolved else 'unresolved') if unresolved else ('adjusted' if resolved else 'river')

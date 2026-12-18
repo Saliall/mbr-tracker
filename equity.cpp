@@ -4,39 +4,65 @@
 #else
 #define API extern "C" __attribute__((visibility("default")))
 #endif
-static int straight(int m) {
-    for(int r=12;r>=4;--r) if((m&(31<<(r-4)))==(31<<(r-4))) return r+2;
-    return (m&0x100f)==0x100f ? 5 : 0;
-}
-static int top(int m,int n) {
-    int v=0; for(int r=12;r>=0 && n;--r) if(m&(1<<r)){v=(v<<4)|(r+2); --n;} return v;
-}
+// Rank masks fit in 13 bits. Precompute straight and kicker lookups once.
+struct RankLookup {
+    int straight[8192]{}, top1[8192]{}, top2[8192]{}, top3[8192]{}, top5[8192]{}, highbit[8192]{};
+    RankLookup() {
+        for(int m=1;m<8192;++m){
+            int packed=0,n=0;
+            for(int r=12;r>=0;--r) if(m&(1<<r)){
+                packed=(packed<<4)|(r+2);
+                if(++n==1){top1[m]=packed;highbit[m]=1<<r;}
+                if(n==2)top2[m]=packed;
+                if(n==3)top3[m]=packed;
+                if(n==5){top5[m]=packed;break;}
+            }
+            for(int r=12;r>=4;--r) if((m&(31<<(r-4)))==(31<<(r-4))){straight[m]=r+2;break;}
+            if(!straight[m]&&(m&0x100f)==0x100f)straight[m]=5;
+        }
+    }
+};
+static const RankLookup lookup{};
+struct RankState {
+    int one=0,two=0,three=0,four=0,suit[4]{};
+    void add(int card){
+        const int bit=1<<(card/4);
+        four|=three&bit;three|=two&bit;two|=one&bit;one|=bit;
+        suit[card%4]|=bit;
+    }
+    int rank()const{
+        int flush=0;
+        for(int s:suit)if(lookup.top5[s]){if(lookup.straight[s])return (8<<20)|lookup.straight[s];flush=lookup.top5[s];}
+        if(four)return (7<<20)|(lookup.top1[four]<<4)|lookup.top1[one&~four];
+        if(three){
+            const int t=lookup.highbit[three],p=two&~t;
+            if(p)return (6<<20)|(lookup.top1[t]<<4)|lookup.top1[p];
+        }
+        if(flush)return (5<<20)|flush;
+        if(lookup.straight[one])return (4<<20)|lookup.straight[one];
+        if(three)return (3<<20)|(lookup.top1[three]<<8)|lookup.top2[one&~three];
+        if(two){
+            const int p=lookup.highbit[two],rest=two&~p;
+            if(rest){const int q=lookup.highbit[rest];return (2<<20)|(lookup.top1[p]<<8)|(lookup.top1[q]<<4)|lookup.top1[one&~p&~q];}
+            return (1<<20)|(lookup.top1[p]<<12)|lookup.top3[one&~p];
+        }
+        return lookup.top5[one];
+    }
+};
 static int rank7(const int *cards) {
-    int c[13]={}, s[4]={}, sc[4]={}, m=0;
-    for(int i=0;i<7;++i){int r=cards[i]/4,u=cards[i]%4; ++c[r];++sc[u];s[u]|=1<<r;m|=1<<r;}
-    for(int u=0;u<4;++u) if(sc[u]>=5){int a=straight(s[u]); if(a) return (8<<20)|a;}
-    int q=-1,t=-1,p=-1,p2=-1;
-    for(int r=12;r>=0;--r){if(c[r]==4)q=r;else if(c[r]==3&&t<0)t=r;else if(c[r]>=2){if(p<0)p=r;else if(p2<0)p2=r;}}
-    if(q>=0)return (7<<20)|((q+2)<<4)|top(m&~(1<<q),1);
-    if(t>=0&&p>=0)return (6<<20)|((t+2)<<4)|(p+2);
-    for(int u=0;u<4;++u)if(sc[u]>=5)return (5<<20)|top(s[u],5);
-    int a=straight(m);if(a)return (4<<20)|a;
-    if(t>=0)return (3<<20)|((t+2)<<8)|top(m&~(1<<t),2);
-    if(p2>=0)return (2<<20)|((p+2)<<8)|((p2+2)<<4)|top(m&~(1<<p)&~(1<<p2),1);
-    if(p>=0)return (1<<20)|((p+2)<<12)|top(m&~(1<<p),3);
-    return top(m,5);
+    RankState s;for(int i=0;i<7;++i)s.add(cards[i]);return s.rank();
 }
 struct Calc {
     int n,np,board[5],hole[9][2],mask[9],amount[9],deck[52],dn; int64_t count=0; double sum=0;
-    void visit(){
-        int score[9],a[7];for(int i=0;i<5;++i)a[i]=board[i];
-        for(int p=0;p<n;++p){a[5]=hole[p][0];a[6]=hole[p][1];score[p]=rank7(a);}
+    void visit(const RankState &shared){
+        int score[9];
+        for(int p=0;p<n;++p){RankState state=shared;state.add(hole[p][0]);state.add(hole[p][1]);score[p]=state.rank();}
         for(int p=0;p<np;++p){if(!(mask[p]&1))continue;int best=score[0],ties=1;bool lose=false;
             for(int i=1;i<n;++i)if(mask[p]&(1<<i)){if(score[i]>best){lose=true;break;}if(score[i]==best)++ties;}
             if(!lose)sum+=(double)amount[p]/ties;
         }++count;
     }
-    void run(int pos,int start){if(pos==5){visit();return;}for(int i=start;i<=dn-(5-pos);++i){board[pos]=deck[i];run(pos+1,i+1);}}
+    void run(int pos,int start,const RankState &state){if(pos==5){visit(state);return;}for(int i=start;i<=dn-(5-pos);++i){RankState next=state;next.add(deck[i]);run(pos+1,i+1,next);}}
 };
 API double exact_payout(int n,const int *hole,int bn,const int *board,int np,const int *masks,const int *amounts){
     if(n<2||n>9||bn<0||bn>5||np<1||np>9)return -1;
@@ -45,6 +71,6 @@ API double exact_payout(int n,const int *hole,int bn,const int *board,int np,con
     for(int i=0;i<bn;++i){int a=board[i];if(a<0||a>=52||used[a])return -1;used[a]=true;c.board[i]=a;}
     for(int i=0;i<52;++i)if(!used[i])c.deck[c.dn++]=i;
     for(int i=0;i<np;++i){c.mask[i]=masks[i];c.amount[i]=amounts[i];}
-    c.run(bn,0);return c.count?c.sum/c.count:-1;
+    RankState state;for(int i=0;i<bn;++i)state.add(board[i]);c.run(bn,0,state);return c.count?c.sum/c.count:-1;
 }
 API int evaluate7(const int *cards){return rank7(cards);}

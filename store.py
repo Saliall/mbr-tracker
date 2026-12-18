@@ -15,10 +15,42 @@ CREATE INDEX IF NOT EXISTS stats_filter ON stats(name,hand_id,stat);
 '''
 def db_path():
     p=Path(os.environ.get('LOCALAPPDATA',Path.home()/'.local/share'))/'MBRTracker'; p.mkdir(parents=True,exist_ok=True); return p/'tracker.sqlite3'
-def connect(path=None):
-    c=sqlite3.connect(path or db_path(),timeout=30); c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON'); c.execute('PRAGMA journal_mode=WAL'); c.executescript(SCHEMA); return c
+ANALYSIS_VERSION=2
+
+def needs_reanalysis(c):
+    return c.execute('PRAGMA user_version').fetchone()[0]<ANALYSIS_VERSION
+
+def rebuild_analysis(c, progress=lambda n:None):
+    """Atomic recalculation from stored original hands; no deletion/reimport."""
+    if not needs_reanalysis(c): return
+    with c:
+        c.execute('BEGIN IMMEDIATE')
+        # Recheck after getting the writer lock (another instance might have migrated).
+        if not needs_reanalysis(c): return
+        rows=c.execute("SELECT id,raw,net FROM hands WHERE stage='rush' ORDER BY id").fetchall()
+        total=len(rows)
+        for i,row in enumerate(rows,1):
+            h=parse(row['raw'])
+            if h.id!=row['id'] or h.stage!='rush' or h.hero.won-h.hero.paid!=row['net']:
+                raise ValueError('Stored hand failed reanalysis invariant: '+row['id'])
+            value,status=adjusted(h)
+            c.execute('UPDATE hands SET ev=?,ev_status=? WHERE id=?',(value,status,h.id))
+            c.execute('DELETE FROM stats WHERE hand_id=?',(h.id,))
+            c.executemany('INSERT INTO stats VALUES(?,?,?,?,?)',[(h.id,n,k,a,b) for n,p in h.players.items() for k,(a,b) in p.stats.items()])
+            if i%100==0 or i==total: progress({'reanalyzed':i,'total':total})
+        c.execute(f'PRAGMA user_version={ANALYSIS_VERSION}')
+
+def connect(path=None, *, migrate=True, progress=lambda n:None):
+    c=sqlite3.connect(path or db_path(),timeout=30)
+    try:
+        c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON'); c.execute('PRAGMA journal_mode=WAL'); c.executescript(SCHEMA)
+        if migrate: rebuild_analysis(c,progress)
+        return c
+    except Exception:
+        c.close(); raise
 
 def import_paths(c,paths,progress=lambda n:None):
+    rebuild_analysis(c,progress)
     counts=Counter(); errors=[]
     def fail(msg):
         counts['errors']+=1

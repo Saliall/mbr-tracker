@@ -100,3 +100,57 @@ Synthetic medians on the same runner (one benchmark session): parser
 62.6 µs/hand, AA vs KK preflop EV 151.7 ms/hand, 300 non-all-in synthetic
 hands in fresh in-memory SQLite 85.4 ms. Do not compare the latter directly
 to disk imports with all-ins. CI benchmarks have no hard timing gate yet.
+
+## Alpha.2 (2026-12-19)
+
+Same 3,527-hand original archive, same Linux toolchain and fresh on-disk DB.
+No private hands were published. Counts, net chips, BB/100, all-in EV and
+EV coverage on this sample are unchanged: 2,319 Rush, 1,207 Final, 1 unknown,
+0 errors, +26,568 chips, +14,120.0776 adjusted chips, 22.628863 BB/100,
+14.923573 EV BB/100. H2N EV discrepancy remains open.
+
+| Measurement | alpha.1 | alpha.2 |
+|---|---:|---:|
+| Profiled complete import | 28.755 s | 16.817 s |
+| Native payout cumulative | 25.721 s | 14.052 s |
+| Synthetic AA vs KK preflop EV median | 151.7 ms | 88.0 ms |
+
+The exact same board enumeration is retained: bitmask rank lookups and shared
+board rank state replace repeated rank scanning. Verified identical ranks on
+250,000 seeded random seven-card sets, and identical alpha.1 per-hand EV
+and status on all 2,319 Rush hands before applying the independent odd-chip
+fix. The latter fixes half-chip bias when all of Hero's contested winnings
+are covered and actual integer split awards differ from theoretical fractions.
+Synthetic multiway turn/side-pot tests compare against a five-card reference.
+Mixed adjusted/unadjusted pots still use the provisional delta model.
+
+### Opportunity semantics (smaller sample)
+
+| Stat | alpha.1 hits / opportunities | alpha.2 hits / opportunities |
+|---|---:|---:|
+| VPIP | 866 / 2319 (37.34%) | 866 / 2269 (38.17%) |
+| PFR | 651 / 2319 (28.07%) | 651 / 2269 (28.69%) |
+| WTSD (all flop participants) | 291 / 646 (45.05%) | 291 / 646 (45.05%) |
+| WTSD postflop (had actual postflop action) | — | 132 / 487 (27.10%) |
+
+VPIP/PFR now count hands with at least one actual preflop action: BB walks and
+other no-action hands are excluded. Both are hand-level frequencies, not
+counts of legal raise opportunities. WTSD retains traditional runout-inclusive
+definition; the additional WTSD postflop stat excludes automatic runouts
+without a postflop action, not silently replacing the standard rate.
+Do not compare the smaller sample percentages directly with the larger
+35,758-hand report. The full larger corpus and H2N per-hand EV export were
+not available for this run. A review of the smaller sample identified 18
+contested contribution layers with more than one live non-all-in eligible
+player at the inferred lock; the multiway lock convention needs further
+independent validation. Do not tune it to the H2N aggregate without evidence.
+
+### Existing database
+
+Analysis version 2 recalculates derived Rush statistics and EV from stored
+original histories in one SQLite transaction. Raw history, IDs, digests and
+net chips are preserved. Tested migration of the actual 3,527-hand archive
+from alpha.1-derived rows using the optimized evaluator (equivalence verified),
+including duplicate reimport (3,527 duplicates). A synthetic failure test
+verifies rollback. One-time reanalysis took 15.7 s for this corpus;
+large databases will take longer. On startup it runs off the UI thread.

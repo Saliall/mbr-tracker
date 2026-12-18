@@ -35,3 +35,16 @@ SQLite import; compare runs on equivalent hardware. GitHub Actions checks
 correctness and attaches synthetic benchmark JSON before EXE packaging.
 See [AGENTS.md](AGENTS.md) for development rules and
 [REGRESSION.md](REGRESSION.md) for H2N3 reference results and open discrepancies.
+
+## What's new in alpha.2
+
+- Faster exact equity: rank-mask lookups and shared board state. No sampling
+  or change to the set of enumerated cards.
+- VPIP/PFR use preflop action opportunities; BB walks and other no-action
+  hands are excluded. WTSD still includes preflop all-in runouts; the new
+  WTSD postflop row only includes hands with a postflop action.
+- Fully adjusted pots use actual integer awards to avoid odd-chip residuals.
+  Multiway lock interpretation and the H2N3 EV discrepancy remain open.
+- Existing Rush hands are recalculated once after updating. Wait until
+  recalculation finishes; no need to import the files again. Raw histories
+  and net chip results are retained. The updater keeps a pre-update DB backup.

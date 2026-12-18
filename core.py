@@ -71,7 +71,6 @@ def parse(raw):
             h.players[x[2]]=Player(int(x[1]),integer(x[3])); continue
         if line=='*** HOLE CARDS ***':
             street=0; seen_hole=True; price=h.bb
-            for p in h.players.values(): p.mark('VPIP',False); p.mark('PFR',False)
             continue
         if line.startswith('*** ') and any(line.startswith('*** '+s) for s in ('FLOP','TURN','RIVER')):
             lock(); street+=1; h.board=cards(line); invested.clear(); price=0; last_raise=h.bb; acted.clear(); checked.clear(); continue
@@ -100,6 +99,8 @@ def parse(raw):
         can_raise=remaining>tocall and bool(opponents) and (name not in acted or price-acted[name]>=last_raise)
         israise=typ in ('bets','raises'); push=bool(x[4])
         if street==0:
+            # Hand-level frequencies: only players who actually faced a decision.
+            p.stats.setdefault('VPIP',(0,1)); p.stats.setdefault('PFR',(0,1))
             if typ in ('calls','raises') and amount>0:
                 p.stats['VPIP']=(1,1)
             if typ=='raises': p.stats['PFR']=(1,1)
@@ -149,9 +150,11 @@ def parse(raw):
     for st,n,typ,_ in h.actions:
         if st==0 and typ=='folds': folded_pre.add(n)
     if h.board: flop_players=set(h.players)-folded_pre
+    postflop_decisions={n for st,n,typ,_ in h.actions if st>0 and typ in ('folds','checks','calls','bets','raises')}
     for n in flop_players:
         p=h.players[n]; showdown=not p.folded and len([q for q in h.players.values() if not q.folded])>1
         p.mark('WTSD',showdown); p.mark('WWSF',p.won>0)
+        if n in postflop_decisions: p.mark('WTSD postflop',showdown)
         if showdown: p.mark('W$SD',p.won>0)
     return h
 

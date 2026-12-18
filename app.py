@@ -2,12 +2,12 @@ import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 import threading,queue,sys,json
 import store
-VERSION='0.1.0-alpha.1'
+VERSION='0.1.0-alpha.2'
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__(); self.title('MBR Rush Tracker '+VERSION); self.geometry('1100x740'); self.minsize(820,570)
-        self.conn=store.connect(); self.q=queue.Queue(); self.status=tk.StringVar(value='Local database: '+str(store.db_path())); self.busy=False; self.checking=False
+        self.conn=store.connect(migrate=False); self.q=queue.Queue(); self.status=tk.StringVar(value='Local database: '+str(store.db_path())); self.busy=False; self.checking=False
         top=ttk.Frame(self,padding=10); top.pack(fill='x'); self.imp=ttk.Button(top,text='Import PokerCraft TXT / ZIP',command=self.start); self.imp.pack(side='left')
         ttk.Button(top,text='Check for update',command=self.update_check).pack(side='left',padx=8)
         self.vars={k:tk.StringVar() for k in ('position','min_bb','max_bb','buyin','level','date_from','date_to')}; f=ttk.Frame(self,padding=8); f.pack(fill='x')
@@ -21,7 +21,9 @@ class App(tk.Tk):
         tabs=ttk.Notebook(self); tabs.pack(fill='both',expand=True,padx=10,pady=8)
         self.st=self.table(tabs,'Statistics',('Stat','Value','Hits','Opportunities'))
         self.ht=self.table(tabs,'Hands (latest 1,000)',('ID','Date','Position','Eff BB','Chips','EV chips','EV status')); self.ht.bind('<Double-1>',self.open_hand)
-        ttk.Label(self,textvariable=self.status,padding=6).pack(fill='x'); self.refresh(); self.after(150,self.poll)
+        ttk.Label(self,textvariable=self.status,padding=6).pack(fill='x'); self.after(150,self.poll)
+        if store.needs_reanalysis(self.conn): self.start_reanalysis()
+        else: self.refresh()
         if getattr(sys,'frozen',False):self.after(1500,lambda:self.update_check(silent=True))
     def table(self,tabs,title,columns):
         f=ttk.Frame(tabs); tabs.add(f,text=title); t=ttk.Treeview(f,columns=columns,show='headings'); s=ttk.Scrollbar(f,command=t.yview); t.configure(yscrollcommand=s.set)
@@ -32,6 +34,7 @@ class App(tk.Tk):
         for k in ('min_bb','max_bb','level'): f[k]=float(f[k]) if f[k] else None
         return f
     def refresh(self):
+        if store.needs_reanalysis(self.conn): return
         try: f=self.filters(); r,stats=store.report(self.conn,**f)
         except Exception as e: messagebox.showerror('Filters',str(e)); return
         self.summary.set(f"Hands {r['n']:,}    Chips {r['chips']:+,}    EV {r['ev']:+,.1f}    BB/100 {r['bb100']:+.2f}    EV BB/100 {r['evbb100']:+.2f}")
@@ -46,8 +49,18 @@ class App(tk.Tk):
         for j,color in ((0,'#2563eb'),(1,'#e07713')):
             xy=[v for i,p in enumerate(self.points) for v in (x(i),y(p[j]))]
             if len(xy)>2:c.create_line(*xy,fill=color,width=2)
+    def start_reanalysis(self):
+        self.busy=True; self.imp.configure(state='disabled'); self.status.set('Recalculating existing hands for alpha.2; original histories are preserved...')
+        def work():
+            try:
+                c=store.connect(progress=lambda n:self.q.put(('progress',n)))
+                c.close()
+                self.q.put(('reanalysis_done',None))
+            except Exception as e:self.q.put(('reanalysis_error',str(e)))
+        threading.Thread(target=work,daemon=True).start()
     def start(self):
         if self.busy:return
+        if store.needs_reanalysis(self.conn): self.start_reanalysis(); return
         paths=filedialog.askopenfilenames(filetypes=[('PokerCraft','*.txt *.zip'),('All files','*.*')]);
         if not paths:return
         self.busy=True; self.imp.configure(state='disabled');self.status.set('Importing and calculating exact equity...')
@@ -64,6 +77,11 @@ class App(tk.Tk):
             while True:
                 typ,v=self.q.get_nowait()
                 if typ=='progress': self.status.set(str(v))
+                elif typ=='reanalysis_done':
+                    self.busy=False;self.imp.configure(state='normal');self.status.set('Existing hands recalculated.');self.refresh()
+                    if getattr(sys,'frozen',False): self.update_check(silent=True)
+                elif typ=='reanalysis_error':
+                    self.busy=False;self.imp.configure(state='normal');self.status.set('Recalculation failed. Press Import to retry.');messagebox.showerror('Recalculation',v)
                 elif typ=='done':
                     self.busy=False;self.imp.configure(state='normal');counts,errors=v;self.status.set(str(counts));self.refresh()
                     if errors:

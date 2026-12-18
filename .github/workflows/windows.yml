@@ -56,5 +56,5 @@ jobs:
           $tag = "v$version"
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -eq 0) { Write-Host "Release already exists; skipping"; exit 0 }
-          gh release create $tag dist/MBRTracker.exe dist/MBRTracker.exe.sha256 --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "MBR Rush Tracker $version" --notes "Development alpha. Offline Rush analysis. EV and statistical opportunities are still being validated; not a production release."
+          gh release create $tag dist/MBRTracker.exe dist/MBRTracker.exe.sha256 --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "MBR Rush Tracker $version" --notes "Development alpha. Offline Rush analysis. Faster exact equity, corrected VPIP/PFR opportunities and postflop WTSD, automatic reanalysis of existing Rush hands. EV comparison with H2N3 remains open; not a production release."
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

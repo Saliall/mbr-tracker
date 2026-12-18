@@ -23,8 +23,8 @@ def test_walk_accounting(sb, ante, ident):
     assert sum(p.paid for p in h.players.values()) == h.pot
     assert sum(p.won - p.paid for p in h.players.values()) == 0
     assert h.hero.won - h.hero.paid == sb + 4 * ante
-    assert h.hero.stats["VPIP"] == (0, 1)
-    assert h.hero.stats["PFR"] == (0, 1)
+    assert "VPIP" not in h.hero.stats
+    assert "PFR" not in h.hero.stats
     assert "3bet" not in h.hero.stats
     assert ev.adjusted(h) == (float(sb + 4 * ante), "actual")
 
@@ -105,3 +105,24 @@ def test_allin_opportunity_and_unresolved():
 def test_reject_unbalanced_pot():
     with pytest.raises(ValueError, match="pot imbalance"):
         core.parse(walk().replace("Total pot 50", "Total pot 51"))
+
+
+@given(cards=st.lists(st.integers(0, 51), min_size=10, max_size=10, unique=True))
+@settings(max_examples=30, deadline=None)
+def test_multiway_turn_sidepots_against_independent_enumeration(cards):
+    # Three known hands; hero eligible for a three-way main pot and a
+    # heads-up side pot with player 1. Enumerate all remaining rivers.
+    arr = lambda seq: (ctypes.c_int * len(seq))(*seq)
+    board = cards[6:]
+    amounts = [101, 57]
+    total = 0.0
+    deck = set(range(52)) - set(cards)
+    for river in deck:
+        scores = [max(five(c) for c in itertools.combinations(
+            cards[2*i:2*i+2] + board + [river], 5)) for i in range(3)]
+        for eligible, amount in ((scores, amounts[0]), (scores[:2], amounts[1])):
+            if eligible[0] == max(eligible):
+                total += amount / eligible.count(eligible[0])
+    actual = ev.library().exact_payout(3, arr(cards[:6]), 4, arr(board), 2,
+                                      arr([7, 3]), arr(amounts))
+    assert actual == pytest.approx(total / len(deck), abs=1e-8)
