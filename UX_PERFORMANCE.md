@@ -56,3 +56,24 @@ three warm samples. Do not treat a three-sample p95 as a stable SLA.
   indexes with primary-key seat counts. Date/stack/position still use
   temporary sort trees. No new indexes on production archives; expensive
   full Positions and Profile requests are primary targets for a future pass.
+
+## 1,000,000 mixed hands
+Actual SQLite archive: 5,668,220,928 bytes, 500,000 Rush + 500,000 Final.
+Growth from 500,000 took 573.223 s without crossing the
+950 MiB disk guard. The same three request shapes ran four alternating
+alpha.3/alpha.4 pairs on the same connection: one first-touch call then three
+warm samples. Each returned result was exactly equal in every pair.
+First-touch measurements are archived and are not directly comparable
+with an already warmed request. This is backend Python/SQLite latency,
+not a Windows screenshot, WebChannel or full app response.
+
+- Final Graphs, median/p95: 8.93/9.02 s → 9.21/9.34 s.
+- Overview (classified graph scope), median/p95: 14.58/14.81 s → 13.99/14.21 s.
+- Positions, median/p95: 13.53/13.82 s → 13.40/13.46 s.
+
+No demonstrated overall speed-up at this scale. This workload still relies
+on full aggregation for large scopes; the tiny differences on warm samples
+are not a reason to change mathematical logic or add risky schema changes.
+`python -m tools.ux_scale_pair ARCHIVE BASE.py --expected-count 1000000`
+reproduces the same exact-result check and the same measured request shapes.
+Raw JSON with timings and query plans: `UX_PERFORMANCE_RAW.json`.
