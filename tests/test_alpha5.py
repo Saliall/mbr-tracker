@@ -132,3 +132,21 @@ def test_final_roster_breakdown_records_dealt_seats_not_remaining_pot_players(tm
         out=explore(c,dict(stage='final',roster_breakdown=True))
         assert len(out['rows'])==1 and out['rows'][0]['seats']==4
         assert out['rows'][0]['hands']==1
+
+
+def test_alpha4_migration_preserves_recovered_rush_raw_and_financial_totals(tmp_path):
+    p=tmp_path/'hands.txt'
+    s=tmp_path/'summary.txt'
+    p.write_text(early()+'\n'+changed_table()+'\n'+four_seats(),encoding='utf-8')
+    s.write_text(finished_summary(),encoding='utf-8')
+    target=tmp_path/'a.db'
+    with closing(store.connect(target)) as c:
+        assert not store.import_paths(c,[p,s])[1]
+        baseline=[tuple(row) for row in c.execute('SELECT id,stage,raw,digest,net,ev,ev_status FROM hands ORDER BY id')]
+        with c:
+            c.execute('PRAGMA user_version=4')
+            c.execute("DELETE FROM stats WHERE stat='Steal'")
+    with closing(store.connect(target)) as c:
+        assert c.execute('PRAGMA user_version').fetchone()[0]==store.ANALYSIS_VERSION
+        assert [tuple(row) for row in c.execute('SELECT id,stage,raw,digest,net,ev,ev_status FROM hands ORDER BY id')]==baseline
+        assert c.execute("SELECT COUNT(*) FROM stats WHERE stat='Steal'").fetchone()[0]>0

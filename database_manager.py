@@ -411,6 +411,9 @@ def command(request, report=lambda event: None, *, lease_timeout=0):
             target = manager.create(name, manager.get(key)['path'])
             with closing(manager.connect(target, migrate=False)) as c:
                 reasons=store.reclassify_unknown(c, progress=report, finishes=finishes)
+                if finishes:
+                    with c:
+                        store.retain_finishes(c,finishes,explicit=True)
                 if c.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or c.execute('PRAGMA foreign_key_check').fetchone():
                     raise RuntimeError('Database integrity check failed')
             return dict(key=target,count=sum(reasons.values()),reasons=reasons)

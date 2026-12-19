@@ -165,19 +165,21 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
         </select></label><span>{t("Pot")} {decision.pot} {t("chips · call")} {decision.call} · {decision.legal.map(t).join(", ")}</span></div>
         <DecisionTable hand={id} index={index} database_id={details.database_id}/>
         </section><section className="decision-pane range-pane">
-        <RangeEditor value={range} onChange={setRange} hero={(decision.hole??[]).filter((x):x is string=>x!==null)} board={decision.board.filter(Boolean)}/>
-        <details className="night-row"><summary>{t("Simulation settings")}</summary>
-          <label>Seed <input type="number" min={0} max={4294967295} value={seed} onChange={e=>setSeed(+e.target.value)}/></label>
-          <label>{t("Monte Carlo samples")} <input type="number" min={1000} max={50000} step={1000} value={samples} onChange={e=>setSamples(+e.target.value)}/></label>
-        </details><div className="night-row">
+        <div className="night-row">
           <button className="btn" disabled={job||!range.trim()||!!decision.equity_reason} onClick={runEquity}>{t("Compute range equity (heads-up)")}</button>
           {job&&<button className="btn" onClick={cancel}>{t("Cancel calculation")}</button>}
         </div>
         {decision.equity_reason?<p role="status">{t(decision.equity_reason)}</p>: !range.trim()?<p role="status">{t("Select an opponent range to calculate equity. No payout profile is needed.")}</p>:null}
-        {decision.opponent&&<p>{t("Opponent")} {decision.opponent} · {t("Behind")} {decision.opponent_behind} / {decision.behind} {t("chips")}</p>}
+        {decision.opponent&&<p>{t("Opponent")} {decision.opponent} · {t("Chips behind: opponent / Hero")} {decision.opponent_behind} / {decision.behind}</p>}
         {computed?.error&&<p role="alert">{localError(computed.error)}</p>}
         {computed?.data&&<p>{t(computed.data.method)} · {computed.data.iterations} {t("deals · equity")} {(100*computed.data.equity).toFixed(2)}%
           {computed.data.stderr!==null&&` · seed ${computed.data.seed} · sampling SE ${(100*computed.data.stderr).toFixed(2)} pp`}</p>}
+
+        <RangeEditor value={range} onChange={setRange} hero={(decision.hole??[]).filter((x):x is string=>x!==null)} board={decision.board.filter(Boolean)}/>
+        <details className="night-row"><summary>{t("Simulation settings")}</summary>
+          <label>Seed <input type="number" min={0} max={4294967295} value={seed} onChange={e=>setSeed(+e.target.value)}/></label>
+          <label>{t("Monte Carlo samples")} <input type="number" min={1000} max={50000} step={1000} value={samples} onChange={e=>setSamples(+e.target.value)}/></label>
+        </details>
         </section><section className="decision-pane result-pane"><h3>{t("Analysis result")}</h3>
         <label className="night-row"><input type="checkbox" checked={complete} onChange={e=>setComplete(e.target.checked)}/> {t("I confirm the archive includes every remaining player")}</label>
         <label>{t("Rules profile")} <select aria-label={t("Rules profile")} value={mode} onChange={e=>setMode(e.target.value)}>

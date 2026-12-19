@@ -137,14 +137,17 @@ def saved_tournament_finish(c, tournament):
     return {tournament:TournamentFinish(Decimal(buyin),started,players,place)}
 
 
-def retain_finishes(c, finishes):
+def retain_finishes(c, finishes, *, explicit=False):
+    clashes=0
     for ident, value in finishes.items():
         saved=saved_tournament_finish(c,ident)
-        if saved and saved[ident]!=value:
+        if not explicit and saved and saved[ident]!=value:
             value=None
+            clashes+=1
         encoded=json.dumps([str(value.buyin),value.started,value.players,value.place]) if value is not None else None
         c.execute('INSERT INTO pokercraft_finishes VALUES(?,?) ON CONFLICT(tournament) DO UPDATE SET evidence=excluded.evidence WHERE evidence IS NOT excluded.evidence',
                   (ident,encoded))
+    return clashes
 
 
 def _neighbor(c,h,direction):
@@ -312,8 +315,11 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
         try:
             if finishes:
                 with c:
-                    retain_finishes(c,finishes)
+                    clashes=retain_finishes(c,finishes)
                     c.executemany('INSERT INTO temp.ux_finishes VALUES(?)',[(ident,) for ident in finishes])
+                for _ in range(clashes):
+                    reason['conflicting_tournament_summary']+=1
+                    fail('Conflicting PokerCraft tournament summaries across imports')
             resolved=reclassify_unknown(c,progress,new_only=True,prior=prior)
             n=sum(resolved.values())-sum(prior.values())
             counts['rush']+=n
