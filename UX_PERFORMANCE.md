@@ -30,3 +30,29 @@ To grow the known synthetic workload without creating a second database:
 `python -m tools.completion_scale --workdir SYNTHETIC_DIR --size 500000 --profile mixed`.
 Then run the same benchmark at that exact cut before extending to 1000000.
 Do not use the historic alpha.3 1M benchmarks as alpha.4 observations.
+
+## 500,000 mixed hands
+250,000 Rush + 250,000 Final, archived SQLite size 2,815,266,816 bytes.
+Adding 400,000 hands to the existing synthetic cut took 470.46 s.
+Cloud host exposed 9 CPUs (AMD EPYC 9V74), with Python 3.12 and SQLite
+3.55.0; this is not desktop end-to-end rendering latency. The same
+archive was used for both revisions. Four repetitions: first plus
+three warm samples. Do not treat a three-sample p95 as a stable SLA.
+
+- Overview common query, median/p95: alpha.3 4.50/4.85 s, alpha.4 4.33/4.49 s.
+- Positions, median/p95: 6.54/6.63 s → 6.24/6.50 s.
+- Filtered reports, median/p95: 735/764 ms → 719/739 ms.
+- Graphs alpha.4: Rush 4.14/4.15 s; Final 3.81/3.86 s.
+- Final Profile projected API: 4.72/4.73 s; Stat Detail 2.13/2.13 s;
+  single replay 0.91/1.05 ms; old-mode review fetch/analysis 64/65 ms.
+- Hand list by date 1.30/1.33 s (alpha.3 2.01/2.21 s); additional
+  global sorts: Net 1.33/1.37 s, EV 1.36/1.40 s, effective stack
+  1.46/1.47 s, position 1.58/1.60 s, with 100 rows per page.
+  New date tie ordering and payload (24,195 vs 16,710 bytes, adding
+  cards/board/effective stack) differ; independent clock variation and
+  SQLite warm-up prevent attributing the result solely to a code change.
+- `python -m tools.ux_hand_bench ARCHIVE --repeats 4 --baseline-explorer BASE.py`
+  captured the plans. SQLite used the existing player/name and hand-ID
+  indexes with primary-key seat counts. Date/stack/position still use
+  temporary sort trees. No new indexes on production archives; expensive
+  full Positions and Profile requests are primary targets for a future pass.
