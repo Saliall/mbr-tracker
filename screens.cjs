@@ -105,6 +105,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
         const choice=page.getByLabel(ru("Hero decision"),{exact:true});
         await choice.selectOption("3");
         await page.locator(".decision-felt").waitFor();
+        const grid=page.locator(".night-workbench .range-pane .night-matrix");
+        assert.equal(await grid.getByRole("button").count(),169);
+        const box=await grid.boundingBox();
+        assert(box && box.y+box.height<=height,"All 169 choices should be visible in the desktop viewport");
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,"Decision Analysis RU overflow");
         await page.screenshot({path:`${directory}/${width}x${height}-ru-decision.png`,fullPage:true});
       }

@@ -1,4 +1,4 @@
-import {t} from "./i18n";
+import {t,formatMessage,locale,localError} from "./i18n";
 import {useEffect,useState} from "react";
 import {call} from "./data";
 
@@ -43,6 +43,7 @@ export function RangeEditor({value,onChange,hero,board}: {value:string;onChange:
       localStorage.setItem("mbr-offline-ranges-v1",JSON.stringify(next));save(next);
     }
   }
+  const rangeNumber = new Intl.NumberFormat(locale(),{maximumFractionDigits:2}).format;
   return <section className="night-range">
     <h3>{t("Opponent range editor")}</h3>
     <div className="night-row">
@@ -59,12 +60,12 @@ export function RangeEditor({value,onChange,hero,board}: {value:string;onChange:
         return <button key={s} aria-label={s} type="button" aria-pressed={keys.has(s)||!!cell?.selected}
           data-blocked={cell?.legal===0?"full":cell?.blocked?"partial":"none"}
           style={{"--selection":cell?.legal?cell.weighted/cell.legal:0} as React.CSSProperties}
-          title={cell?`${s} · ${cell.selected}/${cell.legal} selected · ${cell.blocked} blocked · weighted ${cell.weighted.toFixed(2)}`:s}
+          title={cell?formatMessage("{hand} · {selected}/{legal} selected · {blocked} blocked · weighted {weight}",{hand:s,selected:cell.selected,legal:cell.legal,blocked:cell.blocked,weight:rangeNumber(cell.weighted)}):s}
           onClick={()=>paint([s],keys.has(s)&&weight===100)}>{s}</button>;
       })}
     </div>
-    <div className="night-row"><span role="status">{data?`${data.combinations} combinations · weighted ${data.weighted.toFixed(2)} / ${data.legal} legal · ${(100*data.fraction).toFixed(2)}%`:t("Validating range…")}</span></div>
-    {result?.key===key&&result.error&&<p role="alert">{result.error}</p>}
+    <div className="night-row"><span role="status">{data?formatMessage("{count} combinations · weighted {weight} / {legal} legal · {share}%",{count:data.combinations,weight:rangeNumber(data.weighted),legal:data.legal,share:rangeNumber(100*data.fraction)}):t("Validating range…")}</span></div>
+    {result?.key===key&&result.error&&<p role="alert">{localError(result.error)}</p>}
     <label className="night-field">{t("Range text (import / export: AA,AKs:50,AsKs:0)")}
       <textarea aria-label={t("Opponent range text")} value={value} onChange={e=>onChange(e.target.value)}/>
     </label>
