@@ -82,16 +82,18 @@ export default function App() {
   }, []);
   useEffect(() => {
     let active = true;
-    overview().then(d => { if (active) describe({revision:refresh,data:d}); }).catch(() => { if (active) describe(undefined); });
-    return () => { active = false; };
+    const controller=new AbortController();
+    overview(controller.signal).then(d => { if (active) describe({revision:refresh,data:d}); }).catch(() => { if (active) describe(undefined); });
+    return () => { active = false; controller.abort(); };
   }, [refresh]);
   useEffect(() => {
     let active = true;
-    report(filters).then(
+    const controller=new AbortController();
+    report(filters,controller.signal).then(
       data => { if (active) load({key:reportKey,data}); },
       error => { if (active) load({key:reportKey,error:String(error)}); },
     );
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [filters,reportKey]);
 
   function navigate(next: Page) {

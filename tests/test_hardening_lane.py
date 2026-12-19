@@ -88,3 +88,36 @@ def test_worker_survives_operation_and_completion_errors():
         assert arrived.wait(2)
     finally:
         lane.close()
+
+
+def test_running_sqlite_read_is_interrupted_and_connection_is_usable():
+    import sqlite3
+    from desktop import cancellable_query
+
+    lane = Lane(2)
+    started, ended = Event(), Event()
+    replies = []
+
+    def sql(cancelled):
+        with sqlite3.connect(":memory:") as conn:
+            cancellable_query(conn, cancelled)
+            started.set()
+            try:
+                conn.execute(
+                    "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<100000000) SELECT sum(i) FROM n"
+                ).fetchone()
+            except sqlite3.OperationalError as exc:
+                assert "interrupted" in str(exc)
+                conn.set_progress_handler(None, 0)
+                assert conn.execute("SELECT 17").fetchone() == (17,)
+                ended.set()
+                raise
+
+    try:
+        lane.submit(1, sql, lambda _value, err, *_: replies.append(err))
+        assert started.wait(2)
+        assert lane.cancel(key=1)
+        assert ended.wait(2)
+    finally:
+        lane.close()
+    assert replies == ["Cancelled"]

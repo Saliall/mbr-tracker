@@ -15,10 +15,11 @@ export function useQuery<T>(request:object) {
   const [result,set]=useState<{key:string; value?:T; error?:string}>();
   useEffect(()=>{
     let active=true;
-    const timer=setTimeout(()=>call<T>('explore',JSON.parse(key)).then(value=>{
+    const controller=new AbortController();
+    const timer=setTimeout(()=>call<T>('explore',JSON.parse(key),controller.signal).then(value=>{
       if(active) set({key,value});
     },err=>{if(active) set({key,error:String(err)})}),100);
-    return ()=>{active=false;clearTimeout(timer)};
+    return ()=>{active=false;clearTimeout(timer);controller.abort()};
   },[key]);
   return result?.key===key ? result : undefined;
 }
@@ -177,9 +178,10 @@ function ActivityBreakdown({query}:{query:object}) {
   const [response,set]=useState<{key:string;data?:ActivityRows;error?:string}>();
   useEffect(()=>{
     let active=true;
-    call<ActivityRows>("night_activity",JSON.parse(key)).then(data=>{if(active)set({key,data});},
+    const controller=new AbortController();
+    call<ActivityRows>("night_activity",JSON.parse(key),controller.signal).then(data=>{if(active)set({key,data});},
       error=>{if(active)set({key,error:String(error)});});
-    return()=>{active=false;};
+    return()=>{active=false;controller.abort();};
   },[key]);
   const current=response?.key===key?response:undefined;
   return <section className="analysis-note">
