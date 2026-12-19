@@ -37,3 +37,11 @@
 - Explicit job cancellation is for reads only. Database writes, restore and
   migration complete on transactional boundaries; busy non-cancellable work
   can still delay shutdown. No concurrent-write performance claims.
+
+Completion adds local rotating diagnostics (at most four 256 KiB log
+files and at most 256 records per explicit JSON export). Only controlled
+command categories, request IDs, coarse errors and timings are sent to
+disk, never histories, aliases, ranges or file paths. The export only
+includes events from the past seven days; stale log files are removed
+on startup, so file aging is best-effort while the application stays open.
+No uploads, no automatic reporting, and write failures do not abort play history work.

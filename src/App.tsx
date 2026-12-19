@@ -124,6 +124,15 @@ export default function App() {
     choose(undefined);
     update(next);
   }
+  async function exportDiagnostics() {
+    if (task || !desktop) return;
+    setTask("Exporting local diagnostics…");
+    try {
+      if (await call<boolean|"cancelled">("diagnostics") === true)
+        notify("Diagnostic report saved locally. No hand histories, names or ranges are included.");
+    } catch (error) { notify(String(error)); }
+    finally { setTask(""); }
+  }
   async function execute(action: "import" | "check") {
     if (task) return;
     if (!desktop) {
@@ -307,6 +316,11 @@ export default function App() {
                     Check for updates
                   </button>
                 </div>
+                {desktop && <div>
+                    <Info />
+                    <div><h2>Local diagnostics</h2><p>Export bounded application timings and error categories. Nothing is sent online.</p></div>
+                    <button className="btn ml-auto" disabled={!!task} onClick={exportDiagnostics}>Export diagnostics</button>
+                </div>}
                 {!desktop && (
                   <div>
                     <Download />

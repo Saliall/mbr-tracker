@@ -166,6 +166,22 @@ def main(smoke=None):
     except RuntimeError as error:
         QMessageBox.warning(None, 'MBR Tracker', str(error))
         return
+    from diagnostics import Diagnostics
+    from night_math import MODEL
+    import threading
+    diagnostics = Diagnostics(store.db_path().with_name('diagnostics'), UI_VERSION, MODEL)
+    diagnostics.record(command='app', status='startup')
+    old_hook, old_thread_hook = sys.excepthook, threading.excepthook
+
+    def app_error(kind, error, traceback):
+        diagnostics.record(command='app', status='uncaught')
+        old_hook(kind, error, traceback)
+
+    def thread_error(args):
+        diagnostics.record(command='app', status='uncaught')
+        old_thread_hook(args)
+
+    sys.excepthook, threading.excepthook = app_error, thread_error
     normal = Lane(12, "mbr-database")
     analysis = Lane(2, "mbr-analysis")
 
@@ -211,7 +227,7 @@ def main(smoke=None):
                     token = payload.get("token")
                     self.reply(key, isinstance(token, str) and analysis.cancel(tag=token))
                     return
-                if kind not in COMMANDS:
+                if kind not in COMMANDS and kind != 'diagnostics':
                     raise ValueError("Unknown command")
                 self.admit(key, kind, payload)
             except (ValueError, TypeError, Rejected) as exc:
@@ -244,6 +260,15 @@ def main(smoke=None):
                     self.reply(key)
                     return
 
+            if kind == 'diagnostics':
+                path, _ = QFileDialog.getSaveFileName(window, 'Export local diagnostics',
+                                                      'MBR-diagnostics.json', 'JSON (*.json)')
+                if not path:
+                    self.reply(key, 'cancelled')
+                    return
+            else:
+                path = None
+
             if action in ('backup', 'open', 'restore'):
                 save = action == 'backup'
                 choose = QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
@@ -261,10 +286,15 @@ def main(smoke=None):
             def emit(event):
                 self.progress.emit(json.dumps(event, allow_nan=False, default=str))
 
+            def finished(result, error, queued, elapsed):
+                diagnostics.record(command=kind, request=key, error=error,
+                                   queued=queued, backend=elapsed, result=result)
+                self.reply(key, result, error)
+
             (analysis if tag is not None else normal).submit(
-                key, lambda cancelled: run(kind, payload, emit, cancelled),
-                lambda result, error, _queued, _elapsed: self.reply(key, result, error),
-                mutates=mutates(kind, payload), tag=tag)
+                key, lambda cancelled: diagnostics.export(path) if kind == 'diagnostics'
+                else run(kind, payload, emit, cancelled), finished,
+                mutates=kind == 'diagnostics' or mutates(kind, payload), tag=tag)
 
     page = Page(window)
     window.setPage(page)
@@ -287,6 +317,8 @@ def main(smoke=None):
     finally:
         analysis.close()
         normal.close()
+        sys.excepthook, threading.excepthook = old_hook, old_thread_hook
+        diagnostics.close()
         lock.close()
 
 
