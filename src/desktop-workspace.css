@@ -99,3 +99,21 @@
 .desktop-workspace .workspace-nav button:focus-visible { outline-offset: -2px; }
 .replay-shortcut { display: inline-flex; min-height: 20px; margin-left: auto; }
 .replay-stage { color: #a7e6d3; background: #1b3435; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+.desktop-workspace .position-grid{width:max-content;max-width:none;table-layout:auto;font-variant-numeric:tabular-nums}
+.desktop-workspace .position-grid th,.desktop-workspace .position-grid td{padding-inline:7px;white-space:nowrap;min-width:49px}
+.desktop-workspace .position-grid th:first-child{min-width:95px}
+.history-grid th,.history-grid td{white-space:nowrap}
+.history-grid .table-cards .hr-card{font-size:11px;width:23px;height:29px;min-width:0}
+.history-grid .table-cards{font-size:12px}
+.flow-metric-group h3{margin:8px 0 3px;font-size:12px;color:#acbdd2}
+.flow-analysis .archive-metrics{grid-template-columns:repeat(4,minmax(110px,1fr));gap:7px}
+.flow-analysis .archive-metrics dt{padding:1px}
+.daily-final{margin:6px 12px;display:grid;grid-template-columns:130px minmax(150px,420px);align-items:center;gap:8px}
+.daily-final svg{height:42px;width:100%}
+
+/* Keep every workspace reachable without horizontally panning the desktop header. */
+@media (min-width:1051px) and (max-width:1450px) {
+  .desktop-workspace[lang="ru"] .workspace-top { gap:8px; padding-inline:12px; }
+  .desktop-workspace[lang="ru"] .workspace-nav { flex:1; }
+  .desktop-workspace[lang="ru"] .workspace-nav button { flex-shrink:0; padding-inline:5px; font-size:11px; }
+}

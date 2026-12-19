@@ -1,3 +1,4 @@
+import {t,formatMessage,localError,useLanguage,setLanguage,type Language} from "./i18n";
 import { DatabaseManager } from "./DatabaseManager";
 import { Explorer, History, ProfileWorkspace } from "./Explorer";
 import { useState, useEffect, type ReactNode } from "react";
@@ -12,6 +13,20 @@ import { FilterBar } from "./FilterBar";
 import { GraphWorkspace, handScope, StageOverview } from "./Graphs";
 import { TournamentWorkspace } from "./Tournaments";
 import "./desktop-workspace.css";
+
+type ImportAudit = {found:number;imported:number;duplicates:number;rush:number;final:number;unknown:number;
+  hand_errors:number;source_errors:number;tournament_summaries?:number;stopped:boolean;reasons:Record<string,number>};
+const importReason:Record<string,string> = {
+  stage_unproven:"Not enough evidence for the stage",
+  rush_between_confirmed_hands:"Rush continuity between confirmed hands",
+  rush_continuity_and_pre_final_finish:"Continuous Rush history and known pre-Final finish",
+  rush_verified_by_tournament_summary:"Rush confirmed by the original tournament summary",
+  invalid_tournament_summary:"Invalid tournament summary",
+  conflicting_tournament_summary:"Conflicting tournament summaries",
+  unsupported_header:"Unsupported hand or header", incomplete_hand:"Incomplete hand",
+  invalid_hand:"Invalid hand history", conflicting_duplicate:"Conflicting record with the same hand ID",
+  sqlite_stop:"Database stopped accepting writes"
+};
 
 const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Decision Review", "Settings"] as const;
 type Page = (typeof workspaces)[number];
@@ -43,7 +58,7 @@ function Modal({
       <div className="panel modal" role="dialog" aria-label={title}>
         <div className="panelhead">
           <h2>{title}</h2>
-          <button className="icon ml-auto" aria-label="Close" onClick={close}>
+          <button className="icon ml-auto" aria-label={t("Close")} onClick={close}>
             <X />
           </button>
         </div>
@@ -53,6 +68,8 @@ function Modal({
   );
 }
 export default function App() {
+  const lang=useLanguage();
+  useEffect(()=>{document.documentElement.lang=lang},[lang]);
   const [page, go] = useState<Page>("Overview");
   const [stage, setStage] = useState<Stage>("rush");
   const [popup, open] = useState("");
@@ -126,11 +143,11 @@ export default function App() {
   }
   async function exportDiagnostics() {
     if (task || !desktop) return;
-    setTask("Exporting local diagnostics…");
+    setTask(t("Exporting local diagnostics…"));
     try {
       if (await call<boolean|"cancelled">("diagnostics") === true)
-        notify("Diagnostic report saved locally. No hand histories, names or ranges are included.");
-    } catch (error) { notify(String(error)); }
+        notify(t("Diagnostic report saved locally. No hand histories, names or ranges are included."));
+    } catch (error) { notify(localError(error)); }
     finally { setTask(""); }
   }
   async function execute(action: "import" | "check") {
@@ -142,37 +159,37 @@ export default function App() {
     open("");
     setTask(
       action === "import"
-        ? "Importing PokerCraft…"
-        : "Checking upstream releases…",
+        ? t("Importing PokerCraft…")
+        : t("Checking upstream releases…"),
     );
     try {
       if (action === "check") {
         const version = await call<{ tag: string } | null>("check");
         notify(
           version
-            ? "New upstream release: " +
+            ? t("New upstream release:") + " " +
                 version.tag +
-                " · Use the original Windows application to update."
-            : "No newer compatible upstream release found.",
+                " "+t("· Use the original Windows application to update.")
+            : t("No newer compatible upstream release found."),
         );
       } else {
-        const result = await call<[Record<string, number>, string[]] | null>(
-          "import",
-        );
+        const result = await call<[Record<string, number>, string[], ImportAudit?] | null>("import");
         if (result) {
-          notify(
-            "PokerCraft import\n" +
-              (Object.entries(result[0])
-                .map(([k, v]) => `${k}: ${fmt(v)}`)
-                .join(" · ") || "No recognizable hands found.") +
-              "\n" +
-              result[1].join("\n"),
-          );
+          const [counts, errors, audit] = result;
+          const rows = audit
+            ? [formatMessage("Found: {found} · Imported: {imported}",audit),
+               formatMessage("rush: {rush} · final: {final} · Unknown stage: {unknown} · duplicates: {duplicates}",audit),
+               formatMessage("Rejected hands: {rejected} · Source issues: {sources}",{rejected:audit.hand_errors,sources:audit.source_errors}),
+               audit.tournament_summaries ? formatMessage("Tournament summaries read: {count}",{count:audit.tournament_summaries}) : "",
+               audit.stopped ? t("Import stopped. Hands already saved are kept; the archive was not fully read.") : "",
+               ...Object.entries(audit.reasons).map(([k,v])=>`${t(importReason[k]??k)}: ${v}`)]
+            : [Object.entries(counts).map(([k,v])=>`${k}: ${fmt(v)}`).join(" · ") || t("No recognizable hands found.")];
+          notify([t("PokerCraft import"),...rows,...errors].filter(Boolean).join("\n"));
           refreshArchive();
         }
       }
     } catch (err) {
-      notify(String(err));
+      notify(localError(err));
     } finally {
       setTask("");
     }
@@ -181,26 +198,26 @@ export default function App() {
   const appliedFilters = Object.entries(filters).filter(([,value])=>value);
   const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
   const replay = selected ?? (stage === "rush" ? data?.rows[0] : undefined);
-  const importer = <button className="btn primary" disabled={!!task} onClick={() => execute("import")}><Upload /> Import hands</button>;
+  const importer = <button className="btn primary" disabled={!!task} onClick={() => execute("import")}><Upload /> {t("Import hands")}</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
-  return (<div className={"desktop-workspace " + (compact ? "dense" : "")}>
+  return (<div lang={lang} className={"desktop-workspace " + (compact ? "dense" : "")}>
     <div className="workspace-chrome">
       <div className="workspace-top">
-        <button className="workspace-brand" onClick={() => navigate("Overview")} aria-label="MBR Tracker home">
+        <button className="workspace-brand" onClick={() => navigate("Overview")} aria-label={t("MBR Tracker home")}>
           <span><Spade size={15} fill="currentColor" /></span> MBR <strong>Tracker</strong>
         </button>
-        <div className="workspace-stages" role="group" aria-label="Game stage">
+        <div className="workspace-stages" role="group" aria-label={t("Game stage")}>
           <button type="button" aria-pressed={stage === "rush"} onClick={() => changeStage("rush")}>Rush</button>
           <button type="button" aria-pressed={stage === "final"} onClick={() => changeStage("final")}>Final</button>
         </div>
-        <nav className="workspace-nav" aria-label="Workspace">
+        <nav className="workspace-nav" aria-label={t("Workspace")}>
           {workspaces.map(tab => <button key={tab} type="button" aria-current={page === tab ? "page" : undefined}
-            title={tab} onClick={() => navigate(tab)}>{tab}</button>)}
+            data-workspace={tab} title={t(tab)} onClick={() => navigate(tab)}>{t(tab)}</button>)}
         </nav>
         <div className="workspace-actions">
-          {desktop ? <DatabaseManager disabled={!!task} onActiveChange={refreshArchive} /> : <button className="badge" onClick={() => open("demo")}>Demo data</button>}
+          {desktop ? <DatabaseManager disabled={!!task} onActiveChange={refreshArchive} /> : <button className="badge" onClick={() => open("demo")}>{t("Demo data")}</button>}
           {importer}
         </div>
       </div>
@@ -210,14 +227,14 @@ export default function App() {
     </div>
     <main className="workspace-main">
       <div className="workspace-title">
-        <h1>{page}</h1>
-        <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? "Both stages" : stage === "rush" ? "Rush" : "Final"}</span>
-        <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? "Local database" : "Browser preview"}</span>
-        {appliedFilters.length > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length} active filters</span>}
-        {(task || loading) && <span className="workspace-busy" role="status">{task || "Loading report…"}</span>}
+        <h1>{t(page)}</h1>
+        <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? t("Both stages") : stage === "rush" ? "Rush" : "Final"}</span>
+        <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? t("Local database") : t("Browser preview")}</span>
+        {appliedFilters.length > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length} {t("active filters")}</span>}
+        {(task || loading) && <span className="workspace-busy" role="status">{task || t("Loading report…")}</span>}
       </div>
-      {meta?.needs && !progress && <div className="migration">Stored hands need recalculation to schema v{meta.analysis}.</div>}
-      {progress && <div className="migration"><RefreshCw className="spin" size={16}/> Recalculating stored hands: {fmt(progress.reanalyzed ?? 0)} / {fmt(progress.total ?? 0)}.</div>}
+      {meta?.needs && !progress && <div className="migration">{t("Stored hands need recalculation to schema v")}{meta.analysis}.</div>}
+      {progress && <div className="migration"><RefreshCw className="spin" size={16}/> {t("Recalculating stored hands:")} {fmt(progress.reanalyzed ?? 0)} / {fmt(progress.total ?? 0)}.</div>}
       {data ? <div className="stack workspace-page" data-page={page}>
         {page === "Overview" && (desktop ? <>
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
@@ -227,29 +244,31 @@ export default function App() {
           <Metrics data={data} />
           <div className="dashboard"><Chart data={data} /><Stats data={data} open={() => navigate("Positions")} /></div>
           {history()}
-        </> : <p className="empty panel">Final reports require the desktop app.</p>)}
+        </> : <p className="empty panel">{t("Final reports require the desktop app.")}</p>)}
         {page === "Graphs" && (desktop ?
           <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
           : stage === "rush" && "summary" in data ? <div className="desktop-graph"><Chart data={data} /></div>
-          : <p className="empty panel">Final graphs require the desktop app.</p>)}
+          : <p className="empty panel">{t("Final graphs require the desktop app.")}</p>)}
         {page === "Positions" && (desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
-          : <p className="empty panel">Detailed position reports require the desktop app.</p>)}
+          : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>)}
         {page === "Player Profile" && (desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
-          stage={stage} filters={filters} openReplay={openReplay} /> : <p className="empty panel">Player Profile requires the desktop app.</p>)}
+          stage={stage} filters={filters} openReplay={openReplay} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>)}
         {(page === "Tournaments" || page === "Rush → Final") && (desktop ?
           <TournamentWorkspace key={JSON.stringify([page,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
             mode={page === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />
-          : <p className="empty panel">Tournament reports require the desktop app.</p>)}
-        {page === "Hands" && (stage === "rush" ? <div className="tracker-hands">{history(true)}</div> : desktop ?
-          <section className="panel tracker-hands"><History key={JSON.stringify([filters,refresh,data.database])} query={handScope("final",filters)} openReplay={openReplay} /></section>
-          : <p className="empty panel">Final hands require the desktop app.</p>)}
+          : <p className="empty panel">{t("Tournament reports require the desktop app.")}</p>)}
+        {page === "Hands" && (desktop ?
+          <section className="panel tracker-hands"><History key={JSON.stringify([stage,filters,refresh,data.database])}
+            query={handScope(stage,filters)} openReplay={openReplay}/></section> :
+          stage==="rush"?<div className="tracker-hands">{history(true)}</div>:<p className="empty panel">{t("Final hands require the desktop app.")}</p>)}
+
         {page === "Replayer" && (
           <Replay key={JSON.stringify([replay?.id,stage,refresh,data.database])} hand={replay} moment={selected?.moment}
             backLabel={selected?.from ?? "Hands"} back={() => navigate(selected?.from ?? "Hands")}
             onAnalyze={(id,action)=>{setAnalysisTarget({id,action}); navigate("Decision Analysis");}} />
         )}
         {page === "Decision Analysis" && <DecisionWorkbench key={refresh} initial={analysisTarget} />}
-        {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters}
+        {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters} analyze={(id,action)=>{setStage("final");setAnalysisTarget({id,action});go("Decision Analysis");}}
           replay={(id,action,street)=>{setStage("final");choose({id,from:"Decision Review",moment:{action,street}});go("Replayer");}} />}
         {page === "Settings" && <section className="panel settings">
                 <div>
@@ -259,7 +278,7 @@ export default function App() {
                     <p>{data.path}</p>
                     <p>
                       Rush {fmt(data.totals.rush || 0)} · Final{" "}
-                      {fmt(data.totals.final || 0)} · Unknown{" "}
+                      {fmt(data.totals.final || 0)} {t("· Unknown")}{" "}
                       {fmt(data.totals.unknown || 0)}
                     </p>
                   </div>
@@ -268,27 +287,27 @@ export default function App() {
                     onClick={refreshArchive}
                   >
                     <RefreshCw />
-                    Refresh
+                    {t("Refresh")}
                   </button>
                 </div>
                 <div>
                   <FolderInput />
                   <div>
-                    <h2>PokerCraft import</h2>
-                    <p>Offline · TXT and ZIP · Desktop only</p>
+                    <h2>{t("PokerCraft import")}</h2>
+                    <p>{t("Offline · TXT and ZIP · Desktop only")}</p>
                   </div>
                   <div className="ml-auto">{importer}</div>
                 </div>
                 <div>
                   <Layers />
                   <div>
-                    <h2>Compact tables</h2>
-                    <p>Reduce the height of data rows.</p>
+                    <h2>{t("Compact tables")}</h2>
+                    <p>{t("Reduce the height of data rows.")}</p>
                   </div>
                   <input
                     className="ml-auto"
                     type="checkbox"
-                    aria-label="Compact tables"
+                    aria-label={t("Compact tables")}
                     checked={compact}
                     onChange={() => {
                       localStorage.setItem("dense", compact ? "0" : "1");
@@ -300,12 +319,11 @@ export default function App() {
                   <Info />
                   <div>
                     <h2>
-                      Engine · {data.engine || engine.core} · Analysis schema v
+                      {t("Engine ·")} {data.engine || engine.core} {t("· Analysis schema v")}
                       {data.analysis ?? 3}
                     </h2>
                     <p>
-                      UI {engine.ui} · Release manifest lookup is informational;
-                      this build never self-updates.
+                      {t("UI")} {engine.ui} {t("· Release manifest lookup is informational; this build never self-updates.")}
                     </p>
                   </div>
                   <button
@@ -313,19 +331,26 @@ export default function App() {
                     disabled={!desktop}
                     onClick={() => execute("check")}
                   >
-                    Check for updates
+                    {t("Check for updates")}
                   </button>
+                </div>
+                <div>
+                  <div><h2>{t("Language")}</h2></div>
+                  <select className="btn ml-auto" aria-label={t("Language")} value={lang}
+                    onChange={event=>setLanguage(event.currentTarget.value as Language)}>
+                    <option value="ru">Русский</option><option value="en">English</option>
+                  </select>
                 </div>
                 {desktop && <div>
                     <Info />
-                    <div><h2>Local diagnostics</h2><p>Export bounded application timings and error categories. Nothing is sent online.</p></div>
-                    <button className="btn ml-auto" disabled={!!task} onClick={exportDiagnostics}>Export diagnostics</button>
+                    <div><h2>{t("Local diagnostics")}</h2><p>{t("Export bounded application timings and error categories. Nothing is sent online.")}</p></div>
+                    <button className="btn ml-auto" disabled={!!task} onClick={exportDiagnostics}>{t("Export diagnostics")}</button>
                 </div>}
                 {!desktop && (
                   <div>
                     <Download />
                     <div>
-                      <h2>Desktop build</h2>
+                      <h2>{t("Desktop build")}</h2>
                       <p>
                         npm ci · npm run build · python desktop.py.
                       </p>
@@ -334,7 +359,7 @@ export default function App() {
                 )}
               </section>}
       </div> : current?.error && <section className="panel analysis-toolbar" role="alert">
-        <p>{current.error}</p><button className="btn" onClick={refreshArchive}>Retry</button>
+        <p>{localError(current.error)}</p><button className="btn" onClick={refreshArchive}>{t("Retry")}</button>
       </section>}
     </main>
       {(popup === "import" || popup === "demo") && (
@@ -343,12 +368,10 @@ export default function App() {
           close={close}
         >
           <p>
-            This browser preview uses synthetic hands and illustrative
-            statistics. No private files are read or uploaded.
+            {t("This browser preview uses synthetic hands and illustrative statistics. No private files are read or uploaded.")}
           </p>
           <p>
-            To import PokerCraft TXT or ZIP files, build and run the desktop
-            app. It uses the original parser and local SQLite database.
+            {t("To import PokerCraft TXT or ZIP files, build and run the desktop app. It uses the original parser and local SQLite database.")}
           </p>
         </Modal>
       )}

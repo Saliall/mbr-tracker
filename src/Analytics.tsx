@@ -1,3 +1,5 @@
+import {t,locale} from "./i18n";
+import {Explain, STATS, frequencyHelp} from "./StatInfo";
 import { useState, useEffect, useRef } from "react";
 import {
   Layers,
@@ -15,7 +17,7 @@ import {
 import type { Report, Stat } from "./data";
 export const fmt = (v: number, d = 0, sign = false) =>
   (sign && v > 0 ? "+" : "") +
-  v.toLocaleString("en-US", {
+  v.toLocaleString(locale(), {
     minimumFractionDigits: d,
     maximumFractionDigits: d,
   });
@@ -100,9 +102,7 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
               <div className="flex items-center gap-2">
                 <Icon size={17} color={colors[i]} />
                 {
-                  ["Hands", "Net won", "All-in EV", "Win rate", "EV win rate"][
-                    i
-                  ]
+                  t(["Hands", "Net won (", "All-in EV", "Win rate", "EV win rate"][i]).replace(/ \($/,"")
                 }
               </div>
               <div
@@ -121,7 +121,7 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
               {i > 0 ? (
                 <small>{i < 3 ? "BB" : "BB/100"}</small>
               ) : (
-                <small>{stage === "rush" ? "Rush · 5-max" : "Final Tables"}</small>
+                <small>{t(stage === "rush" ? "Rush · 5-max" : "Final Tables")}</small>
               )}
               {series.length > 1 && <Spark values={series} index={i} />}
             </article>
@@ -131,18 +131,35 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
     </div>
   );
 }
-export type ExtraLine={name:string;color:string;points:number[]};
+export type ExtraLine={id?:string;name:string;color:string;points:number[]};
+const graphColors=["","#37d89b","#ff9c45"];
+const chartHelp:Record<string,string>={
+  Net:"Net result: chips collected minus chips committed, including returns.",
+  EV:"All-in result based on known cards. This is not the EV of a strategy.",
+  Showdown:"Net result of hands in which Hero reached showdown.",
+  "Non-showdown":"Net result of hands in which Hero did not reach showdown.",
+  Unclassified:"Hands for which the archive cannot reliably establish a result class.",
+};
 export function Chart({ data, units = "BB", extra=[] }: {
   data: Pick<Report, "graph" | "summary">;
   units?: "BB" | "chips";
   extra?: ExtraLine[];
 }) {
-  const [full, expand] = useState(false),
-    [limit, setLimit] = useState(0),
-    [hover, setHover] = useState<number | null>(null),
-    [net, setNet] = useState(true),
-    [ev, setEv] = useState(true);
-  const [lines,setLines]=useState<string[]>([]);
+  const [full, expand] = useState(false), [limit, setLimit] = useState(0),
+    [hover, setHover] = useState<number | null>(null);
+  const [hidden,setHidden]=useState<string[]>(()=>{
+    try {const v=JSON.parse(localStorage.getItem("mbr-graph-hidden-v1")??"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string"):[];} catch{return [];}
+  });
+  const net=!hidden.includes("net"), ev=!hidden.includes("ev");
+  const legendIds=["net","ev",...extra.map(line=>line.id??line.name)];
+  function toggle(id:string) {
+    setHidden(previous=>{
+      const next=previous.includes(id)?previous.filter(x=>x!==id):[...previous,id];
+      if(legendIds.every(x=>next.includes(x))) return previous;
+      try{localStorage.setItem("mbr-graph-hidden-v1",JSON.stringify(next));}catch{/* preferences are optional */}
+      return next;
+    });
+  }
   const ref = useRef<HTMLDivElement>(null);
   const [w, width] = useState(700);
   useEffect(() => {
@@ -164,8 +181,8 @@ export function Chart({ data, units = "BB", extra=[] }: {
     start = pts[0]?.[0] ?? 0,
     span = data.summary.n - start || 1;
   const offset=data.graph.length-pts.length;
-  const visible=extra.filter(line=>lines.includes(line.name)&&line.points.length===data.graph.length);
-  const vals = [...pts.flatMap((p) => [net ? p[1] : p[2], ev ? p[2] : p[1]]),
+  const visible=extra.filter(line=>!hidden.includes(line.id??line.name)&&line.points.length===data.graph.length);
+  const vals = [...pts.flatMap((p) => [...(net ? [p[1]] : []), ...(ev ? [p[2]] : [])]),
     ...visible.flatMap(line=>line.points.slice(offset))];
   const low = Math.min(0, ...vals),
     high = Math.max(0, ...vals),
@@ -192,17 +209,17 @@ export function Chart({ data, units = "BB", extra=[] }: {
   return (
     <div className={"panel chart " + (full ? "expanded" : "")}>
       <div className="panelhead">
-        <h2>Performance</h2>
+        <h2>{t("Performance")}</h2>
         <div className="grow" />
         <label className="selectbox">
           <select
-            aria-label="Graph range"
+            aria-label={t("Graph range")}
             value={limit}
             onChange={(e) => setLimit(+e.target.value)}
           >
             {[0, -25, -50, 1000, 5000, 10000].map((n) => (
               <option key={n} value={n}>
-                {n < 0 ? "Last " + Math.abs(n) + "%" : n ? "Last " + fmt(n) : "All hands"}
+                {n < 0 ? t("Last") + " " + Math.abs(n) + "%" : n ? t("Last") + " " + fmt(n) : t("All hands")}
               </option>
             ))}
           </select>
@@ -210,36 +227,23 @@ export function Chart({ data, units = "BB", extra=[] }: {
         </label>
         <button
           className="icon"
-          aria-label={full ? "Close chart" : "Expand chart"}
+          aria-label={full ? t("Close chart") : t("Expand chart")}
           onClick={() => expand(!full)}
         >
           {full ? <Minimize2 /> : <Maximize2 />}
         </button>
       </div>
       <div className="legend">
-        <button
-          aria-pressed={net}
-          onClick={() => {
-            if (!ev) setEv(true);
-            setNet(!net);
-          }}
-        >
-          <i />
-          Net won ({units})
+        <button aria-pressed={net} title={t(chartHelp.Net)} onClick={()=>toggle("net")}>
+          <i style={{background:graphColors[1]}}/> {t("Net won (")}{units}) <strong>{fmt(data.graph.at(-1)?.[1]??0,1,true)}</strong>
         </button>
-        <button
-          aria-pressed={ev}
-          onClick={() => {
-            if (!net) setNet(true);
-            setEv(!ev);
-          }}
-        >
-          <i className="ev" />
-          All-in EV ({units})
+        <button aria-pressed={ev} title={t(chartHelp.EV)} onClick={()=>toggle("ev")}>
+          <i style={{background:graphColors[2]}}/> All-in EV ({units}) <strong>{fmt(data.graph.at(-1)?.[2]??0,1,true)}</strong>
         </button>
-        {extra.map(line=><button key={line.name} aria-pressed={lines.includes(line.name)}
-          onClick={()=>setLines(items=>items.includes(line.name)?items.filter(name=>name!==line.name):[...items,line.name])}>
-          <i style={{background:line.color}}/>{line.name}
+        {extra.map(line=><button key={line.id??line.name} aria-label={t(line.name)}
+          title={chartHelp[line.name]?t(chartHelp[line.name]):undefined} aria-pressed={!hidden.includes(line.id??line.name)}
+          onClick={()=>toggle(line.id??line.name)}>
+          <i style={{background:line.color}}/>{t(line.name)} <strong>{fmt(line.points.at(-1)??0,1,true)}</strong>
         </button>)}
       </div>
       <div
@@ -285,8 +289,8 @@ export function Chart({ data, units = "BB", extra=[] }: {
           >
             <defs>
               <linearGradient id="fill" x2="0" y2="1">
-                <stop stopColor="#20e9af" stopOpacity=".23" />
-                <stop offset="1" stopColor="#20e9af" stopOpacity=".015" />
+                <stop stopColor="#20e9af" stopOpacity=".045" />
+                <stop offset="1" stopColor="#20e9af" stopOpacity="0" />
               </linearGradient>
             </defs>
             {net && <path d={path(1) + " L100 100 H0 Z"} fill="url(#fill)" />}
@@ -298,7 +302,7 @@ export function Chart({ data, units = "BB", extra=[] }: {
                     d={path(i)}
                     vectorEffect="non-scaling-stroke"
                     fill="none"
-                    stroke={colors[i]}
+                    stroke={graphColors[i]}
                     strokeWidth={i === 1 ? 2 : 1.8}
                     strokeLinejoin="round"
                   />
@@ -309,7 +313,7 @@ export function Chart({ data, units = "BB", extra=[] }: {
           </svg>
         ) : (
           <div className="empty absolute inset-0">
-            No hands in this selection
+            {t("No hands in this selection")}
           </div>
         )}
         {at && pts.length > 1 && (
@@ -318,19 +322,19 @@ export function Chart({ data, units = "BB", extra=[] }: {
               className="tip"
               style={x(at[0]) > 55 ? { right: 10 } : { left: 10 }}
             >
-              {fmt(at[0])} hands
+              {fmt(at[0])} {t("hands")}
               {net && (
-                <div className="positive">Net {fmt(at[1], 2, true)} {units}</div>
+                <div className="positive">{t("Net")} {fmt(at[1], 2, true)} {units}</div>
               )}
-              {ev && <div className="purple">EV {fmt(at[2], 2, true)} {units}</div>}
-              {visible.map(line=><div key={line.name} style={{color:line.color}}>{line.name} {fmt(line.points[position+offset],2,true)} {units}</div>)}
+              {ev && <div style={{color:graphColors[2]}}>EV {fmt(at[2], 2, true)} {units}</div>}
+              {visible.map(line=><div key={line.name} style={{color:line.color}}>{t(line.name)} {fmt(line.points[position+offset],2,true)} {units}</div>)}
             </div>
             {[1, 2].map(
               (i) =>
                 (i === 1 ? net : ev) && (
                   <b
                     key={i}
-                    style={{ top: y(at[i]) + "%", background: colors[i] }}
+                    style={{ top: y(at[i]) + "%", background: graphColors[i] }}
                   />
                 ),
             )}
@@ -347,52 +351,27 @@ const names: Record<string, string> = {
 };
 const percent = (s: Stat) => (s.opps ? (100 * s.hits) / s.opps : 0);
 export function Stats({ data, open }: { data: Pick<Report, "stats" | "summary">; open: () => void }) {
-  return (
-    <section className="panel stats">
-      <div className="panelhead">
-        <h2>Key stats</h2>
-        <button className="link ml-auto" onClick={open}>
-          View all <ArrowUpRight size={15} />
-        </button>
-      </div>
-      <div className="bars">
-        {["VPIP", "PFR", "3bet", "Flop cbet", "WTSD", "W$SD"].map((key, i) => {
-          const s = data.stats.find((v) => v.stat === key);
-          return (
-            <div
-              key={key}
-              title={
-                s
-                  ? `${s.hits} hits / ${s.opps} opportunities`
-                  : "No opportunities"
-              }
-            >
-              <div className="flex justify-between items-center">
-                {names[key] || key}
-                <strong>{s?.opps ? fmt(percent(s), 1) + "%" : "—"}</strong>
-              </div>
-              <div className="track">
-                <div
-                  style={{
-                    width: (s ? percent(s) : 0) + "%",
-                    background: [
-                      "#32dcac",
-                      "#69a9ff",
-                      "#ac8aff",
-                      "#f5b664",
-                      "#53cddd",
-                      "#f084a5",
-                    ][i],
-                  }}
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
+  const entries = new Map(data.stats.map(x=>[x.stat,x]));
+  return <section className="panel stats">
+    <div className="panelhead"><h2>{t("Key stats")}</h2><button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button></div>
+    <div className="stat-summary-grid">
+      {[["Preflop",["VPIP","PFR","RFI","3bet","Fold vs 3bet","4bet"]],
+        ["Postflop",["Flop cbet","Fold vs flop cbet","Flop donk","Check raise"]],
+        ["Showdown",["WTSD","W$SD","WWSF"]]].map(([group,keys])=><section key={String(group)}>
+          <h3>{t(String(group))}</h3>
+          {(keys as string[]).map(key=>{
+            const row=entries.get(key);
+            return <div className="stat-summary-row" key={key}>
+              <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>
+              <strong>{row?.opps?fmt(percent(row),1)+"%":"—"}</strong>
+              <small>{row?.opps?`${fmt(row.hits)}/${fmt(row.opps)}`:"—"}</small>
+            </div>;
+          })}
+        </section>)}
+    </div>
+  </section>;
 }
+
 export function StatTable({ data }: { data: Report }) {
   const [sort, set] = useState({ index: 0, dir: 1 });
   const list = data.stats
@@ -407,7 +386,7 @@ export function StatTable({ data }: { data: Report }) {
   return (
     <section className="panel">
       <div className="panelhead">
-        <h2>Rush statistics</h2>
+        <h2>{t("Rush statistics")}</h2>
         <span className="muted ml-auto">Hero · 5-max</span>
       </div>
       <table>
@@ -421,7 +400,7 @@ export function StatTable({ data }: { data: Report }) {
                       set({ index, dir: index === sort.index ? -sort.dir : -1 })
                     }
                   >
-                    {name}
+                    {t(name)}
                     <ArrowDownUp size={12} />
                   </button>
                 </th>
@@ -439,10 +418,9 @@ export function StatTable({ data }: { data: Report }) {
           ))}
         </tbody>
       </table>
-      {!list.length && <div className="empty">No opportunities</div>}
+      {!list.length && <div className="empty">{t("No opportunities")}</div>}
       <p className="note">
-        <Info size={15} /> Frequencies are based on opportunities, not total
-        hands.
+        <Info size={15} /> {t("Frequencies are based on opportunities, not total hands.")}
       </p>
     </section>
   );

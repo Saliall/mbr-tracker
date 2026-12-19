@@ -1,3 +1,4 @@
+import {t,localError,locale,formatMessage} from "./i18n";
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Database, X } from 'lucide-react';
@@ -19,13 +20,14 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
   const [form, setForm] = useState(''), [rows, page] = useState<Hand[]>([]);
   const [ids, pick] = useState<string[]>([]), [query, search] = useState('');
   const [recovery, setRecovery] = useState<Recovery[]>([]), [token, setToken] = useState('');
+  const [withSummaries, setWithSummaries]=useState(false);
   const [history, move] = useState(['']);
   const selected = files.find(f => f.id === key), active = files.find(f => f.active);
-  function reset() { setForm(''); setToken(''); edit(''); notify(''); pick([]); search(''); page([]); }
+  function reset() { setForm(''); setWithSummaries(false); setToken(''); edit(''); notify(''); pick([]); search(''); page([]); }
   async function run(task: () => Promise<void>) {
     if (busy || disabled) return;
     wait(true); notify('');
-    try { await task(); } catch (e) { notify(String(e)); } finally { wait(false); }
+    try { await task(); } catch (e) { notify(localError(e)); } finally { wait(false); }
   }
   async function list(prefer = 0) {
     const data = await request<FileInfo[]>('list');
@@ -34,8 +36,8 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
   }
   function perform(action: string, whole = false) {
     run(async () => {
-      const result = await request<number | 'cancelled' | {copied:number; duplicates:number} | null>(
-        action, {key, name, ids, whole, token});
+      const result = await request<number | 'cancelled' | {copied:number; duplicates:number} | {key:number;count:number} | null>(
+        action, {key, name, ids, whole, token, confirm:action==='classify_copy', with_summaries:withSummaries});
       if (result === 'cancelled') return;
       if (action === 'switch' || (action === 'rename' && selected?.active)) {
         reset();
@@ -44,8 +46,8 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
         return;
       }
       reset();
-      notify(action==='recover_copy' ? 'Copy verified and restored separately. Safety copy kept.' : result && typeof result === 'object' ? `Copied ${result.copied} · Duplicates ${result.duplicates}` : 'Done');
-      await list(typeof result === 'number' ? result : key);
+      notify(action==='recover_copy' ? t("Copy verified and restored separately. Safety copy kept.") : result && typeof result === 'object' ? ('count' in result ? formatMessage("Separate copy created. Reclassified: {count}; original unchanged.",{count:result.count}) : formatMessage("Copied {count} · Duplicates {duplicates}",{count:result.copied,duplicates:result.duplicates})) : t("Done"));
+      await list(typeof result === 'number' ? result : result && typeof result==='object' && 'key' in result ? result.key : key);
     });
   }
   function load(path: string[]) {
@@ -55,61 +57,64 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
     });
   }
   return <>
-    <button className="nav" disabled={disabled} title="Manage databases" onClick={() => {
+    <button className="nav" disabled={disabled} title={t("Manage databases")} onClick={() => {
       reset(); show(true); run(() => list());
-    }}><Database/><span>Databases</span></button>
+    }}><Database/><span>{t("Databases")}</span></button>
     {open && createPortal(<div className="overlay">
-      <div className="panel modal" role="dialog" aria-label="Databases" style={{width:'min(1040px,100%)'}}>
-        <div className="panelhead"><h2>Databases · Active: {active?.name}</h2>
-          <button className="icon ml-auto" aria-label="Close" disabled={busy} onClick={() => show(false)}><X/></button>
+      <div className="panel modal" role="dialog" aria-label={t("Databases")} style={{width:'min(1040px,100%)'}}>
+        <div className="panelhead"><h2>{t("Databases · Active:")} {active?.name}</h2>
+          <button className="icon ml-auto" aria-label={t("Close")} disabled={busy} onClick={() => show(false)}><X/></button>
         </div>
         <fieldset className="modalbody" disabled={busy}>
-          <p>Switch to a database before importing PokerCraft. Opening or restoring adds a separate entry.</p>
+          <p>{t("Switch to a database before importing PokerCraft. Opening or restoring adds a separate entry.")}</p>
           <div style={{overflow:'auto',maxHeight:'32vh'}}>
-            <table><thead><tr>{['Database','File size','Rush','Final','Tournaments','History','Schema'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+            <table><thead><tr>{['Database','File size','Rush','Final','Tournaments','History','Schema'].map(x=><th key={x}>{t(x)}</th>)}</tr></thead>
               <tbody>{files.map(f=><tr key={f.id}>
                 <td><button className={'btn '+(key===f.id?'selected':'')} onClick={()=>{reset(); select(f.id)}}>{f.active?'✓ ':''}{f.name}</button></td>
-                {f.error ? <td colSpan={6}>{f.error}</td> : <><td>{f.size.toLocaleString()} B</td><td>{f.rush}</td><td>{f.final}</td><td>{f.tournaments}</td>
+                {f.error ? <td colSpan={6}>{f.error}</td> : <><td>{f.size.toLocaleString(locale())} {t("B")}</td><td>{f.rush}</td><td>{f.final}</td><td>{f.tournaments}</td>
                   <td>{f.start?.slice(0,10) ?? '—'} – {f.end?.slice(0,10) ?? '—'}</td><td>{f.version}</td></>}
               </tr>)}</tbody>
             </table>
           </div>
-          {!!recovery.length && <section aria-label="Archive recovery">
-            <h3>Archive recovery</h3>
-            <p>A safety copy remains after an interrupted removal. Recovering verifies it and creates a separate database. Your active database and the safety copy stay unchanged.</p>
+          {!!recovery.length && <section aria-label={t("Archive recovery")}>
+            <h3>{t("Archive recovery")}</h3>
+            <p>{t("A safety copy remains after an interrupted removal. Recovering verifies it and creates a separate database. Your active database and the safety copy stay unchanged.")}</p>
             {recovery.map(item=><button type="button" className="btn" key={item.token}
-              onClick={()=>{reset();setToken(item.token);setForm('recover_copy')}}>Recover {item.name}…</button>)}
+              onClick={()=>{reset();setToken(item.token);setForm('recover_copy')}}>{t("Recover")} {item.name}…</button>)}
           </section>}
           <p style={{overflowWrap:'anywhere',marginBlock:12}}>{selected?.path}</p>
           <div className="flex flex-wrap gap-2">
-            <button className="btn primary" disabled={!selected || !!selected.active || !!selected.error} onClick={()=>perform('switch')}>Switch</button>
+            <button className="btn primary" disabled={!selected || !!selected.active || !!selected.error} onClick={()=>perform('switch')}>{t("Switch")}</button>
             {['create','open','restore','rename','remove'].map(a=><button key={a} className="btn capitalize"
-              disabled={a==='remove' && (key===1 || !!selected?.active)} onClick={()=>{reset();setForm(a)}}>{a}</button>)}
-            <button className="btn" disabled={!selected || !!selected.error} onClick={()=>perform('backup')}>Backup</button>
+              disabled={a==='remove' && (key===1 || !!selected?.active)} onClick={()=>{reset();setForm(a)}}>{t(a)}</button>)}
+            <button className="btn" disabled={!selected || !!selected.error} onClick={()=>{reset();setForm('classify_copy')}}>{t("Check stages in a new copy")}</button>
+            <button className="btn" disabled={!selected || !!selected.error} onClick={()=>perform('backup')}>{t("Backup")}</button>
             <button className="btn" disabled={!selected || !!selected.active || !!selected.error || !!active?.error}
-              onClick={()=>{reset(); setForm('copy');load([''])}}>Copy from active…</button>
+              onClick={()=>{reset(); setForm('copy');load([''])}}>{t("Copy from active…")}</button>
           </div>
           {form && form!=='copy' && <form className="mt-4" onSubmit={e=>{e.preventDefault();perform(form)}}>
-            <p>{form==='remove' ? `${selected?.owned?'Permanently delete file':'Unregister only, keep file'}: type “${selected?.name}” to confirm.` : 'Enter a unique display name.'}</p>
-            <input className="btn" required maxLength={100} value={name} onChange={e=>edit(e.target.value)} placeholder="Database name"/>{' '}
-            <button className="btn" disabled={!name.trim() || (form==='remove' && name!==selected?.name)}>Confirm {form==='recover_copy'?'recovery':form}</button>
+            <p>{form==='remove' ? `${selected?.owned?'Permanently delete file':'Unregister only, keep file'}: type “${selected?.name}” to confirm.` : form==='classify_copy' ? t("A new verified copy will be created. Only proven stages will change. The original and active database will stay as they are.") : t("Enter a unique display name.")}</p>
+            {form==='classify_copy' && <label style={{display:'block',marginBlock:'8px'}}><input type="checkbox" checked={withSummaries}
+              onChange={event=>setWithSummaries(event.target.checked)} /> {t("Use original PokerCraft tournament summaries (optional)")}</label>}
+            <input className="btn" required maxLength={100} value={name} onChange={e=>edit(e.target.value)} placeholder={t("Database name")}/>{' '}
+            <button className="btn" disabled={!name.trim() || (form==='remove' && name!==selected?.name)}>{t("Confirm")} {t(form==='recover_copy'?'recovery':form==='classify_copy'?'new copy':form)}</button>
           </form>}
           {form==='copy' && <div className="mt-4">
-            <h2>{active?.name} → {selected?.name} · {ids.length} selected</h2>
-            <input className="btn" placeholder="Hand or tournament ID" value={query} onChange={e=>search(e.target.value)}/>{' '}
-            <button className="btn" onClick={()=>load([''])}>Search</button>{' '}
-            <button className="btn" disabled={history.length<2} onClick={()=>load(history.slice(0,-1))}>Previous</button>{' '}
-            <button className="btn" disabled={rows.length<=100} onClick={()=>load([...history,rows[99].id])}>Next</button>
+            <h2>{active?.name} → {selected?.name} · {ids.length} {t("selected")}</h2>
+            <input className="btn" placeholder={t("Hand or tournament ID")} value={query} onChange={e=>search(e.target.value)}/>{' '}
+            <button className="btn" onClick={()=>load([''])}>{t("Search")}</button>{' '}
+            <button className="btn" disabled={history.length<2} onClick={()=>load(history.slice(0,-1))}>{t("Previous")}</button>{' '}
+            <button className="btn" disabled={rows.length<=100} onClick={()=>load([...history,rows[99].id])}>{t("Next")}</button>
             <div style={{maxHeight:'22vh',overflow:'auto',marginBlock:12}}>
               {!rows.length && !busy && 'No matching hands'}
               {rows.slice(0,100).map(r=><label key={r.id} style={{display:'block'}}>
-                <input type="checkbox" checked={ids.includes(r.id)} onChange={e=>pick(e.target.checked?[...ids,r.id]:ids.filter(i=>i!==r.id))}/> {r.id} · Tournament {r.tournament} · {r.stage} · {r.played}
+                <input type="checkbox" checked={ids.includes(r.id)} onChange={e=>pick(e.target.checked?[...ids,r.id]:ids.filter(i=>i!==r.id))}/> {r.id} {t("· Tournament")} {r.tournament} · {r.stage} · {r.played}
               </label>)}
             </div>
-            <button className="btn" disabled={!ids.length} onClick={()=>perform('copy')}>Copy selected hands</button>{' '}
-            <button className="btn" disabled={!ids.length} onClick={()=>perform('copy',true)}>Copy their entire tournaments</button>
+            <button className="btn" disabled={!ids.length} onClick={()=>perform('copy')}>{t("Copy selected hands")}</button>{' '}
+            <button className="btn" disabled={!ids.length} onClick={()=>perform('copy',true)}>{t("Copy their entire tournaments")}</button>
           </div>}
-          <div role="status" className="mt-3">{busy?'Working…':message}</div>
+          <div role="status" className="mt-3">{busy?t("Working…"):message}</div>
         </fieldset>
       </div>
     </div>, document.body)}

@@ -1,3 +1,6 @@
+import {t,formatMessage,localError} from "./i18n";
+import {STATS,frequencyHelp} from "./StatInfo";
+import {Cards} from "./HandReplayer";
 import {PlayerProfile} from './PlayerProfile';
 import {useEffect, useState} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
@@ -8,7 +11,7 @@ import {StatDetail} from "./StatDetail";
 export type GraphBreakdown={showdown:number[];non_showdown:number[];unknown:number[];counts:Record<string,number>};
 type Row = {counts:Record<string,[number,number]>; position:string; facts:Record<string,number>; n:number; chips:number|null; ev:number|null; rate:number|null; adjusted:number|null; unresolved:number};
 export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; rates_ready?:boolean; graph:Point[]; lines:Record<string,number[]>;breakdown?:GraphBreakdown|null};
-type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number}[]};
+type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number; effective_bb:number|null; cards:string[]; board:string[]}[]};
 const num = (x:number|null|undefined) => x == null ? '—' : fmt(x, Number.isInteger(x)?0:2);
 export function useQuery<T>(request:object) {
   const key=JSON.stringify(request);
@@ -18,42 +21,61 @@ export function useQuery<T>(request:object) {
     const controller=new AbortController();
     const timer=setTimeout(()=>call<T>('explore',JSON.parse(key),controller.signal).then(value=>{
       if(active) set({key,value});
-    },err=>{if(active) set({key,error:String(err)})}),100);
+    },err=>{if(active) set({key,error:localError(err)})}),100);
     return ()=>{active=false;clearTimeout(timer);controller.abort()};
   },[key]);
   return result?.key===key ? result : undefined;
 }
 function Raw({id}:{id:string}) {
   const result=useQuery<string>({raw:id});
-  return <pre style={{whiteSpace:'pre-wrap'}}>{result?.error??result?.value??'Loading…'}</pre>;
+  return <pre style={{whiteSpace:'pre-wrap'}}>{result?.error??result?.value??t('Loading…')}</pre>;
 }
 export type OpenReplay = (id:string, stage:string) => void;
+const handColumns:{title:string;key?:string}[]=[
+  {title:"Hand"},{title:"Tournament"},{title:"Played",key:"played"},{title:"Stage"},{title:"Seats"},
+  {title:"Position",key:"position"},{title:"Hero cards"},{title:"Board"},{title:"Effective BB",key:"effective"},
+  {title:"Net",key:"net"},{title:"EV",key:"ev"},{title:"Coverage"}
+];
 export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}) {
-  const [offset,move]=useState(0);
-  const [raw,show]=useState('');
-  const result=useQuery<Page>({...query,page:true,offset});
+  const [offset,move]=useState(0), [raw,show]=useState(''), [search,setSearch]=useState('');
+  const [sort,setSort]=useState("played"),[descending,setDescending]=useState(true);
+  const [chips,setChips]=useState(()=>localStorage.getItem("mbr-history-units")!=="BB");
+  const result=useQuery<Page>({...query,page:true,offset,sort,descending,chips,search});
   const d=result?.value;
-  if(!d) return <p className="empty" role="status">{result?.error??'Loading hands…'}</p>;
+  const reset=(n=0)=>{show("");move(n);};
+  const amount=(x:number|null,bb:number)=>x==null?null:chips?x:bb?x/bb:null;
   return <div className="archive-history">
     <div className="analysis-toolbar">
-      <strong>Hands · {num(d.count)}</strong><span>{d.count?offset+1:0}–{offset+d.rows.length}</span>
-      <button className="btn" disabled={!offset} onClick={()=>{show("");move(offset-100)}}>Previous</button>
-      <button className="btn" disabled={offset+100>=d.count} onClick={()=>{show("");move(offset+100)}}>Next</button>
+      <strong>{t("Hands ·")} {num(d?.count)}</strong><span>{d?.count?offset+1:0}–{offset+(d?.rows.length??0)}</span>
+      <input type="search" className="btn" aria-label={t("Search hands")} placeholder={t("Hand ID, cards, position…")} value={search}
+        onChange={e=>{setSearch(e.target.value);reset()}}/>
+      <button className="btn" aria-pressed={chips} onClick={()=>{localStorage.setItem("mbr-history-units",chips?"BB":"chips");setChips(!chips);reset();}}>
+        {t(chips?"Show BB":"Show chips")}
+      </button>
+      <button className="btn" disabled={!offset} onClick={()=>reset(offset-100)}>{t("Previous")}</button>
+      <button className="btn" disabled={!d||offset+100>=d.count} onClick={()=>reset(offset+100)}>{t("Next")}</button>
     </div>
-    {raw&&<div className="raw-history"><button className="btn" onClick={()=>show('')}>Close {raw}</button><Raw id={raw}/></div>}
-    <div className="table-scroll"><table className="compact-grid"><thead><tr>{['Hand','Tournament','Played','Stage','Seats','Position','Net','EV','BB','Coverage'].map(k=><th key={k} scope="col">{k}</th>)}{openReplay && <th scope="col">Replay</th>}</tr></thead>
-    <tbody>{d.rows.map(r=><tr key={r.id}><td><button className="history-link" onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{r.stage}</td><td>{r.seats}</td><td>{r.position}</td>
-      <ResultCell field="chips" value={r.net}/><ResultCell field="ev" value={r.ev}/><td>{num(r.bb)}</td><td>{r.ev_status}</td>
-      {openReplay && <td><button className="history-link replay-shortcut" aria-label={"Replay "+r.id} title={"Replay "+r.id}
+    {!d ? <p className="empty" role="status">{result?.error??t('Loading hands…')}</p> : <>
+    {raw&&<div className="raw-history"><button className="btn" onClick={()=>show('')}>{t("Close")} {raw}</button><Raw id={raw}/></div>}
+    <div className="table-scroll"><table className="compact-grid history-grid"><thead><tr>{handColumns.map(col=><th key={t(col.title)} scope="col"
+      aria-sort={col.key===sort?(descending?"descending":"ascending"):undefined}>
+      {col.key?<button onClick={()=>{setSort(col.key!);setDescending(col.key===sort?!descending:true);reset()}}>
+        {t(col.title)}{(col.key==="net"||col.key==="ev")?(" · "+(chips?t("chips"):"BB")):""} {col.key===sort?(descending?"↓":"↑"):""}
+      </button>:t(col.title)}</th>)}{openReplay && <th scope="col">{t("Replay")}</th>}</tr></thead>
+    <tbody>{d.rows.map(r=><tr key={r.id} onDoubleClick={()=>openReplay?.(r.id,r.stage)}><td><button className="history-link" onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{t(r.stage)}</td><td>{r.seats}</td><td>{r.position}</td>
+      <td className="table-cards">{r.cards.length?<Cards list={r.cards}/>:"—"}</td><td className="table-cards">{r.board.length?<Cards list={r.board}/>:"—"}</td><td>{num(r.effective_bb)}</td>
+      <ResultCell field="chips" value={amount(r.net,r.bb)}/><ResultCell field="ev" value={amount(r.ev,r.bb)}/><td>{t(r.ev_status)}</td>
+      {openReplay && <td><button className="history-link replay-shortcut" aria-label={formatMessage("Replay {id}",{id:r.id})} title={t("Replay")+" "+r.id}
         onClick={()=>openReplay(r.id,r.stage)}><SquarePlay size={15}/></button></td>}</tr>)}</tbody></table>
-      {!d.rows.length && <p className="analysis-note">No recorded hands match this selection.</p>}
-    </div>
+      {!d.rows.length && <p className="analysis-note">{t("No recorded hands match this selection.")}</p>}
+    </div></>}
   </div>;
 }
+
 const base:Record<string,string>={n:'Hands',chips:'Net Chips',ev:'All-in EV Chips',rate:'BB/100',adjusted:'EV BB/100',unresolved:'Partial / unresolved'};
 function value(r:Row,k:string){return k in base?r[k as Exclude<keyof Row,'facts'|'counts'|'position'>]:r.facts[k]}
 function Lines({d}:{d:Snapshot}) {
-  if(!d.n||!d.graph.length) return <p>Graph unavailable</p>;
+  if(!d.n||!d.graph.length) return <p>{t("Graph unavailable")}</p>;
   const curves:[string,number[]][]=[['Net',d.graph.map(p=>p[1])],['EV',d.graph.map(p=>p[2])],...Object.entries(d.lines)];
   const all=curves.flatMap(c=>c[1]), lo=Math.min(...all), hi=Math.max(...all);
   const y=(v:number)=>148-144*(v-lo)/(hi-lo||1);
@@ -61,7 +83,7 @@ function Lines({d}:{d:Snapshot}) {
   return <><svg viewBox="0 0 900 155" width="100%" height="155" preserveAspectRatio="none">
     <line x2="900" y1={y(0)} y2={y(0)} stroke="currentColor" opacity=".3"/>
     {curves.map(([k,vs],i)=><polyline key={k} fill="none" stroke={color(i)} strokeWidth={i<2?2:1.3} points={vs.map((v,j)=>`${900*d.graph[j][0]/d.n},${y(v)}`).join(' ')}/>)}</svg>
-    <p>0–{d.n} hands · {curves.map(([k,v],i)=><span key={k} style={{color:color(i)}}>{k} {num(v[v.length-1])}　</span>)}</p></>;
+    <p>0–{d.n} {t("hands ·")} {curves.map(([k,v],i)=><span key={k} style={{color:color(i)}}>{k} {num(v[v.length-1])}　</span>)}</p></>;
 }
 const definitions:Record<string,string>={
   VPIP:'Called or raised / hands with a recorded preflop decision',
@@ -109,20 +131,20 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
     return ()=>window.removeEventListener('keydown',esc);
   },[open]);
   function go(stat:string,hits:boolean){select({stat,hits});set(false)}
-  return <><button className="btn" onClick={()=>set(true)}>Stats Explorer</button>
+  return <><button className="btn" onClick={()=>set(true)}>{t("Stats Explorer")}</button>
     {open&&<div className="overlay" onMouseDown={e=>{if(e.currentTarget===e.target)set(false)}}>
-      <div className="panel modal" role="dialog" aria-label="Stats Explorer" style={{width:820,maxWidth:'94vw',maxHeight:'86vh',overflowY:'auto'}}>
-        <div className="panelhead"><h2>Stat · % · events / opportunities · definition</h2><button className="btn ml-auto" onClick={()=>set(false)}>Close</button></div>
+      <div className="panel modal" role="dialog" aria-label={t("Stats Explorer")} style={{width:820,maxWidth:'94vw',maxHeight:'86vh',overflowY:'auto'}}>
+        <div className="panelhead"><h2>{t("Stat · % · events / opportunities · definition")}</h2><button className="btn ml-auto" onClick={()=>set(false)}>{t("Close")}</button></div>
         <div style={{padding:12,fontSize:12,lineHeight:1.6}}>
         {['Preflop','Flop','Turn','River','Showdown','Postflop · all streets'].map(g=>{
           const rows=Object.entries(stats).filter(([k])=>group(k)===g);
           if(!rows.length) return null;
-          return <div key={g}><strong>{g}</strong>{rows.map(([k,[h,o]])=><div key={k} style={{display:'grid',gridTemplateColumns:'135px 60px 48px 10px 48px 58px 1fr',gap:3}}>
-            <span>{k}</span><b>{num(100*h/o)}%</b><button title="Event hands" onClick={()=>go(k,true)}>{h}</button><span>/</span><button title="Opportunity hands" onClick={()=>go(k,false)}>{o}</button><button className="history-link" aria-label={'Stat detail '+k} onClick={()=>{set(false);detail(k)}}>Matrix</button><span>{definitions[k]??'—'}</span>
+          return <div key={g}><strong>{t(g)}</strong>{rows.map(([k,[h,o]])=><div key={k} style={{display:'grid',gridTemplateColumns:'135px 60px 48px 10px 48px 58px 1fr',gap:3}}>
+            <span tabIndex={0} title={frequencyHelp(k,h,o)}>{STATS[k]?.label??k}</span><b>{num(100*h/o)}%</b><button title={t("Event hands")} onClick={()=>go(k,true)}>{h}</button><span>/</span><button title={t("Opportunity hands")} onClick={()=>go(k,false)}>{o}</button><button className="history-link" aria-label={'Stat detail '+k} onClick={()=>{set(false);detail(k)}}>{t("Matrix")}</button><span>{STATS[k] ? frequencyHelp(k,h,o).split("\n")[0] : definitions[k]??"—"}</span>
           </div>)}</div>;
         })}
         {!Object.keys(stats).length&&'No recorded opportunities'}
-        <p>Select either count for distinct hands. Multiple opportunities may occur in one hand.</p></div>
+        <p>{t("Select either count for distinct hands. Multiple opportunities may occur in one hand.")}</p></div>
       </div></div>}
   </>;
 }
@@ -144,27 +166,27 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   return <section className="pp-profile">
     <div className="panel analysis-toolbar">
       <strong>Hero</strong>
-      <label>Seats <select className="btn" aria-label="Profile seats" value={seats}
+      <label>{t("Seats")} <select className="btn" aria-label={t("Profile seats")} value={seats}
         onChange={event=>{setSeats(event.target.value);setPosition('')}}>
-        <option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
+        <option value="">{t("All")}</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
       </select></label>
-      <label>Breakdown <select className="btn" aria-label="Profile position" value={position} onChange={event=>setPosition(event.target.value)}>
-        <option value="">All positions</option>
+      <label>{t("Breakdown")} <select className="btn" aria-label={t("Profile position")} value={position} onChange={event=>setPosition(event.target.value)}>
+        <option value="">{t("All positions")}</option>
         {[...new Set([...(data?.positions.map(row=>row.position)??[]),...(position?[position]:[])])].filter(Boolean).map(pos=><option key={pos}>{pos}</option>)}
       </select></label>
       {data && <Facts stats={data.stats} select={select} detail={setDetail}/>}
     </div>
-    {!data ? <p className="empty panel" role="status">{response?.error??'Loading player profile…'}</p> : <>
+    {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
       <StatDetail stat={detail} query={{...query,chosen}} close={()=>setDetail("")}/>
       <PlayerProfile data={data} stage={stage} chosen={chosen} definitions={definitions} select={select}/>
       <details className="panel analysis-extra" onToggle={e=>setActivityOpen(e.currentTarget.open)}>
-        <summary>Recorded postflop aggression and definitions</summary>
+        <summary>{t("Recorded postflop aggression and definitions")}</summary>
         {activityOpen&&<ActivityBreakdown query={{...query,chosen}}/>}
       </details>
       {drill && <section id="profile-hands" className="panel tracker-hands">
         <div className="analysis-toolbar">
           <button className="btn" onClick={()=>select({...drill,hits:!drill.hits})}>{drill.stat} · {drill.chosen?.join()||'Total'} · {drill.hits?'Events':'Opportunities'} ⇄</button>
-          <button className="btn" onClick={()=>select(undefined)}>Close drill</button>
+          <button className="btn" onClick={()=>select(undefined)}>{t("Close drill")}</button>
         </div>
         <History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>
       </section>}
@@ -185,7 +207,7 @@ function ActivityBreakdown({query}:{query:object}) {
   },[key]);
   const current=response?.key===key?response:undefined;
   return <section className="analysis-note">
-    <p>Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by recorded bets, raises, calls, checks and folds. Missing denominators are not 0%.</p>
+    <p>{t("Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by recorded bets, raises, calls, checks and folds. Missing denominators are not 0%.")}</p>
     {!current?.data?<p>{current?.error??"Loading recorded action counts…"}</p>:
       <table className="compact-grid"><thead><tr>{["Street","Aggressive","Calls","Actions","Factor","Action share"].map(k=><th key={k}>{k}</th>)}</tr></thead>
       <tbody>{Object.entries(current.data).map(([k,v])=><tr key={k}><th>{k}</th><td>{v.aggressive}</td><td>{v.calls}</td><td>{v.actions}</td><td>{num(v.factor)}</td><td>{v.share===null?"—":num(v.share*100)+"%"}</td></tr>)}</tbody></table>}
@@ -195,8 +217,12 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
   const [drill,select]=useState<Drill>();
   const [detail,setDetail]=useState("");
   const [chosen,pick]=useState<string[]>([]), [chips,unit]=useState(false), [seats,limit]=useState('');
-  const [cols,setCols]=useState([...Object.keys(base),'VPIP','PFR','3bet']);
-  const [sort,order]=useState('n'), [direction,flip]=useState(-1);
+  const defaults=['n','rate','adjusted','VPIP','PFR','RFI','3bet','Fold vs 3bet','4bet','Flop cbet','Fold vs flop cbet','WTSD','W$SD','WWSF'];
+  const [cols,setCols]=useState<string[]>(()=>{
+    try{const saved=JSON.parse(localStorage.getItem("mbr-position-columns")??"null");return Array.isArray(saved)?saved.filter(x=>typeof x==="string"):defaults;}catch{return defaults;}
+  });
+  const positionOrder=['UTG','UTG+1','MP','MP+1','HJ','CO','BTN','BTN/SB','SB','BB'];
+  const [sort,order]=useState('position'), [direction,flip]=useState(1);
   const query={...filters,stage,seats,chosen,date_from:filters.date_from.replace(/-/g,'/'),date_to:filters.date_to.replace(/-/g,'/')};
   const response=useQuery<Snapshot>({...query,chips});
   const d=response?.value;
@@ -207,48 +233,48 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
   return <>
     <section className="panel position-view">
       <div className="analysis-toolbar">
-        <label>Seats <select className="btn" aria-label="Position table seats" value={seats}
+        <label>{t("Seats")} <select className="btn" aria-label={t("Position table seats")} value={seats}
           onChange={e=>{limit(e.target.value);pick([]);select(undefined)}}>
-          <option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
+          <option value="">{t("All")}</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
         </select></label>
-        <button className="btn" disabled={!chosen.length} onClick={()=>{pick([]);select(undefined)}}>All positions</button>
+        <button className="btn" disabled={!chosen.length} onClick={()=>{pick([]);select(undefined)}}>{t("All positions")}</button>
         {d && <><Facts stats={d.stats} select={select} detail={setDetail}/>
-          <details className="analysis-columns"><summary>Columns</summary><div className="panel">
+          <details className="analysis-columns"><summary>{t("Columns")}</summary><div className="panel">
             {options.map(k=><label key={k}><input type="checkbox" checked={cols.includes(k)}
-              onChange={()=>setCols(toggle(cols,k))}/> {base[k]??k}</label>)}
+              onChange={()=>{const next=toggle(cols,k);localStorage.setItem('mbr-position-columns',JSON.stringify(next));setCols(next)}}/> {t(base[k]??k)}</label>)}
           </div></details></>}
-        <span className="muted">{chosen.length ? chosen.join(', ') : 'All positions'} · {num(d?.n)} hands</span>
+        <span className="muted">{chosen.length ? chosen.join(', ') : t('All positions')} · {num(d?.n)} {t("hands")}</span>
       </div>
-      {!d ? <p className="empty" role="status">{response?.error??'Loading positions…'}</p> : <>
+      {!d ? <p className="empty" role="status">{response?.error??t('Loading positions…')}</p> : <>
         <div className="table-scroll">
           <table className="position-grid compact-grid">
-            <thead><tr><th scope="col">Position</th>{cols.map(k=><th key={k} scope="col"
+            <thead><tr><th scope="col" aria-sort={sort==="position"?(direction>0?"ascending":"descending"):undefined}><button onClick={()=>{flip(sort==="position"?-direction:1);order("position")}}>{t("Position")} {sort==="position"?(direction>0?"↑":"↓"):""}</button></th>{cols.map(k=><th key={k} scope="col"
               aria-sort={sort!==k?'none':direction>0?'ascending':'descending'}>
-              <button onClick={()=>{order(k);flip(sort===k?-direction:-1)}}>{base[k]??k+' %'} {sort===k?(direction>0?'↑':'↓'):''}</button>
+              <button onClick={()=>{order(k);flip(sort===k?-direction:-1)}}>{base[k]?t(base[k]):t(k)+' %'} {sort===k?(direction>0?'↑':'↓'):''}</button>
             </th>)}</tr></thead>
-            <tbody>{[...d.positions].sort((a,b)=>{const x=value(a,sort),y=value(b,sort);return x==null?Number(y!=null):y==null?-1:direction*(x-y)}).map(r=>
+            <tbody>{[...d.positions].sort((a,b)=>{const natural=positionOrder.indexOf(a.position)-positionOrder.indexOf(b.position);if(sort==='position')return direction*natural;const x=value(a,sort),y=value(b,sort);return (x==null?Number(y!=null):y==null?-1:direction*(x-y))||natural}).map(r=>
               <tr key={r.position}>
                 <th scope="row"><label><input type="checkbox" checked={chosen.includes(r.position)}
                   onChange={()=>{pick(toggle(chosen,r.position));select(undefined)}}/> {r.position || '—'}</label></th>
                 {cols.map(k=><ResultCell key={k} field={k} value={value(r,k)} />)}
               </tr>)}
-              {!d.positions.length && <tr><td colSpan={cols.length+1}>No hands match the current filters.</td></tr>}
+              {!d.positions.length && <tr><td colSpan={cols.length+1}>{t("No hands match the current filters.")}</td></tr>}
             </tbody>
-            <tfoot><tr><th scope="row">{chosen.length?'Selected total':'Total'}</th>{cols.map(k=>
+            <tfoot><tr><th scope="row">{chosen.length?t("Selected total"):t("Total")}</th>{cols.map(k=>
               <ResultCell key={k} field={k} value={total(d,k)} />)}</tr></tfoot>
           </table>
         </div>
-        <p className="analysis-note">Known-card all-in EV. Missing values are shown as —. Totals reflect selected positions, or all positions if none are selected.</p>
+        <p className="analysis-note">{t("Known-card all-in EV. Missing values are shown as —. Totals reflect selected positions, or all positions if none are selected.")}</p>
         <details className="analysis-extra">
-          <summary>Position lines · {chips?'Chips':'BB'}</summary>
-          <div className="analysis-toolbar"><button className="btn" onClick={()=>unit(!chips)}>{chips?'Show BB':'Show chips'}</button></div>
+          <summary>{t("Position lines ·")} {chips?'Chips':'BB'}</summary>
+          <div className="analysis-toolbar"><button className="btn" onClick={()=>unit(!chips)}>{t(chips?'Show BB':'Show chips')}</button></div>
           <Lines d={d}/>
         </details>
       </>}
     </section>
     <StatDetail stat={detail} query={query} close={()=>setDetail("")}/>
     {d && <section className="panel tracker-hands">
-      {drill&&<button className="btn" onClick={()=>select(undefined)}>Hand list only: {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
+      {drill&&<button className="btn" onClick={()=>select(undefined)}>{t("Hand list only:")} {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
       <History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>
     </section>}
   </>;

@@ -1,6 +1,8 @@
 """Native PokerCraft parser and post-session statistics. No client integration."""
 import io, re, zipfile, sqlite3, json, hashlib
 from pathlib import Path
+from datetime import datetime
+from decimal import Decimal
 import final_facts
 from dataclasses import dataclass, field
 from collections import defaultdict, Counter
@@ -45,8 +47,11 @@ class Hand:
     snapshots: list = field(default_factory=list)
     pot: int = 0
     rake: int = 0
+    table_label: str = ''
+    finish_place: int | None = None
+    stage_evidence: str | None = None
     @property
-    def stage(self): return {5:'rush',9:'final'}.get(self.table_size,'unknown')
+    def stage(self): return self.stage_evidence or {5:'rush',9:'final'}.get(self.table_size,'unknown')
     @property
     def hero(self): return self.players['Hero']
 
@@ -54,6 +59,7 @@ def parse(raw):
     lines=raw.strip().splitlines(); m=HEADER.fullmatch(lines[0]); t=TABLE.fullmatch(lines[1]) if len(lines)>1 else None
     if not m or not t: raise ValueError('unsupported header/table')
     h=Hand('BR'+m[1],m[2],m[3],*[integer(m[i]) for i in range(4,8)],m[8],int(t[2]),int(t[3]),raw.strip())
+    h.table_label=t[1]
     if h.bb<=0: raise ValueError('invalid blind')
     street=-1; invested=defaultdict(int); price=0; last_raise=h.bb; raises=0; limpers=0; acted={}; summary=False; seen_hole=False; pot_seen=False; last_aggressor=None; preflop_aggressor=None; opener=None; cbet_seen=False; flop_bettor=None; checked=set(); sb_name=bb_name=None
     def check_cards():
@@ -75,6 +81,12 @@ def parse(raw):
     for line in lines[2:]:
         if line=='*** SUMMARY ***': lock(); summary=True; continue
         if summary:
+            # Strictly scoped to the hand's summary, not chat, nickname or board.
+            if (placement:=re.fullmatch(r'Hero finished (?:the tournament )?in (\d+)(?:st|nd|rd|th) place[.!]?',line)):
+                position=int(placement[1])
+                if h.finish_place is not None and h.finish_place!=position:
+                    raise ValueError('conflicting finish placements')
+                h.finish_place=position
             if line.startswith('Total pot '):
                 x=re.fullmatch(r'Total pot '+NUM+r' \| Rake '+NUM+r'(?: \| (?:Jackpot|Bingo|Fortune|Tax) 0)*',line)
                 if not x: raise ValueError('unsupported fees')
@@ -216,6 +228,42 @@ def parse(raw):
         if showdown: p.mark('W$SD',p.won>0)
     return h
 
+
+SUMMARY_HEAD = re.compile(
+    r"Tournament #(\d+), Mystery Battle Royale \$([0-9]+(?:[.,][0-9]{1,2})?), Hold'em No Limit")
+SUMMARY_START = re.compile(r"Tournament started (\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2})")
+SUMMARY_FINISH = re.compile(r"You finished the tournament in (\d+)(?:st|nd|rd|th) place\.")
+SUMMARY_PLAYERS = re.compile(r"(\d+) Players")
+
+
+@dataclass(frozen=True)
+class TournamentFinish:
+    buyin: Decimal
+    started: str
+    players: int
+    place: int
+
+
+def tournament_finish(text):
+    """Recognize only PokerCraft's standalone English Mystery Battle Royale summary."""
+    lines = text.strip().splitlines()
+    if not lines or not lines[0].startswith('Tournament #') or 'Mystery Battle Royale' not in lines[0]:
+        return None
+    header = SUMMARY_HEAD.fullmatch(lines[0].strip())
+    def match_one(pattern):
+        found = [m[1] for line in lines if (m := pattern.fullmatch(line.strip()))]
+        if len(found) != 1:
+            raise ValueError('Malformed PokerCraft tournament summary')
+        return found[0]
+    if not header:
+        raise ValueError('Malformed PokerCraft tournament summary')
+    stamp = match_one(SUMMARY_START)
+    datetime.strptime(stamp, "%Y/%m/%d %H:%M:%S")
+    players, place = int(match_one(SUMMARY_PLAYERS)), int(match_one(SUMMARY_FINISH))
+    if not 2 <= players <= 1000 or not 1 <= place <= players:
+        raise ValueError('Invalid PokerCraft tournament result')
+    return header[1], TournamentFinish(Decimal(header[2].replace(',', '.')), stamp, players, place)
+
 def texts(path, on_member_error=None):
     """Yield supported text streams; optionally report and skip malformed ZIP members."""
     budget=1_000_000_000
@@ -248,6 +296,7 @@ def texts(path, on_member_error=None):
     if p.stat().st_size>100_000_000: raise ValueError('input size limit')
     yield from walk(p.read_bytes(),p.name,0)
 
-def hands(text):
-    for block in re.split(r'(?im)(?=^Poker Hand #)',text):
-        if block.strip().lower().startswith('poker hand #br'): yield block.strip()
+def hands(text, *, include_other=False):
+    for block in re.split(r'(?im)(?=^[ 	]*Poker Hand #)',text):
+        if block.strip().lower().startswith('poker hand #' if include_other else 'poker hand #br'):
+            yield block.strip()

@@ -1,3 +1,4 @@
+import {t} from "./i18n";
 import { fmt } from './Analytics';
 import type { Snapshot, Drill } from './Explorer';
 import './PlayerProfile.css';
@@ -106,10 +107,10 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
   return (
     <div className="pp">
       <div className="panel pp-summary">
-        <span title="Number of hands in the filtered sample. Events / opportunities: not applicable.">
-          Hands <b>{fmt(d.n)}</b>
+        <span title={t("Number of hands in the filtered sample. Events / opportunities: not applicable.")}>
+          {t("Hands")} <b>{fmt(d.n)}</b>
         </span>
-        <span title="Net big blinds per 100 hands. Events / opportunities: not applicable.">
+        <span title={t("Net big blinds per 100 hands. Events / opportunities: not applicable.")}>
           BB/100 <b>{rates ? fmt(d.summary.bb100, 2, true) : '—'}</b>
         </span>
         <span
@@ -123,13 +124,13 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
           </span>
         ))}
       </div>
-      {d.n > 0 && !rates && <p>Incomplete net, EV or blind data · rates unavailable.</p>}
+      {d.n > 0 && !rates && <p>{t("Incomplete net, EV or blind data · rates unavailable.")}</p>}
       {!!rates && !!d.summary.unresolved && (
         <p>
-          Partial or unresolved EV: {fmt(d.summary.unresolved)} / {fmt(d.n)}
+          {t("Partial or unresolved EV:")} {fmt(d.summary.unresolved)} / {fmt(d.n)}
         </p>
       )}
-      {!d.n && <p>No hands match the current filters.</p>}
+      {!d.n && <p>{t("No hands match the current filters.")}</p>}
       <div className="pp-grid">
         <div>
           {matrix(
@@ -194,7 +195,7 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
         </div>
       </div>
       <p>
-        — Not available · <b>∅</b> No opportunities · Select a percentage to inspect hands.
+        {t("— Not available ·")} <b>∅</b> {t("No opportunities · Select a percentage to inspect hands.")}
       </p>
     </div>
   );

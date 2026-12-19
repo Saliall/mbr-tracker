@@ -1,3 +1,4 @@
+import {getLanguage,onLanguageChange} from "./i18n";
 export type Hand = {
   id: string;
   played: string;
@@ -105,6 +106,9 @@ function connect() {
           callbacks.get(id)?.(data, error);
           callbacks.delete(id);
         });
+        const publishLocale=()=>b.send(JSON.stringify([++serial,"ui_locale",{language:getLanguage()}]));
+        publishLocale();
+        onLanguageChange(publishLocale);
         finish(b);
       });
     };
@@ -117,7 +121,7 @@ export function onProgress(fn: (event: Progress) => void) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
-export const engine = { ui: "0.3.0-alpha.3", core: "0.1.0-alpha.2.1" };
+export const engine = { ui: "0.3.0-alpha.4", core: "0.1.0-alpha.2.1" };
 export function status(signal?: AbortSignal) {
   return desktop
     ? call<Report>("status", null, signal)

@@ -39,7 +39,9 @@ def main():
     if args.level != "quick":
         with tempfile.TemporaryDirectory(prefix="mbr-hardening-ui-") as directory:
             env = dict(os.environ, UI_SCREENSHOTS=os.environ.get("UI_SCREENSHOTS", directory))
+            run("node", "tools/check_localization.cjs", env=env)
             run("node", "screens.cjs", env=env)
+            run("node", "screens.cjs", env=dict(env, SMOKE_RUSSIAN="1"))
             run("node", "scripts/replay-smoke.cjs", env=env)
     if args.level == "long":
         run(py, "-m", "pytest", "--benchmark-only")
