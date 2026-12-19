@@ -1,12 +1,13 @@
 # Engineering Hardening Completion · alpha.3
 
 ## Authoritative checkpoint
-- Confirmed SHA: `dcf006098312256fa228ad427cb18e4ef0d1ac83` (alpha.2).
-- [Green CI](https://github.com/Saliall/mbr-tracker/actions/runs/50514545473) · [Windows artifact](https://github.com/Saliall/mbr-tracker/actions/runs/50514545473/artifacts/17321050298).
-- Candidate: HEAD of `dot/engineering-hardening-completion`, if newer than the confirmed SHA. A journal-only commit does not claim to validate itself.
-- Active branch: `dot/hardening-completion-work/recovery`. Baseline reproduced (214 Python, adapter, both Chromium suites). PR #7 head and artifact match this SHA.
-- Restoration: fetch both refs; before working, inspect the candidate's Actions run and compare its exact head SHA and both job results. If absent or failed, start a new worktree at the confirmed SHA. Use `python tools/hardening_verify.py full` with the documented dev dependencies. Never rewrite a ref.
-- Next: verify safe recovery from the retained hardlink without touching the old entry, then run native Qt soak, revisit measured report costs, and implement or isolate resumable Review. All data are synthetic.
+- The advancing, non-forced [last-confirmed ref](https://github.com/Saliall/mbr-tracker/tree/dot/hardening-completion-work/last-confirmed) points to the exact latest successful integration SHA. It only advances after both Windows jobs succeed and the artifact is present. It does not point to a later journal commit.
+- Confirmed at the time of this journal edit: `5b76bcc5333f0790a807e7126fdefd7ecd611546` (alpha.3 recovery), [green CI](https://github.com/Saliall/mbr-tracker/actions/runs/50516220315), [Windows artifact](https://github.com/Saliall/mbr-tracker/actions/runs/50516220315/artifacts/17321172662). Original alpha.2 `dcf006098312256fa228ad427cb18e4ef0d1ac83`, PR #7 and its artifacts remain unchanged.
+- Candidate: HEAD of `dot/engineering-hardening-completion` if different from the last-confirmed ref. Before resuming compare them, then read the exact SHA's [PR #8 checks](https://github.com/Saliall/mbr-tracker/pull/8/checks), and keep verified versus candidate artifacts separate.
+- Active branch: `dot/hardening-completion-work/integration`. Separate reviewable checkpoints: baseline, recovery, native-soak, reports, math-regression, resumable-review and diagnostics.
+- Current combined work has independent synthetic unit and UI verification; see COMPLETION_STATUS.md and the measurements. The packages are not declared confirmed until Windows CI succeeds for the candidate SHA.
+- Restoration: fetch both refs; create a new worktree at the last-confirmed ref, use documented dev requirements and run `python tools/hardening_verify.py full`. To inspect unfinished work check out the integration work ref separately. Do not force-push any existing branch.
+- Next: final combined Qt/Windows gate; finish the 1M scale run without consuming the workspace reserve and record the real measurements. If interrupted, the 500k checkpoint and all tested implementation commits are already durable.
 
 ---
 

@@ -7,7 +7,7 @@ import {StatDetail} from "./StatDetail";
 
 export type GraphBreakdown={showdown:number[];non_showdown:number[];unknown:number[];counts:Record<string,number>};
 type Row = {counts:Record<string,[number,number]>; position:string; facts:Record<string,number>; n:number; chips:number|null; ev:number|null; rate:number|null; adjusted:number|null; unresolved:number};
-export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; graph:Point[]; lines:Record<string,number[]>;breakdown?:GraphBreakdown|null};
+export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; rates_ready?:boolean; graph:Point[]; lines:Record<string,number[]>;breakdown?:GraphBreakdown|null};
 type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number}[]};
 const num = (x:number|null|undefined) => x == null ? '—' : fmt(x, Number.isInteger(x)?0:2);
 export function useQuery<T>(request:object) {
@@ -132,7 +132,7 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   const [position, setPosition] = useState('');
   const query = {...filters,stage,seats,date_from:filters.date_from.replace(/-/g,'/'),date_to:filters.date_to.replace(/-/g,'/')};
   const chosen = position ? [position] : [];
-  const response = useQuery<Snapshot>({...query,chosen});
+  const response = useQuery<Snapshot>({...query,chosen,profile_only:true});
   const data = response?.value;
   useEffect(()=>select(undefined),[filters,stage,seats,position]);
   useEffect(()=>{

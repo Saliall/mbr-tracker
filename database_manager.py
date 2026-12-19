@@ -93,11 +93,11 @@ def retained_path(path):
 
 
 @contextmanager
-def session():
+def session(*, lease_timeout=0):
     """One writer lease shared by both hosts, including migration and import."""
     legacy = store.db_path().absolute()
     manager = None
-    with closing(sqlite3.connect(legacy.parent / 'catalog.sqlite3', timeout=0)) as db:
+    with closing(sqlite3.connect(legacy.parent / 'catalog.sqlite3', timeout=lease_timeout)) as db:
         db.row_factory = sqlite3.Row
         try:
             with db:
@@ -390,11 +390,11 @@ def instance_lock():
     return lock
 
 
-def command(request, report=lambda event: None):
+def command(request, report=lambda event: None, *, lease_timeout=0):
     action = request['action']
     key = request.get('key')
     name = request.get('name', '')
-    with session() as manager:
+    with session(lease_timeout=lease_timeout) as manager:
         if action == 'list':
             return list(manager.listing())
         if action == 'recovery_list':

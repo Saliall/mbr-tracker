@@ -109,3 +109,20 @@ def test_recovery_does_not_follow_symlink(retained, tmp_path):
     assert dm.command({"action":"recovery_list"}) == []
     with pytest.raises(ValueError, match="copy"):
         dm.command({"action":"recover_copy","token":safety.name,"name":"New"})
+
+
+def test_real_sqlite_page_limit_keeps_committed_hands(tmp_path):
+    seed=tmp_path/"saved.txt"
+    seed.write_text(walk(1),encoding="utf-8")
+    bulk=tmp_path/"more.txt"
+    bulk.write_text("\n".join(walk(i) for i in range(2,240)),encoding="utf-8")
+    with closing(store.connect(tmp_path/"limited.sqlite3")) as conn:
+        assert store.import_paths(conn,[seed])==({"rush":1},[])
+        pages=conn.execute("PRAGMA page_count").fetchone()[0]
+        conn.execute(f"PRAGMA max_page_count={pages}")
+        counts,errors=store.import_paths(conn,[bulk])
+        assert counts.get("stopped")==1
+        assert any("database or disk is full" in err for err in errors)
+        assert conn.execute("SELECT id FROM hands WHERE id='BR1'").fetchone()[0]=="BR1"
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+        assert conn.execute("PRAGMA foreign_key_check").fetchall()==[]

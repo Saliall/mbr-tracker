@@ -35,6 +35,25 @@ def page(c, q, args, f):
     return dict(count=count, rows=list(map(dict, rows)))
 
 
+def profile_projection(positions, stats, chosen):
+    """The Player Profile needs the same aggregates, not sorted cumulative points."""
+    selected = [r for pos,r in positions.items() if not chosen or pos in chosen]
+    n = sum(r['n'] for r in selected)
+    def total(key):
+        return sum(r[key] for r in selected) if all(r[key] is not None for r in selected) else None
+
+    def weighted(key):
+        return (sum(r[key] * r['n'] for r in selected) / (n or 1)
+                if all(r[key] is not None for r in selected) else None)
+
+    bb100, evbb100 = weighted('rate'), weighted('adjusted')
+    summary = dict(n=n, chips=total('chips'), ev=total('ev'),
+                   unresolved=sum(r['unresolved'] or 0 for r in selected), bb100=bb100, evbb100=evbb100)
+    return dict(positions=list(positions.values()), stats=stats, n=n, graph=[], lines={},
+                summary=summary, volume=[], trend=None,
+                rates_ready=bool(n and bb100 is not None and evbb100 is not None))
+
+
 def explore(c, f):
     if f.get('raw'):
         return c.execute('SELECT raw FROM hands WHERE id=?', (f['raw'],)).fetchone()[0]
@@ -61,7 +80,7 @@ def explore(c, f):
     stats = {}
     if f.get('graph_only') is not True:
         query = ('SELECT p.position,s.stat,sum(s.hits),sum(s.opps)' + q.replace(
-            ' WHERE h.stage', ' JOIN stats s ON s.hand_id=h.id AND s.name=p.name WHERE h.stage')
+            ' WHERE h.stage', ' CROSS JOIN stats s ON s.hand_id=h.id AND s.name=p.name WHERE h.stage')
             + ' GROUP BY p.position,s.stat HAVING sum(s.opps)>0 ORDER BY s.stat')
         for pos, key, hits, opps in c.execute(query, args):
             positions[pos]['counts'][key] = [hits, opps]
@@ -70,6 +89,8 @@ def explore(c, f):
                 pair = stats.setdefault(key, [0, 0])
                 pair[0] += hits
                 pair[1] += opps
+    if f.get('profile_only') is True and not f.get('breakdown'):
+        return profile_projection(positions, stats, chosen)
     lines = {k: [0] for k in positions if not chosen or k in chosen}
     n = sum(positions[k]['n'] for k in lines)
     step = max(1, ceil(n / 900))

@@ -20,7 +20,7 @@ def fetch_page(c, payload, *, database_id):
                 next_offset=offset+100 if len(selected)>100 else None)
 
 
-def review(page, payload, *, cancelled=lambda:False, report=lambda event:None):
+def review(page, payload, *, cancelled=lambda:False, report=lambda event:None, score_limit=20):
     rows=page["rows"]
     filters=payload.get("filters") or {}
     target=payload.get("observed_action") or ""
@@ -32,13 +32,17 @@ def review(page, payload, *, cancelled=lambda:False, report=lambda event:None):
                  and payload.get("complete") is True and payload.get("profile"))
     found=[]
     rejected=0
+    unsupported=0
+    scored=0
     for i,rec in enumerate(rows):
         if cancelled():
             raise ValueError("Cancelled")
         if i%5==0:
             report(dict(night_review=i,night_total=len(rows)))
         try:
-            states=[s for s in decisions(rec["raw"]) if supported(s) is None]
+            all_states=decisions(rec["raw"])
+            states=[s for s in all_states if supported(s) is None]
+            unsupported+=len(all_states)-len(states)
             action_log=actual(rec["raw"])["actions"] if states else []
         except (ValueError, KeyError, IndexError):
             rejected+=1
@@ -58,7 +62,7 @@ def review(page, payload, *, cancelled=lambda:False, report=lambda event:None):
                         played=rec["played"],index=s["index"],action_index=s["action_index"],street=s["street"],
                         position=s["players"]["Hero"]["position"],effective_bb=bb,action=observed, alternatives=["fold","call"],
                         loss_usd=None,analysis=None,coverage="Prefix validated; roster and assumptions not confirmed")
-            if modeled and sum(r["analysis"] is not None for r in found)<20:
+            if modeled and (score_limit is None or scored<score_limit):
                 try:
                     calc=analyze(s,complete=True,config=payload["profile"],ranges=[payload["range"]],
                                  samples=payload.get("samples",2000),seed=payload.get("seed",1),
@@ -67,6 +71,7 @@ def review(page, payload, *, cancelled=lambda:False, report=lambda event:None):
                     before=values[observed]["monetary_usd"]
                     result.update(analysis=calc,loss_usd=max(values[a]["monetary_usd"] for a in ("fold","call"))-before,
                                   coverage="Prefix validated; roster and rule model user-assumed")
+                    scored+=1
                 except ValueError as error:
                     if cancelled():
                         raise
@@ -76,5 +81,5 @@ def review(page, payload, *, cancelled=lambda:False, report=lambda event:None):
             found.append(result)
     report(dict(night_review=len(rows),night_total=len(rows)))
     found.sort(key=lambda r:(r["loss_usd"] is not None,r["loss_usd"] or 0),reverse=True)
-    return dict(items=found,scanned=len(rows),rejected=rejected,next_offset=page["next_offset"],
-                database_id=page["database_id"],scored=sum(r["analysis"] is not None for r in found))
+    return dict(items=found,scanned=len(rows),rejected=rejected,next_offset=page.get("next_offset"),
+                database_id=page["database_id"],scored=scored,unsupported=unsupported)

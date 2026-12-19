@@ -18,3 +18,12 @@ Priorities apply to evidence, not estimates of severity. No untested fix enters 
   true frontend tracing remain. Keep scoped results independent of DB ID.
 - P3: persistent global Decision Review and diagnostics expansion deferred.
   Keep current paged Review (100 hands, 20 modeled decisions per page).
+
+## Completion residual backlog
+- P0: no open reproduced corruption in supported scenarios. Physical disk
+  exhaustion/power loss and readonly non-NTFS combinations still untested.
+- P1: long Qt soak on real Windows, clean OS with no Python/no network,
+  and manual usability review remain distinct from packaged smoke.
+- P2: further refine deep large-archive queries, Qt rendering attribution,
+  automatic purge controls for derived review jobs, and multihour memory
+  run. Keep Stat Detail's verified definition.

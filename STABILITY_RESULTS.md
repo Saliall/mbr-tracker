@@ -72,3 +72,31 @@ second-process instance lock and reopen after release. Interrupted restore
 after file publication can leave a valid but unregistered detached snapshot;
 the source stays available and retry creates another unique file. No
 automatic cleanup scans remove database files.
+
+## Completion: genuine Qt soak found two lease races
+In native Qt/WebEngine plus React, overlap between prefix reads, review,
+switching and duplicate import reproduced otherwise-valid requests failing
+because the short catalogue writer lease was occupied. A new desktop-only
+bounded 350 ms SQLite busy wait happens before acquisition. No mutation is
+retried after it starts. Tk/catalogue defaults and the actual instance lock
+remain unchanged. Regression tests release a short lease and verify both
+import and review continue; a long-held lease still rejects without writing.
+`python -m tools.native_qt_soak --rounds 50 --output result.json` uses real
+Qt, WebEngine, QWebChannel, React and disposable archives (PySide6 and
+psutil required). The smoke and 50-round runs passed; larger results follow
+in the final measured checkpoint. Queue and worker times are separate from
+end-to-end DOM-ready timings.
+
+## Completion: recorded native soak
+- 5 rounds / 115 DOM actions, 2.64 s; 50 / 1,059, 23.00 s; 400 / 8,427,
+  179.82 s. The large trace recorded 100 analysis cancellations,
+  100 stale report cancellations and 23 stale replay cancellations, with
+  zero unexpected errors, Python unhandled exceptions, JS errors or hangs.
+- Large trace process-tree summed RSS (shared pages may be counted twice):
+  ~352 MiB at start, ~604 midway, ~593 at end, 616 MiB max. Process split
+  at finish: ~285 MiB main and ~308 MiB children. Threads main/children
+  41/11 → 42/19; descriptors 41/67 → 45/79. Pattern shows warmup and no
+  sustained increase in the last half of this 180 s run, not proof of no leak.
+- Interactive Graphs DOM-ready median/p95 111.2/120.4 ms on tiny archives;
+  explore job queue p95 0.38 ms and backend p95 2.58 ms. DOM-ready includes
+  app debounce, transport, backend and rendering; it is not rendering in isolation.
