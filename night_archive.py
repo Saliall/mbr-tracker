@@ -32,3 +32,8 @@ def route(c, kind, payload):
         s = prefix(row["raw"], payload.get("index"))
         return describe(s, payload.get("profile") or {}, payload.get("complete"))
     raise ValueError("Unknown night command")
+
+
+def load_prefix(c, payload):
+    row = archived(c, payload.get("hand"))
+    return prefix(row["raw"], payload.get("index"))

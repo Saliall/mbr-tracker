@@ -1,0 +1,78 @@
+import {useEffect,useState} from "react";
+import {call} from "./data";
+
+const ranks="AKQJT98765432";
+export const handClasses=Array.from(ranks,(a,i)=>Array.from(ranks,(b,j)=>i===j?a+b:i<j?a+b+"s":b+a+"o")).flat();
+type Cell={legal:number;blocked:number;selected:number;weighted:number};
+type RangeStatus={classes:Record<string,Cell>;combinations:number;weighted:number;legal:number;fraction:number};
+
+function rangesSaved():Record<string,string> {
+  try {
+    const d:unknown=JSON.parse(localStorage.getItem("mbr-offline-ranges-v1")??"{}");
+    return d && typeof d==="object" && !Array.isArray(d)
+      ? Object.fromEntries(Object.entries(d).filter(([,v])=>typeof v==="string")) : {};
+  } catch {return {};}
+}
+const items=(text:string)=>text.split(/[,;\s]+/).filter(Boolean);
+const field=(token:string)=>token.split(":")[0];
+
+export function RangeEditor({value,onChange,hero,board}: {value:string;onChange:(text:string)=>void;hero:string[];board:string[]}) {
+  const [weight,setWeight]=useState(100);
+  const [name,setName]=useState("");
+  const [saved,save]=useState(rangesSaved);
+  const [result,setResult]=useState<{key:string;data?:RangeStatus;error?:string}>();
+  const key=JSON.stringify({range:value,hero,board});
+  useEffect(()=>{
+    let active=true;
+    const wake=setTimeout(()=>call<RangeStatus>("night_range",JSON.parse(key)).then(
+      data=>{if(active)setResult({key,data});},error=>{if(active)setResult({key,error:String(error)});}),140);
+    return()=>{active=false;clearTimeout(wake);};
+  },[key]);
+  const data=result?.key===key?result.data:undefined;
+  const keys=new Set(items(value).map(field));
+  function paint(list:string[],clear=false) {
+    const replace=new Set(list);
+    const rest=items(value).filter(t=>!replace.has(field(t)));
+    if(!clear&&weight>0)rest.push(...list.map(s=>s+(weight===100?"":":"+weight)));
+    onChange(rest.join(","));
+  }
+  function store() {
+    if(name.trim()&&data) {
+      const next={...saved,[name.trim().slice(0,80)]:value};
+      localStorage.setItem("mbr-offline-ranges-v1",JSON.stringify(next));save(next);
+    }
+  }
+  return <section className="night-range">
+    <h3>Opponent range editor</h3>
+    <div className="night-row">
+      <label>Weight % <input type="number" aria-label="Range weight" min={0} max={100} value={weight} onChange={e=>setWeight(Math.min(100,Math.max(0,+e.target.value)))}/></label>
+      <button className="btn" onClick={()=>paint(handClasses.filter(s=>s.length===2))}>Pairs</button>
+      <button className="btn" onClick={()=>paint(handClasses.filter(s=>s.endsWith("s")))}>Suited</button>
+      <button className="btn" onClick={()=>paint(handClasses.filter(s=>s.endsWith("o")))}>Offsuit</button>
+      <button className="btn" onClick={()=>paint(handClasses)}>All</button>
+      <button className="btn" onClick={()=>onChange("")}>Clear range</button>
+    </div>
+    <div className="night-matrix" aria-label="169 hand classes">
+      {handClasses.map(s=>{
+        const cell=data?.classes[s];
+        return <button key={s} aria-label={s} type="button" aria-pressed={keys.has(s)||!!cell?.selected}
+          data-blocked={cell?.legal===0?"full":cell?.blocked?"partial":"none"}
+          style={{"--selection":cell?.legal?cell.weighted/cell.legal:0} as React.CSSProperties}
+          title={cell?`${s} · ${cell.selected}/${cell.legal} selected · ${cell.blocked} blocked · weighted ${cell.weighted.toFixed(2)}`:s}
+          onClick={()=>paint([s],keys.has(s)&&weight===100)}>{s}</button>;
+      })}
+    </div>
+    <div className="night-row"><span role="status">{data?`${data.combinations} combinations · weighted ${data.weighted.toFixed(2)} / ${data.legal} legal · ${(100*data.fraction).toFixed(2)}%`:"Validating range…"}</span></div>
+    {result?.key===key&&result.error&&<p role="alert">{result.error}</p>}
+    <label className="night-field">Range text (import / export: AA,AKs:50,AsKs:0)
+      <textarea aria-label="Opponent range text" value={value} onChange={e=>onChange(e.target.value)}/>
+    </label>
+    <div className="night-row">
+      <label>Range name <input value={name} onChange={e=>setName(e.target.value)} /></label>
+      <button className="btn" disabled={!data||!name.trim()} onClick={store}>Save range</button>
+      <label>Load range <select aria-label="Load range" value="" onChange={e=>{onChange(saved[e.target.value]);setName(e.target.value)}}>
+        <option value="" disabled>Saved range…</option>{Object.keys(saved).sort().map(n=><option key={n}>{n}</option>)}
+      </select></label>
+    </div>
+  </section>;
+}

@@ -1,12 +1,14 @@
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {call,desktop} from "./data";
 import {Cards} from "./HandReplayer";
+import {RangeEditor} from "./RangeEditor";
 import "./night.css";
 
 type Decision = {index:number;action_index:number;street:string;call:number;pot:number;legal:string[];board:string[];hole:(string|null)[]|null;player_count:number};
 type Context = {decisions:Decision[];tournament:string};
 type Rule = {id:string; room:string; verified:string; mean:number; variance:number; payouts:number[]; outcomes:[string,string][];model:string};
 type Model = {rule:Rule;field_size:number;players:{name:string;position:string;start:number;stack:number;paid:number;initial_icm:number;effective?:{start:number;behind:number}}[];notes:string[]};
+type Equity = {method:string;iterations:number;seed:number|null;equity:number;stderr:number|null;win:number;ties:number;loss:number};
 const dollars = (x:number)=>"$"+x.toFixed(4);
 
 export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number}}) {
@@ -17,6 +19,12 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
   const [complete,setComplete]=useState(false);
   const [mode,setMode]=useState("");
   const [custom,setCustom]=useState("");
+  const [range,setRange]=useState("");
+  const [seed,setSeed]=useState(2718);
+  const [samples,setSamples]=useState(6000);
+  const [calc,setCalc]=useState<{key:string;data?:Equity;error?:string}>();
+  const activeJob=useRef<string|null>(null);
+  const [job,setJob]=useState(false);
   const [model,setModel]=useState<{key:string;data?:Model;error?:string}>();
   const details=ctx?.id===id?ctx.data:undefined;
   const decision=details?.decisions.find(s=>s.index===index);
@@ -32,6 +40,32 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
     },error=>{if(active)setCtx({id,error:String(error)})});
     return()=>{active=false;};
   },[id,initial?.action]);
+  const calcKey=JSON.stringify([id,index,range,seed,samples]);
+  const computed=calc?.key===calcKey?calc:undefined;
+  function cancel() {
+    const token=activeJob.current;
+    if(token) void call("night_cancel",{token}).catch(()=>{});
+  }
+  useEffect(()=>{
+    return ()=>{
+      const token=activeJob.current;
+      if(token) void call("night_cancel",{token}).catch(()=>{});
+      activeJob.current=null;
+    };
+  },[]);
+  async function runEquity() {
+    if(activeJob.current)return;
+    const token=Date.now().toString(36)+Math.random().toString(36);
+    activeJob.current=token;setJob(true);setCalc(undefined);
+    try {
+      const data=await call<Equity>("night_equity",{hand:id,index,ranges:[range],seed,samples,token});
+      if(activeJob.current===token)setCalc({key:calcKey,data});
+    } catch(error) {
+      if(activeJob.current===token)setCalc({key:calcKey,error:String(error)});
+    } finally {
+      if(activeJob.current===token){activeJob.current=null;setJob(false);}
+    }
+  }
   function getProfile() {
     return mode==="eu"?{official:"gg-eu-mbr-2026-12-19"}:mode==="custom"?JSON.parse(custom):{};
   }
@@ -57,6 +91,16 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
           {details?.decisions.map(s=><option key={s.index} value={s.index}>#{s.index+1} {s.street} · {s.action_index} recorded actions</option>)}
         </select></label><span>Pot {decision.pot} chips · call {decision.call} · {decision.legal.join(", ")}</span></div>
         <div className="night-row"><strong>Known Hero</strong><Cards list={(decision.hole??[]).filter((x):x is string=>x!==null)}/><strong>Known board</strong><Cards list={decision.board.filter(Boolean)}/></div>
+        <RangeEditor value={range} onChange={setRange} hero={(decision.hole??[]).filter((x):x is string=>x!==null)} board={decision.board.filter(Boolean)}/>
+        <div className="night-row">
+          <label>Seed <input type="number" min={0} max={4294967295} value={seed} onChange={e=>setSeed(+e.target.value)}/></label>
+          <label>Monte Carlo samples <input type="number" min={1000} max={50000} step={1000} value={samples} onChange={e=>setSamples(+e.target.value)}/></label>
+          <button className="btn" disabled={job||!range||decision.player_count!==2} onClick={runEquity}>Compute range equity (heads-up)</button>
+          {job&&<button className="btn" onClick={cancel}>Cancel calculation</button>}
+        </div>
+        {computed?.error&&<p role="alert">{computed.error}</p>}
+        {computed?.data&&<p>{computed.data.method} · {computed.data.iterations} deals · equity {(100*computed.data.equity).toFixed(2)}%
+          {computed.data.stderr!==null&&` · seed ${computed.data.seed} · sampling SE ${(100*computed.data.stderr).toFixed(2)} pp`}</p>}
         <label className="night-row"><input type="checkbox" checked={complete} onChange={e=>setComplete(e.target.checked)}/> I confirm the archive includes every remaining player</label>
         <label>Rules profile <select aria-label="Rules profile" value={mode} onChange={e=>setMode(e.target.value)}>
           <option value="">Select explicitly</option><option value="eu">GGPoker EU snapshot (not PokerOK)</option><option value="custom">User-defined payouts and bounty distribution</option>

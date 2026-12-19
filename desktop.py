@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from threading import Event, Lock
 
 import store  # noqa: F401  (re-exported for the UI layer)
 import updater
@@ -18,7 +19,7 @@ import database_manager as databases
 UI_VERSION = '0.2.0-beta.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity')
 
 
 def overview(c):
@@ -63,10 +64,21 @@ def prepare(c, report):
         store.rebuild_analysis(c, progress=report)
 
 
-def run(kind, payload, report=lambda event: None):
+def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
     """Execute one command on the worker thread. Qt is imported only by main()."""
     if kind not in COMMANDS:
         raise ValueError('Unknown command')
+    if kind == 'night_range':
+        from night_ranges import status
+        return status(payload["range"], payload["hero"], payload["board"])
+    if kind == 'night_equity':
+        from night_archive import load_prefix
+        from night_ranges import equity
+        with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+            c.execute('BEGIN')
+            state = load_prefix(c, payload)
+        return equity(state["hole"] or [], state["board"], payload["ranges"],
+                      samples=payload["samples"], seed=payload["seed"], cancelled=cancelled)
     if kind == 'check':
         # Informational only: this build never calls updater.install, so the
         # packaged Tk release and its assets are left untouched.
@@ -122,6 +134,9 @@ def main():
         return
     window = QWebEngineView()
     pool = ThreadPoolExecutor(max_workers=1)
+    analysis_pool = ThreadPoolExecutor(max_workers=1)
+    jobs = {}
+    jobs_lock = Lock()
     url = QUrl.fromLocalFile(str(source))
     url.setFragment('desktop')
 
@@ -136,6 +151,24 @@ def main():
         @Slot(str)
         def send(self, message):
             key, kind, payload = json.loads(message)
+
+            if kind == 'night_cancel':
+                with jobs_lock:
+                    target = jobs.get(payload.get("token"))
+                    if target is not None:
+                        target.set()
+                self.result.emit(json.dumps([key, bool(target), None]))
+                return
+
+            token = None
+            event = Event()
+            if kind == 'night_equity':
+                token = payload.get("token")
+                with jobs_lock:
+                    if not isinstance(token,str) or not 1<=len(token)<=100 or token in jobs or len(jobs)>=2:
+                        self.result.emit(json.dumps([key, None, "Analysis queue is full or request token is invalid"]))
+                        return
+                    jobs[token] = event
 
             def emit(event):
                 self.progress.emit(json.dumps(event, allow_nan=False, default=str))
@@ -160,12 +193,15 @@ def main():
 
             def work():
                 try:
-                    output = json.dumps([key, run(kind, payload, emit), None],
+                    output = json.dumps([key, run(kind, payload, emit, event.is_set), None],
                                         allow_nan=False, default=str)
                 except Exception as error:
                     output = json.dumps([key, None, str(error)])
+                if token is not None:
+                    with jobs_lock:
+                        jobs.pop(token, None)
                 self.result.emit(output)
-            pool.submit(work)
+            (analysis_pool if token is not None else pool).submit(work)
 
     page = Page(window)
     window.setPage(page)
@@ -179,6 +215,10 @@ def main():
     window.load(url)
     window.show()
     app.exec()
+    with jobs_lock:
+        for event in jobs.values():
+            event.set()
+    analysis_pool.shutdown()
     pool.shutdown()
     lock.close()
 

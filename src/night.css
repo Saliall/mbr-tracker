@@ -7,3 +7,9 @@
 .night-field textarea { min-height: 60px; }
 .night-workbench > .btn { justify-self: start; }
 .night-workbench [role=alert] { color: #ff9a9e; }
+.night-range { display: grid; gap: 7px; padding: 8px 0; }
+.night-matrix { display: grid; grid-template-columns: repeat(13,minmax(23px,1fr)); gap: 2px; max-width: 610px; overflow-x: auto; }
+.night-matrix button { min-height: 23px; padding: 2px; font-size: 11px; border: 1px solid #34445a; border-radius: 3px; background: #192535; }
+.night-matrix button[aria-pressed=true] { background: color-mix(in srgb,#0b4234 calc(35% + var(--selection) * 55%),#18262d); border-color: #52b591; }
+.night-matrix button[data-blocked=partial] { border-bottom-color: #deaa64; }
+.night-matrix button[data-blocked=full] { text-decoration: line-through; color: #a38e9b; }

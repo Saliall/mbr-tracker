@@ -27,3 +27,11 @@ or PokerOK). PokerOK public help did not confirm a probability table. A custom
 USD profile validates full normalized probability mass; no automatic estimate
 or room substitution. Split KO shares and total prize conservation tested.
 Odd-chip priority is not guessed; future value remains off by default.
+
+## 2 · Range Engine
+169 classes, 1,326 combinations; specific overrides, weights, blockers,
+live and weighted counts, local named saves and editable text import/export.
+Exact small weighted enumeration; collision-free Monte Carlo via whole-deal
+rejection, seed, samples and sampling error. C++ evaluate7 reused. Numeric UI
+is heads-up; multi-opponent equity engine tested on synthetic boards. Qt
+calculation worker is bounded and cancellable; it releases the DB before compute.
