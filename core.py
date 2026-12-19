@@ -53,6 +53,17 @@ def parse(raw):
     h=Hand('BR'+m[1],m[2],m[3],*[integer(m[i]) for i in range(4,8)],m[8],int(t[2]),int(t[3]),raw.strip())
     if h.bb<=0: raise ValueError('invalid blind')
     street=-1; invested=defaultdict(int); price=0; last_raise=h.bb; raises=0; limpers=0; acted={}; summary=False; seen_hole=False; pot_seen=False; last_aggressor=None; preflop_aggressor=None; opener=None; cbet_seen=False; flop_bettor=None; checked=set(); sb_name=bb_name=None
+    def check_cards():
+        known = list(h.board) + [c for p in h.players.values() for c in p.cards]
+        if len(set(known)) != len(known): raise ValueError('duplicate card')
+    def hole(name, text):
+        new = tuple(text.split())
+        old = h.players[name].cards
+        if len(new) not in (1,2) or cards(text)!=new or len(set(new))!=len(new) or len(set(old)|set(new))>2:
+            raise ValueError('invalid or changed hole cards')
+        # Folded players may expose one card; preserve already known cards.
+        h.players[name].cards = tuple(dict.fromkeys(old+new))
+        check_cards()
     def lock():
         h.snapshots.append((h.board,{n:(p.paid,p.folded,p.allin) for n,p in h.players.items()}))
         live=[p for p in h.players.values() if not p.folded]
@@ -68,22 +79,30 @@ def parse(raw):
             continue
         if not line.strip(): continue
         if (x:=re.fullmatch(r'Seat (\d+): (.+) \('+NUM+r' in chips\)',line)):
+            if x[2] in h.players or any(p.seat==int(x[1]) for p in h.players.values()):
+                raise ValueError('duplicate seat or player')
             h.players[x[2]]=Player(int(x[1]),integer(x[3])); continue
         if line=='*** HOLE CARDS ***':
             street=0; seen_hole=True; price=h.bb
             continue
         if line.startswith('*** ') and any(line.startswith('*** '+s) for s in ('FLOP','TURN','RIVER')):
-            lock(); street+=1; h.board=cards(line); invested.clear(); price=0; last_raise=h.bb; acted.clear(); checked.clear(); continue
+            new = cards(line)
+            if street not in (0,1,2) or not line.startswith(('*** FLOP ***','*** TURN ***','*** RIVER ***')[street]) or len(new)!=street+3 or new[:len(h.board)]!=h.board:
+                raise ValueError('invalid board transition')
+            lock(); street+=1; h.board=new; check_cards(); invested.clear(); price=0; last_raise=h.bb; acted.clear(); checked.clear(); continue
         if line in ('*** SHOWDOWN ***','*** SHOW DOWN ***'): lock(); continue
         if (x:=re.fullmatch(r'Dealt to (.+?)(?: \[([^]]+)\])?\s*',line)):
-            if x[2]: h.players[x[1]].cards=cards(x[2])
+            if x[2]: hole(x[1],x[2])
             continue
         if (x:=re.fullmatch(r'Uncalled bet \('+NUM+r'\) returned to (.+)',line)):
-            p=h.players[x[2]]; amount=integer(x[1]); p.paid-=amount; invested[x[2]]-=amount; h.actions.append((street,x[2],'return',amount)); continue
+            p=h.players[x[2]]; amount=integer(x[1])
+            # PokerCraft may return excess mandatory ante as well as a blind.
+            if amount<=0 or amount>p.paid: raise ValueError('invalid return')
+            p.paid-=amount; invested[x[2]]-=amount; h.actions.append((street,x[2],'return',amount)); continue
         if (x:=re.fullmatch(r'(.+) collected '+NUM+r' from pot',line)):
             h.players[x[1]].won+=integer(x[2]); h.actions.append((street,x[1],'collect',integer(x[2]))); continue
         if (x:=re.fullmatch(r'(.+): shows \[([^]]+)\].*',line)):
-            h.players[x[1]].cards=cards(x[2]); continue
+            hole(x[1],x[2]); continue
         if ': ' not in line: raise ValueError('unknown line: '+line[:80])
         name,action=line.split(': ',1); p=h.players[name]
         if (x:=re.fullmatch(r'posts (the ante|small blind|big blind) '+NUM,action)):
@@ -96,9 +115,28 @@ def parse(raw):
         if not x: raise ValueError('unknown action: '+action[:80])
         typ=x[1]; amount=integer(x[2]) if x[2] else 0; target=integer(x[3]) if x[3] else None
         remaining=p.stack-p.paid; tocall=max(0,price-invested[name]); opponents=[q for n,q in h.players.items() if n!=name and not q.folded and not q.allin]
+        # If everyone else is folded or all-in, a short posted BB can be
+        # matched for its actual amount rather than the nominal blind.
+        nominal_call=tocall
+        if not opponents:
+            tocall=max(0,max((invested[n] for n,q in h.players.items() if n!=name and not q.folded),default=0)-invested[name])
         can_raise=remaining>tocall and bool(opponents) and (name not in acted or price-acted[name]>=last_raise)
         israise=typ in ('bets','raises'); push=bool(x[4])
-        if street==0:
+        # A forced all-in blind can still appear as a fold in PokerCraft.
+        forced_fold=street==0 and p.allin and typ=='folds' and name not in acted
+        if p.folded or (p.allin and not forced_fold) or street<0: raise ValueError('inactive actor')
+        if (typ=='raises') != (target is not None): raise ValueError('invalid target')
+        if (typ in ('checks','folds')) != (x[2] is None): raise ValueError('invalid amount')
+        if typ=='checks' and tocall: raise ValueError('check facing bet')
+        if typ=='calls' and (amount<=0 or amount not in (min(remaining,tocall),min(remaining,nominal_call))): raise ValueError('invalid call')
+        if israise:
+            total = target if typ=='raises' else invested[name]+amount
+            if not can_raise or (typ=='bets') != (price==0) or total-price!=amount:
+                raise ValueError('invalid raise')
+            exhausted = total-invested[name]==remaining
+            if amount<last_raise and not exhausted: raise ValueError('short raise without all-in')
+            push = push or exhausted
+        if street==0 and not forced_fold:
             # Hand-level frequencies: only players who actually faced a decision.
             p.stats.setdefault('VPIP',(0,1)); p.stats.setdefault('PFR',(0,1))
             if typ in ('calls','raises') and amount>0:
@@ -118,7 +156,7 @@ def parse(raw):
                 p.mark('Flop cbet',typ=='bets'); cbet_seen=True
                 if typ=='bets': flop_bettor=name
             if price>0 and flop_bettor and name!=flop_bettor and tocall>0 and last_aggressor==flop_bettor: p.mark('Fold vs flop cbet',typ=='folds')
-            if name!=preflop_aggressor and preflop_aggressor and not cbet_seen and price==0: p.mark('Flop donk',typ=='bets')
+            if name!=preflop_aggressor and preflop_aggressor and not h.players[preflop_aggressor].allin and not h.players[preflop_aggressor].folded and not cbet_seen and price==0 and can_raise: p.mark('Flop donk',typ=='bets')
         if street>0 and name in checked and tocall>0:
             if can_raise: p.mark('Check raise',typ=='raises')
             checked.discard(name)
@@ -142,6 +180,10 @@ def parse(raw):
     if not (summary and seen_hole and pot_seen and 'Hero' in h.players and sb_name and bb_name): raise ValueError('incomplete hand')
     if sum(p.paid for p in h.players.values())!=h.pot or sum(p.won for p in h.players.values())+h.rake!=h.pot: raise ValueError('pot imbalance')
     if any(not 0<=p.paid<=p.stack for p in h.players.values()): raise ValueError('invalid contribution total')
+    if any(p.folded and p.won for p in h.players.values()): raise ValueError('folded winner')
+    for cap in {p.paid for p in h.players.values() if p.won}:
+        if sum(p.won for p in h.players.values() if p.paid<=cap)>sum(min(p.paid,cap) for p in h.players.values()):
+            raise ValueError('award exceeds eligible layers')
     ordered=sorted(h.players,key=lambda n: h.players[n].seat); b=ordered.index(bb_name); order=ordered[b+1:]+ordered[:b+1]; other=[n for n in order if n not in (sb_name,bb_name)]
     positions={0:[],1:['BTN'],2:['CO','BTN'],3:['UTG','CO','BTN'],4:['UTG','HJ','CO','BTN'],5:['UTG','UTG+1','HJ','CO','BTN'],6:['UTG','UTG+1','MP','HJ','CO','BTN'],7:['UTG','UTG+1','MP','MP+1','HJ','CO','BTN']}
     for n,pos in zip(other,positions.get(len(other),[])): h.players[n].position=pos
@@ -176,5 +218,5 @@ def texts(path):
     yield from walk(p.read_bytes(),p.name,0)
 
 def hands(text):
-    for block in re.split(r'(?m)(?=^Poker Hand #)',text):
-        if block.strip().startswith('Poker Hand #BR'): yield block.strip()
+    for block in re.split(r'(?im)(?=^Poker Hand #)',text):
+        if block.strip().lower().startswith('poker hand #br'): yield block.strip()

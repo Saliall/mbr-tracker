@@ -53,16 +53,56 @@ static int rank7(const int *cards) {
     RankState s;for(int i=0;i<7;++i)s.add(cards[i]);return s.rank();
 }
 struct Calc {
-    int n,np,board[5],hole[9][2],mask[9],amount[9],deck[52],dn; int64_t count=0; double sum=0;
-    void visit(const RankState &shared){
+    int n,np,board[5],hole[9][2],mask[9],amount[9],deck[52],dn; int64_t count=0, shares[10]{};
+    int pairAt[52]{};
+    void visit(const RankState &shared,int weight=1){
         int score[9];
         for(int p=0;p<n;++p){RankState state=shared;state.add(hole[p][0]);state.add(hole[p][1]);score[p]=state.rank();}
         for(int p=0;p<np;++p){if(!(mask[p]&1))continue;int best=score[0],ties=1;bool lose=false;
             for(int i=1;i<n;++i)if(mask[p]&(1<<i)){if(score[i]>best){lose=true;break;}if(score[i]==best)++ties;}
-            if(!lose)sum+=(double)amount[p]/ties;
-        }++count;
+            if(!lose)shares[ties]+=int64_t(amount[p])*weight;
+        }count+=weight;
     }
     void run(int pos,int start,const RankState &state){if(pos==5){visit(state);return;}for(int i=start;i<=dn-(5-pos);++i){RankState next=state;next.add(deck[i]);run(pos+1,i+1,next);}}
+    // Only exchange suits that fix every labelled hand, preflop only.
+    int prepare(const bool *used){
+        int order[4], k=0, pairs=0, flags[4]{};
+        bool assigned[4]{};
+        for(int a=0;a<4;++a) if(!assigned[a]){
+            order[k++]=a;
+            for(int b=a+1;b<4;++b) if(!assigned[b]){
+                bool same=true;
+                for(int p=0;p<n;++p){
+                    int x=0,y=0;
+                    for(int c:hole[p]){
+                        if(c%4==a)x|=1<<(c/4);
+                        if(c%4==b)y|=1<<(c/4);
+                    }
+                    if(x!=y){same=false;break;}
+                }
+                if(same){assigned[b]=true;flags[a]=1<<pairs++;order[k++]=b;break;}
+            }
+        }
+        dn=0;
+        for(int r=0;r<13;++r)for(int a:order)if(!used[4*r+a]){
+            pairAt[dn]=flags[a];deck[dn++]=4*r+a;
+        }
+        return (1<<pairs)-1;
+    }
+    void orbits(int pos,int start,const RankState &state,int active,int weight){
+        if(pos==5){visit(state,weight);return;}
+        for(int i=start;i<=dn-(5-pos);++i){
+            RankState next=state;next.add(deck[i]);
+            const int bit=active&pairAt[i];
+            if(!bit){orbits(pos+1,i+1,next,active,weight);continue;}
+            orbits(pos+1,i+2,next,active^bit,weight*2);
+            if(pos<4){
+                next.add(deck[i+1]);
+                orbits(pos+2,i+2,next,active,weight);
+            }
+            ++i;
+        }
+    }
 };
 API double exact_payout(int n,const int *hole,int bn,const int *board,int np,const int *masks,const int *amounts){
     if(n<2||n>9||bn<0||bn>5||np<1||np>9)return -1;
@@ -71,6 +111,12 @@ API double exact_payout(int n,const int *hole,int bn,const int *board,int np,con
     for(int i=0;i<bn;++i){int a=board[i];if(a<0||a>=52||used[a])return -1;used[a]=true;c.board[i]=a;}
     for(int i=0;i<52;++i)if(!used[i])c.deck[c.dn++]=i;
     for(int i=0;i<np;++i){c.mask[i]=masks[i];c.amount[i]=amounts[i];}
-    RankState state;for(int i=0;i<bn;++i)state.add(board[i]);c.run(bn,0,state);return c.count?c.sum/c.count:-1;
+    RankState state;for(int i=0;i<bn;++i)state.add(board[i]);
+    int active=bn==0?c.prepare(used):0;
+    if(active)c.orbits(0,0,state,active,1);
+    else c.run(bn,0,state);
+    double total=0;
+    for(int i=1;i<=n;++i)total+=double(c.shares[i])/i;
+    return c.count?total/c.count:-1;
 }
 API int evaluate7(const int *cards){return rank7(cards);}

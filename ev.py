@@ -12,6 +12,8 @@ def library():
     return lib
 
 def payout(players,board,masks,amounts):
+    if len(masks)!=len(amounts) or any(a<0 or a>2147483647 for a in amounts):
+        raise ValueError('invalid native pot amounts')
     arr=lambda x:(ctypes.c_int*len(x))(*x)
     return library().exact_payout(len(players),arr([card_id(c) for p in players for c in p.cards]),len(board),arr([card_id(c) for c in board]),len(masks),arr(masks),arr(amounts))
 
