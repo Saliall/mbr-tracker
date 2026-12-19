@@ -201,11 +201,12 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment }: {
   useEffect(() => {
     if (!desktop || !id) return;
     let active = true;
-    call<ReplayData>("replay", id).then(
+    const controller=new AbortController();
+    call<ReplayData>("replay", id, controller.signal).then(
       (data) => { if (active) load({ id, data }); },
       (error: unknown) => { if (active) load({ id, error: String(error) }); },
     );
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [id]);
 
   const current = result?.id === id ? result : undefined;

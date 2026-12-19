@@ -68,7 +68,19 @@ function connect() {
   return new Promise<Bridge>((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "qrc:///qtwebchannel/qwebchannel.js";
-    script.onerror = () => reject(Error("Qt WebChannel not available"));
+    let done = false;
+    const finish = (bridge?: Bridge) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (bridge) resolve(bridge);
+      else {
+        script.remove();
+        reject(Error("Qt WebChannel not available"));
+      }
+    };
+    const timer = setTimeout(finish, 6000);
+    script.onerror = () => finish();
     script.onload = () => {
       const host = window as unknown as {
         qt: { webChannelTransport: unknown };
@@ -77,15 +89,18 @@ function connect() {
           cb: (ch: { objects: { tracker: Bridge } }) => void,
         ) => unknown;
       };
+      if (!host.QWebChannel || !host.qt) { finish(); return; }
       new host.QWebChannel(host.qt.webChannelTransport, (ch) => {
+        if (done) return;
         const b = ch.objects.tracker;
+        if (!b) { finish(); return; }
         b.progress?.connect((message) => listeners.forEach((fn) => fn(JSON.parse(message))));
         b.result.connect((message) => {
           const [id, data, error] = JSON.parse(message);
           callbacks.get(id)?.(data, error);
           callbacks.delete(id);
         });
-        resolve(b);
+        finish(b);
       });
     };
     document.head.append(script);
@@ -98,9 +113,9 @@ export function onProgress(fn: (event: Progress) => void) {
   return () => listeners.delete(fn);
 }
 export const engine = { ui: "0.3.0-alpha.1", core: "0.1.0-alpha.2.1" };
-export function status() {
+export function status(signal?: AbortSignal) {
   return desktop
-    ? call<Report>("status")
+    ? call<Report>("status", null, signal)
     : Promise.resolve({
         ...demoReport(initial),
         needs: false,
@@ -108,24 +123,50 @@ export function status() {
         engine: engine.core,
       });
 }
-export async function call<T>(type: string, payload: unknown = null) {
+const abortError = () => new DOMException("Request superseded", "AbortError");
+export async function call<T>(type: string, payload: unknown = null, signal?: AbortSignal) {
   if (!desktop) throw Error("Desktop only");
-  const bridge = await (connection ??= connect());
+  if (signal?.aborted) throw abortError();
+  const pending = connection ??= connect();
+  let bridge: Bridge;
+  try { bridge = await pending; }
+  catch (error) {
+    if (connection === pending) connection = undefined;
+    throw error;
+  }
+  if (signal?.aborted) throw abortError();
+  if (callbacks.size >= 64) throw Error("Too many active desktop requests");
   const id = ++serial;
+  const message = JSON.stringify([id, type, payload]);
+  if (message.length > 1024 * 1024) throw Error("Desktop request is too large");
   return new Promise<T>((resolve, reject) => {
-    callbacks.set(id, (value, err) =>
-      err ? reject(Error(err)) : resolve(value as T),
-    );
-    bridge.send(JSON.stringify([id, type, payload]));
+    const clean = () => {
+      callbacks.delete(id);
+      signal?.removeEventListener("abort", cancel);
+    };
+    function cancel() {
+      clean();
+      reject(abortError());
+      try { bridge.send(JSON.stringify([++serial, "cancel_request", {request: id}])); }
+      catch { /* The abandoned request must not be reattached. */ }
+    }
+    callbacks.set(id, (value, err) => {
+      clean();
+      if (err) reject(Error(err));
+      else resolve(value as T);
+    });
+    signal?.addEventListener("abort", cancel, {once:true});
+    try { bridge.send(message); }
+    catch (error) { clean(); reject(error); }
   });
 }
-export function report(filters: Filters) {
+export function report(filters: Filters, signal?: AbortSignal) {
   const f = {
     ...filters,
     date_from: filters.date_from.replace(/-/g, "/"),
     date_to: filters.date_to.replace(/-/g, "/"),
   };
-  return desktop ? call<Report>("report", f) : Promise.resolve(demoReport(f));
+  return desktop ? call<Report>("report", f, signal) : Promise.resolve(demoReport(f));
 }
 export function date(d: Date) {
   return [

@@ -15,14 +15,15 @@ export function StatDetail({stat,query,close}:{stat:string;query:object;close:()
   useEffect(()=>{
     if(!stat)return;
     let active=true;
+    const controller=new AbortController();
     const saved=cache.current.get(key);
     if(saved)setSnapshot({key,data:saved});
-    else call<StatData>("night_stat_detail",JSON.parse(key)).then(data=>{
+    else call<StatData>("night_stat_detail",JSON.parse(key),controller.signal).then(data=>{
       if(!active)return;
       if(cache.current.size>=12){const first=cache.current.keys().next().value;if(first)cache.current.delete(first);}
       cache.current.set(key,data);setSnapshot({key,data});
     },error=>{if(active)setSnapshot({key,error:String(error)})});
-    return()=>{active=false;};
+    return()=>{active=false;controller.abort();};
   },[stat,key]);
   useEffect(()=>{
     if(!stat)return;
