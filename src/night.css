@@ -1,0 +1,24 @@
+.night-workbench { padding: 14px; display: grid; gap: 10px; align-content: start; font-size: 13px; }
+.night-workbench h2 { font-size: 17px; }
+.night-workbench p { color: #b6c3d3; }
+.night-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.night-workbench :is(input:not([type=checkbox]),select,textarea) { border: 1px solid #42546a; background: #101923; border-radius: 5px; padding: 5px 8px; max-width: 100%; }
+.night-field { display: grid; gap: 5px; max-width: 640px; }
+.night-field textarea { min-height: 60px; }
+.night-workbench > .btn { justify-self: start; }
+.night-workbench [role=alert] { color: #ff9a9e; }
+.night-range { display: grid; gap: 7px; padding: 8px 0; }
+.night-matrix { display: grid; grid-template-columns: repeat(13,minmax(23px,1fr)); gap: 2px; max-width: 610px; overflow-x: auto; }
+.night-matrix button { min-height: 23px; padding: 2px; font-size: 11px; border: 1px solid #34445a; border-radius: 3px; background: #192535; }
+.night-matrix button[aria-pressed=true] { background: color-mix(in srgb,#0b4234 calc(35% + var(--selection) * 55%),#18262d); border-color: #52b591; }
+.night-matrix button[data-blocked=partial] { border-bottom-color: #deaa64; }
+.night-matrix button[data-blocked=full] { text-decoration: line-through; color: #a38e9b; }
+.night-detail { padding-bottom: 10px; }
+.night-detail:not(.night-pinned) { width: min(94vw,735px); max-height: 88vh; overflow-y: auto; }
+.night-detail > :is(p,.night-matrix) { margin: 8px 13px; }
+.night-detail .night-matrix { overflow: visible; }
+.night-detail button.observed { background: color-mix(in srgb,#1b9a64 calc(var(--frequency) * 1%),#293849); }
+.night-detail button.unobserved { color: #78889a; background: #101923; }
+.night-detail .night-matrix button { position: relative; }
+.night-tip { display: block; position: absolute; z-index: 3; bottom: calc(100% + 3px); left: 0; width: max-content; white-space: nowrap; padding: 4px; background: #02080c; border: 1px solid #718b9b; border-radius: 3px; color: #fff; pointer-events: none; visibility: hidden; opacity: 0; transition: visibility 0s,opacity 0s; }
+.night-detail button:is(:hover,:focus-visible) .night-tip { visibility: visible; opacity: 1; transition-delay: .3s; }

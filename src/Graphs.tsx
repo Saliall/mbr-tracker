@@ -10,19 +10,23 @@ export function handScope(stage: Stage, filters: Filters) {
 
 export function GraphWorkspace({stage, filters}: {stage:Stage;filters:Filters}) {
   const [chips, setChips] = useState(false);
-  const response = useQuery<Snapshot>({...handScope(stage,filters), chips});
+  const response = useQuery<Snapshot>({...handScope(stage,filters), chips, breakdown:true});
   const data = response?.value;
+  const parts=data?.breakdown;
+  const extra=parts?[{name:"Showdown",color:"#79bbff",points:parts.showdown},
+    {name:"Non-showdown",color:"#ff8d8a",points:parts.non_showdown},
+    ...(parts.counts.unknown?[{name:"Unclassified",color:"#ffcc73",points:parts.unknown}]:[])]:[];
   return <section className="desktop-graph" aria-label="Performance graph">
     <div className="graph-workbench">
       <div className="workspace-stages" role="group" aria-label="Graph units">
         <button aria-pressed={!chips} onClick={() => setChips(false)}>BB</button>
         <button aria-pressed={chips} onClick={() => setChips(true)}>Chips</button>
       </div>
-      {data && <span>{fmt(data.n)} hands · Known-card all-in EV</span>}
+      {data && <span>{fmt(data.n)} hands · Known-card all-in EV{parts ? ` · ${fmt(parts.counts.unknown)} unclassified` : ""}</span>}
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error ?? "Loading graph…"}</p>
       : !data.graph.length ? <p className="empty panel">Graph unavailable for this selection: recorded results are incomplete.</p>
-      : <Chart key={chips ? "chips" : "bb"} data={data} units={chips ? "chips" : "BB"} />}
+      : <Chart key={chips ? "chips" : "bb"} data={data} units={chips ? "chips" : "BB"} extra={extra} />}
   </section>;
 }
 

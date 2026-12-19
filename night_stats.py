@@ -1,0 +1,64 @@
+"""Read-only statistics on the canonical Hero/stage/filter scope."""
+from explorer import scope
+
+
+def selection(filters):
+    query,args=scope(filters)
+    chosen=filters.get("chosen",[])
+    if not isinstance(chosen,list) or len(chosen)>12:
+        raise ValueError("Invalid selected positions")
+    if chosen:
+        query+=" AND p.position IN ("+",".join("?" for _ in chosen)+")"
+        args.extend(chosen)
+    return query,args
+
+
+def activity(c, filters):
+    query,args=selection(filters)
+    query=query.replace(" WHERE h.stage"," JOIN json_each(h.actions) a ON 1 WHERE h.stage",1)
+    sql="""SELECT json_extract(a.value,'$[0]') st,json_extract(a.value,'$[2]') kind,count(*) n"""
+    rows=c.execute(sql+query+""" AND json_extract(a.value,'$[1]')='Hero'
+                   AND json_extract(a.value,'$[0]') BETWEEN 1 AND 3
+                   GROUP BY st,kind""",args)
+    counts={(r[0],r[1]):r[2] for r in rows}
+    return {name: summarize({k:counts.get((i,k),0) for k in ("bets","raises","calls","checks","folds")})
+            for i,name in enumerate(("Flop","Turn","River"),1)}
+
+
+def summarize(n):
+    ag=n["bets"]+n["raises"]
+    calls=n["calls"]
+    total=sum(n.values())
+    return dict(aggressive=ag,calls=calls,actions=total,factor=ag/calls if calls else None,
+                share=ag/total if total else None)
+
+
+def detail(c, filters):
+    from re import compile, MULTILINE
+    from night_ranges import IDS, label
+    name=filters.get("stat")
+    if not isinstance(name,str) or not name or len(name)>80:
+        raise ValueError("Invalid statistic")
+    pattern=compile(r"^Dealt to Hero \[([2-9TJQKA][cdhs]) ([2-9TJQKA][cdhs])\][ \t]*\r?$",MULTILINE)
+    query,args=selection(filters)
+    query=query.replace(" WHERE h.stage"," JOIN stats s ON s.hand_id=h.id AND s.name=p.name WHERE h.stage",1)
+    rows=c.execute("SELECT h.raw,s.hits,s.opps"+query+" AND s.stat=? AND s.opps>0", [*args,name])
+    seen=hits=opps=known_hands=known_opps=known_hits=0
+    classes={}
+    for raw,h,o in rows:
+        seen+=1
+        hits+=h
+        opps+=o
+        m=pattern.search(raw)
+        if not m or m[1]==m[2]:
+            continue
+        category=label((IDS[m[1]],IDS[m[2]]))
+        known_hands+=1
+        known_opps+=o
+        known_hits+=h
+        point=classes.setdefault(category,dict(hits=0,opportunities=0,hands=0))
+        point["hits"]+=h
+        point["opportunities"]+=o
+        point["hands"]+=1
+    return dict(stat=name,classes=classes,seen=seen,hits=hits,opportunities=opps,known_hands=known_hands,
+                known_opps=known_opps,known_hits=known_hits)

@@ -10,6 +10,7 @@ type Seat = { name: string; seat: number; position: string | null };
 type Player = { stack: number; bet: number; folded: boolean; all_in: boolean };
 type Frame = {
   street: Street;
+  action_count: number;
   pot: number;
   board: string[];
   hero_cards: string[];
@@ -51,8 +52,8 @@ const eventName = ({event, street}: Frame) => event.kind === "street"
   ? streetNames[street] : eventNames[event.kind] ?? event.kind;
 
 /** Presentation only: render snapshots without access to the DB or global navigation. */
-export function HandReplayer({ data }: { data: ReplayData }) {
-  const [step, setStep] = useState(0);
+export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData; onAnalyze?: (action:number)=>void;initialMoment?:{action:number;street:string} }) {
+  const [step, setStep] = useState(()=>Math.max(0,initialMoment?data.frames.findIndex(f=>f.action_count===initialMoment.action&&f.street===initialMoment.street):0));
   const [useBB, setBB] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLButtonElement>(null);
@@ -79,6 +80,7 @@ export function HandReplayer({ data }: { data: ReplayData }) {
     <div className="hand-replayer">
       <div className="hr-toolbar">
         <div className="hr-kicker">Archived hand <span>·</span> {count} players</div>
+        {onAnalyze && <button className="btn" onClick={()=>onAnalyze(frame.action_count)}>Analyze Final decision</button>}
         <div className="hr-units" role="group" aria-label="Amount units">
           <button aria-pressed={!useBB || !canUseBB} onClick={() => setBB(false)}>Chips</button>
           <button aria-pressed={useBB && canUseBB} disabled={!canUseBB} onClick={() => setBB(true)}>BB</button>

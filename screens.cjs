@@ -93,7 +93,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
         ["Positions",".position-grid tfoot","positions"],["Player Profile",".pp-summary","profile"],
         ["Tournaments",".tournament-index tbody tr","tournaments"],["Rush → Final",".flow-analysis","transition"],
         ["Hands",".tracker-hands tbody tr","hands"],["Replayer",".replay .hr-felt","replayer"],
-        ["Decision Analysis",".unavailable","decision"],["Settings",".settings","settings"],
+        ["Decision Analysis",".night-workbench","decision"],["Decision Review",".decision-review","decision-review"],["Settings",".settings","settings"],
       ]) {
         await button("Rush").click();
         await nav(label).click();
@@ -201,8 +201,59 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     await databases.getByRole("button",{name:"Switch",exact:true}).click();
     await page.getByText("Main",{exact:true}).waitFor();
     await button("Import hands").click();
-    await page.getByText("duplicates: 48",{exact:false}).waitFor();
+    await page.getByText("duplicates: 49",{exact:false}).waitFor();
+    await page.getByRole("dialog",{name:"MBR Tracker"}).getByRole("button",{name:"Close",exact:true}).click();
+    for(const [width,height] of [[1366,768],[1920,1080]]) {
+      await page.setViewportSize({width,height});
+      await button("Rush").click();
+      await nav("Graphs").click();
+      await page.locator(".desktop-graph .plotSvg").waitFor();
+      await button("Showdown").click();
+      assert.equal(await button("Showdown").getAttribute("aria-pressed"),"true");
+      await page.getByLabel("Graph range").selectOption("-50");
+      await nav("Positions").click();
+      await button("Stats Explorer").click();
+      await button("Stat detail VPIP").click();
+      const matrix=page.getByRole("dialog",{name:"Stat Detail"});
+      await matrix.getByLabel("Stat matrix").waitFor();
+      assert.equal(await matrix.getByLabel("Stat matrix").getByRole("button").count(),169);
+      await button("Pin detail").click();
+      await page.getByRole("region",{name:"Stat Detail"}).waitFor();
+      await page.screenshot({path:directory+"/"+width+"x"+height+"-stat-detail.png",fullPage:true});
+      await page.keyboard.press("Escape");
+      await page.getByRole("region",{name:"Stat Detail"}).waitFor({state:"detached"});
+      await button("Final").click();
+      await nav("Hands").click();
+      await button("Replay BR9900").click();
+      await button("Analyze Final decision").click();
+      await page.getByLabel("Hero decision").selectOption("3");
+      await page.getByLabel("Opponent range text").fill("KsKd");
+      await page.getByLabel("Rules profile").selectOption("custom");
+      const profile='{"room":"Synthetic","payouts":[4,3,2],"outcomes":[[0.5,0.75],[2.5,0.25]]}';
+      await page.getByLabel("Custom rules JSON").fill(profile);
+      await page.getByLabel("I confirm the archive includes every remaining player").check();
+      await page.getByLabel("Assume one bounty per KO",{exact:false}).check();
+      await button("Show ICM baseline").click();
+      await page.getByText("ICM before forced bets",{exact:false}).waitFor();
+      await button("Compare fold and call").click();
+      await page.getByText("Call − Fold",{exact:true}).waitFor();
+      assert.match(await page.locator(".night-results").innerText(),/equity 100\.00%/);
+      assert.match(await page.locator(".night-results").innerText(),/Pot odds 45\.00%/);
+      await page.screenshot({path:directory+"/"+width+"x"+height+"-modeled-decision.png",fullPage:true});
+      await nav("Decision Review").click();
+      await button("Scan archive batch").click();
+      await page.locator(".decision-review").getByRole("button",{name:"Replay BR9900",exact:true}).waitFor();
+      assert.match(await page.locator(".decision-review").innerText(),/0 scored/);
+      await page.getByLabel("Review range").fill("9h9d");
+      await page.getByLabel("Explicit rules profile JSON for scored batches").fill(profile);
+      await page.getByLabel("Confirm complete Final rosters",{exact:false}).check();
+      await button("Scan archive batch").click();
+      await page.getByText("Scored research records and model parameters").waitFor();
+      await page.screenshot({path:directory+"/"+width+"x"+height+"-modeled-review.png"});
+      await page.locator(".decision-review").getByRole("button",{name:"Replay BR9900",exact:true}).click();
+      assert.equal((await page.locator(".hr-street").innerText()).toLowerCase(),"river");
+    }
     assert.deepEqual(errors, []);
-    console.log("Beta smoke passed at 1366×768 and 1920×1080: archive, both replays, filter race, database switch, imports");
+    console.log("Overnight UI smoke passed at both resolutions: beta regressions, graphs, 169-class detail, Final ICM/range/fold-call, scored and unscored review, exact replay jump");
   } finally { if(browser) await browser.close(); backend.stdin.end(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -47,6 +47,9 @@ def main():
                 )
                 archives.append(stamp(raw, "13:00:00"))
                 final_count += 1
+        from tests.test_night_analyzer import river
+        archives.append(river().replace("#BR9:", "#BR9900:"))
+        final_count += 1
         archived.write_text("\n".join(archives), encoding="utf-8")
         counts, errors = run("import", [str(archived)])
         if errors or counts.get("rush") != n or counts.get("final") != final_count:

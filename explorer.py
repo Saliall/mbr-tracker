@@ -77,11 +77,30 @@ def explore(c, f):
     volume = {}
     graph = [[0, 0, 0]]
     trend = [[0, 0, 0]]
-    sql = 'SELECT p.position,h.net,h.ev,h.bb,h.played' + part + ' ORDER BY h.played,h.id'
-    for i, (pos, a, b, blind, played) in enumerate(c.execute(sql, params), 1):
+    split = None
+    if f.get("breakdown"):
+        # Use the same stored Hero denominator as WTSD. Don't decide from
+        # an opponent's showdown or force absent/contradictory rows into Net.
+        buckets = ("showdown", "non_showdown", "unknown")
+        split = {k:[0] for k in buckets}
+        split["counts"] = dict.fromkeys(buckets,0)
+        totals = dict.fromkeys(buckets,0.)
+        extra = """, CASE
+            WHEN w.opps=1 AND w.hits=1 AND p.folded=0 THEN 'showdown'
+            WHEN w.opps=1 AND w.hits=0 THEN 'non_showdown'
+            WHEN w.opps IS NULL AND (p.folded=1 OR (p.folded=0 AND h.board='[]'
+                AND NOT EXISTS (SELECT 1 FROM players other WHERE other.hand_id=h.id
+                                AND other.name!='Hero' AND other.folded=0))) THEN 'non_showdown'
+            ELSE 'unknown' END"""
+        source = part.replace(" WHERE h.stage"," LEFT JOIN stats w ON w.hand_id=h.id AND w.name='Hero' AND w.stat='WTSD' WHERE h.stage",1)
+    else:
+        extra, source = "", part
+    sql = 'SELECT p.position,h.net,h.ev,h.bb,h.played' + extra + source + ' ORDER BY h.played,h.id'
+    for i, row in enumerate(c.execute(sql, params), 1):
+        pos, a, b, blind, played = tuple(row)[:5]
         unit = 1 if f.get('chips') else blind
         if not blind or blind < 0 or a is None or b is None:
-            graph, lines = [], {}
+            graph, lines, split = [], {}, None
             break
         day = (played or '?')[:10]
         volume[day] = volume.get(day, 0) + 1
@@ -90,10 +109,17 @@ def explore(c, f):
         net += a / unit
         ev += b / unit
         sums[pos] += a / unit
+        if split is not None:
+            bucket = row[5]
+            totals[bucket] += a / unit
+            split["counts"][bucket] += 1
         if i % step == 0 or i == n:
             graph.append([i, net, ev])
             if f.get("chips"):
                 trend.append([i, actual_bb, ev_bb])
+            if split is not None:
+                for k,v in totals.items():
+                    split[k].append(v)
             for k, values in lines.items():
                 values.append(sums[k])
     selected = [positions[k] for k in lines]
@@ -101,7 +127,8 @@ def explore(c, f):
                    unresolved=sum(r['unresolved'] or 0 for r in selected),
                    bb100=100*actual_bb/(n or 1), evbb100=100*ev_bb/(n or 1))
     return dict(positions=list(positions.values()), stats=stats, n=n, graph=graph, lines=lines,
-                summary=summary, volume=list(volume.values())[-45:], trend=trend if f.get("chips") else None)
+                summary=summary, volume=list(volume.values())[-45:], trend=trend if f.get("chips") else None,
+                **({"breakdown":split} if f.get("breakdown") else {}))
 
 
 def observation(c, rows):

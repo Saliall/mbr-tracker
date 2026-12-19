@@ -9,16 +9,17 @@ import sys
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from threading import Event, Lock
 
 import store  # noqa: F401  (re-exported for the UI layer)
 import updater
 import final_tables
 import database_manager as databases
 
-UI_VERSION = '0.2.0-beta.1'
+UI_VERSION = '0.3.0-alpha.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review')
 
 
 def overview(c):
@@ -63,10 +64,33 @@ def prepare(c, report):
         store.rebuild_analysis(c, progress=report)
 
 
-def run(kind, payload, report=lambda event: None):
+def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
     """Execute one command on the worker thread. Qt is imported only by main()."""
     if kind not in COMMANDS:
         raise ValueError('Unknown command')
+    if kind == 'night_range':
+        from night_ranges import status
+        return status(payload["range"], payload["hero"], payload["board"])
+    if kind == 'night_review':
+        from night_review import fetch_page, review
+        with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+            c.execute('BEGIN')
+            frozen = fetch_page(c, payload, database_id=manager.get()["id"])
+        return review(frozen, payload, cancelled=cancelled, report=report)
+    if kind in ('night_equity', 'night_analyze'):
+        from night_archive import load_prefix
+        from night_ranges import equity
+        with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+            c.execute('BEGIN')
+            state = load_prefix(c, payload, database_id=manager.get()["id"])
+        if kind == 'night_analyze':
+            from night_analyzer import analyze
+            return analyze(state, complete=payload["complete"], config=payload["profile"],
+                           ranges=payload["ranges"], samples=payload["samples"], seed=payload["seed"],
+                           odd_clockwise=payload.get("odd_clockwise"), future=payload.get("future"),
+                           cancelled=cancelled)
+        return equity(state["hole"] or [], state["board"], payload["ranges"],
+                      samples=payload["samples"], seed=payload["seed"], cancelled=cancelled)
     if kind == 'check':
         # Informational only: this build never calls updater.install, so the
         # packaged Tk release and its assets are left untouched.
@@ -89,6 +113,15 @@ def run(kind, payload, report=lambda event: None):
             c.execute('BEGIN')
             return load_replay(c, payload)
         c.execute('BEGIN')
+        if kind == 'night_stat_detail':
+            from night_stats import detail
+            return detail(c, payload)
+        if kind == 'night_activity':
+            from night_stats import activity
+            return activity(c, payload)
+        if kind in ('night_context', 'night_model'):
+            from night_archive import route
+            return route(c, kind, payload, database_id=manager.get()["id"])
         if kind == 'explore':
             from explorer import explore
             return explore(c, payload)
@@ -119,6 +152,9 @@ def main():
         return
     window = QWebEngineView()
     pool = ThreadPoolExecutor(max_workers=1)
+    analysis_pool = ThreadPoolExecutor(max_workers=1)
+    jobs = {}
+    jobs_lock = Lock()
     url = QUrl.fromLocalFile(str(source))
     url.setFragment('desktop')
 
@@ -133,6 +169,24 @@ def main():
         @Slot(str)
         def send(self, message):
             key, kind, payload = json.loads(message)
+
+            if kind == 'night_cancel':
+                with jobs_lock:
+                    target = jobs.get(payload.get("token"))
+                    if target is not None:
+                        target.set()
+                self.result.emit(json.dumps([key, bool(target), None]))
+                return
+
+            token = None
+            event = Event()
+            if kind in ('night_equity', 'night_analyze', 'night_review'):
+                token = payload.get("token")
+                with jobs_lock:
+                    if not isinstance(token,str) or not 1<=len(token)<=100 or token in jobs or len(jobs)>=2:
+                        self.result.emit(json.dumps([key, None, "Analysis queue is full or request token is invalid"]))
+                        return
+                    jobs[token] = event
 
             def emit(event):
                 self.progress.emit(json.dumps(event, allow_nan=False, default=str))
@@ -157,12 +211,15 @@ def main():
 
             def work():
                 try:
-                    output = json.dumps([key, run(kind, payload, emit), None],
+                    output = json.dumps([key, run(kind, payload, emit, event.is_set), None],
                                         allow_nan=False, default=str)
                 except Exception as error:
                     output = json.dumps([key, None, str(error)])
+                if token is not None:
+                    with jobs_lock:
+                        jobs.pop(token, None)
                 self.result.emit(output)
-            pool.submit(work)
+            (analysis_pool if token is not None else pool).submit(work)
 
     page = Page(window)
     window.setPage(page)
@@ -176,9 +233,37 @@ def main():
     window.load(url)
     window.show()
     app.exec()
+    with jobs_lock:
+        for event in jobs.values():
+            event.set()
+    analysis_pool.shutdown()
     pool.shutdown()
     lock.close()
 
 
+def package_smoke(destination):
+    """Packaging check only: run inside the bundled Windows process, no GUI/DB."""
+    from mbr_math import icm
+    from night_math import MODEL, profile
+    from night_ranges import equity
+    from night_analyzer import analyze as analyzer
+    from night_review import review as review_engine
+    from night_stats import detail as matrix
+
+    rule = profile("1", {"official": "gg-eu-mbr-2026-12-19"})
+    money = icm((100, 100), 1, rule["payouts"]).usd
+    result = equity(["2c", "3d"], ["As", "Ks", "Qs", "Js", "Ts"], ["4c5d"])
+    if (rule["mean"] != .945 or money != (3.5, 3.5) or result["equity"] != .5
+            or not all(callable(f) for f in (analyzer, review_engine, matrix))):
+        raise RuntimeError("Bundled math, native evaluator or rules failed the package smoke")
+    Path(destination).write_text(json.dumps(dict(version=UI_VERSION, model=MODEL,
+                                               native_equity=result["equity"], icm=money,
+                                               rules=rule["id"], bundled=bool(getattr(sys,"frozen",False)))),
+                                 encoding="utf-8")
+
+
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--package-smoke":
+        package_smoke(sys.argv[2])
+    else:
+        main()

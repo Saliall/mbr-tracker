@@ -1,17 +1,19 @@
 import { DatabaseManager } from "./DatabaseManager";
 import { Explorer, History, ProfileWorkspace } from "./Explorer";
 import { useState, useEffect, type ReactNode } from "react";
-import { Database, Download, FolderInput, Info, Layers, LockKeyhole, RefreshCw, Spade, Upload, X } from "lucide-react";
+import { Database, Download, FolderInput, Info, Layers, RefreshCw, Spade, Upload, X } from "lucide-react";
 import { report, status as overview, positions, initial, desktop, call, engine, onProgress,
   type Progress, type Report } from "./data";
 import { Metrics, Stats, Chart, fmt } from "./Analytics";
 import { Hands, Replay } from "./Hands";
+import { DecisionWorkbench } from "./DecisionWorkbench";
+import { DecisionReview } from "./DecisionReview";
 import { FilterBar } from "./FilterBar";
 import { GraphWorkspace, handScope, StageOverview } from "./Graphs";
 import { TournamentWorkspace } from "./Tournaments";
 import "./desktop-workspace.css";
 
-const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Settings"] as const;
+const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Decision Review", "Settings"] as const;
 type Page = (typeof workspaces)[number];
 export type Stage = "rush" | "final";
 
@@ -57,7 +59,8 @@ export default function App() {
   const [filters, update] = useState(initial);
   const [draft, setDraft] = useState(initial);
   const [response, load] = useState<{key:string; data?:Report; error?:string}>();
-  const [selected, choose] = useState<{id:string; from:Page}>();
+  const [analysisTarget, setAnalysisTarget] = useState<{id:string;action?:number}>();
+  const [selected, choose] = useState<{id:string; from:Page; moment?:{action:number;street:string}}>();
   const [task, setTask] = useState("");
   const [message, notify] = useState("");
   const [refresh, reload] = useState(0);
@@ -111,6 +114,7 @@ export default function App() {
   }
   function refreshArchive() {
     choose(undefined);
+    setAnalysisTarget(undefined);
     track(undefined);
     reload(value => value + 1);
   }
@@ -229,12 +233,13 @@ export default function App() {
           <section className="panel tracker-hands"><History key={JSON.stringify([filters,refresh,data.database])} query={handScope("final",filters)} openReplay={openReplay} /></section>
           : <p className="empty panel">Final hands require the desktop app.</p>)}
         {page === "Replayer" && (
-          <Replay key={JSON.stringify([replay?.id,stage,refresh,data.database])} hand={replay}
-            backLabel={selected?.from ?? "Hands"} back={() => navigate(selected?.from ?? "Hands")} />
+          <Replay key={JSON.stringify([replay?.id,stage,refresh,data.database])} hand={replay} moment={selected?.moment}
+            backLabel={selected?.from ?? "Hands"} back={() => navigate(selected?.from ?? "Hands")}
+            onAnalyze={(id,action)=>{setAnalysisTarget({id,action}); navigate("Decision Analysis");}} />
         )}
-        {page === "Decision Analysis" && <section className="panel unavailable"><LockKeyhole /><h2>Decision Analysis · Unavailable</h2>
-          <p>Decision EV, ICM and Mystery Bounty EV are not implemented. Known-card all-in EV is not decision EV.</p>
-          <button className="btn" onClick={() => navigate("Overview")}>Back to overview</button></section>}
+        {page === "Decision Analysis" && <DecisionWorkbench key={refresh} initial={analysisTarget} />}
+        {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters}
+          replay={(id,action,street)=>{setStage("final");choose({id,from:"Decision Review",moment:{action,street}});go("Replayer");}} />}
         {page === "Settings" && <section className="panel settings">
                 <div>
                   <Database />

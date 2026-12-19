@@ -3,9 +3,11 @@ import {useEffect, useState} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
 import {fmt} from './Analytics';
 import {SquarePlay} from "lucide-react";
+import {StatDetail} from "./StatDetail";
 
+export type GraphBreakdown={showdown:number[];non_showdown:number[];unknown:number[];counts:Record<string,number>};
 type Row = {counts:Record<string,[number,number]>; position:string; facts:Record<string,number>; n:number; chips:number|null; ev:number|null; rate:number|null; adjusted:number|null; unresolved:number};
-export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; graph:Point[]; lines:Record<string,number[]>};
+export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; graph:Point[]; lines:Record<string,number[]>;breakdown?:GraphBreakdown|null};
 type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number}[]};
 const num = (x:number|null|undefined) => x == null ? '—' : fmt(x, Number.isInteger(x)?0:2);
 export function useQuery<T>(request:object) {
@@ -97,7 +99,7 @@ function group(k:string){
   return ['Flop','Turn','River'].find(s=>k.toLowerCase().includes(s.toLowerCase()))??'Preflop';
 }
 export type Drill={chosen?:string[];stat:string;hits:boolean};
-function Facts({stats,select}:{stats:Snapshot['stats'];select:(v:Drill)=>void}) {
+function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>void;detail:(stat:string)=>void}) {
   const [open,set]=useState(false);
   useEffect(()=>{
     if(!open) return;
@@ -114,8 +116,8 @@ function Facts({stats,select}:{stats:Snapshot['stats'];select:(v:Drill)=>void}) 
         {['Preflop','Flop','Turn','River','Showdown','Postflop · all streets'].map(g=>{
           const rows=Object.entries(stats).filter(([k])=>group(k)===g);
           if(!rows.length) return null;
-          return <div key={g}><strong>{g}</strong>{rows.map(([k,[h,o]])=><div key={k} style={{display:'grid',gridTemplateColumns:'150px 64px 55px 12px 55px 1fr',gap:3}}>
-            <span>{k}</span><b>{num(100*h/o)}%</b><button title="Event hands" onClick={()=>go(k,true)}>{h}</button><span>/</span><button title="Opportunity hands" onClick={()=>go(k,false)}>{o}</button><span>{definitions[k]??'—'}</span>
+          return <div key={g}><strong>{g}</strong>{rows.map(([k,[h,o]])=><div key={k} style={{display:'grid',gridTemplateColumns:'135px 60px 48px 10px 48px 58px 1fr',gap:3}}>
+            <span>{k}</span><b>{num(100*h/o)}%</b><button title="Event hands" onClick={()=>go(k,true)}>{h}</button><span>/</span><button title="Opportunity hands" onClick={()=>go(k,false)}>{o}</button><button className="history-link" aria-label={'Stat detail '+k} onClick={()=>{set(false);detail(k)}}>Matrix</button><span>{definitions[k]??'—'}</span>
           </div>)}</div>;
         })}
         {!Object.keys(stats).length&&'No recorded opportunities'}
@@ -135,6 +137,8 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   useEffect(()=>{
     if(drill) document.getElementById('profile-hands')?.scrollIntoView({block:'nearest'});
   },[drill]);
+  const [activityOpen,setActivityOpen]=useState(false);
+  const [detail,setDetail]=useState("");
   const history = {...query,chosen,...drill};
   return <section className="pp-profile">
     <div className="panel analysis-toolbar">
@@ -147,10 +151,15 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
         <option value="">All positions</option>
         {[...new Set([...(data?.positions.map(row=>row.position)??[]),...(position?[position]:[])])].filter(Boolean).map(pos=><option key={pos}>{pos}</option>)}
       </select></label>
-      {data && <Facts stats={data.stats} select={select}/>}
+      {data && <Facts stats={data.stats} select={select} detail={setDetail}/>}
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error??'Loading player profile…'}</p> : <>
+      <StatDetail stat={detail} query={{...query,chosen}} close={()=>setDetail("")}/>
       <PlayerProfile data={data} stage={stage} chosen={chosen} definitions={definitions} select={select}/>
+      <details className="panel analysis-extra" onToggle={e=>setActivityOpen(e.currentTarget.open)}>
+        <summary>Recorded postflop aggression and definitions</summary>
+        {activityOpen&&<ActivityBreakdown query={{...query,chosen}}/>}
+      </details>
       {drill && <section id="profile-hands" className="panel tracker-hands">
         <div className="analysis-toolbar">
           <button className="btn" onClick={()=>select({...drill,hits:!drill.hits})}>{drill.stat} · {drill.chosen?.join()||'Total'} · {drill.hits?'Events':'Opportunities'} ⇄</button>
@@ -162,8 +171,27 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   </section>;
 }
 
+type ActivityRows=Record<string,{aggressive:number;calls:number;actions:number;factor:number|null;share:number|null}>;
+function ActivityBreakdown({query}:{query:object}) {
+  const key=JSON.stringify(query);
+  const [response,set]=useState<{key:string;data?:ActivityRows;error?:string}>();
+  useEffect(()=>{
+    let active=true;
+    call<ActivityRows>("night_activity",JSON.parse(key)).then(data=>{if(active)set({key,data});},
+      error=>{if(active)set({key,error:String(error)});});
+    return()=>{active=false;};
+  },[key]);
+  const current=response?.key===key?response:undefined;
+  return <section className="analysis-note">
+    <p>Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by recorded bets, raises, calls, checks and folds. Missing denominators are not 0%.</p>
+    {!current?.data?<p>{current?.error??"Loading recorded action counts…"}</p>:
+      <table className="compact-grid"><thead><tr>{["Street","Aggressive","Calls","Actions","Factor","Action share"].map(k=><th key={k}>{k}</th>)}</tr></thead>
+      <tbody>{Object.entries(current.data).map(([k,v])=><tr key={k}><th>{k}</th><td>{v.aggressive}</td><td>{v.calls}</td><td>{v.actions}</td><td>{num(v.factor)}</td><td>{v.share===null?"—":num(v.share*100)+"%"}</td></tr>)}</tbody></table>}
+  </section>;
+}
 export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
   const [drill,select]=useState<Drill>();
+  const [detail,setDetail]=useState("");
   const [chosen,pick]=useState<string[]>([]), [chips,unit]=useState(false), [seats,limit]=useState('');
   const [cols,setCols]=useState([...Object.keys(base),'VPIP','PFR','3bet']);
   const [sort,order]=useState('n'), [direction,flip]=useState(-1);
@@ -182,7 +210,7 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
           <option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
         </select></label>
         <button className="btn" disabled={!chosen.length} onClick={()=>{pick([]);select(undefined)}}>All positions</button>
-        {d && <><Facts stats={d.stats} select={select}/>
+        {d && <><Facts stats={d.stats} select={select} detail={setDetail}/>
           <details className="analysis-columns"><summary>Columns</summary><div className="panel">
             {options.map(k=><label key={k}><input type="checkbox" checked={cols.includes(k)}
               onChange={()=>setCols(toggle(cols,k))}/> {base[k]??k}</label>)}
@@ -216,6 +244,7 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
         </details>
       </>}
     </section>
+    <StatDetail stat={detail} query={query} close={()=>setDetail("")}/>
     {d && <section className="panel tracker-hands">
       {drill&&<button className="btn" onClick={()=>select(undefined)}>Hand list only: {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
       <History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>

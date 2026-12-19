@@ -68,3 +68,26 @@ run Ruff and `python -m unittest -v test_adapter`, then
 installed, execute `node screens.cjs` and `node scripts/replay-smoke.cjs`
 from the repository root. Set `UI_SCREENSHOTS` for screenshots. Fixtures are
 synthetic; no private hands, customer SQLite, or raw profiles are committed.
+
+## 0.3.0-alpha.1 · overnight branch (supersedes beta feature status)
+
+The beta above remains unchanged. This branch adds the read-only Final
+Decision Workbench and terminal fold/call model using explicit opponent ranges
+and explicit complete-roster/rules assumptions. It adds a weighted 169-class
+range editor, scoped Hero Stat Detail, recorded-aggression diagnostics,
+Decision Review with a bounded 100-hand page and 20 scored decisions per page,
+and Showdown/Non-showdown/Unclassified graph components. The alpha Windows
+candidate is a separate CI artifact with an EXE checksum; no release or merge.
+
+The prior note that Decision Analysis is unavailable applies to beta, not to
+this bounded alpha laboratory. No automatic PokerOK profile, calibrated future
+bounty, multiway money EV, response tree, or GTO solver. The existing
+ICM/settlement math is reused rather than being presented as a verified
+real-world predictor. Reported loss is relative to an assumed range, not a
+finding that the player made a mistake. Review assumes user-selected inputs,
+does not persist across desktop sessions, and does not search beyond the
+currently scanned pages by itself.
+
+References: [progress](OVERNIGHT_PROGRESS.md), [math verification](MATH_VALIDATION.md),
+[performance](BENCHMARK_RESULTS.md), [stat definitions](STAT_DEFINITIONS.md),
+[manual test sequence](MANUAL_TEST_PLAN.md).
