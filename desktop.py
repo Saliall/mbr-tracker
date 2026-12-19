@@ -17,10 +17,10 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.2'
+UI_VERSION = '0.3.0-alpha.3'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
 
 
 def overview(c):
@@ -35,8 +35,7 @@ def overview(c):
     )
 
 
-def snapshot(c, filters):
-    summary, stats = store.report(c, **filters)
+def snapshot(c, filters, *, ui_shell=False):
     query, args = store.selection(**filters)
     sql = ('SELECT h.id,h.played,h.net,h.ev,h.ev_status,h.bb,h.board,h.buyin,h.level,'
            'p.position,p.effective_bb,p.cards')
@@ -46,6 +45,9 @@ def snapshot(c, filters):
         for key in ('cards', 'board'):
             item[key] = json.loads(item[key])
         rows.append(item)
+    if ui_shell:
+        return dict(rows=rows, **overview(c))
+    summary, stats = store.report(c, **filters)
     step = max(1, summary['n'] // 800)
     graph = [[min(index * step, summary['n']), actual, adjusted]
              for index, (actual, adjusted) in enumerate(store.graph(c, total=summary['n'], **filters))]
@@ -72,7 +74,7 @@ def cancellable_query(connection, cancelled):
 
 
 def mutates(kind, payload):
-    return kind == 'import' or (kind == 'database' and payload.get('action') not in ('list', 'page'))
+    return kind == 'import' or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
 
 
 def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
@@ -82,9 +84,14 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
     if kind == 'night_range':
         from night_ranges import status
         return status(payload["range"], payload["hero"], payload["board"])
+    if kind in ('night_bulk', 'night_bulk_page', 'night_bulk_list'):
+        from night_bulk import list_saved, result_page, scan
+        if kind == 'night_bulk':
+            return scan(payload, cancelled=cancelled, report=report)
+        return result_page(payload) if kind == 'night_bulk_page' else list_saved()
     if kind == 'night_review':
         from night_review import fetch_page, review
-        with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+        with databases.session(lease_timeout=.35) as manager, closing(manager.connect(migrate=False)) as c:
             cancellable_query(c, cancelled)
             c.execute('BEGIN')
             frozen = fetch_page(c, payload, database_id=manager.get()["id"])
@@ -92,7 +99,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
     if kind in ('night_equity', 'night_analyze'):
         from night_archive import load_prefix
         from night_ranges import equity
-        with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+        with databases.session(lease_timeout=.35) as manager, closing(manager.connect(migrate=False)) as c:
             cancellable_query(c, cancelled)
             c.execute('BEGIN')
             state = load_prefix(c, payload, database_id=manager.get()["id"])
@@ -110,8 +117,8 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
         release = updater.check(ENGINE_VERSION)
         return {'tag': release['tag_name']} if release else None
     if kind == 'database':
-        return databases.command(payload, report=report)
-    with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+        return databases.command(payload, report=report, lease_timeout=.35)
+    with databases.session(lease_timeout=.35) as manager, closing(manager.connect(migrate=False)) as c:
         if kind != 'status':
             prepare(c, report)
         if kind != 'import':
@@ -141,7 +148,10 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
         if kind == 'explore':
             from explorer import explore
             return explore(c, payload)
-        return dict(snapshot(c, payload), database=manager.get()['name'])
+            # The desktop shell's detailed tabs load purpose-built views separately.
+        filters = {k:v for k,v in payload.items() if k != 'ui_shell'}
+        return dict(snapshot(c, filters, ui_shell=payload.get('ui_shell') is True),
+                    database=manager.get()['name'])
 
 
 def asset():
@@ -150,7 +160,7 @@ def asset():
         'index.html' if packaged else 'dist/index.html')
 
 
-def main(smoke=None):
+def main(smoke=None, soak=None):
     from PySide6.QtCore import QObject, Signal, Slot, QUrl
     from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
     from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -166,6 +176,29 @@ def main(smoke=None):
     except RuntimeError as error:
         QMessageBox.warning(None, 'MBR Tracker', str(error))
         return
+    if smoke:
+        from qt_smoke import exercise, seed_recovery
+        try:
+            retained = seed_recovery(smoke[1])
+        except BaseException:
+            lock.close()
+            raise
+    from diagnostics import Diagnostics
+    from night_math import MODEL
+    import threading
+    diagnostics = Diagnostics(store.db_path().with_name('diagnostics'), UI_VERSION, MODEL)
+    diagnostics.record(command='app', status='startup')
+    old_hook, old_thread_hook = sys.excepthook, threading.excepthook
+
+    def app_error(kind, error, traceback):
+        diagnostics.record(command='app', status='uncaught')
+        old_hook(kind, error, traceback)
+
+    def thread_error(args):
+        diagnostics.record(command='app', status='uncaught')
+        old_thread_hook(args)
+
+    sys.excepthook, threading.excepthook = app_error, thread_error
     normal = Lane(12, "mbr-database")
     analysis = Lane(2, "mbr-analysis")
 
@@ -211,7 +244,7 @@ def main(smoke=None):
                     token = payload.get("token")
                     self.reply(key, isinstance(token, str) and analysis.cancel(tag=token))
                     return
-                if kind not in COMMANDS:
+                if kind not in COMMANDS and kind != 'diagnostics':
                     raise ValueError("Unknown command")
                 self.admit(key, kind, payload)
             except (ValueError, TypeError, Rejected) as exc:
@@ -219,23 +252,29 @@ def main(smoke=None):
                     self.reply(key, error=str(exc))
 
         def reply(self, key, value=None, error=None):
+            if soak:
+                from time import perf_counter, time_ns
+                began = perf_counter()
             try:
                 envelope = json.dumps([key, value, error], allow_nan=False, default=str)
             except (ValueError, TypeError, RecursionError):
                 envelope = json.dumps([key, None, "Could not encode the operation result"])
+            if soak:
+                soak.serialize((perf_counter()-began)*1000, len(envelope.encode()))
+                envelope = envelope[:-1]+","+str(time_ns()//1000000)+"]"
             self.result.emit(envelope)
 
         def admit(self, key, kind, payload):
             tag = None
-            if kind in ('night_equity', 'night_analyze', 'night_review'):
+            if kind in ('night_equity', 'night_analyze', 'night_review', 'night_bulk'):
                 tag = payload.get("token")
                 if not isinstance(tag, str) or not 1 <= len(tag) <= 100:
                     raise ValueError("Invalid analysis request token")
 
             action = payload.get('action') if kind == 'database' else None
             if kind == 'import':
-                if smoke:
-                    payload = [smoke[1]]
+                if smoke or soak:
+                    payload = [smoke[1] if smoke else soak.fixture]
                 else:
                     payload, _ = QFileDialog.getOpenFileNames(
                         window, 'Import PokerCraft', '',
@@ -243,6 +282,15 @@ def main(smoke=None):
                 if not payload:
                     self.reply(key)
                     return
+
+            if kind == 'diagnostics':
+                path, _ = QFileDialog.getSaveFileName(window, 'Export local diagnostics',
+                                                      'MBR-diagnostics.json', 'JSON (*.json)')
+                if not path:
+                    self.reply(key, 'cancelled')
+                    return
+            else:
+                path = None
 
             if action in ('backup', 'open', 'restore'):
                 save = action == 'backup'
@@ -261,10 +309,18 @@ def main(smoke=None):
             def emit(event):
                 self.progress.emit(json.dumps(event, allow_nan=False, default=str))
 
+            def finished(result, error, queued, elapsed):
+                diagnostics.record(command=kind, request=key, error=error,
+                                   queued=queued, backend=elapsed, result=result)
+                if soak:
+                    soak.response(kind, error, queued, elapsed)
+                self.reply(key, result, error)
+
             (analysis if tag is not None else normal).submit(
-                key, lambda cancelled: run(kind, payload, emit, cancelled),
-                lambda result, error, _queued, _elapsed: self.reply(key, result, error),
-                mutates=mutates(kind, payload), tag=tag)
+                key, lambda cancelled: diagnostics.export(path) if kind == 'diagnostics'
+                else run(kind, payload, emit, cancelled), finished,
+                mutates=kind == 'diagnostics' or mutates(kind, payload), tag=tag)
+
 
     page = Page(window)
     window.setPage(page)
@@ -278,13 +334,16 @@ def main(smoke=None):
     window.load(url)
     window.show()
     if smoke:
-        from qt_smoke import exercise
-        exercise(app, window, page, smoke[0], UI_VERSION)
+        exercise(app, window, page, smoke[0], UI_VERSION, retained)
+    if soak:
+        soak.start(app, window, page, bridge, normal, analysis)
     try:
         return app.exec()
     finally:
         analysis.close()
         normal.close()
+        sys.excepthook, threading.excepthook = old_hook, old_thread_hook
+        diagnostics.close()
         lock.close()
 
 

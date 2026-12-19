@@ -108,3 +108,9 @@ currently scanned pages by itself.
 References: [progress](OVERNIGHT_PROGRESS.md), [math verification](MATH_VALIDATION.md),
 [performance](BENCHMARK_RESULTS.md), [stat definitions](STAT_DEFINITIONS.md),
 [manual test sequence](MANUAL_TEST_PLAN.md).
+
+## 0.3.0-alpha.3 hardening completion
+See COMPLETION_STATUS.md and the advancing verified checkpoint in
+HARDENING_PROGRESS.md. Databases can recover a retained copy without
+overwriting, full archive Review can resume checkpointed work, and local
+diagnostics are opt-in export only. Existing updater and release remain unchanged.

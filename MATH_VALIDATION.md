@@ -71,3 +71,19 @@ reused. No schema or migration changes. Candidate model: `mbr-final-0.3.0-a1`.
   bounty draw risk, range sensitivity and rule uncertainty are separate.
   No PokerOK defaults added. Existing future bounty heuristic remains
   separate and optional. Ranking is not a diagnosis of a strategic error.
+
+## Completion: independent Final oracles
+The four-seat archive regression goes through import, the real decision
+context API, and Final analyze. Two folds add 51 dead chips; 100 chips
+return to the covering villain; 39 calls into a 251-chip contest on a
+royal board. Checkout without an explicit odd-chip rule is rejected.
+With clockwise priority, Hero gets 125 chips and no immediate bounty.
+Fold and call prize values are independently enumerated over the 24
+four-player ICM finish orders. Showdown suffix mutation leaves the saved
+prefix identical; an unconfirmed roster fails closed. See tests/test_completion_math.py.
+
+A separate two-elimination/split-pot oracle verifies two bounty obligations
+shared equally between the surviving tied winners, with placement amounts
+under the engine's existing seat tie-break (not an invented prize split).
+Exact range coverage checks 0/100% extremes and blocked cards. No new
+supported action, payout rule or PokerOK distribution was introduced.

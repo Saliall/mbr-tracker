@@ -1,3 +1,16 @@
+# Engineering Hardening Completion · alpha.3
+
+## Authoritative checkpoint
+- The advancing, non-forced [last-confirmed ref](https://github.com/Saliall/mbr-tracker/tree/dot/hardening-completion-work/last-confirmed) points to the exact latest successful integration SHA. It only advances after both Windows jobs succeed and the artifact is present. It does not point to a later journal commit.
+- Confirmed at the time of this journal edit: `e10aa4bb91cc4500054a2b55f26a725015fa07d7` (alpha.3 completion), [green Windows CI](https://github.com/Saliall/mbr-tracker/actions/runs/50517724963), [Windows artifact](https://github.com/Saliall/mbr-tracker/actions/runs/50517724963/artifacts/17321417746). The original alpha.2, PR #7 and the recovery artifact all remain untouched.
+- Candidate: HEAD of `dot/engineering-hardening-completion` if different from the last-confirmed ref. Before resuming compare them, then read the exact SHA's [PR #8 checks](https://github.com/Saliall/mbr-tracker/pull/8/checks), and keep verified versus candidate artifacts separate.
+- Active branch: `dot/hardening-completion-work/integration`. Separate reviewable checkpoints: baseline, recovery, native-soak, reports, math-regression, resumable-review and diagnostics.
+- Current combined work has independent synthetic unit and UI verification; see COMPLETION_STATUS.md and the measurements. The packages are not declared confirmed until Windows CI succeeds for the candidate SHA.
+- Restoration: fetch both refs; create a new worktree at the last-confirmed ref, use documented dev requirements and run `python tools/hardening_verify.py full`. To inspect unfinished work check out the integration work ref separately. Do not force-push any existing branch.
+- Next: final combined Qt/Windows gate; finish the 1M scale run without consuming the workspace reserve and record the real measurements. If interrupted, the 500k checkpoint and all tested implementation commits are already durable.
+
+---
+
 # Engineering hardening · 0.3.0-alpha.2
 Starting SHA: `7b21304aa9b43accb8ab4ccda7cdee86c1da8f54` (PR #6).
 Last confirmed runnable checkpoint: that same SHA, [Windows CI](https://github.com/Saliall/mbr-tracker/actions/runs/50508715161).
@@ -124,3 +137,18 @@ per-database identity/version and safe invalidation design.
   range/review/stat queries and stale decision rejection, with intact
   final counts, integrity and foreign keys. Monte Carlo now has a
   dedicated in-flight worker cancellation regression.
+
+## Completion: verified recovery checkpoint
+A native Database Manager path verifies and restores retained copies under
+a new name without switching or deleting anything. Linux packaged-source Qt
+smoke really imported, replayed, recovered and switched. Portable tests cover
+child exit after unlink, interruption after publishing a restored file,
+second-instance exclusion, invalid token, corrupt data and duplicate name.
+Next: validate Windows hardlinks through the real packaged CI smoke, then run
+native Qt soak and measure report computations separately.
+
+The integrated Windows smoke already passed true import, replay, recovery,
+base switch and analysis cancellation. A later Chromium check found
+displayed bulk results needed clearing when analyst assumptions were changed;
+the next candidate adds that scope guard. The 10k native run is recorded in
+STABILITY_RESULTS.md. Continue to verify the newest candidate SHA separately.

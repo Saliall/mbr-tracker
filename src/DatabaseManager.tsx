@@ -8,6 +8,7 @@ type FileInfo = {
   size: number; rush: number; final: number; tournaments: number;
   start?: string; end?: string; version: number; error?: string;
 };
+type Recovery = {token:string; name:string; catalogued:boolean};
 type Hand = { id: string; played: string; stage: string; tournament: string };
 const request = <T,>(action: string, options = {}) => call<T>('database', {action, ...options});
 
@@ -17,9 +18,10 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
   const [name, edit] = useState(''), [message, notify] = useState('');
   const [form, setForm] = useState(''), [rows, page] = useState<Hand[]>([]);
   const [ids, pick] = useState<string[]>([]), [query, search] = useState('');
+  const [recovery, setRecovery] = useState<Recovery[]>([]), [token, setToken] = useState('');
   const [history, move] = useState(['']);
   const selected = files.find(f => f.id === key), active = files.find(f => f.active);
-  function reset() { setForm(''); edit(''); notify(''); pick([]); search(''); page([]); }
+  function reset() { setForm(''); setToken(''); edit(''); notify(''); pick([]); search(''); page([]); }
   async function run(task: () => Promise<void>) {
     if (busy || disabled) return;
     wait(true); notify('');
@@ -27,12 +29,13 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
   }
   async function list(prefer = 0) {
     const data = await request<FileInfo[]>('list');
+    setRecovery(await request<Recovery[]>('recovery_list'));
     setFiles(data); select(data.find(f => f.id === prefer)?.id ?? data[0]?.id ?? 0);
   }
   function perform(action: string, whole = false) {
     run(async () => {
       const result = await request<number | 'cancelled' | {copied:number; duplicates:number} | null>(
-        action, {key, name, ids, whole});
+        action, {key, name, ids, whole, token});
       if (result === 'cancelled') return;
       if (action === 'switch' || (action === 'rename' && selected?.active)) {
         reset();
@@ -41,7 +44,7 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
         return;
       }
       reset();
-      notify(result && typeof result === 'object' ? `Copied ${result.copied} · Duplicates ${result.duplicates}` : 'Done');
+      notify(action==='recover_copy' ? 'Copy verified and restored separately. Safety copy kept.' : result && typeof result === 'object' ? `Copied ${result.copied} · Duplicates ${result.duplicates}` : 'Done');
       await list(typeof result === 'number' ? result : key);
     });
   }
@@ -71,6 +74,12 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
               </tr>)}</tbody>
             </table>
           </div>
+          {!!recovery.length && <section aria-label="Archive recovery">
+            <h3>Archive recovery</h3>
+            <p>A safety copy remains after an interrupted removal. Recovering verifies it and creates a separate database. Your active database and the safety copy stay unchanged.</p>
+            {recovery.map(item=><button type="button" className="btn" key={item.token}
+              onClick={()=>{reset();setToken(item.token);setForm('recover_copy')}}>Recover {item.name}…</button>)}
+          </section>}
           <p style={{overflowWrap:'anywhere',marginBlock:12}}>{selected?.path}</p>
           <div className="flex flex-wrap gap-2">
             <button className="btn primary" disabled={!selected || !!selected.active || !!selected.error} onClick={()=>perform('switch')}>Switch</button>
@@ -83,7 +92,7 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
           {form && form!=='copy' && <form className="mt-4" onSubmit={e=>{e.preventDefault();perform(form)}}>
             <p>{form==='remove' ? `${selected?.owned?'Permanently delete file':'Unregister only, keep file'}: type “${selected?.name}” to confirm.` : 'Enter a unique display name.'}</p>
             <input className="btn" required maxLength={100} value={name} onChange={e=>edit(e.target.value)} placeholder="Database name"/>{' '}
-            <button className="btn" disabled={!name.trim() || (form==='remove' && name!==selected?.name)}>Confirm {form}</button>
+            <button className="btn" disabled={!name.trim() || (form==='remove' && name!==selected?.name)}>Confirm {form==='recover_copy'?'recovery':form}</button>
           </form>}
           {form==='copy' && <div className="mt-4">
             <h2>{active?.name} → {selected?.name} · {ids.length} selected</h2>

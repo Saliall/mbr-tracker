@@ -60,3 +60,71 @@ An additional scheduler regression cancels a real in-progress, seeded
 50,000-deal Monte Carlo task at its next cancellation checkpoint and then
 runs a follow-up job on the same worker. The 10k worker burst test separately
 covers backpressure, pending requests and drain of writes.
+
+## Completion: retained archive recovery
+Database Manager discovers retained snapshots in its own managed directory,
+including orphaned tokens. The full integrity and foreign-key gate runs while
+making a detached copy. Registered source entry and active database are
+unchanged; successful recovery does not remove the retained link. Verified:
+interrupted remove and restore in separate child processes, duplicate label
+rejection, corrupt retained bytes left intact, symlink rejection on POSIX,
+second-process instance lock and reopen after release. Interrupted restore
+after file publication can leave a valid but unregistered detached snapshot;
+the source stays available and retry creates another unique file. No
+automatic cleanup scans remove database files.
+
+## Completion: genuine Qt soak found two lease races
+In native Qt/WebEngine plus React, overlap between prefix reads, review,
+switching and duplicate import reproduced otherwise-valid requests failing
+because the short catalogue writer lease was occupied. A new desktop-only
+bounded 350 ms SQLite busy wait happens before acquisition. No mutation is
+retried after it starts. Tk/catalogue defaults and the actual instance lock
+remain unchanged. Regression tests release a short lease and verify both
+import and review continue; a long-held lease still rejects without writing.
+`python -m tools.native_qt_soak --rounds 50 --output result.json` uses real
+Qt, WebEngine, QWebChannel, React and disposable archives (PySide6 and
+psutil required). The smoke and 50-round runs passed; larger results follow
+in the final measured checkpoint. Queue and worker times are separate from
+end-to-end DOM-ready timings.
+
+## Completion: recorded native soak
+- 5 rounds / 115 DOM actions, 2.64 s; 50 / 1,059, 23.00 s; 400 / 8,427,
+  179.82 s. The large trace recorded 100 analysis cancellations,
+  100 stale report cancellations and 23 stale replay cancellations, with
+  zero unexpected errors, Python unhandled exceptions, JS errors or hangs.
+- Large trace process-tree summed RSS (shared pages may be counted twice):
+  ~352 MiB at start, ~604 midway, ~593 at end, 616 MiB max. Process split
+  at finish: ~285 MiB main and ~308 MiB children. Threads main/children
+  41/11 → 42/19; descriptors 41/67 → 45/79. Pattern shows warmup and no
+  sustained increase in the last half of this 180 s run, not proof of no leak.
+- Interactive Graphs DOM-ready median/p95 111.2/120.4 ms on tiny archives;
+  explore job queue p95 0.38 ms and backend p95 2.58 ms. DOM-ready includes
+  app debounce, transport, backend and rendering; it is not rendering in isolation.
+
+Final combined review round-trip found one additional stale-view defect:
+after editing decision assumptions, a completed bulk table could remain
+visible with its old scores. The bulk UI now resets/cancels its view by
+filter, observed action, range, profile and roster confirmation key;
+stored historical checkpoints remain available through explicit resume.
+The Chromium regression first failed against the old bundle, then passed.
+
+### 10k combined Qt verification
+480 rounds executed 10,108 real DOM actions in 216.82 s on Linux offscreen
+Qt. There were 120 analysis cancellations, 145 stale report cancellations
+and 31 stale replay cancellations, with no unexpected backend/JS/Python
+errors or hangs. Sampled queue peaks: two normal, one analysis.
+Explore queue/backend median 0.091/1.60 ms (p95 0.627/2.98); JSON encode
+median/p95 0.023/0.138 ms; Qt delivery plus JS parse 1/5 ms, measured
+with same-process host/renderer wall timestamps (ms resolution). Graphs
+click-to-DOM-ready 111.5/119.4 ms including debounce; no isolated browser
+paint measurement. Actual databases in this GUI trace were tiny canaries.
+Separately, 24 cooperative in-flight cancellation trials at the next
+Monte Carlo checkpoint showed median 0.053 ms / p95 2.974 ms from cancel
+to worker callback; this isolates queue and engine, not Qt.
+
+Summed process-tree RSS was 354 MiB initially, 585 midway and 636 at
+finish, with 638 MiB peak. Main/children RSS at finish 315/322 MiB;
+threads reached 41/18 and descriptor totals 46/79 from 42/67. The rise
+does not establish or exclude a leak; the offscreen software renderer
+and the bounded timing sampler are part of the observed processes. A
+separate idle/allocator experiment is documented in the final evidence.

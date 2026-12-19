@@ -85,7 +85,7 @@ jobs:
               throw "Packaged Qt check failed ($($proc.ExitCode))"
             }
             $result = Get-Content $json -Raw | ConvertFrom-Json
-            if ($result.version -ne $expected -or -not $result.window_loaded -or -not $result.webchannel -or $result.imported -ne 1 -or -not $result.replay) {
+            if ($result.version -ne $expected -or -not $result.window_loaded -or -not $result.webchannel -or $result.imported -ne 1 -or -not $result.replay -or -not $result.recovered -or -not $result.switched -or -not $result.analysis_cancelled) {
               throw "Packaged Qt function did not verify: $(Get-Content $json -Raw)"
             }
             Write-Host "MBR_TRACKER_QT_SMOKE_SECONDS=$($clock.Elapsed.TotalSeconds)"

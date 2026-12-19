@@ -36,3 +36,7 @@ Deterministic 98% blind walks / 2% Final HU river all-ins. SQLite WAL, one proce
 | review_scored | 0.0735 | 0.0728 |
 
 This snapshot contains completed checkpoints only. Full-size targets without a completed row are not measurements. Reproduce with `python -m tools.overnight_bench` after building the existing native evaluator. The main observed cost is archive import and the largest measured read is the classified graph. No speculative indexes or schema changes were added.
+
+Alpha.3 mixed 100k/500k measurements and the profiling runbook now live in
+PERFORMANCE_COMPARISON.md; the old mostly-walk observations remain historical
+and are not used to extrapolate mixed-profile results.

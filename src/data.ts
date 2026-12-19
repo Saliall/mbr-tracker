@@ -44,6 +44,7 @@ export type Report = {
   analysis?: number;
   engine?: string;
 };
+export type DesktopWorkspace = Pick<Report,"rows"|"choices"|"totals"|"path"|"database"|"needs"|"analysis"|"engine">;
 export const positions = ["UTG", "CO", "BTN", "SB", "BB"];
 export const initial = {
   position: "",
@@ -96,7 +97,11 @@ function connect() {
         if (!b) { finish(); return; }
         b.progress?.connect((message) => listeners.forEach((fn) => fn(JSON.parse(message))));
         b.result.connect((message) => {
-          const [id, data, error] = JSON.parse(message);
+          const [id, data, error, sent] = JSON.parse(message);
+          if (typeof sent === "number") {
+            const harness = globalThis as typeof globalThis & {mbrSoakBridge?: (ms:number)=>void};
+            harness.mbrSoakBridge?.(Math.max(0,Date.now()-sent));
+          }
           callbacks.get(id)?.(data, error);
           callbacks.delete(id);
         });
@@ -112,7 +117,7 @@ export function onProgress(fn: (event: Progress) => void) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
-export const engine = { ui: "0.3.0-alpha.2", core: "0.1.0-alpha.2.1" };
+export const engine = { ui: "0.3.0-alpha.3", core: "0.1.0-alpha.2.1" };
 export function status(signal?: AbortSignal) {
   return desktop
     ? call<Report>("status", null, signal)
@@ -166,7 +171,7 @@ export function report(filters: Filters, signal?: AbortSignal) {
     date_from: filters.date_from.replace(/-/g, "/"),
     date_to: filters.date_to.replace(/-/g, "/"),
   };
-  return desktop ? call<Report>("report", f, signal) : Promise.resolve(demoReport(f));
+  return desktop ? call<DesktopWorkspace>("report", {...f, ui_shell:true}, signal) : Promise.resolve(demoReport(f));
 }
 export function date(d: Date) {
   return [

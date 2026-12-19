@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {call,desktop,onProgress,type Filters} from "./data";
 import {handScope} from "./Graphs";
 import "./night.css";
+import {BulkReview} from "./BulkReview";
 
 type Candidate={id:string;action_index:number;street:string;index:number;tournament:string;buyin:string;position:string;effective_bb:number;action:string;loss_usd:number|null;coverage:string;analysis:unknown};
 type Review={items:Candidate[];scanned:number;rejected:number;next_offset:number|null;scored:number};
@@ -67,6 +68,8 @@ export function DecisionReview({filters,replay}:{filters:Filters;replay:(id:stri
       <div className="night-row"><button className="btn primary" disabled={busy} onClick={run}>Scan archive batch</button>
         {busy&&<><button className="btn" onClick={cancel}>Cancel review</button><span role="status">{count||"Reading archive…"}</span></>}
       </div>
+      <BulkReview key={JSON.stringify([filters,observed,range,profile,confirmed])} replay={replay} settings={()=>({filters:handScope("final",filters),observed_action:observed,
+        range,profile:confirmed&&profile.trim()?JSON.parse(profile):null,complete:confirmed,assumed:confirmed,seed:2718,samples:2000})}/>
       {current?.error&&<p role="alert">{current.error}</p>}
       {current?.data&&<>
         <p>{current.data.scanned} scanned · {current.data.items.length} candidates · {current.data.scored} scored · {current.data.rejected} archives without validated snapshots</p>

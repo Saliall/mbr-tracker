@@ -3,7 +3,7 @@ import { Explorer, History, ProfileWorkspace } from "./Explorer";
 import { useState, useEffect, type ReactNode } from "react";
 import { Database, Download, FolderInput, Info, Layers, RefreshCw, Spade, Upload, X } from "lucide-react";
 import { report, status as overview, positions, initial, desktop, call, engine, onProgress,
-  type Progress, type Report } from "./data";
+  type Progress, type Report, type DesktopWorkspace } from "./data";
 import { Metrics, Stats, Chart, fmt } from "./Analytics";
 import { Hands, Replay } from "./Hands";
 import { DecisionWorkbench } from "./DecisionWorkbench";
@@ -58,7 +58,7 @@ export default function App() {
   const [popup, open] = useState("");
   const [filters, update] = useState(initial);
   const [draft, setDraft] = useState(initial);
-  const [response, load] = useState<{key:string; data?:Report; error?:string}>();
+  const [response, load] = useState<{key:string; data?:Report|DesktopWorkspace; error?:string}>();
   const [analysisTarget, setAnalysisTarget] = useState<{id:string;action?:number}>();
   const [selected, choose] = useState<{id:string; from:Page; moment?:{action:number;street:string}}>();
   const [task, setTask] = useState("");
@@ -123,6 +123,15 @@ export default function App() {
   function applyFilters(next: typeof initial) {
     choose(undefined);
     update(next);
+  }
+  async function exportDiagnostics() {
+    if (task || !desktop) return;
+    setTask("Exporting local diagnostics…");
+    try {
+      if (await call<boolean|"cancelled">("diagnostics") === true)
+        notify("Diagnostic report saved locally. No hand histories, names or ranges are included.");
+    } catch (error) { notify(String(error)); }
+    finally { setTask(""); }
   }
   async function execute(action: "import" | "check") {
     if (task) return;
@@ -214,14 +223,14 @@ export default function App() {
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={() => navigate("Positions")} />
           {stage === "rush" && history()}
-        </> : stage === "rush" ? <>
+        </> : stage === "rush" && "summary" in data ? <>
           <Metrics data={data} />
           <div className="dashboard"><Chart data={data} /><Stats data={data} open={() => navigate("Positions")} /></div>
           {history()}
         </> : <p className="empty panel">Final reports require the desktop app.</p>)}
         {page === "Graphs" && (desktop ?
           <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
-          : stage === "rush" ? <div className="desktop-graph"><Chart data={data} /></div>
+          : stage === "rush" && "summary" in data ? <div className="desktop-graph"><Chart data={data} /></div>
           : <p className="empty panel">Final graphs require the desktop app.</p>)}
         {page === "Positions" && (desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">Detailed position reports require the desktop app.</p>)}
@@ -307,6 +316,11 @@ export default function App() {
                     Check for updates
                   </button>
                 </div>
+                {desktop && <div>
+                    <Info />
+                    <div><h2>Local diagnostics</h2><p>Export bounded application timings and error categories. Nothing is sent online.</p></div>
+                    <button className="btn ml-auto" disabled={!!task} onClick={exportDiagnostics}>Export diagnostics</button>
+                </div>}
                 {!desktop && (
                   <div>
                     <Download />
