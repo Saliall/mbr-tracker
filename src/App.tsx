@@ -56,14 +56,19 @@ export default function App() {
   const [popup, open] = useState("");
   const [filters, update] = useState(initial);
   const [draft, setDraft] = useState(initial);
-  const [data, load] = useState<Report>();
+  const [response, load] = useState<{key:string; data?:Report; error?:string}>();
   const [selected, choose] = useState<{id:string; from:Page}>();
-  const [busy, status] = useState("");
+  const [task, setTask] = useState("");
   const [message, notify] = useState("");
   const [refresh, reload] = useState(0);
   const [compact, density] = useState(localStorage.getItem("dense") === "1");
   const [progress, track] = useState<Progress>();
-  const [meta, describe] = useState<Report>();
+  const [metadata, describe] = useState<{revision:number; data:Report}>();
+  const reportKey = JSON.stringify([refresh,filters]);
+  const current = response?.key === reportKey ? response : undefined;
+  const data = current?.data;
+  const loading = !current;
+  const meta = metadata?.revision === refresh ? metadata.data : undefined;
 
   useEffect(() => {
     const stop = onProgress(event => {
@@ -74,17 +79,17 @@ export default function App() {
   }, []);
   useEffect(() => {
     let active = true;
-    overview().then(d => { if (active) describe(d); }).catch(() => { if (active) describe(undefined); });
+    overview().then(d => { if (active) describe({revision:refresh,data:d}); }).catch(() => { if (active) describe(undefined); });
     return () => { active = false; };
   }, [refresh]);
   useEffect(() => {
     let active = true;
-    status("Loading report…");
-    report(filters).then(d => { if (active) load(d); }).catch(error => {
-      if (active) { load(undefined); notify(String(error)); }
-    }).finally(() => { if (active) status(""); });
+    report(filters).then(
+      data => { if (active) load({key:reportKey,data}); },
+      error => { if (active) load({key:reportKey,error:String(error)}); },
+    );
     return () => { active = false; };
-  }, [filters, refresh]);
+  }, [filters,reportKey]);
 
   function navigate(next: Page) {
     go(next);
@@ -104,13 +109,23 @@ export default function App() {
     setStage(next);
     choose(undefined);
   }
+  function refreshArchive() {
+    choose(undefined);
+    track(undefined);
+    reload(value => value + 1);
+  }
+  function applyFilters(next: typeof initial) {
+    choose(undefined);
+    update(next);
+  }
   async function execute(action: "import" | "check") {
+    if (task) return;
     if (!desktop) {
       open("import");
       return;
     }
     open("");
-    status(
+    setTask(
       action === "import"
         ? "Importing PokerCraft…"
         : "Checking upstream releases…",
@@ -138,20 +153,20 @@ export default function App() {
               "\n" +
               result[1].join("\n"),
           );
-          reload((v) => v + 1);
+          refreshArchive();
         }
       }
     } catch (err) {
       notify(String(err));
     } finally {
-      status("");
+      setTask("");
     }
   }
   const close = () => open("");
   const appliedFilters = Object.entries(filters).filter(([,value])=>value);
   const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
   const replay = selected ?? (stage === "rush" ? data?.rows[0] : undefined);
-  const importer = <button className="btn primary" disabled={!!busy} onClick={() => execute("import")}><Upload /> Import hands</button>;
+  const importer = <button className="btn primary" disabled={!!task} onClick={() => execute("import")}><Upload /> Import hands</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
@@ -170,13 +185,13 @@ export default function App() {
             title={tab} onClick={() => navigate(tab)}>{tab}</button>)}
         </nav>
         <div className="workspace-actions">
-          {desktop ? <DatabaseManager disabled={!!busy} /> : <button className="badge" onClick={() => open("demo")}>Demo data</button>}
+          {desktop ? <DatabaseManager disabled={!!task} onActiveChange={refreshArchive} /> : <button className="badge" onClick={() => open("demo")}>Demo data</button>}
           {importer}
         </div>
       </div>
       <FilterBar draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
         positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
-        apply={update} clear={() => {setDraft(initial);update(initial);}} />
+        apply={applyFilters} clear={() => {setDraft(initial);applyFilters(initial);}} />
     </div>
     <main className="workspace-main">
       <div className="workspace-title">
@@ -184,7 +199,7 @@ export default function App() {
         <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? "Both stages" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? "Local database" : "Browser preview"}</span>
         {appliedFilters.length > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length} active filters</span>}
-        {busy && <span className="workspace-busy" role="status">{busy}</span>}
+        {(task || loading) && <span className="workspace-busy" role="status">{task || "Loading report…"}</span>}
       </div>
       {meta?.needs && !progress && <div className="migration">Stored hands need recalculation to schema v{meta.analysis}.</div>}
       {progress && <div className="migration"><RefreshCw className="spin" size={16}/> Recalculating stored hands: {fmt(progress.reanalyzed ?? 0)} / {fmt(progress.total ?? 0)}.</div>}
@@ -234,7 +249,7 @@ export default function App() {
                   </div>
                   <button
                     className="btn ml-auto"
-                    onClick={() => reload(refresh + 1)}
+                    onClick={refreshArchive}
                   >
                     <RefreshCw />
                     Refresh
@@ -297,7 +312,9 @@ export default function App() {
                   </div>
                 )}
               </section>}
-      </div> : !busy && <button className="btn" onClick={() => reload(refresh + 1)}>Retry</button>}
+      </div> : current?.error && <section className="panel analysis-toolbar" role="alert">
+        <p>{current.error}</p><button className="btn" onClick={refreshArchive}>Retry</button>
+      </section>}
     </main>
       {(popup === "import" || popup === "demo") && (
         <Modal
@@ -319,11 +336,11 @@ export default function App() {
           <pre>{message}</pre>
         </Modal>
       )}
-      {busy && busy !== "Loading report…" && (
+      {task && (
         <div className="overlay">
           <div className="panel loading">
             <RefreshCw className="animate-spin" size={17} />
-            {busy}
+            {task}
           </div>
         </div>
       )}

@@ -51,6 +51,18 @@ def main():
         counts, errors = run("import", [str(archived)])
         if errors or counts.get("rush") != n or counts.get("final") != final_count:
             raise RuntimeError(f"Synthetic fixture import failed: {counts}, {errors}")
+        alternate = run("database", {"action": "create", "name": "Beta alternate"})
+        run("database", {"action": "switch", "key": alternate})
+        alt_file = root / "alternate.txt"
+        alt_file.write_text(
+            allin().replace("As Ad", "TEMP").replace("Ks Kd", "As Ad")
+            .replace("TEMP", "Ks Kd").replace("Hero collected", "UTG collected"),
+            encoding="utf-8",
+        )
+        alt_counts, alt_errors = run("import", [str(alt_file)])
+        if alt_errors or alt_counts.get("rush") != 1:
+            raise RuntimeError(f"Alternate synthetic import failed: {alt_counts}, {alt_errors}")
+        run("database", {"action": "switch", "key": 1})
         print(json.dumps({"ready": True}), flush=True)
         for line in sys.stdin:
             ident, command, payload = json.loads(line)

@@ -30,7 +30,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     page.on("pageerror", error => errors.push(error.message));
     await page.exposeFunction("archiveRequest", ([id,type,payload]) => new Promise(resolve => {
       const key = ++next;
-      replies.set(key, ([,value,error]) => resolve([id,value,error]));
+      replies.set(key, ([,value,error]) => {
+        // Delay the deliberately empty filter reply while a newer scope can finish first.
+        if(type==="report" && payload?.level==="123") setTimeout(()=>resolve([id,value,error]),550);
+        else resolve([id,value,error]);
+      });
       backend.stdin.write(JSON.stringify([key,type,payload]) + "\n");
     }));
     await page.addInitScript(() => {
@@ -66,6 +70,15 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
       await button("Replay BR900").click();
       await page.locator(".replay .hr-felt").waitFor();
       assert.equal(await page.locator("[data-replay-seat]").count(), 9);
+      return;
+    }
+    if(process.env.BETA_SCOPE_ONLY) {
+      await button("Rush").click();
+      await nav("Hands").click();
+      await page.locator(".tracker-hands tbody tr").first().waitFor();
+      await page.getByLabel("Blind level",{exact:true}).fill("123");
+      await button("Apply").click();
+      assert.equal(await page.locator(".tracker-hands tbody tr").count(),0,"old rows must disappear while new filters load");
       return;
     }
     assert.deepEqual(errors, []);
@@ -138,13 +151,45 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     await button("Replay BR1").click();
     await page.locator(".replay .hr-felt").waitFor();
     assert.equal(await page.locator("[data-replay-seat]").count(), 5);
+    await nav("Hands").click();
+    await page.locator(".tracker-hands tbody tr").first().waitFor();
+    await page.getByLabel("Blind level",{exact:true}).fill("123");
+    await button("Apply").click();
+    assert.equal(await page.locator(".tracker-hands tbody tr").count(),0,"stale Rush rows during filter change");
+    await page.getByLabel("Blind level",{exact:true}).fill("");
+    await button("Apply").click();
+    await page.locator(".tracker-hands tbody tr").first().waitFor();
+    await page.waitForTimeout(600);
+    assert(await page.locator(".tracker-hands tbody tr").count(),"late empty response replaced current rows");
+
+    await nav("Tournaments").click();
+    await page.getByLabel("Tournament ID",{exact:true}).fill("1");
+    await page.locator(".tournament-index").getByRole("button",{name:"1",exact:true}).click();
+    await button("Replay BR1").click();
+    await button("Last step").click();
+    await page.getByLabel("Hero cards").getByText("A",{exact:false}).first().waitFor();
+    await page.getByLabel("Buy-in",{exact:true}).selectOption("1");
+    await button("Final").click();
+    assert.equal(await page.locator(".replay .hr-felt").count(),0,"Rush replay leaked into Final scope");
+    await button("Rush").click();
     await page.getByTitle("Manage databases").click();
     const databases = page.getByRole("dialog",{name:"Databases"});
-    await databases.getByText("Main",{exact:false}).first().waitFor();
-    await databases.getByRole("button",{name:"Close",exact:true}).click();
+    await databases.getByRole("button",{name:"Beta alternate",exact:true}).click();
+    await databases.getByRole("button",{name:"Switch",exact:true}).click();
+    await page.getByText("Beta alternate",{exact:true}).waitFor();
+    assert.equal(await page.getByLabel("Buy-in",{exact:true}).inputValue(),"1","draft survives active DB switch");
+    await page.locator(".replay .hr-felt").waitFor();
+    await button("Last step").click();
+    const alternateHero = page.getByLabel("Hero cards");
+    assert.match(await alternateHero.innerText(),/K/,"overlapping BR1 must be reloaded from the new DB");
+    assert.doesNotMatch(await alternateHero.innerText(),/A/);
+    await page.getByTitle("Manage databases").click();
+    await databases.getByRole("button",{name:"Main",exact:true}).click();
+    await databases.getByRole("button",{name:"Switch",exact:true}).click();
+    await page.getByText("Main",{exact:true}).waitFor();
     await button("Import hands").click();
     await page.getByText("duplicates: 48",{exact:false}).waitFor();
     assert.deepEqual(errors, []);
-    console.log("Desktop smoke passed with real archive backend at 1366×768 and 1920×1080");
+    console.log("Beta smoke passed at 1366×768 and 1920×1080: archive, both replays, filter race, database switch, imports");
   } finally { if(browser) await browser.close(); backend.stdin.end(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
