@@ -74,3 +74,11 @@ Uncertain cases have a separate line; both chip and BB identities tested;
 legends, zoom windows and hover remain compatible with shared filters.
 Synthetic scalable generator and timings are in tools/overnight_bench.py and
 BENCHMARK_RESULTS.md. No schema/index change or premature optimization.
+
+## 8 · Integration and regression
+Added end-to-end synthetic Windows-UI-equivalent browser scenarios in both
+desktop resolutions: archive switching with the same BR ID, source/timing,
+stack controls, real profile JSON, ICM, 100%-equity calling case, Stat Detail
+pin/Esc, scored/unscored review, and exact River replay jump. Preserved the
+beta smoke tests. Native Windows interactive install/launch is not implied.
+See MATH_VALIDATION.md and MANUAL_TEST_PLAN.md.

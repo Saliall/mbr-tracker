@@ -42,3 +42,11 @@ def test_settlement_prize_conservation_and_bounty_split():
     assert r["shares"] == (.5, .5, 0)
     assert r["bounty_values"] == pytest.approx((.5, .5, 0))
     assert r["future_values"] is None
+
+
+def test_odd_chip_assignment_is_explicit_and_conserves_chips():
+    p=profile("2.50",custom())
+    with pytest.raises(ValueError,match="odd"):
+        resolve([100,100,51],[51,51,51],(5,5,1),p,button=0)
+    r=resolve([100,100,51],[51,51,51],(5,5,1),p,button=0,odd_order=(1,0,2))
+    assert r["stacks"] == (125,126,0) and sum(r["prize_values"])==pytest.approx(9)

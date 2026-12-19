@@ -1,0 +1,26 @@
+# Optional later handoff · Windows manual verification
+
+These are future manual steps, not completed tests. In all repo/CI checks use
+synthetic or explicitly authorized local archives only, not public uploads.
+
+1. Keep the beta EXE and archive backup. Download the overnight CI artifact,
+   compare the bundled SHA-256 with Get-FileHash, and unpack it separately.
+2. Launch on Windows at 1366×768 first, then 1920×1080. Confirm version,
+   database selector and desktop responsiveness. Import TXT/ZIP into a spare
+   database, re-import to verify duplicates, back up and restore separately.
+3. Switch between two archives containing the same BR ID with different
+   cards. Confirm report, graph, replay, matrix and decision scope follow
+   the active database. Check filters on switching Rush/Final.
+4. Open a Final hand, navigate to the Hero decision and launch analysis.
+   Check only already-dealt cards appear. Unsupported multiway/pending
+   actions should state why, never show zeros. Compare Fold/Call with a
+   user-owned full roster, supplied opponent range, and explicit rules.
+5. Check weighting, blockers and empty/split ranges. Test cancelling a long
+   calculation; change profile/range and ensure no stale score is reused.
+   Compare a sensitivity range; check chip vs USD labels.
+6. In Positions and Player Profile: Stats Explorer → Matrix; verify 0% vs
+   no sample, pin, delayed tooltip, Esc and card coverage. On Graphs compare
+   Net with showdown + non-showdown + unclassified; test chips/BB and zoom.
+7. In Decision Review verify no monetary value without assumptions. Score
+   only an explicitly chosen scenario and jump to a decision from the table.
+   The loss column is a model comparison, not a proven mistake.

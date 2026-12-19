@@ -1,6 +1,7 @@
 """Opt-in, offline Final calculation facade. Archive outcomes are not inputs."""
 from decimal import Decimal, InvalidOperation
 from math import fsum
+from fractions import Fraction
 
 from decision_state import decisions
 from mbr_math import RULES, awarded, icm, settle
@@ -21,6 +22,8 @@ def decimal(value):
 
 def profile(buyin, config):
     """USD prize schedule and full bounty probability mass; no implicit defaults."""
+    if not isinstance(config,dict):
+        raise ValueError("Explicit rules profile must be an object")
     stake = decimal(buyin)
     if not stake:
         raise ValueError("Invalid tournament buy-in")
@@ -31,11 +34,14 @@ def profile(buyin, config):
         payouts = deck["payouts"]
         outcomes = list(zip(deck["usd"], (Decimal(n) / RULES["denominator"] for n in deck["counts"]), strict=True))
         meta = dict(id=EU, room="GGPoker EU", source=RULES["source"],
-                    verified="Official publication snapshot; historical effective period unknown")
+                    verified="Official publication snapshot; historical effective period unknown",
+                    valid_from=None, valid_to=None)
     elif config.get("room") and config.get("payouts") and config.get("outcomes"):
         payouts, outcomes = config["payouts"], config["outcomes"]
         meta = dict(id="custom-v1", room=str(config["room"])[:80],
-                    source="User entry", verified="User-supplied, not independently verified")
+                    source="User entry", verified="User-supplied, not independently verified",
+                    valid_from=str(config.get("valid_from") or "")[:30] or None,
+                    valid_to=str(config.get("valid_to") or "")[:30] or None)
     else:
         raise ValueError("Explicit payout and bounty profile is required")
     if not isinstance(payouts, list) or not 1 <= len(payouts) <= 9 or not isinstance(outcomes, list) or not 1 <= len(outcomes) <= 256:
@@ -48,10 +54,10 @@ def profile(buyin, config):
         if not isinstance(row, (tuple, list)) or len(row) != 2:
             raise ValueError("Each bounty requires an amount and probability")
         x, p = map(decimal, row)
-        if p > 1:
-            raise ValueError("Use probability from 0 to 1, not percent")
+        if p > 1 or p.as_tuple().exponent < -16:
+            raise ValueError("Use probability from 0 to 1, with at most 16 decimal places")
         mass.append((x, p))
-    if sum(p for _, p in mass) != 1:
+    if sum(Fraction(p) for _, p in mass) != 1:
         raise ValueError("Bounty probabilities must sum to exactly 1")
     if len({x for x, _ in mass}) != len(mass):
         raise ValueError("Duplicate bounty amounts; combine their probabilities")
