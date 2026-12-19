@@ -19,7 +19,7 @@ import database_manager as databases
 UI_VERSION = '0.2.0-beta.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity')
 
 
 def overview(c):
@@ -107,6 +107,9 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
             c.execute('BEGIN')
             return load_replay(c, payload)
         c.execute('BEGIN')
+        if kind == 'night_activity':
+            from night_stats import activity
+            return activity(c, payload)
         if kind in ('night_context', 'night_model'):
             from night_archive import route
             return route(c, kind, payload, database_id=manager.get()["id"])

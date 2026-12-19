@@ -135,6 +135,7 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   useEffect(()=>{
     if(drill) document.getElementById('profile-hands')?.scrollIntoView({block:'nearest'});
   },[drill]);
+  const [activityOpen,setActivityOpen]=useState(false);
   const history = {...query,chosen,...drill};
   return <section className="pp-profile">
     <div className="panel analysis-toolbar">
@@ -151,6 +152,10 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error??'Loading player profile…'}</p> : <>
       <PlayerProfile data={data} stage={stage} chosen={chosen} definitions={definitions} select={select}/>
+      <details className="panel analysis-extra" onToggle={e=>setActivityOpen(e.currentTarget.open)}>
+        <summary>Recorded postflop aggression and definitions</summary>
+        {activityOpen&&<ActivityBreakdown query={{...query,chosen}}/>}
+      </details>
       {drill && <section id="profile-hands" className="panel tracker-hands">
         <div className="analysis-toolbar">
           <button className="btn" onClick={()=>select({...drill,hits:!drill.hits})}>{drill.stat} · {drill.chosen?.join()||'Total'} · {drill.hits?'Events':'Opportunities'} ⇄</button>
@@ -162,6 +167,24 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   </section>;
 }
 
+type ActivityRows=Record<string,{aggressive:number;calls:number;actions:number;factor:number|null;share:number|null}>;
+function ActivityBreakdown({query}:{query:object}) {
+  const key=JSON.stringify(query);
+  const [response,set]=useState<{key:string;data?:ActivityRows;error?:string}>();
+  useEffect(()=>{
+    let active=true;
+    call<ActivityRows>("night_activity",JSON.parse(key)).then(data=>{if(active)set({key,data});},
+      error=>{if(active)set({key,error:String(error)});});
+    return()=>{active=false;};
+  },[key]);
+  const current=response?.key===key?response:undefined;
+  return <section className="analysis-note">
+    <p>Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by recorded bets, raises, calls, checks and folds. Missing denominators are not 0%.</p>
+    {!current?.data?<p>{current?.error??"Loading recorded action counts…"}</p>:
+      <table className="compact-grid"><thead><tr>{["Street","Aggressive","Calls","Actions","Factor","Action share"].map(k=><th key={k}>{k}</th>)}</tr></thead>
+      <tbody>{Object.entries(current.data).map(([k,v])=><tr key={k}><th>{k}</th><td>{v.aggressive}</td><td>{v.calls}</td><td>{v.actions}</td><td>{num(v.factor)}</td><td>{v.share===null?"—":num(v.share*100)+"%"}</td></tr>)}</tbody></table>}
+  </section>;
+}
 export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
   const [drill,select]=useState<Drill>();
   const [chosen,pick]=useState<string[]>([]), [chips,unit]=useState(false), [seats,limit]=useState('');

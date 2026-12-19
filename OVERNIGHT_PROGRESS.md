@@ -44,3 +44,10 @@ returns are resolved independently; showdown shares come from the entered
 range, never the exposed opponent cards. Supports a separate sensitivity range,
 explicit odd-chip/Future assumptions, and chip EV, ICM, immediate and total USD
 columns. Scope is bound to the active archive ID. No push/shove trees or GTO.
+
+## 4 · Stat audit
+Reviewed the existing Hero hits/opportunities in the parser and Final adapter;
+did not change formulas or reanalyze existing databases. Added auditable
+recorded postflop action counts, factor and action share in Player Profile.
+Definitions, sample units and withheld metrics are in STAT_DEFINITIONS.md.
+Steal/resteal, fold-to-4bet and later cbet contexts are not approximated.
