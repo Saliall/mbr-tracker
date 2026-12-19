@@ -1,3 +1,4 @@
+import {t,useLanguage,setLanguage,type Language} from "./i18n";
 import { DatabaseManager } from "./DatabaseManager";
 import { Explorer, History, ProfileWorkspace } from "./Explorer";
 import { useState, useEffect, type ReactNode } from "react";
@@ -53,6 +54,8 @@ function Modal({
   );
 }
 export default function App() {
+  const lang=useLanguage();
+  useEffect(()=>{document.documentElement.lang=lang},[lang]);
   const [page, go] = useState<Page>("Overview");
   const [stage, setStage] = useState<Stage>("rush");
   const [popup, open] = useState("");
@@ -197,7 +200,7 @@ export default function App() {
         </div>
         <nav className="workspace-nav" aria-label="Workspace">
           {workspaces.map(tab => <button key={tab} type="button" aria-current={page === tab ? "page" : undefined}
-            title={tab} onClick={() => navigate(tab)}>{tab}</button>)}
+            data-workspace={tab} title={t(tab)} onClick={() => navigate(tab)}>{t(tab)}</button>)}
         </nav>
         <div className="workspace-actions">
           {desktop ? <DatabaseManager disabled={!!task} onActiveChange={refreshArchive} /> : <button className="badge" onClick={() => open("demo")}>Demo data</button>}
@@ -210,7 +213,7 @@ export default function App() {
     </div>
     <main className="workspace-main">
       <div className="workspace-title">
-        <h1>{page}</h1>
+        <h1>{t(page)}</h1>
         <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? "Both stages" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? "Local database" : "Browser preview"}</span>
         {appliedFilters.length > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length} active filters</span>}
@@ -315,6 +318,13 @@ export default function App() {
                   >
                     Check for updates
                   </button>
+                </div>
+                <div>
+                  <div><h2>{t("Language")}</h2></div>
+                  <select className="btn ml-auto" aria-label="Language" value={lang}
+                    onChange={event=>setLanguage(event.currentTarget.value as Language)}>
+                    <option value="ru">Русский</option><option value="en">English</option>
+                  </select>
                 </div>
                 {desktop && <div>
                     <Info />
