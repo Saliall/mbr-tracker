@@ -89,6 +89,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
           await stats.getByTitle("Event hands").first().click();
           await page.getByText("Hand list only:",{exact:false}).waitFor();
           await page.getByText("Hand list only:",{exact:false}).click();
+          await page.locator(".archive-history tbody tr").first().waitFor();
         }
         if(label==="Graphs") {
           const plot = await page.locator(".desktop-graph .plot").boundingBox();
