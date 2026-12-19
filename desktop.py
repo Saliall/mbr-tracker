@@ -15,7 +15,7 @@ import updater
 import final_tables
 import database_manager as databases
 
-UI_VERSION = '0.2.0-alpha.1'
+UI_VERSION = '0.2.0-beta.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database')

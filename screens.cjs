@@ -119,6 +119,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
         await page.mouse.move(width - 1, height - 1);
         await page.screenshot({path: directory + "/" + width + "x" + height + "-" + file + ".png"});
       }
+      await button("Final").click();
+      await nav("Hands").click();
+      await button("Replay BR900").click();
+      await page.locator(".replay .hr-felt").waitFor();
+      assert.equal(await page.locator("[data-replay-seat]").count(), 9);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,"Final table overflow");
+      await page.screenshot({path: directory + "/" + width + "x" + height + "-final-replay.png"});
     }
     await nav("Tournaments").click();
     await page.getByLabel("Tournament ID",{exact:true}).fill("1");
@@ -172,6 +179,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
     await button("Final").click();
     assert.equal(await page.locator(".replay .hr-felt").count(),0,"Rush replay leaked into Final scope");
     await button("Rush").click();
+    await page.getByLabel("Archived hand ID").fill("BR1");
+    await button("Open hand").click();
+    await button("Last step").click();
+    assert.match(await page.getByLabel("Hero cards").innerText(),/A/);
     await page.getByTitle("Manage databases").click();
     const databases = page.getByRole("dialog",{name:"Databases"});
     await databases.getByRole("button",{name:"Beta alternate",exact:true}).click();

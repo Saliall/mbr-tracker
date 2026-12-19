@@ -114,8 +114,13 @@ stat matrices and event/opportunity drill-down.
 
 Tournaments and Rush → Final are cross-stage, using period and buy-in only.
 The latter reports known-outcome final rate and probable-start coverage
-separately. Final hands remain available as raw archived text; the existing
-Rush Replayer is unchanged.
+separately. Both Rush and Final hands open in the graphical Replayer. The
+archive ID still opens the raw history where it did before; use the adjacent
+Replay action for the table view. The complete timeline is offline only.
+
+Switching or renaming the active database invalidates archive views without
+reloading the app. The applied filters, draft filters and chosen game stage
+remain, while result pages and any selected hand reload from the new archive.
 
 Run `node screens.cjs` after the production build and native equity compile
 (Playwright/Chromium installed; Python test dependencies available). It exercises
