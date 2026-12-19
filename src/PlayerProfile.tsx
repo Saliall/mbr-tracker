@@ -102,7 +102,7 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
   const preRows = pre.map(([label, key]): [string, string?] =>
     label === 'Call Open Raise' && final ? ['Call vs open', 'Call vs open'] : [label, key],
   );
-  const rates = d.n > 0 && d.graph.length > 0;
+  const rates = d.rates_ready ?? (d.n > 0 && d.graph.length > 0);
   return (
     <div className="pp">
       <div className="panel pp-summary">
@@ -113,7 +113,7 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
           BB/100 <b>{rates ? fmt(d.summary.bb100, 2, true) : '—'}</b>
         </span>
         <span
-          title={`Known-card adjusted BB per 100 hands. Events / opportunities: not applicable.\nPartial/unresolved: ${d.graph.length ? d.summary.unresolved : 'unknown'}`}
+          title={`Known-card adjusted BB per 100 hands. Events / opportunities: not applicable.\nPartial/unresolved: ${rates ? d.summary.unresolved : 'unknown'}`}
         >
           EV BB/100 <b>{rates ? fmt(d.summary.evbb100, 2, true) : '—'}</b>
         </span>

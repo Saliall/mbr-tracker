@@ -35,8 +35,7 @@ def overview(c):
     )
 
 
-def snapshot(c, filters):
-    summary, stats = store.report(c, **filters)
+def snapshot(c, filters, *, ui_shell=False):
     query, args = store.selection(**filters)
     sql = ('SELECT h.id,h.played,h.net,h.ev,h.ev_status,h.bb,h.board,h.buyin,h.level,'
            'p.position,p.effective_bb,p.cards')
@@ -46,6 +45,9 @@ def snapshot(c, filters):
         for key in ('cards', 'board'):
             item[key] = json.loads(item[key])
         rows.append(item)
+    if ui_shell:
+        return dict(rows=rows, **overview(c))
+    summary, stats = store.report(c, **filters)
     step = max(1, summary['n'] // 800)
     graph = [[min(index * step, summary['n']), actual, adjusted]
              for index, (actual, adjusted) in enumerate(store.graph(c, total=summary['n'], **filters))]
@@ -141,7 +143,10 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
         if kind == 'explore':
             from explorer import explore
             return explore(c, payload)
-        return dict(snapshot(c, payload), database=manager.get()['name'])
+            # The desktop shell's detailed tabs load purpose-built views separately.
+        filters = {k:v for k,v in payload.items() if k != 'ui_shell'}
+        return dict(snapshot(c, filters, ui_shell=payload.get('ui_shell') is True),
+                    database=manager.get()['name'])
 
 
 def asset():

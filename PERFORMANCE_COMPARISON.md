@@ -50,3 +50,15 @@ Monte Carlo 22.8 / 23.0 ms. Profiling flags sampling and tally loops;
 one evaluate7 call with a reused ctypes array was ~0.31 μs, versus ~1.42 μs
 with fresh marshalling (C++ + ctypes + Python loop, not FFI alone). The
 sampled workloads did not justify changing the native evaluator.
+
+## Completion: narrow desktop report and profile
+The previous 100k alpha.2 report profiled at 3.62 s under cProfile, 2.27 s
+inside a Final aggregation the modern workspace never read, and 0.86 s in
+an unused legacy Rush summary/stats calculation. The startup workspace
+now opts into the same bounded history list and active archive metadata
+only. Compatibility callers still get the full report. Player Profile
+requests only the same filtered h/opportunities and weighted totals
+without a sorted plot, and the remaining stats joins start at scoped hands.
+No alternate definitions, schema/index migration, or analysis cache.
+The observed scope-first join was slower for Stat Detail; left it alone.
+Reproduce backend/JSON timings: `python -m tools.completion_bench ARCHIVE`.

@@ -44,6 +44,7 @@ export type Report = {
   analysis?: number;
   engine?: string;
 };
+export type DesktopWorkspace = Pick<Report,"rows"|"choices"|"totals"|"path"|"database"|"needs"|"analysis"|"engine">;
 export const positions = ["UTG", "CO", "BTN", "SB", "BB"];
 export const initial = {
   position: "",
@@ -166,7 +167,7 @@ export function report(filters: Filters, signal?: AbortSignal) {
     date_from: filters.date_from.replace(/-/g, "/"),
     date_to: filters.date_to.replace(/-/g, "/"),
   };
-  return desktop ? call<Report>("report", f, signal) : Promise.resolve(demoReport(f));
+  return desktop ? call<DesktopWorkspace>("report", {...f, ui_shell:true}, signal) : Promise.resolve(demoReport(f));
 }
 export function date(d: Date) {
   return [
