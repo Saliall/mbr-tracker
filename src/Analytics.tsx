@@ -347,13 +347,13 @@ const names: Record<string, string> = {
   "4bet": "4-Bet",
 };
 const percent = (s: Stat) => (s.opps ? (100 * s.hits) / s.opps : 0);
-export function Stats({ data, open }: { data: Pick<Report, "stats" | "summary">; open: () => void }) {
+export function Stats({ data, open, stage="rush" }: { data: Pick<Report, "stats" | "summary">; open: () => void; stage?:string }) {
   const entries = new Map(data.stats.map(x=>[x.stat,x]));
   return <section className="panel stats">
     <div className="panelhead"><h2>{t("Key stats")}</h2><button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button></div>
     <div className="stat-summary-grid">
-      {[["Preflop",["VPIP","PFR","RFI","3bet","Fold vs 3bet","4bet"]],
-        ["Postflop",["Flop cbet","Fold vs flop cbet","Flop donk","Check raise"]],
+      {[["Preflop",["VPIP","PFR","RFI","3bet","Fold vs 3bet",stage==="rush"?"Steal":"4bet"]],
+        ["Postflop",stage==="final"?["Flop cbet","Turn cbet","River cbet","Check raise"]:["Flop cbet","Fold vs flop cbet","Flop donk","Check raise"]],
         ["Showdown",["WTSD","W$SD","WWSF"]]].map(([group,keys])=><section key={String(group)}>
           <h3>{t(String(group))}</h3>
           {(keys as string[]).map(key=>{

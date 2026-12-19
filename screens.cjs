@@ -159,6 +159,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
         await nav(label).click();
         await page.locator(selector).first().waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, label + ": document overflow");
+        if(label==="Overview") {
+          const plot=await page.locator(".overview-chart .plot").boundingBox();
+          const pane=await page.locator(".archive-dashboard .stats").boundingBox();
+          const below=await page.locator(".tournament-overview").boundingBox();
+          assert(plot && plot.height>=185,"Overview graph must have a real plotting area");
+          assert(pane && below && pane.y+pane.height<=below.y,"Stats and tournament summary must not overlap");
+        }
         if(label==="Positions") {
           const row = await page.locator(".position-grid tbody tr").first().boundingBox();
           assert(row.height >= 29 && row.height <= 38, "Position row height");

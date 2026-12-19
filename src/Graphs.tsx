@@ -64,7 +64,7 @@ export function StageOverview({stage,filters,openPositions}: {stage:Stage;filter
   return <>
     <Metrics stage={stage} data={data} />
     <div className="overview-coverage">{t("Net")} {fmt(snapshot.summary.chips, 0, true)} {t("chips · EV")} {fmt(snapshot.summary.ev, 2, true)} {t("chips · Partial or unresolved:")} {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)}</div>
-    <div className="dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} open={openPositions} /></div>
+    <div className="dashboard archive-dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} stage={stage} open={openPositions} /></div>
     {stage==="final"&&<FinalRoster filters={filters}/>}
   </>;
 }
