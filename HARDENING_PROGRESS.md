@@ -65,3 +65,13 @@ read effects and run the complete gate. No production data was used.
 - Next: confirm this integration candidate in Windows CI, then independently
   validate modeled monetary outcomes and Monte Carlo uncertainty. A native
   Qt end-to-end fixture is still pending; Chromium alone is not that check.
+
+## Stage 7 priority subset · Monetary validation (WIP)
+Last confirmed integration: `12e8035e409f3370f6d81283f61750b17ec0c679`,
+[Windows CI run 50513510992](https://github.com/Saliall/mbr-tracker/actions/runs/50513510992).
+This checkpoint includes stage 3 and has passed Windows build/package smoke.
+Active branch `dot/hardening-work/money-validation`. Added independent
+terminal fold/call ledger and sampling controls; local oracle tests passed.
+Candidate still requires full UI/regression and Windows checks before it is
+a confirmed checkpoint. Next: verify end-to-end UI labels, promote, then
+isolate the Graphs-only optimization on a representative archive.
