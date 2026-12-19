@@ -2,7 +2,7 @@ import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 import threading,queue,sys,json
 import store
-VERSION='0.1.0-alpha.2'
+VERSION='0.1.0-alpha.2.1'
 
 class App(tk.Tk):
     def __init__(self):
@@ -50,7 +50,7 @@ class App(tk.Tk):
             xy=[v for i,p in enumerate(self.points) for v in (x(i),y(p[j]))]
             if len(xy)>2:c.create_line(*xy,fill=color,width=2)
     def start_reanalysis(self):
-        self.busy=True; self.imp.configure(state='disabled'); self.status.set('Recalculating existing hands for alpha.2; original histories are preserved...')
+        self.busy=True; self.imp.configure(state='disabled'); self.status.set('Recalculating existing hands for the new version; original histories are preserved...')
         def work():
             try:
                 c=store.connect(progress=lambda n:self.q.put(('progress',n)))

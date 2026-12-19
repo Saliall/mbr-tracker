@@ -1,5 +1,5 @@
 """Local SQLite storage; imports are incremental and conflict-aware."""
-import sqlite3, json, hashlib, os
+import zipfile, sqlite3, json, hashlib, os
 from pathlib import Path
 from collections import Counter
 from core import parse, texts, hands
@@ -15,7 +15,7 @@ CREATE INDEX IF NOT EXISTS stats_filter ON stats(name,hand_id,stat);
 '''
 def db_path():
     p=Path(os.environ.get('LOCALAPPDATA',Path.home()/'.local/share'))/'MBRTracker'; p.mkdir(parents=True,exist_ok=True); return p/'tracker.sqlite3'
-ANALYSIS_VERSION=2
+ANALYSIS_VERSION=3
 
 def needs_reanalysis(c):
     return c.execute('PRAGMA user_version').fetchone()[0]<ANALYSIS_VERSION
@@ -75,8 +75,8 @@ def import_paths(c,paths,progress=lambda n:None):
                                 if h.stage=='rush': c.executemany('INSERT INTO stats VALUES(?,?,?,?,?)',[(h.id,n,k,a,b) for k,(a,b) in p.stats.items()])
                         counts[h.stage]+=1
                         if sum(counts.values())%100==0: progress(dict(counts))
-                    except (ValueError,KeyError,IndexError,sqlite3.Error) as e: fail(f'{source}: {raw.splitlines()[0]}: {e}')
-        except (OSError,ValueError,RuntimeError) as e: fail(f'{path}: {e}')
+                    except (ValueError,OverflowError,KeyError,IndexError,sqlite3.Error) as e: fail(f'{source}: {raw.splitlines()[0]}: {e}')
+        except (OSError,ValueError,RuntimeError,zipfile.BadZipFile) as e: fail(f'{path}: {e}')
     return dict(counts),errors
 
 def selection(position='',min_bb=None,max_bb=None,buyin='',date_from='',date_to='',level=None):

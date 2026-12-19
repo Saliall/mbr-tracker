@@ -48,3 +48,7 @@ See [AGENTS.md](AGENTS.md) for development rules and
 - Existing Rush hands are recalculated once after updating. Wait until
   recalculation finishes; no need to import the files again. Raw histories
   and net chip results are retained. The updater keeps a pre-update DB backup.
+
+## Alpha.2.1 candidate
+- Integrates independent audit patches 01, 03 and 04 with exceptions for real PokerCraft forced blind folds, short calls and ante returns. Exact preflop suit-symmetry enumeration; no Monte Carlo. Strict alternative EV lock policy (02) intentionally remains out of production pending hand-level H2N comparison.
+- Static update manifest avoids GitHub REST API rate limits. Alpha.2 users affected by 403 must install this version manually once; existing database stays outside the EXE. The stored analysis is recalculated atomically. Retain the previous executable and database backup.

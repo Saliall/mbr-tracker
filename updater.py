@@ -1,26 +1,34 @@
 """Opt-in release update. Only packaged Windows builds can self-update."""
-import hashlib,json,os,re,subprocess,sys,tempfile,urllib.request,sqlite3
+import hashlib,json,os,re,subprocess,sys,tempfile,urllib.request,urllib.error,sqlite3
 from pathlib import Path
 REPO='Saliall/mbr-tracker'
 ASSET='MBRTracker.exe'
 def version(v):
-    m=re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)(?:-alpha\.(\d+))?',v)
+    m=re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)(?:-alpha\.(\d+)(?:\.(\d+))?)?',v)
     if not m: raise ValueError('unsupported version')
-    return (*map(int,m.groups()[:3]),int(m[4]) if m[4] else 10**9)
+    return (*map(int,m.groups()[:3]),int(m[4]) if m[4] else 10**9,int(m[5] or 0))
 def get(url):
     req=urllib.request.Request(url,headers={'User-Agent':'MBRTracker','Accept':'application/vnd.github+json'})
     return urllib.request.urlopen(req,timeout=25)
 def check(current):
-    with get('https://api.github.com/repos/'+REPO+'/releases?per_page=30') as r: releases=json.load(r)
-    found=[]
-    for r in releases:
-        if r.get('draft'):continue
-        try:v=version(r['tag_name'])
-        except (ValueError,KeyError):continue
-        names={a['name'] for a in r.get('assets',[])}
-        if v>version(current) and {ASSET,ASSET+'.sha256'}<=names:found.append((v,r))
-    return max(found,key=lambda x:x[0])[1] if found else None
-
+    # Static public manifest avoids the unauthenticated GitHub REST API quota.
+    url='https://raw.githubusercontent.com/'+REPO+'/main/update.json'
+    with get(url) as r: manifest=json.loads(r.read(4096))
+    tag=manifest['tag']
+    if version(tag)<=version(current): return None
+    if not tag.startswith('v'): raise ValueError('invalid release tag')
+    prefix='https://github.com/'+REPO+'/releases/download/'+tag+'/'
+    # The source commit precedes CI publication; an absent checksum means the
+    # release has not finished building. Do not offer an incomplete update.
+    try:
+        with get(prefix+ASSET+'.sha256') as r:
+            checksum=r.read(1024).decode('ascii').split()[0].lower()
+        if not re.fullmatch('[0-9a-f]{64}',checksum): raise ValueError('invalid checksum')
+    except urllib.error.HTTPError as e:
+        if e.code==404: return None
+        raise
+    return {'tag_name':tag,'assets':[{'name':n,'browser_download_url':prefix+n}
+                                      for n in (ASSET,ASSET+'.sha256')]}
 def install(release):
     if os.name!='nt' or not getattr(sys,'frozen',False):raise RuntimeError('Self-update requires packaged Windows EXE')
     tag=release['tag_name']; version(tag)
