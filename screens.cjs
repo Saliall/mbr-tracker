@@ -93,7 +93,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
         ["Positions",".position-grid tfoot","positions"],["Player Profile",".pp-summary","profile"],
         ["Tournaments",".tournament-index tbody tr","tournaments"],["Rush → Final",".flow-analysis","transition"],
         ["Hands",".tracker-hands tbody tr","hands"],["Replayer",".replay .hr-felt","replayer"],
-        ["Decision Analysis",".unavailable","decision"],["Settings",".settings","settings"],
+        ["Decision Analysis",".night-workbench","decision"],["Settings",".settings","settings"],
       ]) {
         await button("Rush").click();
         await nav(label).click();

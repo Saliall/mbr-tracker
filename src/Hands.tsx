@@ -193,7 +193,7 @@ export function Hands({
     </section>
   );
 }
-export function Replay({ hand, back, backLabel = "Hands" }: { hand?: Pick<Hand,"id">; back: () => void; backLabel?: string }) {
+export function Replay({ hand, back, backLabel = "Hands", onAnalyze }: { hand?: Pick<Hand,"id">; back: () => void; backLabel?: string; onAnalyze?: (id:string,action:number)=>void }) {
   const [id, select] = useState(hand?.id ?? "");
   const [query, setQuery] = useState(id);
   const [result, load] = useState<{ id: string; data?: ReplayData; error?: string }>();
@@ -239,7 +239,7 @@ export function Replay({ hand, back, backLabel = "Hands" }: { hand?: Pick<Hand,"
       )}
       {current?.data ? (
         <>
-          <div hidden={raw}><HandReplayer key={id} data={current.data} /></div>
+          <div hidden={raw}><HandReplayer key={id} data={current.data} onAnalyze={current.data.stage === "final" && onAnalyze ? action=>onAnalyze(id,action) : undefined} /></div>
           {raw && <pre>{current.data.raw}</pre>}
         </>
       ) : (

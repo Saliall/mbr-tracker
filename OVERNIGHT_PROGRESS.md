@@ -18,3 +18,12 @@ to pick a range. Don't attach the Arena draft branch.
 Baseline: Python 3.12.16; C++17 native library compiled; 177 pytest cases and six
 adapter unittests passed; Ruff, TypeScript and Vite passed. Chromium baseline run
 uses the real desktop handler and synthetic SQLite archives.
+
+## 1 · ICM and bounty profile
+Reuses Decision State, exact ICM and terminal side-pot settlement. Final-only
+prefix inspection and opt-in roster validation are wired from the replay.
+GGPoker EU public tables were checked as a dated snapshot (not historical terms
+or PokerOK). PokerOK public help did not confirm a probability table. A custom
+USD profile validates full normalized probability mass; no automatic estimate
+or room substitution. Split KO shares and total prize conservation tested.
+Odd-chip priority is not guessed; future value remains off by default.

@@ -1,0 +1,9 @@
+.night-workbench { padding: 14px; display: grid; gap: 10px; align-content: start; font-size: 13px; }
+.night-workbench h2 { font-size: 17px; }
+.night-workbench p { color: #b6c3d3; }
+.night-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.night-workbench :is(input:not([type=checkbox]),select,textarea) { border: 1px solid #42546a; background: #101923; border-radius: 5px; padding: 5px 8px; max-width: 100%; }
+.night-field { display: grid; gap: 5px; max-width: 640px; }
+.night-field textarea { min-height: 60px; }
+.night-workbench > .btn { justify-self: start; }
+.night-workbench [role=alert] { color: #ff9a9e; }
