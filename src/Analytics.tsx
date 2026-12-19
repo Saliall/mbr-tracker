@@ -21,7 +21,8 @@ export const fmt = (v: number, d = 0, sign = false) =>
     minimumFractionDigits: d,
     maximumFractionDigits: d,
   });
-const colors = ["#6aa8ff", "#32dfad", "#ac8aff", "#32dfad", "#ac8aff"];
+export const seriesColors={net:"#37d89b",ev:"#ff9c45",showdown:"#6aaaff",nonShowdown:"#ff656d"};
+const colors = ["#6aa8ff", seriesColors.net, seriesColors.ev, seriesColors.net, seriesColors.ev];
 function Spark({ values, index }: { values: number[]; index: number }) {
   const min = Math.min(...values),
     range = Math.max(...values) - min || 1;
@@ -56,8 +57,8 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
   const end = graph[graph.length - 1];
   const list = [
     fmt(s.n),
-    fmt(end[1], 1, true),
-    fmt(end[2], 1, true),
+    end?fmt(end[1], 1, true):"—",
+    end?fmt(end[2], 1, true):"—",
     fmt(s.bb100, 2, true),
     fmt(s.evbb100, 2, true),
   ];
@@ -90,13 +91,13 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
               className="panel metric"
               key={i}
               title={
-                [
+                t([
                   "Selected hands · daily volume (up to 45 active days)",
                   "Cumulative net won in big blinds",
                   "Known-card all-in EV · preliminary",
                   "Big blinds won per 100 hands",
                   "All-in EV per 100 hands · preliminary",
-                ][i]
+                ][i])
               }
             >
               <div className="flex items-center gap-2">
@@ -111,9 +112,7 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
                   color:
                     i === 0
                       ? undefined
-                      : list[i].startsWith("-")
-                        ? "var(--red)"
-                        : colors[i],
+                      : colors[i],
                 }}
               >
                 {s.n || !i ? list[i] : "—"}
@@ -132,7 +131,7 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
   );
 }
 export type ExtraLine={id?:string;name:string;color:string;points:number[]};
-const graphColors=["","#37d89b","#ff9c45"];
+const graphColors=["",seriesColors.net,seriesColors.ev];
 const chartHelp:Record<string,string>={
   Net:"Net result: chips collected minus chips committed, including returns.",
   EV:"All-in result based on known cards. This is not the EV of a strategy.",
@@ -140,12 +139,13 @@ const chartHelp:Record<string,string>={
   "Non-showdown":"Net result of hands in which Hero did not reach showdown.",
   Unclassified:"Hands for which the archive cannot reliably establish a result class.",
 };
-export function Chart({ data, units = "BB", extra=[] }: {
+export function Chart({ data, units = "BB", extra=[], range, onRange, pending=false }: {
   data: Pick<Report, "graph" | "summary">;
   units?: "BB" | "chips";
   extra?: ExtraLine[];
+  range?: number; onRange?: (range:number)=>void; pending?:boolean;
 }) {
-  const [full, expand] = useState(false), [limit, setLimit] = useState(0),
+  const [full, expand] = useState(false),
     [hover, setHover] = useState<number | null>(null);
   const [hidden,setHidden]=useState<string[]>(()=>{
     try {const v=JSON.parse(localStorage.getItem("mbr-graph-hidden-v1")??"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string"):[];} catch{return [];}
@@ -174,10 +174,7 @@ export function Chart({ data, units = "BB", extra=[] }: {
       window.removeEventListener("keydown", key);
     };
   }, []);
-  const windowSize=limit<0?Math.ceil(data.summary.n*Math.abs(limit)/100):limit;
-  const pts = data.graph.filter(
-      (p) => p[0] >= data.summary.n - windowSize || !windowSize,
-    ),
+  const pts = data.graph,
     start = pts[0]?.[0] ?? 0,
     span = data.summary.n - start || 1;
   const offset=data.graph.length-pts.length;
@@ -211,11 +208,11 @@ export function Chart({ data, units = "BB", extra=[] }: {
       <div className="panelhead">
         <h2>{t("Performance")}</h2>
         <div className="grow" />
-        <label className="selectbox">
+        {onRange&&<label className="selectbox">
           <select
             aria-label={t("Graph range")}
-            value={limit}
-            onChange={(e) => setLimit(+e.target.value)}
+            value={range??0}
+            onChange={(e) => {setHover(null);onRange(+e.target.value);}}
           >
             {[0, -25, -50, 1000, 5000, 10000].map((n) => (
               <option key={n} value={n}>
@@ -224,7 +221,7 @@ export function Chart({ data, units = "BB", extra=[] }: {
             ))}
           </select>
           <ChevronDown size={14} />
-        </label>
+        </label>}
         <button
           className="icon"
           aria-label={full ? t("Close chart") : t("Expand chart")}
@@ -235,10 +232,10 @@ export function Chart({ data, units = "BB", extra=[] }: {
       </div>
       <div className="legend">
         <button aria-pressed={net} title={t(chartHelp.Net)} onClick={()=>toggle("net")}>
-          <i style={{background:graphColors[1]}}/> {t("Net won (")}{units}) <strong>{fmt(data.graph.at(-1)?.[1]??0,1,true)}</strong>
+          <i style={{background:graphColors[1]}}/> {t("Net won (")}{units}) <strong>{data.graph.length?fmt(data.graph.at(-1)![1],1,true):"—"}</strong>
         </button>
         <button aria-pressed={ev} title={t(chartHelp.EV)} onClick={()=>toggle("ev")}>
-          <i style={{background:graphColors[2]}}/> All-in EV ({units}) <strong>{fmt(data.graph.at(-1)?.[2]??0,1,true)}</strong>
+          <i style={{background:graphColors[2]}}/> All-in EV ({units}) <strong>{data.graph.length?fmt(data.graph.at(-1)![2],1,true):"—"}</strong>
         </button>
         {extra.map(line=><button key={line.id??line.name} aria-label={t(line.name)}
           title={chartHelp[line.name]?t(chartHelp[line.name]):undefined} aria-pressed={!hidden.includes(line.id??line.name)}
@@ -313,7 +310,7 @@ export function Chart({ data, units = "BB", extra=[] }: {
           </svg>
         ) : (
           <div className="empty absolute inset-0">
-            {t("No hands in this selection")}
+            {pending?t("Loading graph…"):t("No hands in this selection")}
           </div>
         )}
         {at && pts.length > 1 && (

@@ -1,0 +1,13 @@
+# Alpha.5 release checklist
+
+Base: alpha.4 / PR #9, commit `38e5aa6ce7d0d24e7b09295d28dc12047b19dd95`.
+Separate branch. No merge, no release side effects. Keep the prior Windows ZIP.
+Use a database backup or copy before opening with the new executable.
+
+- Decision Analysis: count live opponents at the chosen pre-action prefix, not seats. Display an explicit reason when equity is unavailable. The finder checks up to 500 chronological Final hands per batch, returning up to 24 choices, with continuation. Review stays limited to closed fold/call opportunities; its money scores require user-entered ranges and applicable payouts/KO rules.
+- Original PokerCraft exports are checked separately in a private environment, never committed. Split imports persist parsed tournament evidence; existing Unknown may be promoted only by the unchanged conservative rules. Existing Rush/Final rows are not silently reclassified. Conflicting evidence is quarantined; a separately named verified copy can apply an explicitly selected source.
+- Graph windows are selected from ordered filtered hands before sampling. Net, known-card All-in EV, showdown, non-showdown, and when necessary unclassified amounts restart at zero. Labels and hover use the selected window; Overview headline cards retain the full filtered sample.
+- Carry: sum observed/reconstructed starting Final chips and real zero carry for confirmed Rush exits; divide by those covered tournaments, not all entries. Mean Final entry stack uses only entries with a credible stack. Median and bins use the same verified/estimated cohort. Places and top-three/win rate use matching original summaries, not the last observed hand.
+- Reusable hand filters: complete filtered SQL scope, before pagination. Cards are exact tokens, action filter matches Hero on the selected street. Pot type uses counts of preflop raises. All-in filter tests a live player with full stack still committed; refunded shoves can be missed. Result thresholds use chips, not the table display unit. Unclassified showdowns are not forced into non-showdown.
+- Profile stats: numerator/denominator definitions in the application and `STAT_DEFINITIONS.md`. Absent observations are not 0%. Unsupported detailed population/4-bet/IP splits were removed rather than duplicated. Aggression detail uses stored actions. The alpha.4 migration adds stats only; it does not rewrite raw histories, net or EV.
+- Exact Qt smoke uses synthetic final states. It exercises recovery/switch, archived decision handoff, equity, ICM, graph selection, and language change in the real desktop renderer. User archives are not in the Windows workflow. No claim of manual testing on a user's device.

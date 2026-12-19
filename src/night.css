@@ -48,3 +48,8 @@
   .night-workbench .range-pane .night-matrix button { min-height:22px; }
   .night-workbench .range-pane .night-row .btn { min-height:29px; }
 }
+.night-matrix { user-select:none; }
+@media (min-height: 880px) {
+  .night-workbench .night-matrix { max-width:490px; }
+  .night-workbench .night-matrix button { min-height:0; aspect-ratio:1 / 1; }
+}

@@ -1,4 +1,5 @@
 import {t} from "./i18n";
+import {frequencyHelp} from './StatInfo';
 import { fmt } from './Analytics';
 import type { Snapshot, Drill } from './Explorer';
 import './PlayerProfile.css';
@@ -12,24 +13,11 @@ type Props = {
 };
 const order = ['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'BTN/SB', 'SB', 'BB'];
 const streets = ['Flop', 'Turn', 'River'];
-const pre: [string, string?][] = [
-  ['RFI', 'RFI'],
-  ['Fold to 3Bet', 'Fold vs 3bet'],
-  ['Call Open Raise'],
-  ['3Bet', '3bet'],
-  ['3Bet IP'],
-  ['3Bet OOP'],
-  ['4Bet', '4bet'],
-  ['4Bet Range'],
-  ['4Bet-Fold'],
-  ['Fold to 4Bet'],
-  ['Call 4Bet'],
-  ['5Bet'],
-  ['Limp', 'Limp'],
-  ['Limp-Fold'],
-  ['Squeeze', 'Squeeze'],
+const pre: [string, string][] = [
+  ['RFI','RFI'],['Fold to 3Bet','Fold vs 3bet'],['Call Open Raise','Call vs open'],
+  ['Fold vs open','Fold vs open'],['3Bet','3bet'],['4Bet','4bet'],['Limp','Limp'],['Squeeze','Squeeze'],
 ];
-export function PlayerProfile({ data: d, stage, chosen, definitions, select }: Props) {
+export function PlayerProfile({ data: d, stage, chosen, select }: Props) {
   const final = stage === 'final';
   const rows = d.positions
     .filter((r) => !chosen.length || chosen.includes(r.position))
@@ -40,7 +28,7 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
       return (
         <span
           className="pp-na"
-          title={`${label} · ${scope}\nNot recorded for ${stage} in this breakdown.\nValue: — · Events: — · Opportunities: —`}
+          title={t("Not calculated for this breakdown")}
         >
           —
         </span>
@@ -52,7 +40,7 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
       : hits > 0 && 2000 * hits < opps
         ? '<0.1%'
         : fmt((100 * hits) / opps, 1) + '%';
-    const title = `${label} · ${scope}\n${definitions[key]}\n${opps ? text : 'No opportunities'} · Events: ${hits} · Opportunities: ${opps}`;
+    const title = `${t(label)} · ${t(scope)}\n${frequencyHelp(key,hits,opps)}`;
     return opps ? (
       <button
         title={title}
@@ -77,10 +65,10 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
         <table>
           <thead>
             <tr>
-              <th>{title}</th>
+              <th>{t(title)}</th>
               {cols.map((c) => (
                 <th key={c} data-col={c}>
-                  {c}
+                  {t(c)}
                 </th>
               ))}
             </tr>
@@ -88,7 +76,7 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
           <tbody>
             {items.map(([label, keys]) => (
               <tr key={label}>
-                <th>{label}</th>
+                <th>{t(label)}</th>
                 {cols.map((c, i) => (
                   <td key={c}>{value(label, keys[i], byPosition && i ? c : undefined, c)}</td>
                 ))}
@@ -100,9 +88,7 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
     );
   }
   const cols = ['Total', ...positions];
-  const preRows = pre.map(([label, key]): [string, string?] =>
-    label === 'Call Open Raise' && final ? ['Call vs open', 'Call vs open'] : [label, key],
-  );
+  const preRows=pre;
   const rates = d.rates_ready ?? (d.n > 0 && d.graph.length > 0);
   return (
     <div className="pp">
@@ -114,7 +100,7 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
           BB/100 <b>{rates ? fmt(d.summary.bb100, 2, true) : '—'}</b>
         </span>
         <span
-          title={`Known-card adjusted BB per 100 hands. Events / opportunities: not applicable.\nPartial/unresolved: ${rates ? d.summary.unresolved : 'unknown'}`}
+          title={t("All-in EV per 100 hands · preliminary")}
         >
           EV BB/100 <b>{rates ? fmt(d.summary.evbb100, 2, true) : '—'}</b>
         </span>
@@ -139,31 +125,18 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
             preRows.map(([name, key]) => [name, cols.map(() => key)]),
             true,
           )}
-          {matrix(
-            'Steal & Blind Defense',
-            ['Total', 'BTN', 'SB', 'BB'],
-            [
-              'Steal',
-              'Fold to 3Bet after Steal',
-              '4Bet after Steal',
-              'Fold vs Steal',
-              'Call vs Steal',
-              '3Bet vs Steal',
-            ].map((k) => [k, []]),
-          )}
+          {matrix('Steal & Blind Defense',cols,
+            ['Steal','Fold vs Steal','Call vs Steal','3Bet vs Steal'].map(k=>[k,cols.map(()=>k)]),true)}
         </div>
         <div>
           {matrix(
             'Postflop',
             ['All', ...streets],
             [
-              ['Continuation Bet', [undefined, 'Flop cbet']],
-              ['Fold to CBet', [undefined, 'Fold vs flop cbet']],
-              ['Aggression Factor', []],
-              ['Aggression Frequency', []],
+              ['Continuation Bet', [undefined, 'Flop cbet','Turn cbet','River cbet']],
+              ['Fold to CBet', [undefined, 'Fold vs flop cbet','Fold vs Turn cbet','Fold vs River cbet']],
               ['Donk Bet', [undefined, 'Flop donk']],
               ['Check-Raise', ['Check raise']],
-              ['Missed CBet', []],
               ...(final
                 ? ['bet', 'raise', 'fold facing wager'].map(
                     (s): [string, (string | undefined)[]] => [
@@ -174,19 +147,6 @@ export function PlayerProfile({ data: d, stage, chosen, definitions, select }: P
                 : []),
             ],
           )}
-          {matrix(
-            'vs Flop CBet',
-            ['Fold', 'Call', 'Raise'],
-            [
-              ['Single-raised pot', []],
-              ['3Bet pot', []],
-            ],
-          )}
-          {matrix('vs Missed CBet', streets, [
-            ['Bet IP', []],
-            ['Bet OOP', []],
-            ['Check-Fold', []],
-          ])}
           {matrix(
             'Showdown',
             ['Total'],

@@ -22,6 +22,16 @@ export const STATS:Record<string,StatSpec>={
   "WTSD postflop":{group:"Showdown",label:"WTSD postflop",help:"Дошёл до шоудауна / увидел флоп и хотя бы раз принимал решение после флопа.",en:"Reached showdown / saw the flop and had a postflop decision."},
   "W$SD":{group:"Showdown",label:"W$SD",help:"Получил фишки на шоудауне / дошёл до шоудауна после флопа. При дележе получение части банка тоже считается.",en:"Collected chips / reached showdown after seeing the flop."},
   WWSF:{group:"Showdown",label:"WWSF",help:"Получил фишки из банка / увидел флоп. Сюда входят выигрыши как на шоудауне, так и без него.",en:"Collected chips / saw the flop."},
+  "Call vs open":{group:"Preflop",label:"Call Open Raise",help:"Колл одного открывающего рейза / решения, где нужно было доставить фишки против этого рейза.",en:"Called / faced one opening raise with chips to call."},
+  "Fold vs open":{group:"Preflop",label:"Fold vs open",help:"Фолд против первого рейза / решения, где нужно было доставить фишки против этого рейза.",en:"Folded / faced one opening raise with chips to call."},
+  Steal:{group:"Preflop",label:"Steal",help:"Опен-рейз с CO, BTN или SB / первые решения на этих позициях в неоткрытом банке без лимпа, когда рейз доступен.",en:"Open raises from CO, BTN or SB / first legal raise opportunities in an unopened, unlimped pot."},
+  "Fold vs Steal":{group:"Preflop",label:"Fold vs Steal",help:"Фолд на блайнде против стила / решения без промежуточного колла или рейза.",en:"Blind folded / faced an unopened late-position raise without an intervening call or raise."},
+  "Call vs Steal":{group:"Preflop",label:"Call vs Steal",help:"Колл на блайнде против стила / решения без промежуточного колла или рейза.",en:"Blind called / faced an unopened late-position raise without an intervening call or raise."},
+  "3Bet vs Steal":{group:"Preflop",label:"3Bet vs Steal",help:"3-бет на блайнде против стила / такие же ситуации, где ререйз разрешён.",en:"Blind re-raised / same steal-defense opportunities with a legal re-raise."},
+  "Turn cbet":{group:"Turn",label:"Turn C-Bet",help:"Ставка на тёрне / доступные ставки игрока, который сделал контбет на флопе и сохранил инициативу.",en:"Turn bet / legal first-bet opportunities after making the flop continuation bet and keeping initiative."},
+  "River cbet":{group:"River",label:"River C-Bet",help:"Ставка на ривере / доступные ставки игрока, который продолжил контбет на тёрне и сохранил инициативу.",en:"River bet / legal first-bet opportunities after continuing on the turn and keeping initiative."},
+  "Fold vs Turn cbet":{group:"Turn",label:"Fold to Turn CBet",help:"Фолд напрямую против контбета тёрна / ситуации, где надо было ответить на эту ставку без рейза между игроками.",en:"Folded / directly faced a turn continuation bet."},
+  "Fold vs River cbet":{group:"River",label:"Fold to River CBet",help:"Фолд напрямую против контбета ривера / ситуации, где надо было ответить на эту ставку без рейза между игроками.",en:"Folded / directly faced a river continuation bet."},
 };
 for(const street of ["Flop","Turn","River"] as const) {
   const name={Flop:"флопе",Turn:"тёрне",River:"ривере"}[street];

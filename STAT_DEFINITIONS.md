@@ -25,3 +25,11 @@ all numbers describe archived decisions only. Missing denominators remain
 unavailable. Fold to 4bet, steal, resteal and turn/river cbet remain not
 implemented as canonical tracker frequencies: a generic fold or street bet
 isn't evidence of those contexts. No inferred rows or H2N parity claimed.
+
+## Alpha.5 additions
+
+- **Call/Fold vs open (Rush):** call/fold at a decision with chips to call against one recorded preflop raise; denominator is all such decisions. The established Final calculation already used this convention.
+- **Steal:** open raises from CO, BTN, SB (including BTN/SB heads-up), divided by first legal raise opportunities in an unopened, unlimped pot from those positions.
+- **Blind defense against a steal:** a blind facing that open with chips to call, before an intervening call or second raise. Numerators are fold/call/raise; raise denominator is limited to legal re-raises.
+- **Turn/River C-Bet:** first legal bet on an unbet street by the prior-street continuation bettor, who must still have been the last aggressor. Hits are bets; checking is an opportunity, not a hit. Defense counts folds directly facing that bet, before a raise changes the aggressor.
+- Detailed position-vs-position, missed continuation, and 4-bet/5-bet splits are not implemented. AF = (bets+raises)/calls and aggressive action share are calculated separately from observed actions. Neither zero opportunities nor unsupported definitions imply 0%.

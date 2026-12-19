@@ -20,6 +20,62 @@ def scope(f):
     return q, args
 
 
+def hand_filters(q, args, f):
+    """Reusable predicates before count/order/pagination, with fixed SQL only."""
+    from math import isfinite
+    import re
+    for card in (f.get('hero_card',''),f.get('hero_card2','')):
+        if card:
+            if not isinstance(card,str) or not re.fullmatch(r'[2-9TJQKA][cdhs]',card,re.I):
+                raise ValueError('Enter an exact Hero card such as As or 9h')
+            q+=" AND EXISTS (SELECT 1 FROM json_each(p.cards) WHERE lower(value)=?)"
+            args.append(card.lower())
+    if f.get('hero_card') and f.get('hero_card2') and f['hero_card'].lower()==f['hero_card2'].lower():
+        q+=' AND 0'
+    street=f.get('street','')
+    action=f.get('action','')
+    streets={'preflop':0,'flop':1,'turn':2,'river':3}
+    if street:
+        if street not in streets or action not in ('','folds','checks','calls','bets','raises'):
+            raise ValueError('Invalid street or action filter')
+        q+=" AND EXISTS (SELECT 1 FROM json_each(h.actions) a WHERE json_extract(a.value,'$[0]')=? AND json_extract(a.value,'$[1]')='Hero'"
+        args.append(streets[street])
+        if action:
+            q+=" AND json_extract(a.value,'$[2]')=?"
+            args.append(action)
+        else:
+            q+=" AND json_extract(a.value,'$[2]') IN ('folds','checks','calls','bets','raises')"
+        q+=")"
+    if f.get('pot_type'):
+        pot={'unraised':'=0','single':'=1','reraised':'>=2'}.get(f['pot_type'])
+        if pot is None: raise ValueError('Invalid pot type')
+        q+=" AND (SELECT COUNT(*) FROM json_each(h.actions) a WHERE json_extract(a.value,'$[0]')=0 AND json_extract(a.value,'$[2]')='raises')"+pot
+    for field in ('allin','showdown'):
+        value=f.get(field)
+        if not value: continue
+        if value not in ('yes','no'): raise ValueError('Invalid result filter')
+        if field=='allin':
+            pred="EXISTS (SELECT 1 FROM players ap WHERE ap.hand_id=h.id AND ap.folded=0 AND ap.stack>0 AND ap.paid=ap.stack)"
+            q+=" AND "+('NOT ' if value=='no' else '')+pred
+        elif value=='yes':
+            q+=" AND EXISTS (SELECT 1 FROM stats sw WHERE sw.hand_id=h.id AND sw.name='Hero' AND sw.stat='WTSD' AND sw.opps=1 AND sw.hits=1) AND p.folded=0"
+        else:
+            q+=" AND (p.folded=1 OR EXISTS (SELECT 1 FROM stats sw WHERE sw.hand_id=h.id AND sw.name='Hero' AND sw.stat='WTSD' AND sw.opps=1 AND sw.hits=0) OR (h.board='[]' AND NOT EXISTS (SELECT 1 FROM players other WHERE other.hand_id=h.id AND other.name!='Hero' AND other.folded=0)))"
+    outcome=f.get('outcome')
+    if outcome:
+        cond={'won':'h.net>0','lost':'h.net<0','flat':'h.net=0'}.get(outcome)
+        if not cond: raise ValueError('Invalid net result filter')
+        q+=' AND '+cond
+    for name,column in [('net_min','h.net'),('net_max','h.net'),('ev_min','h.ev'),('ev_max','h.ev'),
+                        ('delta_min','(h.net-h.ev)'),('delta_max','(h.net-h.ev)')]:
+        v=f.get(name)
+        if v not in ('',None):
+            value=float(v)
+            if not isfinite(value): raise ValueError('Invalid numeric result filter')
+            q+=' AND '+column+('>=?' if name.endswith('_min') else '<=?')
+            args.append(value)
+    return q,args
+
 def page(c, q, args, f):
     args = list(args)
     if f.get('stat'):
@@ -32,6 +88,7 @@ def page(c, q, args, f):
             raise ValueError('Invalid hand search')
         q += " AND (instr(lower(h.id),?) OR instr(lower(p.cards),?) OR instr(lower(p.position),?))"
         args.extend([search.strip().lower()]*3)
+    q,args=hand_filters(q,args,f)
     count = c.execute('SELECT count(*)' + q, args).fetchone()[0]
     sql = """SELECT h.id,h.played,h.stage,h.tournament,p.position,h.net,h.ev,h.bb,h.ev_status,
              p.effective_bb,p.cards,h.board,(SELECT count(*) FROM players WHERE hand_id=h.id) seats"""
@@ -86,8 +143,20 @@ def explore(c, f):
         return transitions(c, f)
     if f.get('tournament'):
         query = " FROM hands h LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.tournament=?"
-        return page(c, query, [f['tournament']], f)
+        params=[f['tournament']]
+        if f.get('seats') not in ('',None):
+            query+=" AND (SELECT count(*) FROM players WHERE hand_id=h.id)=?"
+            params.append(int(f['seats']))
+        return page(c, query, params, f)
     q, args = scope(f)
+    if f.get('roster_breakdown') is True:
+        if f['stage']!='final':
+            raise ValueError('Final only')
+        inner="SELECT h.net,h.bb,(SELECT count(*) FROM players x WHERE x.hand_id=h.id) seats"+q
+        return dict(rows=[dict(r) for r in c.execute(
+            "SELECT seats,COUNT(*) hands,CASE WHEN COUNT(net)=COUNT(*) THEN SUM(net) END net,"
+            "CASE WHEN COUNT(net)=COUNT(*) AND MIN(coalesce(bb,0))>0 THEN 100*AVG(1.0*net/bb) END bb100 "
+            "FROM ("+inner+") GROUP BY seats ORDER BY seats DESC",args)])
     chosen = list(dict.fromkeys(f.get('chosen', [])))
     part, params = q, args.copy()
     if chosen:
@@ -118,7 +187,11 @@ def explore(c, f):
         return profile_projection(positions, stats, chosen)
     lines = {k: [0] for k in positions if not chosen or k in chosen}
     n = sum(positions[k]['n'] for k in lines)
-    step = max(1, ceil(n / 900))
+    request=f.get('graph_range',0)
+    if type(request) is not int or request not in (0,-25,-50,1000,5000,10000):
+        raise ValueError('Invalid graph range')
+    window=ceil(n*(-request)/100) if request<0 else min(n,request) if request else n
+    step = max(1, ceil(window / 900))
     sums = dict.fromkeys(lines, 0)
     net = ev = actual_bb = ev_bb = 0
     volume = {}
@@ -142,7 +215,12 @@ def explore(c, f):
         source = part.replace(" WHERE h.stage"," LEFT JOIN stats w ON w.hand_id=h.id AND w.name='Hero' AND w.stat='WTSD' WHERE h.stage",1)
     else:
         extra, source = "", part
-    sql = 'SELECT p.position,h.net,h.ev,h.bb,h.played' + extra + source + ' ORDER BY h.played,h.id'
+    sql = 'SELECT p.position,h.net,h.ev,h.bb,h.played' + extra + ',h.id AS graph_id' + source
+    if window<n:
+        sql='SELECT * FROM ('+sql+' ORDER BY h.played DESC,h.id DESC LIMIT ?) ORDER BY played,graph_id'
+        params=[*params,window]
+    else:
+        sql+=' ORDER BY h.played,h.id'
     for i, row in enumerate(c.execute(sql, params), 1):
         pos, a, b, blind, played = tuple(row)[:5]
         unit = 1 if f.get('chips') else blind
@@ -160,7 +238,7 @@ def explore(c, f):
             bucket = row[5]
             totals[bucket] += a / unit
             split["counts"][bucket] += 1
-        if i % step == 0 or i == n:
+        if i % step == 0 or i == window:
             graph.append([i, net, ev])
             if f.get("chips"):
                 trend.append([i, actual_bb, ev_bb])
@@ -170,10 +248,11 @@ def explore(c, f):
             for k, values in lines.items():
                 values.append(sums[k])
     selected = [positions[k] for k in lines]
-    summary = dict(n=n, chips=sum(r['chips'] for r in selected), ev=sum(r['ev'] for r in selected),
+    summary = dict(n=window, chips=(net if f.get('chips') else None) if window<n else sum(r['chips'] for r in selected),
+                   ev=(ev if f.get('chips') else None) if window<n else sum(r['ev'] for r in selected),
                    unresolved=sum(r['unresolved'] or 0 for r in selected),
-                   bb100=100*actual_bb/(n or 1), evbb100=100*ev_bb/(n or 1))
-    return dict(positions=list(positions.values()), stats=stats, n=n, graph=graph, lines=lines,
+                   bb100=100*actual_bb/(window or 1), evbb100=100*ev_bb/(window or 1))
+    return dict(positions=list(positions.values()), stats=stats, n=window, graph=graph, lines=lines,
                 summary=summary, volume=list(volume.values())[-45:], trend=trend if f.get("chips") else None,
                 **({"breakdown":split} if f.get("breakdown") else {}))
 
@@ -193,6 +272,15 @@ def observation(c, rows):
         return item
     if final:
         item['outcome'] = 'Final'
+        from decimal import Decimal, InvalidOperation
+        from store import saved_tournament_finish
+        evidence=saved_tournament_finish(c,first['tournament']).get(first['tournament'])
+        try:
+            if (evidence and evidence.buyin==Decimal(first['buyin'].replace(',', '.')) and
+                    evidence.started<=first['played'] and evidence.players==18 and 1<=evidence.place<=9):
+                item['place']=evidence.place
+        except InvalidOperation:
+            pass
     if rush and final and rush[-1]['played'] >= final[0]['played']:
         item['reason'] = 'Stage order ambiguous'
         return item
@@ -256,10 +344,16 @@ def metrics(items):
     wins = sum(i['outcome'] == 'Final' for i in known)
     starts = [i for i in known if 'chips' in i]
     usable = [i for i in known if i['status'] != 'Incomplete']
-    m = dict(observed=len(items), known=len(known), finals=wins,
+    busts = sum(i['outcome']=='Bust' and i['status']=='Confirmed bust' for i in known)
+    carried=[i['chips'] for i in starts]+[0]*busts
+    finishes=[i['place'] for i in items if 'place' in i]
+    m = dict(carry=mean(carried) if carried else None,carry_n=len(carried),placements_n=len(finishes),
+             mean_place=mean(finishes) if finishes else None,
+             wins_rate=100*finishes.count(1)/len(finishes) if finishes else None,
+             top3_rate=100*sum(p<=3 for p in finishes)/len(finishes) if finishes else None,observed=len(items), known=len(known), finals=wins,
              rate=100*wins/len(known) if known else None,
              coverage=100*len(known)/len(items) if items else None,
-             terminal=sum(i['history'] == 'Bust observed' for i in items),
+             terminal=busts,
              probable=len(starts), incomplete=len(items)-len(usable),
              stackCoverage=100*len(starts)/wins if wins else None,
              rushN=len(usable), rush=mean(i['rush'] for i in usable) if usable else None)
@@ -281,6 +375,9 @@ def transitions(c, f):
     days = defaultdict(list)
     items = []
     bins = [0]*6
+    chip_bins = [0]*6
+    from bisect import bisect_right
+    from collections import Counter
     for _, group in groupby(c.execute(sql), lambda r: r['tournament']):
         rows = list(group)
         day = (rows[0]['played'] or '?')[:10]
@@ -293,5 +390,7 @@ def transitions(c, f):
         items.append(item)
         if 'bucket' in item:
             bins[item['bucket']] += 1
+            item['chipBucket']=bisect_right([500,1000,1500,2000,3000],item['chips'])
+            chip_bins[item['chipBucket']]+=1
     return dict(metrics=metrics(items), days={day: metrics(days[day]) for day in sorted(days, reverse=True)},
-                bins=bins, items=sorted(items, key=lambda i: i['day'], reverse=True))
+                bins=bins, chip_bins=chip_bins, placements=dict(Counter(i['place'] for i in items if 'place' in i)), items=sorted(items, key=lambda i: i['day'], reverse=True))

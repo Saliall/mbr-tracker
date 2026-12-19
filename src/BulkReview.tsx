@@ -88,7 +88,7 @@ export function BulkReview({settings,replay,analyze}:Props) {
     {progress&&progress.total>0&&<label>{t("Archive scan progress")} <progress value={progress.done} max={progress.total}/>
       <span>{progress.done} / {progress.total}</span></label>}
     {page&&<>
-      <p>{page.scanned} {t("scanned ·")} {page.candidates} {t("candidates ·")} {page.scored} {t("scored ·")} {page.unsupported} {t("unsupported decision moments ·")} {page.rejected} {t("unreadable archives")}</p>
+      <p>{t("Hands:")} {page.scanned} {t("scanned ·")} {t("Decisions:")} {page.candidates} {t("candidates ·")} {page.scored} {t("scored ·")} {page.unsupported} {t("unsupported decision moments ·")} {page.rejected} {t("unreadable archives")}</p>
       <p>{t("Global sort: modeled gap descending; unscored candidates last.")}</p>
       <div className="table-scroll"><table className="compact-grid"><thead><tr>
         <th>{t("Hand")}</th><th>{t("Hero cards")}</th><th>{t("Position")}</th><th>{t("Effective BB")}</th><th>{t("Decision")}</th><th>{t("Observed")}</th><th>{t("Alternative")}</th><th>{t("Partial USD")}</th><th>{t("Classification")}</th>{analyze&&<th>{t("Analysis")}</th>}
@@ -97,7 +97,7 @@ export function BulkReview({settings,replay,analyze}:Props) {
           <td><button className="history-link" onClick={()=>replay(r.id,r.action_index,r.street)}>{t("Open")} {r.id} {t("in replay")}</button></td>
           <td><Cards list={(r.hero??[]).filter((x):x is string=>x!==null)}/></td><td>{r.position??"—"}</td><td>{r.effective_bb?.toFixed(1)??"—"}</td>
           <td>{t(r.street)} #{r.index+1}</td><td>{t(r.action)}</td><td>{r.alternatives?.filter(x=>x!==r.action).map(t).join(", ")??"—"}</td>
-          <td>{r.loss_usd===null?"—":r.loss_usd.toFixed(4)}</td><td title={r.coverage}>{t(r.classification)}</td>{analyze&&<td><button className="history-link" onClick={()=>analyze(r.id,r.action_index)}>{t("Analyze decision")}</button></td>}
+          <td>{r.loss_usd===null?"—":r.loss_usd.toFixed(4)}</td><td title={t(r.coverage)}>{t(r.classification)}</td>{analyze&&<td><button className="history-link" onClick={()=>analyze(r.id,r.action_index)}>{t("Analyze decision")}</button></td>}
         </tr>)}
       </tbody></table></div>
       <button className="btn" disabled={busy||page.offset===0} onClick={()=>void move(page.offset-50)}>{t("Previous result page")}</button>{" "}

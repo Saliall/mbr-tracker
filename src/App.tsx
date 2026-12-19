@@ -11,10 +11,10 @@ import { DecisionWorkbench } from "./DecisionWorkbench";
 import { DecisionReview } from "./DecisionReview";
 import { FilterBar } from "./FilterBar";
 import { GraphWorkspace, handScope, StageOverview } from "./Graphs";
-import { TournamentWorkspace } from "./Tournaments";
+import { TournamentOverview, TournamentWorkspace } from "./Tournaments";
 import "./desktop-workspace.css";
 
-type ImportAudit = {found:number;imported:number;duplicates:number;rush:number;final:number;unknown:number;
+type ImportAudit = {reclassified_existing?:number;found:number;imported:number;duplicates:number;rush:number;final:number;unknown:number;
   hand_errors:number;source_errors:number;tournament_summaries?:number;stopped:boolean;reasons:Record<string,number>};
 const importReason:Record<string,string> = {
   stage_unproven:"Not enough evidence for the stage",
@@ -126,7 +126,9 @@ export default function App() {
     open("");
     window.scrollTo(0,0);
   }
+  const finalOnly=page==="Decision Analysis"||page==="Decision Review";
   function changeStage(next:Stage) {
+    if(finalOnly && next==="rush")navigate("Overview");
     if(next===stage) return;
     setStage(next);
     choose(undefined);
@@ -181,6 +183,7 @@ export default function App() {
                formatMessage("rush: {rush} · final: {final} · Unknown stage: {unknown} · duplicates: {duplicates}",audit),
                formatMessage("Rejected hands: {rejected} · Source issues: {sources}",{rejected:audit.hand_errors,sources:audit.source_errors}),
                audit.tournament_summaries ? formatMessage("Tournament summaries read: {count}",{count:audit.tournament_summaries}) : "",
+               audit.reclassified_existing ? formatMessage("Previously imported hands reclassified: {count}",{count:audit.reclassified_existing}) : "",
                audit.stopped ? t("Import stopped. Hands already saved are kept; the archive was not fully read.") : "",
                ...Object.entries(audit.reasons).map(([k,v])=>`${t(importReason[k]??k)}: ${v}`)]
             : [Object.entries(counts).map(([k,v])=>`${k}: ${fmt(v)}`).join(" · ") || t("No recognizable hands found.")];
@@ -209,8 +212,8 @@ export default function App() {
           <span><Spade size={15} fill="currentColor" /></span> MBR <strong>Tracker</strong>
         </button>
         <div className="workspace-stages" role="group" aria-label={t("Game stage")}>
-          <button type="button" aria-pressed={stage === "rush"} onClick={() => changeStage("rush")}>Rush</button>
-          <button type="button" aria-pressed={stage === "final"} onClick={() => changeStage("final")}>Final</button>
+          <button type="button" aria-pressed={stage === "rush"&&!finalOnly} onClick={() => changeStage("rush")}>Rush</button>
+          <button type="button" aria-pressed={stage === "final"||finalOnly} onClick={() => changeStage("final")}>Final</button>
         </div>
         <nav className="workspace-nav" aria-label={t("Workspace")}>
           {workspaces.map(tab => <button key={tab} type="button" aria-current={page === tab ? "page" : undefined}
@@ -228,7 +231,7 @@ export default function App() {
     <main className="workspace-main">
       <div className="workspace-title">
         <h1>{t(page)}</h1>
-        <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? t("Both stages") : stage === "rush" ? "Rush" : "Final"}</span>
+        <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? t("Both stages") : (page === "Decision Analysis" || page === "Decision Review") ? "Final" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? t("Local database") : t("Browser preview")}</span>
         {appliedFilters.length > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length} {t("active filters")}</span>}
         {(task || loading) && <span className="workspace-busy" role="status">{task || t("Loading report…")}</span>}
@@ -239,6 +242,7 @@ export default function App() {
         {page === "Overview" && (desktop ? <>
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={() => navigate("Positions")} />
+          <TournamentOverview stage={stage} filters={filters} openArchive={()=>navigate("Tournaments")}/>
           {stage === "rush" && history()}
         </> : stage === "rush" && "summary" in data ? <>
           <Metrics data={data} />

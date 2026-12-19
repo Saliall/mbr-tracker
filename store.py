@@ -2,7 +2,7 @@
 import zipfile, sqlite3, json, hashlib, os
 from pathlib import Path
 from collections import Counter
-from core import TABLE, parse, texts, hands, tournament_finish
+from core import TABLE, parse, texts, hands, tournament_finish, TournamentFinish, EXTENDED_STATS
 from decimal import Decimal, InvalidOperation
 from ev import adjusted
 
@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS final_context(
     participants INTEGER NOT NULL, prior TEXT, active INTEGER, facing_push INTEGER,
     effective_bb REAL NOT NULL, vs_bb REAL, decisions TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS partial_tournaments(tournament TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS pokercraft_finishes(tournament TEXT PRIMARY KEY, evidence TEXT);
 CREATE INDEX IF NOT EXISTS final_filter ON final_context(participants,prior,effective_bb);
 CREATE INDEX IF NOT EXISTS hands_filter ON hands(stage,played,buyin,level);
 CREATE INDEX IF NOT EXISTS hands_by_tournament ON hands(tournament,played,id);
@@ -23,7 +24,7 @@ CREATE INDEX IF NOT EXISTS stats_filter ON stats(name,hand_id,stat);
 '''
 def db_path():
     p=Path(os.environ.get('LOCALAPPDATA',Path.home()/'.local/share'))/'MBRTracker'; p.mkdir(parents=True,exist_ok=True); return p/'tracker.sqlite3'
-ANALYSIS_VERSION=4
+ANALYSIS_VERSION=5
 
 
 def save_analysis(c, h):
@@ -59,6 +60,20 @@ def rebuild_analysis(c, progress=lambda n:None):
         # Recheck after getting the writer lock (another instance might have migrated).
         if not needs_reanalysis(c): return
         previous=c.execute('PRAGMA user_version').fetchone()[0]
+        if previous==4:
+            total=c.execute("SELECT COUNT(*) FROM hands WHERE stage IN ('rush','final')").fetchone()[0]
+            for i,row in enumerate(_saved_hands(c,"('rush','final')"),1):
+                h=parse(row["raw"])
+                if h.stage=="unknown" and row["stage"]=="rush" and h.table_size==2:
+                    h.stage_evidence="rush"
+                if h.id!=row['id'] or h.stage!=row['stage'] or h.hero.won-h.hero.paid!=row['net']:
+                    raise ValueError('Stored hand failed reanalysis invariant: '+row['id'])
+                c.executemany('INSERT OR REPLACE INTO stats VALUES(?,?,?,?,?)',
+                              [(h.id,n,k,a,b) for n,p in h.players.items() for k,(a,b) in p.stats.items() if k in EXTENDED_STATS])
+                if i%100==0 or i==total:
+                    progress({'reanalyzed':i,'total':total})
+            c.execute(f'PRAGMA user_version={ANALYSIS_VERSION}')
+            return
         stages="('rush','final')" if previous<3 else "('final')"
         total=c.execute('SELECT count(*) FROM hands WHERE stage IN '+stages).fetchone()[0]
         rows=_saved_hands(c,stages)
@@ -112,6 +127,26 @@ def read_tournament_finishes(paths):
         raise ValueError('No supported PokerCraft tournament summaries found')
     return finishes
 
+def saved_tournament_finish(c, tournament):
+    row=c.execute('SELECT evidence FROM pokercraft_finishes WHERE tournament=?',(tournament,)).fetchone()
+    if row is None:
+        return {}
+    if row[0] is None:
+        return {tournament:None}
+    buyin,started,players,place=json.loads(row[0])
+    return {tournament:TournamentFinish(Decimal(buyin),started,players,place)}
+
+
+def retain_finishes(c, finishes):
+    for ident, value in finishes.items():
+        saved=saved_tournament_finish(c,ident)
+        if saved and saved[ident]!=value:
+            value=None
+        encoded=json.dumps([str(value.buyin),value.started,value.players,value.place]) if value is not None else None
+        c.execute('INSERT INTO pokercraft_finishes VALUES(?,?) ON CONFLICT(tournament) DO UPDATE SET evidence=excluded.evidence WHERE evidence IS NOT excluded.evidence',
+                  (ident,encoded))
+
+
 def _neighbor(c,h,direction):
     order,op=('DESC','<') if direction=='previous' else ('ASC','>')
     return c.execute("SELECT h.stage,h.raw,h.buyin,h.played,h.net,p.stack FROM hands h "
@@ -164,17 +199,20 @@ def classify_boundary(c,h,finishes=None):
     return None
 
 
-def reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishes=None):
+def reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishes=None, prior=None):
     """Call on an explicit detached copy, or only on this import's new inserts."""
     counts=Counter()
     with c:
         c.execute('BEGIN IMMEDIATE')
-        rows = (c.execute("SELECT h.id,h.raw,h.net FROM temp.ux_unknown p "
-                          "JOIN hands h ON h.id=p.id WHERE h.stage='unknown'") if new_only
-                else _saved_hands(c,"('unknown')"))
+        if new_only:
+            rows=c.execute("SELECT h.id,h.raw,h.net,1 AS new FROM temp.ux_unknown p JOIN hands h ON h.id=p.id WHERE h.stage='unknown' UNION ALL "
+                           "SELECT h.id,h.raw,h.net,0 FROM temp.ux_finishes f JOIN hands h ON h.tournament=f.tournament "
+                           "WHERE h.stage='unknown' AND NOT EXISTS(SELECT 1 FROM temp.ux_unknown p WHERE p.id=h.id)")
+        else:
+            rows=_saved_hands(c,"('unknown')")
         for row in rows:
             h=parse(row['raw'])
-            reason=classify_boundary(c,h,finishes)
+            reason=classify_boundary(c,h,finishes if finishes is not None else saved_tournament_finish(c,h.tournament))
             if not reason: continue
             if h.id!=row['id'] or h.hero.won-h.hero.paid!=row['net']:
                 raise ValueError('Stored hand failed classification invariant')
@@ -184,6 +222,7 @@ def reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishe
             c.execute('DELETE FROM stats WHERE hand_id=?',(h.id,))
             save_analysis(c,h)
             counts[reason]+=1
+            if prior is not None and not row["new"]: prior[reason]+=1
             if sum(counts.values())%25==0: progress({'classified':sum(counts.values())})
     return dict(counts)
 
@@ -191,9 +230,11 @@ def reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishe
 def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
     rebuild_analysis(c,progress)
     counts=Counter(); errors=[]; reason=Counter(); found_count=hand_errors=source_errors=0
-    finishes={}; summary_count=0
+    finishes={}; summary_count=0; prior=Counter()
     c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_unknown(id TEXT PRIMARY KEY) WITHOUT ROWID')
     c.execute('DELETE FROM temp.ux_unknown')
+    c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_finishes(tournament TEXT PRIMARY KEY) WITHOUT ROWID')
+    c.execute('DELETE FROM temp.ux_finishes')
     c.commit()
     def fail(msg,category=None):
         nonlocal hand_errors,source_errors
@@ -214,6 +255,7 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
                    hand_errors=hand_errors,source_errors=source_errors,stopped=bool(counts['stopped']),
                    reasons=dict(reason))
         if summary_count: audit['tournament_summaries']=summary_count
+        if prior: audit['reclassified_existing']=sum(prior.values())
         return (*result,audit)
 
     for path in paths:
@@ -266,10 +308,14 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
                         fail(f'{source}: {raw.splitlines()[0]}: {e}',category)
                 if not found: fail(f'{source}: no compatible PokerCraft BR hands')
         except (OSError,ValueError,RuntimeError,zipfile.BadZipFile) as e: fail(f'{path}: {e}')
-    if counts['unknown']:
+    if counts['unknown'] or finishes:
         try:
-            resolved=reclassify_unknown(c,progress,new_only=True,finishes=finishes)
-            n=sum(resolved.values())
+            if finishes:
+                with c:
+                    retain_finishes(c,finishes)
+                    c.executemany('INSERT INTO temp.ux_finishes VALUES(?)',[(ident,) for ident in finishes])
+            resolved=reclassify_unknown(c,progress,new_only=True,prior=prior)
+            n=sum(resolved.values())-sum(prior.values())
             counts['rush']+=n
             counts['unknown']-=n
             if not counts['unknown']: del counts['unknown']
@@ -278,6 +324,7 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
             if not reason['stage_unproven']: del reason['stage_unproven']
             reason.update(resolved)
         except (sqlite3.Error,ValueError) as e:
+            prior.clear()
             fail(f'Classification stopped; imported hands kept explicitly unknown: {e}')
     return done()
 

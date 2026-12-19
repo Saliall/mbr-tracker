@@ -117,3 +117,15 @@
   .desktop-workspace[lang="ru"] .workspace-nav { flex:1; }
   .desktop-workspace[lang="ru"] .workspace-nav button { flex-shrink:0; padding-inline:5px; font-size:11px; }
 }
+.overview-chart { min-width: 0; display: grid; align-content: start; gap: 5px; }
+.overview-chart > .graph-workbench { min-height: 28px; }
+.desktop-workspace .position-grid { width: 100%; }
+.desktop-workspace .position-grid :is(th,td) { font-size: 13px; padding: 4px 8px; height: 32px; }
+.position-hands > summary { cursor:pointer; padding: 9px 13px; font-weight:550; }
+.position-hands .archive-history > .table-scroll { max-height: 34vh; overflow:auto; }
+.hand-filters { padding: 4px 10px 7px; }
+.hand-filters > summary { cursor:pointer; }
+.hand-filters .analysis-toolbar { flex-wrap:wrap; }
+.hand-number { width:80px; }
+.tournament-overview { padding:12px; }
+.tournament-overview header { display:flex; justify-content:space-between; align-items:center; }

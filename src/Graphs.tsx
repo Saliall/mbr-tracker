@@ -1,6 +1,6 @@
 import {t} from "./i18n";
 import { useState } from "react";
-import { Chart, Metrics, Stats, fmt } from "./Analytics";
+import { Chart, Metrics, Stats, fmt, seriesColors } from "./Analytics";
 import { useQuery, type Snapshot } from "./Explorer";
 import type { Stage } from "./App";
 import type { Filters, Report } from "./data";
@@ -11,29 +11,44 @@ export function handScope(stage: Stage, filters: Filters) {
 
 function breakdownLines(data?:Snapshot) {
   const parts=data?.breakdown;
-  return parts?[{id:"showdown",name:"Showdown",color:"#6aaaff",points:parts.showdown},
-    {id:"non-showdown",name:"Non-showdown",color:"#ff656d",points:parts.non_showdown},
+  return parts?[{id:"showdown",name:"Showdown",color:seriesColors.showdown,points:parts.showdown},
+    {id:"non-showdown",name:"Non-showdown",color:seriesColors.nonShowdown,points:parts.non_showdown},
     ...(parts.counts.unknown?[{id:"unclassified",name:"Unclassified",color:"#ffcc73",points:parts.unknown}]:[])]:[];
 }
 
-export function GraphWorkspace({stage, filters}: {stage:Stage;filters:Filters}) {
-  const [chips, setChips] = useState(false);
-  const response = useQuery<Snapshot>({...handScope(stage,filters), chips, breakdown:true, graph_only:true});
-  const data = response?.value;
-  const parts=data?.breakdown;
-  const extra=breakdownLines(data);
-  return <section className="desktop-graph" aria-label={t("Performance graph")}>
+const emptyGraph: Pick<Report,"graph"|"summary">={graph:[],summary:{n:0,chips:0,ev:0,bb100:0,evbb100:0,unresolved:0}};
+function ArchiveChart({stage,filters,full}:{stage:Stage;filters:Filters;full?:Snapshot}) {
+  const [chips,setChips]=useState(false),[range,setRange]=useState(0);
+  const local=!range&&!chips?full:undefined;
+  const reply=useQuery<Snapshot>(local?null:{...handScope(stage,filters),chips,graph_range:range,breakdown:true,graph_only:true});
+  const data=local??reply?.value;
+  return <>
     <div className="graph-workbench">
       <div className="workspace-stages" role="group" aria-label={t("Graph units")}>
-        <button aria-pressed={!chips} onClick={() => setChips(false)}>BB</button>
-        <button aria-pressed={chips} onClick={() => setChips(true)}>{t("Chips")}</button>
+        <button aria-pressed={!chips} onClick={()=>setChips(false)}>BB</button>
+        <button aria-pressed={chips} onClick={()=>setChips(true)}>{t("Chips")}</button>
       </div>
-      {data && <span>{fmt(data.n)} {t("hands · Known-card all-in EV")}{parts ? ` · ${fmt(parts.counts.unknown)} ${t("Unclassified").toLowerCase()}` : ""}</span>}
+      {data && <span>{fmt(data.n)} {t("hands · Known-card all-in EV")}{data.breakdown?.counts.unknown? ` · ${fmt(data.breakdown.counts.unknown)} ${t("Unclassified").toLowerCase()}`:""}</span>}
     </div>
-    {!data ? <p className="empty panel" role="status">{response?.error ?? t("Loading graph…")}</p>
-      : !data.graph.length ? <p className="empty panel">{t("Graph unavailable for this selection: recorded results are incomplete.")}</p>
-      : <Chart key={chips ? "chips" : "bb"} data={data} units={chips ? "chips" : "BB"} extra={extra} />}
-  </section>;
+    {reply?.error&&<p role="alert">{reply.error}</p>}
+    <Chart data={data??emptyGraph} units={chips?"chips":"BB"} extra={breakdownLines(data)}
+      range={range} onRange={setRange} pending={!data&&!reply?.error}/>
+  </>;
+}
+
+export function GraphWorkspace({stage, filters}: {stage:Stage;filters:Filters}) {
+  return <section className="desktop-graph" aria-label={t("Performance graph")}><ArchiveChart stage={stage} filters={filters}/></section>;
+}
+
+function FinalRoster({filters}:{filters:Filters}) {
+  const [expanded,show]=useState(false);
+  const data=useQuery<{rows:{seats:number;hands:number;net:number|null;bb100:number|null}[]}>(expanded?{...handScope("final",filters),roster_breakdown:true}:null);
+  return <details className="panel tournament-overview" onToggle={e=>show(e.currentTarget.open)}>
+    <summary>{t("Final results by occupied seats")}</summary><p>{t("Counts players dealt into the hand, not opponents still in the pot.")}</p>
+    {expanded&&(data?.value?<table className="compact-grid"><thead><tr><th>{t("Seats")}</th><th>{t("Hands")}</th><th>{t("Net Chips")}</th><th>BB/100</th></tr></thead>
+      <tbody>{data.value.rows.map(r=><tr key={r.seats}><td>{r.seats}</td><td>{fmt(r.hands)}</td><td>{r.net===null?"—":fmt(r.net,0,true)}</td><td>{r.bb100===null?"—":fmt(r.bb100,2,true)}</td></tr>)}</tbody></table>
+      :<p role="status">{data?.error??t("Loading report…")}</p>)}
+  </details>;
 }
 
 export function StageOverview({stage,filters,openPositions}: {stage:Stage;filters:Filters;openPositions:()=>void}) {
@@ -49,6 +64,7 @@ export function StageOverview({stage,filters,openPositions}: {stage:Stage;filter
   return <>
     <Metrics stage={stage} data={data} />
     <div className="overview-coverage">{t("Net")} {fmt(snapshot.summary.chips, 0, true)} {t("chips · EV")} {fmt(snapshot.summary.ev, 2, true)} {t("chips · Partial or unresolved:")} {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)}</div>
-    <div className="dashboard"><Chart data={data} extra={breakdownLines(snapshot)} /><Stats data={data} open={openPositions} /></div>
+    <div className="dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} open={openPositions} /></div>
+    {stage==="final"&&<FinalRoster filters={filters}/>}
   </>;
 }

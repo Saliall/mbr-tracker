@@ -6,28 +6,34 @@ import type { Filters } from "./data";
 
 type Tournament = {history:string;observedStack?:number;id:string;day:string;buyin:string;status:string;outcome:string|null;reason:string;first?:string;chips?:number;bb?:number;rank?:number;share?:number;rush:number;bucket?:number};
 type Metrics = Record<string,number|null>;
-type TransitionData = {metrics:Metrics;days:Record<string,Metrics>;items:Tournament[];bins:number[]};
+type TransitionData = {metrics:Metrics;days:Record<string,Metrics>;items:(Tournament & {chipBucket?:number})[];bins:number[];chip_bins:number[];placements:Record<string,number>};
 const metricNames:Record<string,string> = {
-  observed:"Observed",known:"Known results",coverage:"Result coverage %",finals:"Finals",rate:"Final / known %",
+  carry:"Average carry per covered tournament",carry_n:"Tournaments in carry sample", observed:"Observed",known:"Known results",coverage:"Result coverage %",finals:"Finals",rate:"Final / known %",
   probable:"Probable starts",stackCoverage:"Starts / Final %",terminal:"Bust observed",incomplete:"Unverified prefix",
   rushN:"Rush sample",rush:"Mean Rush hands",chips:"Mean chips",median_chips:"Median chips",bb:"Mean BB",
   median_bb:"Median BB",share:"Mean share %",rank:"Mean rank",
 };
 const notes:Record<string,string>={
-  observed:"Турниры, в которых сохранилась хотя бы одна раздача за выбранный период.",
-  finals:"Турниры, где сохранилась хотя бы одна подтверждённая раздача Final.",
-  terminal:"Вылет подтверждён: стек Hero стал нулевым ещё на Rush.",
-  rate:"Выходы в Final / турниры с известным исходом. Неизвестный исход не считается вылетом и не входит в знаменатель.",
-  known:"Турниры с подтверждённым вылетом на Rush или наблюдаемым Final.",
-  probable:"Начало Final вероятно, когда виден полный состав и непрерывный переход; архив не гарантирует, что это первая сыгранная раздача.",
-  incomplete:"Архив не позволяет подтвердить переход или вылет. Это не значит, что игрок вылетел.",
-  coverage:"Доля наблюдаемых турниров, для которых удалось установить исход Rush.",
-  stackCoverage:"Доля наблюдаемых Final, где стартовый стек можно оценить по вероятному началу.",
-  bb:"Среднее число больших блайндов на вероятном входе в Final.",
-  median_bb:"Половина наблюдаемых стартовых стеков не больше этого числа, половина не меньше.",
-  share:"Доля фишек Hero от суммарного стека за наблюдаемым столом.",
-  rank:"Место по размеру стека, а не позиция за столом. Первый — самый крупный стек."
+  observed:"Tournaments with a hand in the selected archive.",
+  finals:"Tournaments with at least one recorded Final hand.",
+  terminal:"A zero stack was confirmed in Rush, not at Final.",
+  rate:"Finals divided by tournaments with a known Rush outcome.", known:"Known outcomes are Final or a confirmed Rush bust.",
+  carry:"Entry stacks plus zeros for confirmed Rush busts, divided by tournaments with usable carry data.",
+  carry_n:"Confirmed Rush busts plus Final entries with a verified or inferred starting stack.",
+  chips:"Mean entry stack in chips among Finals with usable starting stacks.",
+  median_chips:"Half the usable Final entry stacks are at or below this value.",
+  probable:"Entries inferred from a full table and continuous Rush-to-Final prefix.",
+  incomplete:"Missing data do not imply a Rush bust.",
+  coverage:"Known Rush outcomes divided by observed tournaments.",
+  stackCoverage:"Usable entry stacks divided by observed Final tables.",
+  bb:"Mean entry stack in big blinds among Finals with usable starting stacks.",
+  median_bb:"Half the usable Final entry stacks are at or below this value in BB.",
+  share:"Hero chips as a share of all chips at the observed table.",
+  rank:"Rank by stack size, not seating position; first means largest stack.",
+  rush:"Mean number of recorded Rush hands among usable tournament histories.",
+  rushN:"Tournaments included in mean Rush hand count.",
 };
+
 const columns:[keyof Tournament,string][]=[["id","Tournament"],["day","First seen"],["buyin","Buy-in"],
   ["outcome","Result"],["rush","Rush hands"],["bb","Final stack BB"],["share","Share %"],["rank","Stack rank"]];
 const technical:[keyof Tournament,string][]=[["status","Evidence status"],["history","History"],
@@ -47,6 +53,19 @@ function DailyFinal({days}:{days:Record<string,Metrics>}) {
 const bins = ["<5","5–10","10–15","15–20","20–30","30+"];
 const num = (x?:number|null) => x == null ? "—" : fmt(x, Number.isInteger(x)?0:2);
 
+export function TournamentOverview({stage,filters,openArchive}:{stage:string;filters:Filters;openArchive:()=>void}) {
+  const d=useQuery<TransitionData>({transitions:true,date_from:filters.date_from.replace(/-/g,"/"),date_to:filters.date_to.replace(/-/g,"/"),buyin:filters.buyin})?.value;
+  if(!d)return null;
+  const final=stage==="final", selected=final?["finals","placements_n","mean_place","wins_rate","top3_rate"]:["observed","rate","carry","chips","rush"];
+  const labels={...metricNames,placements_n:"Known final places",mean_place:"Mean final place",wins_rate:"First place %",top3_rate:"Top three %"};
+  return <section className="panel tournament-overview"><header><strong>{t("Tournament results")}</strong> <button className="btn" onClick={openArchive}>{t("Open tournament archive")}</button></header>
+    <dl className="archive-metrics">{selected.map(k=><div key={k}><dt title={t(notes[k]??"Only positions verified by tournament summaries are included.")}>{t(labels[k as keyof typeof labels])}</dt>
+    <dd>{num(d.metrics[k])}{d.metrics[k]!=null&&["rate","wins_rate","top3_rate"].includes(k)?"%":""}</dd></div>)}</dl>
+    {final&&Object.keys(d.placements).length>0&&<p>{t("Verified place distribution")}: {Object.entries(d.placements).map(([place,n])=>place+" → "+num(n)).join(" · ")}</p>}
+    <small>{t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}</small>
+  </section>;
+}
+
 export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flow";filters:Filters;openReplay:OpenReplay}) {
   const {date_from,date_to,buyin} = filters;
   const response = useQuery<TransitionData>({transitions:true,date_from:date_from.replace(/-/g,"/"),
@@ -54,6 +73,8 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
   const d = response?.value;
   const [day,setDay] = useState("");
   const [bucket,setBucket] = useState(-1);
+  const [units,setUnits]=useState<"bb"|"chips">("chips");
+  const labels=units==="chips"?["<500","500–999","1000–1499","1500–1999","2000–2999","3000+"]:bins;
   const [outcome,setOutcome] = useState("");
   const [search,setSearch] = useState("");
   const [page,setPage] = useState(0);
@@ -63,7 +84,7 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
   const reset = () => {setPage(0);select("");};
   const flow = mode==="flow";
   if(!d) return <p className="empty panel" role="status">{response?.error??t("Loading tournament archive…")}</p>;
-  const listed = d.items.filter(i=>(!day||i.day===day)&&(bucket<0||i.bucket===bucket)
+  const listed = d.items.filter(i=>(!day||i.day===day)&&(bucket<0||(units==="chips"?i.chipBucket:i.bucket)===bucket)
     &&(!outcome||i.status===outcome||i.outcome===outcome||(outcome==="Unknown"&&!i.outcome))
     &&(!search.trim()||i.id.includes(search.trim()))).sort((a,b)=>{
     const x=a[sort],y=b[sort], tie=a.id.localeCompare(b.id,undefined,{numeric:true});
@@ -74,25 +95,28 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
   const activePage = Math.min(page, Math.max(0, Math.ceil(listed.length/50)-1));
   const offset = activePage*50;
   const shown = listed.slice(offset,offset+50);
-  const groups=flow?[["Rush results",["observed","finals","terminal","rate"]],
-                        ["Final stack",["bb","median_bb","share","rank"]],
+  const groups=flow?[["Rush results",["observed","finals","terminal","rate","carry","carry_n"]],
+                        ["Final stack",units==="chips"?["chips","median_chips","share","rank"]:["bb","median_bb","share","rank"]],
                         ["Data coverage",["known","probable","incomplete","coverage"]]] as const
                   :[["Tournament results",["observed","known","coverage","finals","terminal","incomplete"]]] as const;
+  const buckets=units==="chips"?d.chip_bins:d.bins;
   const visible=showTech?[...columns,...technical]:columns;
   return <div className={flow?"flow-analysis":"tournament-index"}>
     <section className="panel tournament-summary">
       <p className="analysis-note">{t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}</p>
       {groups.map(([group,keys])=><section className="flow-metric-group" key={group}><h3>{t(group)}</h3>
-        <dl className="archive-metrics">{keys.map(key=><div key={key}><dt tabIndex={0} title={notes[key]}>{t(metricNames[key])}</dt>
+        <dl className="archive-metrics">{keys.map(key=><div key={key}><dt tabIndex={0} title={t(notes[key]??"")}>{t(metricNames[key])}</dt>
           <dd>{num(d.metrics[key])}{d.metrics[key]!=null && ["rate","coverage","stackCoverage","share"].includes(key)?"%":""}</dd></div>)}</dl>
       </section>)}
     </section>
     {flow && <section className="panel">
       <div className="flow-histogram">
-        <h2>{t("Probable starting stack")}</h2><p>{t("Big blinds · full filtered period · select a bin to filter the list")}</p>
+        <h2>{t("Probable starting stack")}</h2>
+        <div className="analysis-toolbar"><button className="btn" aria-pressed={units==="chips"} onClick={()=>{setUnits("chips");setBucket(-1);reset();}}>{t("Chips")}</button><button className="btn" aria-pressed={units==="bb"} onClick={()=>{setUnits("bb");setBucket(-1);reset();}}>BB</button></div>
+        <p>{t("Full filtered period · select a bin to filter the list")}</p>
         <div className="histogram-grid">
-          {bins.map((label,i)=><button key={label} aria-pressed={i===bucket} onClick={()=>{reset();setBucket(i===bucket?-1:i)}}>
-            <b title={d.metrics.probable?num(100*d.bins[i]/d.metrics.probable)+"%":"—"}>{num(d.bins[i])} · {d.metrics.probable?num(100*d.bins[i]/d.metrics.probable)+"%":"—"}</b><span aria-hidden="true" style={{height:(4+42*d.bins[i]/Math.max(1,...d.bins))+"px"}}/>{label}
+          {labels.map((label,i)=><button key={label} aria-pressed={i===bucket} onClick={()=>{reset();setBucket(i===bucket?-1:i)}}>
+            <b title={d.metrics.probable?num(100*buckets[i]/d.metrics.probable)+"%":"—"}>{num(buckets[i])} · {d.metrics.probable?num(100*buckets[i]/d.metrics.probable)+"%":"—"}</b><span aria-hidden="true" style={{height:(4+42*buckets[i]/Math.max(1,...buckets))+"px"}}/>{label}
           </button>)}
         </div>
       </div>
@@ -119,7 +143,7 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
           {["","Final","Bust","Unknown","Probable start","Confirmed bust","Incomplete"].map(v=><option key={v} value={v}>{t(v||"All results")}</option>)}
         </select></label>
         {day && <button className="btn" onClick={()=>{reset();setDay("")}}>{day} ×</button>}
-        {bucket>=0 && <button className="btn" onClick={()=>{reset();setBucket(-1)}}>{bins[bucket]} BB ×</button>}
+        {bucket>=0 && <button className="btn" onClick={()=>{reset();setBucket(-1)}}>{labels[bucket]} {units==="bb"?"BB":t("chips")} ×</button>}
         <button className="btn" aria-pressed={showTech} onClick={()=>setTech(!showTech)}>{t("Technical columns")}</button>
         <button className="btn" onClick={()=>{reset();setDay("");setBucket(-1);setSearch("");setOutcome("")}}>{t("Reset list")}</button>
         <span className="grow" />
@@ -134,7 +158,7 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
             {t(label)} {sort===key?(descending?"↓":"↑"):""}
           </button>
         </th>)}</tr></thead>
-        <tbody>{shown.map(i=><tr key={i.id}>{visible.map(([key])=><td key={key} title={key==="outcome"||key==="status"?i.reason:undefined}>
+        <tbody>{shown.map(i=><tr key={i.id}>{visible.map(([key])=><td key={key} title={key==="outcome"||key==="status"?t(i.reason):undefined}>
           {key==="id"?<button className="history-link" aria-pressed={i.id===selected} onClick={()=>select(i.id===selected?"":i.id)}>{i.id}</button>
            :key==="first"&&i.first?<button className="history-link replay-shortcut" aria-label={"Replay first Final hand "+i.first}
             onClick={()=>openReplay(i.first!,"final")}>{i.first}</button>

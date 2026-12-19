@@ -4,7 +4,7 @@ import {Cards} from "./HandReplayer";
 import {PlayerProfile} from './PlayerProfile';
 import {useEffect, useState} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
-import {fmt} from './Analytics';
+import {fmt,seriesColors} from './Analytics';
 import {SquarePlay} from "lucide-react";
 import {StatDetail} from "./StatDetail";
 
@@ -13,10 +13,11 @@ type Row = {counts:Record<string,[number,number]>; position:string; facts:Record
 export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; rates_ready?:boolean; graph:Point[]; lines:Record<string,number[]>;breakdown?:GraphBreakdown|null};
 type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number; effective_bb:number|null; cards:string[]; board:string[]}[]};
 const num = (x:number|null|undefined) => x == null ? '—' : fmt(x, Number.isInteger(x)?0:2);
-export function useQuery<T>(request:object) {
+export function useQuery<T>(request:object|null) {
   const key=JSON.stringify(request);
   const [result,set]=useState<{key:string; value?:T; error?:string}>();
   useEffect(()=>{
+    if(key==="null")return;
     let active=true;
     const controller=new AbortController();
     const timer=setTimeout(()=>call<T>('explore',JSON.parse(key),controller.signal).then(value=>{
@@ -36,11 +37,22 @@ const handColumns:{title:string;key?:string}[]=[
   {title:"Position",key:"position"},{title:"Hero cards"},{title:"Board"},{title:"Effective BB",key:"effective"},
   {title:"Net",key:"net"},{title:"EV",key:"ev"},{title:"Coverage"}
 ];
+const historyChoices:Record<string,[string,string[]]> = {
+  street:["Street",["preflop","flop","turn","river"]],
+  action:["Hero action",["folds","checks","calls","bets","raises"]],
+  pot_type:["Preflop pot",["unraised","single","reraised"]],
+  outcome:["Net result",["won","lost","flat"]],
+  showdown:["Hero showdown",["yes","no"]],
+  allin:["Full stack committed",["yes","no"]],
+};
+const historyNumbers:Record<string,string>={net_min:"Net min",net_max:"Net max",ev_min:"EV min",ev_max:"EV max",delta_min:"Net minus EV min",delta_max:"Net minus EV max"};
+
 export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}) {
   const [offset,move]=useState(0), [raw,show]=useState(''), [search,setSearch]=useState('');
   const [sort,setSort]=useState("played"),[descending,setDescending]=useState(true);
   const [chips,setChips]=useState(()=>localStorage.getItem("mbr-history-units")!=="BB");
-  const result=useQuery<Page>({...query,page:true,offset,sort,descending,chips,search});
+  const [advanced,setAdvanced]=useState<Record<string,string>>({});
+  const result=useQuery<Page>({...query,...advanced,action:advanced.street?advanced.action:"",page:true,offset,sort,descending,chips,search});
   const d=result?.value;
   const reset=(n=0)=>{show("");move(n);};
   const amount=(x:number|null,bb:number)=>x==null?null:chips?x:bb?x/bb:null;
@@ -55,6 +67,23 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
       <button className="btn" disabled={!offset} onClick={()=>reset(offset-100)}>{t("Previous")}</button>
       <button className="btn" disabled={!d||offset+100>=d.count} onClick={()=>reset(offset+100)}>{t("Next")}</button>
     </div>
+    <details className="hand-filters"><summary>{t("Hand filters")}</summary><div className="analysis-toolbar">
+      {Object.entries(historyChoices).map(([field,[label,values]])=><label key={field}>{t(label)} <select className="btn"
+        aria-label={t(label)} disabled={field==="action"&&!advanced.street} value={advanced[field]??""}
+        onChange={e=>{setAdvanced({...advanced,[field]:e.target.value});reset();}}><option value="">{t("All")}</option>
+        {values.map(v=><option key={v} value={v}>{t(v)}</option>)}</select></label>)}
+      <label>{t("Exact Hero card")} <input className="btn" aria-label={t("Exact Hero card")} placeholder="As" maxLength={2}
+        value={advanced.hero_card??""} onChange={e=>{setAdvanced({...advanced,hero_card:e.target.value});reset();}}/></label>
+      <label>{t("Second Hero card")} <input className="btn" aria-label={t("Second Hero card")} placeholder="Kd" maxLength={2}
+        value={advanced.hero_card2??""} onChange={e=>{setAdvanced({...advanced,hero_card2:e.target.value});reset();}}/></label>
+      <label>{t("Seats")} <select className="btn" aria-label={t("Hand filter seats")} value={advanced.seats??""}
+        onChange={e=>{const next={...advanced};if(e.target.value)next.seats=e.target.value;else delete next.seats;setAdvanced(next);reset();}}>
+        <option value="">{t("All")}</option>{[2,3,4,5,6,7,8,9].map(n=><option key={n}>{n}</option>)}</select></label>
+      {Object.entries(historyNumbers).map(([k,label])=><label key={k}>{t(label)} <input className="btn hand-number" type="number" step="any"
+        aria-label={t(label)} value={advanced[k]??""} onChange={e=>{setAdvanced({...advanced,[k]:e.target.value});reset();}}/></label>)}
+      <button className="btn" onClick={()=>{setAdvanced({});reset();}}>{t("Reset hand filters")}</button>
+      <span>{t("Result limits are in chips. All-in filter tests a fully committed remaining stack.")}</span>
+    </div></details>
     {!d ? <p className="empty" role="status">{result?.error??t('Loading hands…')}</p> : <>
     {raw&&<div className="raw-history"><button className="btn" onClick={()=>show('')}>{t("Close")} {raw}</button><Raw id={raw}/></div>}
     <div className="table-scroll"><table className="compact-grid history-grid"><thead><tr>{handColumns.map(col=><th key={t(col.title)} scope="col"
@@ -79,7 +108,7 @@ function Lines({d}:{d:Snapshot}) {
   const curves:[string,number[]][]=[['Net',d.graph.map(p=>p[1])],['EV',d.graph.map(p=>p[2])],...Object.entries(d.lines)];
   const all=curves.flatMap(c=>c[1]), lo=Math.min(...all), hi=Math.max(...all);
   const y=(v:number)=>148-144*(v-lo)/(hi-lo||1);
-  const color=(i:number)=>i===0?'currentColor':`hsl(${i*137%360},65%,60%)`;
+  const color=(i:number)=>i===0?seriesColors.net:i===1?seriesColors.ev:`hsl(${i*137%360},65%,60%)`;
   return <><svg viewBox="0 0 900 155" width="100%" height="155" preserveAspectRatio="none">
     <line x2="900" y1={y(0)} y2={y(0)} stroke="currentColor" opacity=".3"/>
     {curves.map(([k,vs],i)=><polyline key={k} fill="none" stroke={color(i)} strokeWidth={i<2?2:1.3} points={vs.map((v,j)=>`${900*d.graph[j][0]/d.n},${y(v)}`).join(' ')}/>)}</svg>
@@ -160,7 +189,7 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   useEffect(()=>{
     if(drill) document.getElementById('profile-hands')?.scrollIntoView({block:'nearest'});
   },[drill]);
-  const [activityOpen,setActivityOpen]=useState(false);
+  const [activityOpen,setActivityOpen]=useState(true);
   const [detail,setDetail]=useState("");
   const history = {...query,chosen,...drill};
   return <section className="pp-profile">
@@ -179,7 +208,7 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
     {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
       <StatDetail stat={detail} query={{...query,chosen}} close={()=>setDetail("")}/>
       <PlayerProfile data={data} stage={stage} chosen={chosen} definitions={definitions} select={select}/>
-      <details className="panel analysis-extra" onToggle={e=>setActivityOpen(e.currentTarget.open)}>
+      <details className="panel analysis-extra" open onToggle={e=>setActivityOpen(e.currentTarget.open)}>
         <summary>{t("Recorded postflop aggression and definitions")}</summary>
         {activityOpen&&<ActivityBreakdown query={{...query,chosen}}/>}
       </details>
@@ -208,9 +237,9 @@ function ActivityBreakdown({query}:{query:object}) {
   const current=response?.key===key?response:undefined;
   return <section className="analysis-note">
     <p>{t("Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by recorded bets, raises, calls, checks and folds. Missing denominators are not 0%.")}</p>
-    {!current?.data?<p>{current?.error??"Loading recorded action counts…"}</p>:
-      <table className="compact-grid"><thead><tr>{["Street","Aggressive","Calls","Actions","Factor","Action share"].map(k=><th key={k}>{k}</th>)}</tr></thead>
-      <tbody>{Object.entries(current.data).map(([k,v])=><tr key={k}><th>{k}</th><td>{v.aggressive}</td><td>{v.calls}</td><td>{v.actions}</td><td>{num(v.factor)}</td><td>{v.share===null?"—":num(v.share*100)+"%"}</td></tr>)}</tbody></table>}
+    {!current?.data?<p>{current?.error??t("Loading recorded action counts…")}</p>:
+      <table className="compact-grid"><thead><tr>{["Street","Aggressive","Calls","Actions","Factor","Action share"].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
+      <tbody>{Object.entries(current.data).map(([k,v])=><tr key={k}><th>{t(k)}</th><td>{v.aggressive}</td><td>{v.calls}</td><td>{v.actions}</td><td>{num(v.factor)}</td><td>{v.share===null?"—":num(v.share*100)+"%"}</td></tr>)}</tbody></table>}
   </section>;
 }
 export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
@@ -273,10 +302,10 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
       </>}
     </section>
     <StatDetail stat={detail} query={query} close={()=>setDetail("")}/>
-    {d && <section className="panel tracker-hands">
+    {d && <details className="panel tracker-hands position-hands" open><summary>{t("Hands in this selection")}</summary>
       {drill&&<button className="btn" onClick={()=>select(undefined)}>{t("Hand list only:")} {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
       <History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>
-    </section>}
+    </details>}
   </>;
 }
 

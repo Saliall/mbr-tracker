@@ -43,7 +43,7 @@ def test_active_persisted_and_isolated(home):
     assert result.strip() == 'Test'
     item = cmd('list')[0]
     assert (item['rush'], item['final'], item['tournaments']) == (2, 1, 2)
-    assert item['size'] and item['start'] == item['end'] and item['version'] == 4
+    assert item['size'] and item['start'] == item['end'] and item['version'] == store.ANALYSIS_VERSION
     assert cmd('page', query='99')[0]['id'] == 'BR3'
     cmd('rename', key=key, name='Math')
     assert run('report', {})['database'] == 'Math'
