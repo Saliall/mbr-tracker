@@ -15,11 +15,14 @@ import { TournamentWorkspace } from "./Tournaments";
 import "./desktop-workspace.css";
 
 type ImportAudit = {found:number;imported:number;duplicates:number;rush:number;final:number;unknown:number;
-  hand_errors:number;source_errors:number;stopped:boolean;reasons:Record<string,number>};
+  hand_errors:number;source_errors:number;tournament_summaries?:number;stopped:boolean;reasons:Record<string,number>};
 const importReason:Record<string,string> = {
   stage_unproven:"Not enough evidence for the stage",
   rush_between_confirmed_hands:"Rush continuity between confirmed hands",
   rush_continuity_and_pre_final_finish:"Continuous Rush history and known pre-Final finish",
+  rush_verified_by_tournament_summary:"Rush confirmed by the original tournament summary",
+  invalid_tournament_summary:"Invalid tournament summary",
+  conflicting_tournament_summary:"Conflicting tournament summaries",
   unsupported_header:"Unsupported hand or header", incomplete_hand:"Incomplete hand",
   invalid_hand:"Invalid hand history", conflicting_duplicate:"Conflicting record with the same hand ID",
   sqlite_stop:"Database stopped accepting writes"
@@ -177,6 +180,7 @@ export default function App() {
             ? [formatMessage("Found: {found} · Imported: {imported}",audit),
                formatMessage("rush: {rush} · final: {final} · Unknown stage: {unknown} · duplicates: {duplicates}",audit),
                formatMessage("Rejected hands: {rejected} · Source issues: {sources}",{rejected:audit.hand_errors,sources:audit.source_errors}),
+               audit.tournament_summaries ? formatMessage("Tournament summaries read: {count}",{count:audit.tournament_summaries}) : "",
                audit.stopped ? t("Import stopped. Hands already saved are kept; the archive was not fully read.") : "",
                ...Object.entries(audit.reasons).map(([k,v])=>`${t(importReason[k]??k)}: ${v}`)]
             : [Object.entries(counts).map(([k,v])=>`${k}: ${fmt(v)}`).join(" · ") || t("No recognizable hands found.")];

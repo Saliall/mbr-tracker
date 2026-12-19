@@ -1,6 +1,6 @@
 # MBR Tracker 0.3.0-alpha.4 — scope and validation
 
-- **BUG-01:** parsed hands no longer disappear from import reporting; explicit audit quantifies unknown and source/hand errors. Only contextual evidence upgrades ambiguous 2-max. Reclassify on a separate checked database copy. See DATA_INTEGRITY_ALPHA4.md for constraints and the synthetic −714 case. The one historically reported unknown hand is not an authenticated original fixture.
+- **BUG-01:** verified against the original archive. Exactly one previously unknown hand (−714 chips) was restored to Rush with its official tournament sidecar; detached copy and fresh import agree, no duplicates or Final changes. See DATA_INTEGRITY_ALPHA4.md.
 - **LOC-01:** Russian by default, English in Settings, persisted across reload; desktop file-picker strings follow that setting. Main screens and dynamic messages are covered by the same message catalogue. Names, canonical positions, PokerCraft text, diagnostic details that have no matching known error, and advanced rules syntax are intentionally not translated.
 - **UX-GLOBAL-01:** common, keyboard-focusable stat descriptions, including sample and unknown-value guidance. Technical error payloads can still contain original wording.
 - **UX-GLOBAL-02:** numeric grouped metrics replace decorative reporting bars; actual data distributions and progress remain.

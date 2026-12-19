@@ -2,7 +2,8 @@
 import zipfile, sqlite3, json, hashlib, os
 from pathlib import Path
 from collections import Counter
-from core import TABLE, parse, texts, hands
+from core import TABLE, parse, texts, hands, tournament_finish
+from decimal import Decimal, InvalidOperation
 from ev import adjusted
 
 SCHEMA='''
@@ -91,6 +92,26 @@ _FATAL_IMPORT_CODES = {
 }
 
 
+
+def _add_finish(finishes, record):
+    ident, finish = record
+    if ident in finishes and finishes[ident] != finish:
+        finishes[ident] = None  # Permanent veto for this operation.
+        raise ValueError('Conflicting PokerCraft tournament summaries')
+    finishes[ident] = finish
+
+
+def read_tournament_finishes(paths):
+    finishes = {}
+    for path in paths:
+        for _, text in texts(path):
+            evidence = tournament_finish(text)
+            if evidence:
+                _add_finish(finishes, evidence)
+    if not finishes:
+        raise ValueError('No supported PokerCraft tournament summaries found')
+    return finishes
+
 def _neighbor(c,h,direction):
     order,op=('DESC','<') if direction=='previous' else ('ASC','>')
     return c.execute("SELECT h.stage,h.raw,h.buyin,h.played,h.net,p.stack FROM hands h "
@@ -99,7 +120,7 @@ def _neighbor(c,h,direction):
                      (h.tournament,h.date)).fetchall()
 
 
-def classify_boundary(c,h):
+def classify_boundary(c,h,finishes=None):
     """Infer only well-supported Rush continuity; absence of Final alone never proves it."""
     if h.stage!='unknown' or h.table_size!=2 or len(h.players)!=2:
         return None
@@ -108,29 +129,42 @@ def classify_boundary(c,h):
     if c.execute("SELECT 1 FROM hands WHERE tournament=? AND played=? AND id!=? LIMIT 1",
                  (h.tournament,h.date,h.id)).fetchone():
         return None
-    def certain(rows):
+    def certain(rows, same_table=True):
         if not rows or rows[0]['stage']!='rush' or rows[0]['buyin']!=h.buyin:
             return False
         if len(rows)>1 and rows[0]['played']==rows[1]['played']:
             return False
         header=rows[0]['raw'].splitlines()[1:2]
         table=TABLE.fullmatch(header[0]) if header else None
-        return bool(table and table[1]==h.table_label)
+        return bool(table and (not same_table or table[1]==h.table_label))
     previous=_neighbor(c,h,'previous')
-    if not certain(previous) or previous[0]['stack']+previous[0]['net']!=h.hero.stack:
+    if not certain(previous, same_table=False) or previous[0]['stack']+previous[0]['net']!=h.hero.stack:
         return None
     next_=_neighbor(c,h,'next')
     after=h.hero.stack+h.hero.won-h.hero.paid
-    if certain(next_) and after>0 and next_[0]['stack']==after and h.finish_place is None:
+    evidence_present = finishes is not None and h.tournament in finishes
+    evidence = finishes.get(h.tournament) if evidence_present else None
+    if evidence_present:
+        try:
+            buyin = Decimal(h.buyin.replace(',', '.'))
+        except InvalidOperation:
+            return None
+        if (evidence is None or evidence.buyin != buyin or evidence.started > previous[0]['played']
+                or (h.finish_place is not None and evidence.place != h.finish_place)):
+            return None
+    if certain(previous) and certain(next_) and after>0 and next_[0]['stack']==after and h.finish_place is None:
         return 'rush_between_confirmed_hands'
-    if (after==0 and h.finish_place is not None and 10<=h.finish_place<=18 and not next_
-            and not c.execute("SELECT 1 FROM hands WHERE tournament=? AND stage='final' LIMIT 1",
-                              (h.tournament,)).fetchone()):
-        return 'rush_continuity_and_pre_final_finish'
+    if after==0 and not next_ and not c.execute(
+            "SELECT 1 FROM hands WHERE tournament=? AND stage='final' LIMIT 1",(h.tournament,)).fetchone():
+        if evidence is not None and evidence.players==18 and 10<=evidence.place<=18:
+            # External official placing plus exact chip continuity allows a table move.
+            return 'rush_verified_by_tournament_summary'
+        if not evidence_present and certain(previous) and h.finish_place is not None and 10<=h.finish_place<=18:
+            return 'rush_continuity_and_pre_final_finish'
     return None
 
 
-def reclassify_unknown(c, progress=lambda event:None, *, new_only=False):
+def reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishes=None):
     """Call on an explicit detached copy, or only on this import's new inserts."""
     counts=Counter()
     with c:
@@ -140,7 +174,7 @@ def reclassify_unknown(c, progress=lambda event:None, *, new_only=False):
                 else _saved_hands(c,"('unknown')"))
         for row in rows:
             h=parse(row['raw'])
-            reason=classify_boundary(c,h)
+            reason=classify_boundary(c,h,finishes)
             if not reason: continue
             if h.id!=row['id'] or h.hero.won-h.hero.paid!=row['net']:
                 raise ValueError('Stored hand failed classification invariant')
@@ -157,6 +191,7 @@ def reclassify_unknown(c, progress=lambda event:None, *, new_only=False):
 def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
     rebuild_analysis(c,progress)
     counts=Counter(); errors=[]; reason=Counter(); found_count=hand_errors=source_errors=0
+    finishes={}; summary_count=0
     c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_unknown(id TEXT PRIMARY KEY) WITHOUT ROWID')
     c.execute('DELETE FROM temp.ux_unknown')
     c.commit()
@@ -178,11 +213,22 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
                    rush=counts['rush'],final=counts['final'],unknown=counts['unknown'],
                    hand_errors=hand_errors,source_errors=source_errors,stopped=bool(counts['stopped']),
                    reasons=dict(reason))
+        if summary_count: audit['tournament_summaries']=summary_count
         return (*result,audit)
 
     for path in paths:
         try:
             for source,txt in texts(path,lambda name,error:fail(f'{name}: {error}')):
+                try:
+                    evidence = tournament_finish(txt)
+                    if evidence:
+                        summary_count+=1
+                        _add_finish(finishes,evidence)
+                        continue
+                except ValueError as e:
+                    reason['conflicting_tournament_summary' if str(e).startswith('Conflicting') else 'invalid_tournament_summary']+=1
+                    fail(f'{source}: {e}')
+                    continue
                 found=False
                 for raw in hands(txt,include_other=True):
                     found=True; found_count+=1
@@ -222,7 +268,7 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
         except (OSError,ValueError,RuntimeError,zipfile.BadZipFile) as e: fail(f'{path}: {e}')
     if counts['unknown']:
         try:
-            resolved=reclassify_unknown(c,progress,new_only=True)
+            resolved=reclassify_unknown(c,progress,new_only=True,finishes=finishes)
             n=sum(resolved.values())
             counts['rush']+=n
             counts['unknown']-=n
