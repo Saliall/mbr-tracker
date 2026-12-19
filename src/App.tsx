@@ -1,3 +1,4 @@
+import { Explorer } from "./Explorer";
 import { useState, useEffect, type ReactNode } from "react";
 import {
   LayoutDashboard,
@@ -153,7 +154,7 @@ function FilterForm({
       <div className="inputs">
         {input("date_from", "Start date")}
         {input("date_to", "End date (exclusive)")}
-        {input("position", "Position", positions)}
+        {input("position", "Position", [...positions, "UTG+1", "MP", "MP+1", "HJ", "BTN/SB"])}
         {input("buyin", "Buy-in", choices)}
         {input("min_bb", "Min effective BB")}
         {input("max_bb", "Max effective BB (excl.)")}
@@ -312,7 +313,7 @@ export default function App() {
   };
   const replay = hand ?? data?.rows[0],
     close = () => open(""),
-    filterable = [0, 1, 3].includes(page);
+    filterable = [0, 1, 2, 3].includes(page);
   const importer = (
     <button className="btn primary" onClick={() => execute("import")}>
       <Upload />
@@ -470,7 +471,7 @@ export default function App() {
         )}
         {data ? (
           <div className="stack">
-            {[0, 1].includes(page) && (
+            {(page === 0 || (!desktop && page === 1)) && (
               <>
                 <Metrics data={data} />
                 {desktop && (
@@ -492,7 +493,10 @@ export default function App() {
                 {history()}
               </>
             )}
-            {page === 1 && <StatTable data={data} />}
+            {desktop && (page === 1 || page === 2) && (
+              <Explorer key={JSON.stringify([page, filters, refresh])} stage={page === 1 ? "rush" : "final"} filters={filters} />
+            )}
+            {!desktop && page === 1 && <StatTable data={data} />}
             {page === 3 && history(true)}
             {page === 4 &&
               (replay ? (
@@ -504,7 +508,7 @@ export default function App() {
               ) : (
                 <div className="panel empty">No Rush hands to replay</div>
               ))}
-            {page === 2 && (
+            {!desktop && page === 2 && (
               <section className="panel" style={{ padding: 20, overflowX: "auto" }}>
                 <h2>Final Tables · All stored Final hands</h2>
                 {data.final?.total.n ? (

@@ -191,3 +191,13 @@ desktop snapshot verified 3,527 hands without errors. Rush 2,319 (+26,568),
 Final 1,207 (+72,146), unknown 1 (-714). Final unresolved count was zero.
 68 tests passed including the adapter and database migration. No ICM or
 independent H2N comparison. Private inputs remain outside the repository.
+
+## Analytics UX on Windows, base eb568c5
+79 tests including adapter, Explorer and transitions. Qt WebEngine smoke
+checked two positions, stat opportunities, raw text, tournament drilldown
+and a Final BTN/SB filter. Local regression retained 2,319 Rush (+26,568),
+1,207 Final (+72,146) and one unknown (-714). Graph endpoints checked
+against paged hands. First observed Final stacks matched raw Seat lines
+in 72 tournaments. 52 probable nine-seat starts, 20 short tables excluded.
+136 tournaments, 135 known outcomes. Continuous observations to a bust
+in 122 cases do not prove complete histories. No unknown stage inferred.

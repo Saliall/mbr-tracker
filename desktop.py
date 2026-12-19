@@ -17,7 +17,7 @@ import final_tables
 UI_VERSION = '0.2.0-alpha.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore')
 
 
 def overview(c):
@@ -25,7 +25,7 @@ def overview(c):
     return dict(
         totals=dict(c.execute('SELECT stage,count(*) FROM hands GROUP BY stage')),
         choices=[row[0] for row in c.execute(
-            "SELECT DISTINCT buyin FROM hands WHERE stage='rush' ORDER BY CAST(buyin AS REAL)")],
+            "SELECT DISTINCT buyin FROM hands WHERE stage IN ('rush','final') ORDER BY CAST(buyin AS REAL)")],
         path=str(store.db_path()),
         needs=store.needs_reanalysis(c),
         analysis=store.ANALYSIS_VERSION,
@@ -94,6 +94,9 @@ def run(kind, payload, report=lambda event: None):
             return dict(raw=row['raw'], actions=json.loads(row['actions']),
                         seats=seats[hero:] + seats[:hero])
         c.execute('BEGIN')
+        if kind == 'explore':
+            from explorer import explore
+            return explore(c, payload)
         return snapshot(c, payload)
 
 

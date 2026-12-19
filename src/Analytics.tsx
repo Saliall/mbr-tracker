@@ -49,7 +49,7 @@ function Spark({ values, index }: { values: number[]; index: number }) {
     </svg>
   );
 }
-export function Metrics({ data }: { data: Report }) {
+export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary" | "graph" | "volume">; stage?: string }) {
   const { graph, summary: s } = data;
   const end = graph[graph.length - 1];
   const list = [
@@ -89,7 +89,7 @@ export function Metrics({ data }: { data: Report }) {
               key={i}
               title={
                 [
-                  "Rush hands · daily volume (up to 45 active days)",
+                  "Selected hands · daily volume (up to 45 active days)",
                   "Cumulative net won in big blinds",
                   "Known-card all-in EV · preliminary",
                   "Big blinds won per 100 hands",
@@ -121,7 +121,7 @@ export function Metrics({ data }: { data: Report }) {
               {i > 0 ? (
                 <small>{i < 3 ? "BB" : "BB/100"}</small>
               ) : (
-                <small>Rush · 5-max</small>
+                <small>{stage === "rush" ? "Rush · 5-max" : "Final Tables"}</small>
               )}
               {series.length > 1 && <Spark values={series} index={i} />}
             </article>

@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS final_context(
     effective_bb REAL NOT NULL, vs_bb REAL, decisions TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS final_filter ON final_context(participants,prior,effective_bb);
 CREATE INDEX IF NOT EXISTS hands_filter ON hands(stage,played,buyin,level);
+CREATE INDEX IF NOT EXISTS hands_by_tournament ON hands(tournament,played,id);
 CREATE INDEX IF NOT EXISTS players_filter ON players(name,position,effective_bb,hand_id);
 CREATE INDEX IF NOT EXISTS stats_filter ON stats(name,hand_id,stat);
 '''
