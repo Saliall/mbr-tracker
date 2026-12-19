@@ -1,3 +1,4 @@
+import {STATS,frequencyHelp} from "./StatInfo";
 import {PlayerProfile} from './PlayerProfile';
 import {useEffect, useState} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
@@ -118,7 +119,7 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
           const rows=Object.entries(stats).filter(([k])=>group(k)===g);
           if(!rows.length) return null;
           return <div key={g}><strong>{g}</strong>{rows.map(([k,[h,o]])=><div key={k} style={{display:'grid',gridTemplateColumns:'135px 60px 48px 10px 48px 58px 1fr',gap:3}}>
-            <span>{k}</span><b>{num(100*h/o)}%</b><button title="Event hands" onClick={()=>go(k,true)}>{h}</button><span>/</span><button title="Opportunity hands" onClick={()=>go(k,false)}>{o}</button><button className="history-link" aria-label={'Stat detail '+k} onClick={()=>{set(false);detail(k)}}>Matrix</button><span>{definitions[k]??'—'}</span>
+            <span tabIndex={0} title={frequencyHelp(k,h,o)}>{STATS[k]?.label??k}</span><b>{num(100*h/o)}%</b><button title="Event hands" onClick={()=>go(k,true)}>{h}</button><span>/</span><button title="Opportunity hands" onClick={()=>go(k,false)}>{o}</button><button className="history-link" aria-label={'Stat detail '+k} onClick={()=>{set(false);detail(k)}}>Matrix</button><span>{definitions[k]??'—'}</span>
           </div>)}</div>;
         })}
         {!Object.keys(stats).length&&'No recorded opportunities'}
