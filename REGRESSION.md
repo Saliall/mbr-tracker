@@ -210,3 +210,8 @@ Copied one hand from each of 136 tournaments, then expanded to all hands.
 Repeat transfer skipped 3,527 duplicates. Both directions of SQL EXCEPT
 matched the original for hands, players, stats and final_context after copy
 and restore. Rush +26,568, Final +72,146, unknown -714. No private inputs tracked.
+
+Completion adds real SQLITE_FULL page quota, four-seat odd-chip payout
+oracles, Qt catalogue-lock reproductions, and full-archive Review checkpoint
+recovery. Retained archives, native and Chromium runs use synthetic hands
+only. See COMPLETION_STATUS.md for the entire evidence and exception grid.

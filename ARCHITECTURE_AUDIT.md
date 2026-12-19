@@ -50,3 +50,13 @@ outcome and the same sampled probabilities. Keep range/rule uncertainty apart.
   query costs. No speculative indexes, recursive import changes, shared
   SQLite connections, runtime dependency removal, or broad module renames
   were justified by these measurements.
+
+## Completion follow-through
+Modern shell metadata/history and detailed views now use distinct bounded
+projections; there is one stats definition. The genuine Qt soak found brief
+catalogue lease contention in both domains; the bounded desktop wait is
+before any work begins, not retrying a write. Bulk Review freezes one
+read-only source snapshot while committing resumable progress independently,
+with a physical receipt check at result paging; long held snapshots can
+delay WAL truncation. No shared mutable model state or synchronous UI
+archive scanning was added.

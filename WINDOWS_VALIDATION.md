@@ -30,3 +30,13 @@ Extract the artifact somewhere separate. Use the included checksum with
 supply an absolute output path outside the installation directory. The explicit
 Qt smoke entry point overrides LOCALAPPDATA to a temporary directory, so no
 real archive is used. See MANUAL_TEST_PLAN.md for a future wider walkthrough.
+
+## Completion checkpoint
+The recovery checkpoint built at `5b76bcc5333f0790a807e7126fdefd7ecd611546`
+in [run 50516220315](https://github.com/Saliall/mbr-tracker/actions/runs/50516220315)
+with [Windows UI artifact](https://github.com/Saliall/mbr-tracker/actions/runs/50516220315/artifacts/17321172662).
+It verified the actual Windows hardlink, detached recovery, database switch,
+import, replay and clean close using the packaged Qt app. The final candidate
+also gates on canceling a Final calculation. Use the forward-only confirmed
+ref and the final candidate CI to distinguish them; no clean offline Windows
+installation test or manual GUI test is implied.

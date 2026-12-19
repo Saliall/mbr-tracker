@@ -37,3 +37,24 @@
 - Explicit job cancellation is for reads only. Database writes, restore and
   migration complete on transactional boundaries; busy non-cancellable work
   can still delay shutdown. No concurrent-write performance claims.
+
+Completion adds local rotating diagnostics (at most four 256 KiB log
+files and at most 256 records per explicit JSON export). Only controlled
+command categories, request IDs, coarse errors and timings are sent to
+disk, never histories, aliases, ranges or file paths. The export only
+includes events from the past seven days; stale log files are removed
+on startup, so file aging is best-effort while the application stays open.
+No uploads, no automatic reporting, and write failures do not abort play history work.
+
+## Completion: resumable Decision Review
+The optional bulk path reads a consistent snapshot of the active archive and
+writes completed batches to a separate local SQLite results store. Active
+archive ID and a content fingerprint isolate overlapping BR IDs; settings
+and model version are part of job identity. A physical archive stamp guards
+result paging: normal checkpoint/mtime changes may conservatively require
+resume/verification even if the logical revision stayed the same. A long
+review can hold an archive read snapshot and delay WAL truncation until it
+pauses or closes; writes are not silently interrupted. The separate derived
+database is not a user history backup and currently has no automatic job
+purge. Unscored candidates remain unscored. Partial EV and the deal-sampling
+interval do not account for risk from the model, uncertain rules or ranges.

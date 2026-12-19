@@ -37,3 +37,11 @@ synthetic or explicitly authorized local archives only, not public uploads.
 - On a Monte Carlo comparison, check that partial monetary sampling error
   is separate from equity and does not claim PokerOK rules, future bounty
   or strategy correctness. Independently validate the configured rules.
+
+## Later, when Windows manual testing is wanted (not required now)
+Import into a temporary archive, induce a recoverable failure only on a test
+copy, verify its separate restored name and unchanged original, then switch.
+Run bulk Review without assumptions, pause, reopen, resume saved settings,
+and verify a changed range or newly imported hand creates a different job.
+Check Settings → Export diagnostics writes a local redacted JSON, then inspect
+the charts and profile at 1366×768 and 1920×1080.

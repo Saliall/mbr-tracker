@@ -250,6 +250,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
       await button("Scan archive batch").click();
       await page.getByText("Scored research records and model parameters").waitFor();
       await page.screenshot({path:directory+"/"+width+"x"+height+"-modeled-review.png"});
+      const bulk=page.getByRole("region",{name:"Resumable archive review"});
+      await bulk.getByRole("button",{name:"Scan full archive",exact:true}).click();
+      await bulk.getByRole("button",{name:"Open BR9900 in replay",exact:true}).waitFor();
+      assert.match(await bulk.innerText(),/Global sort/);
+      await bulk.getByRole("button",{name:"Find saved reviews",exact:true}).click();
+      await bulk.getByRole("button",{name:"Resume saved settings",exact:true}).click();
+      await bulk.getByRole("button",{name:"Open BR9900 in replay",exact:true}).waitFor();
       await page.locator(".decision-review").getByRole("button",{name:"Replay BR9900",exact:true}).click();
       assert.equal((await page.locator(".hr-street").innerText()).toLowerCase(),"river");
     }
