@@ -48,7 +48,8 @@ The UI calls `tracker.send(JSON.stringify([id, command, payload]))`; results ret
 the `result` signal as `[id, value, error]`, progress events on `progress`. Commands:
 `status` (totals, buy-ins, path, pending schema migration), `report` (aggregates,
 graph, latest 1,000 hands), `import` (paths are chosen by the native dialog, never by
-JS), `replay` (raw text, actions, seat order from the database), `check` (informational
+JS), `replay` (original archive, ordered seats and timeline frames for one hand in any
+stored stage), `check` (informational
 release lookup; this build never calls `updater.install`). One worker executes commands
 sequentially; each uses its own `store.connect()` and closes it.
 
@@ -70,9 +71,21 @@ unavailable until it finishes.
   analysis or live advice is simulated.
 - The browser preview (`npm run dev`, or opening `dist/index.html`) uses synthetic data
   marked as demo and cannot import hands. Only the Qt host talks to SQLite.
-- The replayer shows the original raw text, engine-recorded action increments in chips,
-  seat order starting at Hero, and each seat's stored cards (which may include a single
-  revealed card). It does not infer stacks or predict actions.
+- Open a Rush hand from **Hands**, or enter the original BR hand ID in
+  **Replayer → Archived hand ID** (including a stored Final hand). Use the four
+  step controls, action log or slider to seek, and Chips/BB to change all amounts.
+- `hand_replay.py` projects the Decision State Engine's archived actions and
+  checks pre-action snapshots when the engine can validate them. Hands accepted
+  by the import parser without strict decision snapshots are marked recorded-only.
+  The pot is the amount still on the table; collection and any recorded rake
+  reduce it. A seat's bet is the street contribution (no ante). Cards appear
+  only at the recorded street; show cards are disclosed at the settled frame,
+  never retroactively. Nothing runs against a live client.
+- Browser demo summaries aren't recorded hands, so they don't get fake action
+  timelines. With Playwright and its Chromium installed, run
+  `node scripts/replay-smoke.cjs` after building to exercise the UI against
+  synthetic archive fixtures produced by the real Python adapter. The test
+  substitutes only the Qt transport.
 
 ## Databases
 Both Windows clients share one active database and allow one running instance.
