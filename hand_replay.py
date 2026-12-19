@@ -124,7 +124,7 @@ def build_replay(raw, seats, bb):
 
 def load_replay(connection, hand_id):
     """Load one hand from any stored stage without changing the catalog."""
-    row = connection.execute("SELECT raw, bb FROM hands WHERE id=?", (hand_id,)).fetchone()
+    row = connection.execute("SELECT raw, bb, stage FROM hands WHERE id=?", (hand_id,)).fetchone()
     if row is None:
         raise ValueError("No stored hand with that ID")
     seats = [
@@ -133,4 +133,4 @@ def load_replay(connection, hand_id):
             (hand_id,),
         )
     ]
-    return build_replay(row["raw"], seats, row["bb"])
+    return dict(build_replay(row["raw"], seats, row["bb"]), stage=row["stage"])

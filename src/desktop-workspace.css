@@ -97,3 +97,5 @@
 .desktop-workspace .tracker-hands > .panel > table :is(th,td) { height: 29px; }
 .desktop-workspace .settings > div { padding: 9px 13px; min-height: 46px; }
 .desktop-workspace .workspace-nav button:focus-visible { outline-offset: -2px; }
+.replay-shortcut { display: inline-flex; min-height: 20px; margin-left: auto; }
+.replay-stage { color: #a7e6d3; background: #1b3435; padding: 2px 6px; border-radius: 4px; font-size: 11px; }

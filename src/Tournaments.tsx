@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { History, useQuery } from "./Explorer";
+import { History, useQuery, type OpenReplay } from "./Explorer";
 import { fmt } from "./Analytics";
 import type { Filters } from "./data";
 
@@ -15,7 +15,7 @@ const metricNames:Record<string,string> = {
 const bins = ["<5","5–10","10–15","15–20","20–30","30+"];
 const num = (x?:number|null) => x == null ? "—" : fmt(x, Number.isInteger(x)?0:2);
 
-export function TournamentWorkspace({mode,filters}:{mode:"index"|"flow";filters:Filters}) {
+export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flow";filters:Filters;openReplay:OpenReplay}) {
   const {date_from,date_to,buyin} = filters;
   const response = useQuery<TransitionData>({transitions:true,date_from:date_from.replace(/-/g,"/"),
     date_to:date_to.replace(/-/g,"/"),buyin});
@@ -85,14 +85,15 @@ export function TournamentWorkspace({mode,filters}:{mode:"index"|"flow";filters:
         <tbody>{shown.map(i=><tr key={i.id}>
           <td><button className="history-link" aria-pressed={i.id===selected} onClick={()=>select(i.id===selected?"":i.id)}>{i.id}</button></td>
           <td>{i.day}</td><td>{i.buyin}</td><td>{i.outcome??"—"}</td><td title={i.reason}>{i.status}</td><td>{i.history}</td>
-          <td>{i.rush}</td><td>{num(i.observedStack)}</td><td>{i.first??"—"}</td><td>{num(i.chips)}</td><td>{num(i.bb)}</td><td>{num(i.share)}</td><td>{num(i.rank)}</td>
+          <td>{i.rush}</td><td>{num(i.observedStack)}</td><td>{i.first ? <button className="history-link replay-shortcut"
+            aria-label={"Replay first Final hand "+i.first} onClick={()=>openReplay(i.first!,"final")}>{i.first}</button> : "—"}</td><td>{num(i.chips)}</td><td>{num(i.bb)}</td><td>{num(i.share)}</td><td>{num(i.rank)}</td>
         </tr>)}</tbody>
       </table></div>
       {!shown.length && <p className="analysis-note">No tournaments match this selection.</p>}
     </section>
     {selected && <section className="panel tracker-hands">
       <div className="analysis-toolbar"><strong>Tournament {selected} · all recorded hands</strong><button className="btn" onClick={()=>select("")}>Close tournament</button></div>
-      <History key={selected} query={{tournament:selected}} />
+      <History key={selected} query={{tournament:selected}} openReplay={openReplay} />
     </section>}
   </div>;
 }

@@ -86,6 +86,7 @@ def run(kind, payload, report=lambda event: None):
             return store.import_paths(c, payload, progress=report)
         if kind == 'replay':
             from hand_replay import load_replay
+            c.execute('BEGIN')
             return load_replay(c, payload)
         c.execute('BEGIN')
         if kind == 'explore':

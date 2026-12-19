@@ -3,7 +3,7 @@ import { Explorer, History, ProfileWorkspace } from "./Explorer";
 import { useState, useEffect, type ReactNode } from "react";
 import { Database, Download, FolderInput, Info, Layers, LockKeyhole, RefreshCw, Spade, Upload, X } from "lucide-react";
 import { report, status as overview, positions, initial, desktop, call, engine, onProgress,
-  type Progress, type Report, type Hand } from "./data";
+  type Progress, type Report } from "./data";
 import { Metrics, Stats, Chart, fmt } from "./Analytics";
 import { Hands, Replay } from "./Hands";
 import { FilterBar } from "./FilterBar";
@@ -57,7 +57,7 @@ export default function App() {
   const [filters, update] = useState(initial);
   const [draft, setDraft] = useState(initial);
   const [data, load] = useState<Report>();
-  const [hand, choose] = useState<Hand>();
+  const [selected, choose] = useState<{id:string; from:Page}>();
   const [busy, status] = useState("");
   const [message, notify] = useState("");
   const [refresh, reload] = useState(0);
@@ -86,11 +86,23 @@ export default function App() {
     return () => { active = false; };
   }, [filters, refresh]);
 
-  function navigate(next: Page, selected?: Hand) {
+  function navigate(next: Page) {
     go(next);
-    if (selected) choose(selected);
+    if (next !== "Replayer" || page !== "Replayer") choose(undefined);
     open("");
     window.scrollTo(0, 0);
+  }
+  function openReplay(id:string, handStage:string) {
+    if (handStage === "rush" || handStage === "final") setStage(handStage);
+    choose({id,from:page});
+    go("Replayer");
+    open("");
+    window.scrollTo(0,0);
+  }
+  function changeStage(next:Stage) {
+    if(next===stage) return;
+    setStage(next);
+    choose(undefined);
   }
   async function execute(action: "import" | "check") {
     if (!desktop) {
@@ -138,10 +150,10 @@ export default function App() {
   const close = () => open("");
   const appliedFilters = Object.entries(filters).filter(([,value])=>value);
   const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
-  const replay = hand ?? data?.rows[0];
+  const replay = selected ?? (stage === "rush" ? data?.rows[0] : undefined);
   const importer = <button className="btn primary" disabled={!!busy} onClick={() => execute("import")}><Upload /> Import hands</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
-    all={all} play={h => navigate("Replayer", h)} open={() => navigate("Hands")} />;
+    all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
   return (<div className={"desktop-workspace " + (compact ? "dense" : "")}>
     <div className="workspace-chrome">
@@ -150,8 +162,8 @@ export default function App() {
           <span><Spade size={15} fill="currentColor" /></span> MBR <strong>Tracker</strong>
         </button>
         <div className="workspace-stages" role="group" aria-label="Game stage">
-          <button type="button" aria-pressed={stage === "rush"} onClick={() => setStage("rush")}>Rush</button>
-          <button type="button" aria-pressed={stage === "final"} onClick={() => setStage("final")}>Final</button>
+          <button type="button" aria-pressed={stage === "rush"} onClick={() => changeStage("rush")}>Rush</button>
+          <button type="button" aria-pressed={stage === "final"} onClick={() => changeStage("final")}>Final</button>
         </div>
         <nav className="workspace-nav" aria-label="Workspace">
           {workspaces.map(tab => <button key={tab} type="button" aria-current={page === tab ? "page" : undefined}
@@ -190,19 +202,20 @@ export default function App() {
           <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
           : stage === "rush" ? <div className="desktop-graph"><Chart data={data} /></div>
           : <p className="empty panel">Final graphs require the desktop app.</p>)}
-        {page === "Positions" && (desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
+        {page === "Positions" && (desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">Detailed position reports require the desktop app.</p>)}
         {page === "Player Profile" && (desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
-          stage={stage} filters={filters} /> : <p className="empty panel">Player Profile requires the desktop app.</p>)}
+          stage={stage} filters={filters} openReplay={openReplay} /> : <p className="empty panel">Player Profile requires the desktop app.</p>)}
         {(page === "Tournaments" || page === "Rush → Final") && (desktop ?
           <TournamentWorkspace key={JSON.stringify([page,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
-            mode={page === "Tournaments" ? "index" : "flow"} filters={filters} />
+            mode={page === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">Tournament reports require the desktop app.</p>)}
         {page === "Hands" && (stage === "rush" ? <div className="tracker-hands">{history(true)}</div> : desktop ?
-          <section className="panel tracker-hands"><History key={JSON.stringify([filters,refresh,data.database])} query={handScope("final",filters)} /></section>
+          <section className="panel tracker-hands"><History key={JSON.stringify([filters,refresh,data.database])} query={handScope("final",filters)} openReplay={openReplay} /></section>
           : <p className="empty panel">Final hands require the desktop app.</p>)}
         {page === "Replayer" && (
-          <Replay key={JSON.stringify([replay?.id,refresh,data.database])} hand={replay} back={() => navigate("Hands")} />
+          <Replay key={JSON.stringify([replay?.id,stage,refresh,data.database])} hand={replay}
+            backLabel={selected?.from ?? "Hands"} back={() => navigate(selected?.from ?? "Hands")} />
         )}
         {page === "Decision Analysis" && <section className="panel unavailable"><LockKeyhole /><h2>Decision Analysis · Unavailable</h2>
           <p>Decision EV, ICM and Mystery Bounty EV are not implemented. Known-card all-in EV is not decision EV.</p>

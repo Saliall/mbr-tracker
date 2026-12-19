@@ -19,6 +19,7 @@ type Frame = {
 };
 export type ReplayData = {
   seats: Seat[];
+  stage?: "rush" | "final" | "unknown";
   frames: Frame[];
   raw: string;
   bb: number;

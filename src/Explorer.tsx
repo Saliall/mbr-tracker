@@ -2,6 +2,7 @@ import {PlayerProfile} from './PlayerProfile';
 import {useEffect, useState} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
 import {fmt} from './Analytics';
+import {SquarePlay} from "lucide-react";
 
 type Row = {counts:Record<string,[number,number]>; position:string; facts:Record<string,number>; n:number; chips:number|null; ev:number|null; rate:number|null; adjusted:number|null; unresolved:number};
 export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; graph:Point[]; lines:Record<string,number[]>};
@@ -23,7 +24,8 @@ function Raw({id}:{id:string}) {
   const result=useQuery<string>({raw:id});
   return <pre style={{whiteSpace:'pre-wrap'}}>{result?.error??result?.value??'Loading…'}</pre>;
 }
-export function History({query}:{query:object}) {
+export type OpenReplay = (id:string, stage:string) => void;
+export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}) {
   const [offset,move]=useState(0);
   const [raw,show]=useState('');
   const result=useQuery<Page>({...query,page:true,offset});
@@ -36,9 +38,11 @@ export function History({query}:{query:object}) {
       <button className="btn" disabled={offset+100>=d.count} onClick={()=>{show("");move(offset+100)}}>Next</button>
     </div>
     {raw&&<div className="raw-history"><button className="btn" onClick={()=>show('')}>Close {raw}</button><Raw id={raw}/></div>}
-    <div className="table-scroll"><table className="compact-grid"><thead><tr>{['Hand','Tournament','Played','Stage','Seats','Position','Net','EV','BB','Coverage'].map(k=><th key={k} scope="col">{k}</th>)}</tr></thead>
+    <div className="table-scroll"><table className="compact-grid"><thead><tr>{['Hand','Tournament','Played','Stage','Seats','Position','Net','EV','BB','Coverage'].map(k=><th key={k} scope="col">{k}</th>)}{openReplay && <th scope="col">Replay</th>}</tr></thead>
     <tbody>{d.rows.map(r=><tr key={r.id}><td><button className="history-link" onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{r.stage}</td><td>{r.seats}</td><td>{r.position}</td>
-      <ResultCell field="chips" value={r.net}/><ResultCell field="ev" value={r.ev}/><td>{num(r.bb)}</td><td>{r.ev_status}</td></tr>)}</tbody></table>
+      <ResultCell field="chips" value={r.net}/><ResultCell field="ev" value={r.ev}/><td>{num(r.bb)}</td><td>{r.ev_status}</td>
+      {openReplay && <td><button className="history-link replay-shortcut" aria-label={"Replay "+r.id} title={"Replay "+r.id}
+        onClick={()=>openReplay(r.id,r.stage)}><SquarePlay size={15}/></button></td>}</tr>)}</tbody></table>
       {!d.rows.length && <p className="analysis-note">No recorded hands match this selection.</p>}
     </div>
   </div>;
@@ -119,7 +123,7 @@ function Facts({stats,select}:{stats:Snapshot['stats'];select:(v:Drill)=>void}) 
       </div></div>}
   </>;
 }
-export function ProfileWorkspace({stage,filters}:{stage:string;filters:Filters}) {
+export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
   const [drill, select] = useState<Drill>();
   const [seats, setSeats] = useState('');
   const [position, setPosition] = useState('');
@@ -152,13 +156,13 @@ export function ProfileWorkspace({stage,filters}:{stage:string;filters:Filters})
           <button className="btn" onClick={()=>select({...drill,hits:!drill.hits})}>{drill.stat} · {drill.chosen?.join()||'Total'} · {drill.hits?'Events':'Opportunities'} ⇄</button>
           <button className="btn" onClick={()=>select(undefined)}>Close drill</button>
         </div>
-        <History key={JSON.stringify(history)} query={history}/>
+        <History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>
       </section>}
     </>}
   </section>;
 }
 
-export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
+export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
   const [drill,select]=useState<Drill>();
   const [chosen,pick]=useState<string[]>([]), [chips,unit]=useState(false), [seats,limit]=useState('');
   const [cols,setCols]=useState([...Object.keys(base),'VPIP','PFR','3bet']);
@@ -214,7 +218,7 @@ export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
     </section>
     {d && <section className="panel tracker-hands">
       {drill&&<button className="btn" onClick={()=>select(undefined)}>Hand list only: {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
-      <History key={JSON.stringify(history)} query={history}/>
+      <History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>
     </section>}
   </>;
 }

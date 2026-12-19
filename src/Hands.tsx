@@ -193,7 +193,7 @@ export function Hands({
     </section>
   );
 }
-export function Replay({ hand, back }: { hand?: Hand; back: () => void }) {
+export function Replay({ hand, back, backLabel = "Hands" }: { hand?: Pick<Hand,"id">; back: () => void; backLabel?: string }) {
   const [id, select] = useState(hand?.id ?? "");
   const [query, setQuery] = useState(id);
   const [result, load] = useState<{ id: string; data?: ReplayData; error?: string }>();
@@ -212,10 +212,11 @@ export function Replay({ hand, back }: { hand?: Hand; back: () => void }) {
   return (
     <section className="panel replay">
       <div className="panelhead">
-        <button className="link" onClick={back}>
-          <ChevronLeft size={16} /> Hands
+        <button className="link" aria-label={"Back to " + backLabel} onClick={back}>
+          <ChevronLeft size={16} /> {backLabel}
         </button>
         <h2>{id || "Replayer"}</h2>
+        {current?.data?.stage && <span className="replay-stage">{current.data.stage === "rush" ? "Rush" : current.data.stage === "final" ? "Final" : "Other stage"}</span>}
         {current?.data && (
           <button className="btn ml-auto" onClick={() => toggle(!raw)}>
             <FileText size={15} /> {raw ? "Table" : "Source"}
