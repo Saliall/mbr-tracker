@@ -159,3 +159,54 @@ large databases will take longer. On startup it runs off the UI thread.
 Patch 01 input guards and donk/push accounting, 03 exact suit symmetry and integer share accumulation, 04 payout limits, damaged headers and import exception isolation. Adapted forced all-in blind folds, short posted BB calls and ante returns based on inspection of original 3,527-hand export. Patch 02 changes the EV definition and is intentionally deferred. The full 35,758 Rush corpus must still be verified; independent audit benchmarks are not measurements of this release. Keep private histories out of the repository.
 
 Exact candidate core.py was independently run locally against all 3,527 originals after adapting partial one-card reveals and both effective and nominal short-BB calls. Parser: 2,319 Rush (+26,568 chips), 1,207 Final (+72,146), 1 unknown (-714), zero rejected hands. This is a parser preflight, not a full database/EV benchmark.
+
+## Final Tables prototype · analysis v4
+
+Base: `79ff0e71e1aa1b3f71ddd355a9fbe81607b0e522` (main). Supersedes
+"Final EV is not implemented" above, not the historical numbers. Linux,
+Python 3.12.16, g++ 12.2.0 -O3 C++17; synthetic PokerCraft and SQLite only.
+Baseline 41 passing; candidate 62 passing with `python -m pytest --benchmark-disable`.
+Ruff project checks and E9,F for tests/tools passed. Three existing benchmark
+cases ran separately; these are not Final throughput measurements.
+
+* Synthetic 9-max header with 2..9 occupied seats, HU transition, dead button,
+  missing SB, forced folds, call-only all-ins and a non-reopening short 3bet.
+  In the latter case: VPIP 1/1, Push 0/1, Fold vs 3bet 1/1, no legal 4bet.
+* Two BB walks at different levels: +26 and +36 = +62,
+  110 BB/100, no VPIP opportunities. Known AA vs KK: 242 pot, 100 paid,
+  +99.9805992394 adjusted. Missing cards keep actual, flagged unresolved.
+* Turn all-in: 170 main (including 20 folded) + 100 side, 100 paid,
+  +170 actual. Native adjusted net checked against all 42 possible rivers
+  with independent best-five scoring for each eligibility set.
+* Upgrade 3→4 preserves Rush report, raw, digest, net and duplicates; a corrupt
+  net on the second Final hand rolls back all derived writes. 515 rows across
+  the 512-row page boundary, re-open/idempotency and CLI covered.
+
+No private corpus, H2N comparison, Windows package or CI run here. Lock timing
+and mixed-pot caveats above remain. See FINAL_TABLES.md for definitions.
+
+## Integration on Windows (base 79ff0e7)
+Python 3.12.13, Zig C++17 -O2, SQLite in memory. Local ZIP import and
+desktop snapshot verified 3,527 hands without errors. Rush 2,319 (+26,568),
+Final 1,207 (+72,146), unknown 1 (-714). Final unresolved count was zero.
+68 tests passed including the adapter and database migration. No ICM or
+independent H2N comparison. Private inputs remain outside the repository.
+
+## Analytics UX on Windows, base eb568c5
+79 tests including adapter, Explorer and transitions. Qt WebEngine smoke
+checked two positions, stat opportunities, raw text, tournament drilldown
+and a Final BTN/SB filter. Local regression retained 2,319 Rush (+26,568),
+1,207 Final (+72,146) and one unknown (-714). Graph endpoints checked
+against paged hands. First observed Final stacks matched raw Seat lines
+in 72 tournaments. 52 probable nine-seat starts, 20 short tables excluded.
+136 tournaments, 135 known outcomes. Continuous observations to a bust
+in 122 cases do not prove complete histories. No unknown stage inferred.
+
+## Database Manager on Windows, base 7e5cab6
+100 tests including both adapters' shared database operations, import locking,
+rollback and conflicting analysis. Qt and Tk smoke checks used isolated copies.
+An existing v4 database matched a fresh PokerCraft import (3,527, zero errors).
+Copied one hand from each of 136 tournaments, then expanded to all hands.
+Repeat transfer skipped 3,527 duplicates. Both directions of SQL EXCEPT
+matched the original for hands, players, stats and final_context after copy
+and restore. Rush +26,568, Final +72,146, unknown -714. No private inputs tracked.

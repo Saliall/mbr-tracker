@@ -1,0 +1,223 @@
+"""Read-only desktop analytics. Caller owns the SQLite snapshot."""
+from math import ceil
+
+
+def scope(f):
+    stage = f['stage']
+    if stage not in ('rush', 'final'):
+        raise ValueError('Invalid stage')
+    q = " FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.stage=?"
+    args = [stage]
+    for key, expr in [('buyin', 'h.buyin='), ('level', 'h.level='),
+                      ('min_bb', 'p.effective_bb>='), ('max_bb', 'p.effective_bb<'),
+                      ('date_from', 'h.played>='), ('date_to', 'h.played<'),
+                      ('position', 'p.position='),
+                      ('seats', '(SELECT count(*) FROM players WHERE hand_id=h.id)=')]:
+        v = f.get(key)
+        if v not in (None, ''):
+            q += ' AND ' + expr + '?'
+            args.append(int(v) if key == 'seats' else v)
+    return q, args
+
+
+def page(c, q, args, f):
+    args = list(args)
+    if f.get('stat'):
+        col = 'hits' if f.get('hits') else 'opps'
+        q += (" AND EXISTS (SELECT 1 FROM stats x WHERE x.hand_id=h.id AND x.name='Hero'"
+              f' AND x.stat=? AND x.{col}>0)')
+        args.append(f['stat'])
+    count = c.execute('SELECT count(*)' + q, args).fetchone()[0]
+    sql = '''SELECT h.id,h.played,h.stage,h.tournament,p.position,h.net,h.ev,h.bb,h.ev_status,
+             (SELECT count(*) FROM players WHERE hand_id=h.id) seats'''
+    off = max(0, int(f.get('offset', 0)))
+    rows = c.execute(sql + q + ' ORDER BY h.played DESC,h.id DESC LIMIT 100 OFFSET ?', [*args, off])
+    return dict(count=count, rows=list(map(dict, rows)))
+
+
+def explore(c, f):
+    if f.get('raw'):
+        return c.execute('SELECT raw FROM hands WHERE id=?', (f['raw'],)).fetchone()[0]
+    if f.get('transitions'):
+        return transitions(c, f)
+    if f.get('tournament'):
+        query = " FROM hands h LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.tournament=?"
+        return page(c, query, [f['tournament']], f)
+    q, args = scope(f)
+    chosen = list(dict.fromkeys(f.get('chosen', [])))
+    part, params = q, args.copy()
+    if chosen:
+        part += ' AND p.position IN (' + ','.join('?' for _ in chosen) + ')'
+        params.extend(chosen)
+    if f.get('page'):
+        return page(c, part, params, f)
+    sql = '''SELECT p.position,count(*) AS n,
+        CASE WHEN count(h.net)=count(*) THEN sum(h.net) END chips,
+        CASE WHEN count(h.ev)=count(*) THEN sum(h.ev) END ev,
+        CASE WHEN count(h.net)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.net/h.bb) END rate,
+        CASE WHEN count(h.ev)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.ev/h.bb) END adjusted,
+        sum(h.ev IS NULL OR h.ev_status IN ('partial','unresolved')) unresolved'''
+    positions = {r['position']: dict(r, facts={}, counts={}) for r in c.execute(sql + q + ' GROUP BY p.position', args)}
+    stats = {}
+    query = ('SELECT p.position,s.stat,sum(s.hits),sum(s.opps)' + q.replace(
+        ' WHERE h.stage', ' JOIN stats s ON s.hand_id=h.id AND s.name=p.name WHERE h.stage')
+        + ' GROUP BY p.position,s.stat HAVING sum(s.opps)>0 ORDER BY s.stat')
+    for pos, key, hits, opps in c.execute(query, args):
+        positions[pos]['counts'][key] = [hits, opps]
+        positions[pos]['facts'][key] = 100 * hits / opps
+        if not chosen or pos in chosen:
+            pair = stats.setdefault(key, [0, 0])
+            pair[0] += hits
+            pair[1] += opps
+    lines = {k: [0] for k in positions if not chosen or k in chosen}
+    n = sum(positions[k]['n'] for k in lines)
+    step = max(1, ceil(n / 900))
+    sums = dict.fromkeys(lines, 0)
+    net = ev = actual_bb = ev_bb = 0
+    volume = {}
+    graph = [[0, 0, 0]]
+    trend = [[0, 0, 0]]
+    sql = 'SELECT p.position,h.net,h.ev,h.bb,h.played' + part + ' ORDER BY h.played,h.id'
+    for i, (pos, a, b, blind, played) in enumerate(c.execute(sql, params), 1):
+        unit = 1 if f.get('chips') else blind
+        if not blind or blind < 0 or a is None or b is None:
+            graph, lines = [], {}
+            break
+        day = (played or '?')[:10]
+        volume[day] = volume.get(day, 0) + 1
+        actual_bb += a / blind
+        ev_bb += b / blind
+        net += a / unit
+        ev += b / unit
+        sums[pos] += a / unit
+        if i % step == 0 or i == n:
+            graph.append([i, net, ev])
+            if f.get("chips"):
+                trend.append([i, actual_bb, ev_bb])
+            for k, values in lines.items():
+                values.append(sums[k])
+    selected = [positions[k] for k in lines]
+    summary = dict(n=n, chips=sum(r['chips'] for r in selected), ev=sum(r['ev'] for r in selected),
+                   unresolved=sum(r['unresolved'] or 0 for r in selected),
+                   bb100=100*actual_bb/(n or 1), evbb100=100*ev_bb/(n or 1))
+    return dict(positions=list(positions.values()), stats=stats, n=n, graph=graph, lines=lines,
+                summary=summary, volume=list(volume.values())[-45:], trend=trend if f.get("chips") else None)
+
+
+def observation(c, rows):
+    from bisect import bisect_right
+
+    first = rows[0]
+    rush = [r for r in rows if r['stage'] == 'rush']
+    final = [r for r in rows if r['stage'] == 'final']
+    item = dict(id=first['tournament'], day=(first['played'] or '?')[:10], buyin=first['buyin'],
+                rush=len(rush), history='Unverified', status='Incomplete', outcome=None, reason='Missing or conflicting data')
+    if c.execute("SELECT 1 FROM partial_tournaments WHERE tournament=?", (first["tournament"],)).fetchone():
+        item["reason"] = "Partial database copy"
+        return item
+    if not first['tournament'] or not first['buyin'] or any(not r['played'] or r['buyin'] != first['buyin'] for r in rows):
+        return item
+    if final:
+        item['outcome'] = 'Final'
+    if rush and final and rush[-1]['played'] >= final[0]['played']:
+        item['reason'] = 'Stage order ambiguous'
+        return item
+    if not rush or len(rush) + len(final) != len(rows):
+        item['reason'] = 'Unknown stage or missing Rush'
+        return item
+    prefix = rush + final[:1]
+    if any(not r['stack'] or r['stack'] < 0 or not r['bb'] or r['bb'] < 0 or r['net'] is None for r in prefix):
+        return item
+    last = prefix[-1]
+    if not final and last['stack'] + last['net'] == 0:
+        item['outcome'] = 'Bust'
+    if any(a['played'] >= b['played'] or a['stack'] + a['net'] != b['stack']
+           for a, b in zip(prefix, prefix[1:])):
+        item['reason'] = 'Stack gap or tied timestamps'
+        return item
+    # A consistent prefix does not establish that the tournament ended.
+    if all(r['stack'] and r['stack'] > 0 and r['net'] is not None for r in rows):
+        continuous = all(a['played'] < b['played'] and a['stack'] + a['net'] == b['stack']
+                         for a, b in zip(rows, rows[1:]))
+        ending = rows[-1]['stack'] + rows[-1]['net']
+        if not continuous or ending < 0:
+            item['history'] = 'Gap or conflict'
+        elif ending == 0:
+            item['history'] = 'Bust observed'
+        else:
+            item['history'] = 'End unverified'
+    if not final:
+        if item['outcome']:
+            item.update(status='Confirmed bust', reason='Zero stack in Rush; prefix not proven')
+        else:
+            item['reason'] = 'No terminal hand'
+        return item
+    if last['stack'] + last['net'] < 0:
+        item['reason'] = 'Invalid Final balance'
+        return item
+    if len(final) > 1 and final[1]['played'] == last['played']:
+        item['reason'] = 'First Final ambiguous'
+        return item
+    seats = list(c.execute('SELECT seat,stack FROM players WHERE hand_id=?', (last['id'],)))
+    stacks = [s for _, s in seats]
+    item['observedStack'] = last['stack']
+    if any(not seat or seat < 1 or seat > 9 for seat, _ in seats) or len({r[0] for r in seats}) != len(seats):
+        item['reason'] = 'Invalid seats'
+        return item
+    if len(stacks) != 9 or any(not s or s < 0 for s in stacks):
+        item['reason'] = 'No full starting table observed'
+        return item
+    chips = last['stack']
+    bb = chips / last['bb']
+    item.update(status='Probable start', reason='Nine seats and consistent observed prefix',
+                chips=chips, bb=bb, share=100*chips/sum(stacks), rank=1+sum(s > chips for s in stacks),
+                bucket=bisect_right([5, 10, 15, 20, 30], bb), first=last['id'])
+    return item
+
+
+def metrics(items):
+    from statistics import mean, median
+
+    known = [i for i in items if i['outcome']]
+    wins = sum(i['outcome'] == 'Final' for i in known)
+    starts = [i for i in known if 'chips' in i]
+    usable = [i for i in known if i['status'] != 'Incomplete']
+    m = dict(observed=len(items), known=len(known), finals=wins,
+             rate=100*wins/len(known) if known else None,
+             coverage=100*len(known)/len(items) if items else None,
+             terminal=sum(i['history'] == 'Bust observed' for i in items),
+             probable=len(starts), incomplete=len(items)-len(usable),
+             stackCoverage=100*len(starts)/wins if wins else None,
+             rushN=len(usable), rush=mean(i['rush'] for i in usable) if usable else None)
+    for key in ('chips', 'bb', 'share', 'rank'):
+        values = [i[key] for i in starts]
+        m[key] = mean(values) if values else None
+        if key in ('chips', 'bb'):
+            m['median_' + key] = median(values) if values else None
+    return m
+
+
+def transitions(c, f):
+    from collections import defaultdict
+    from itertools import groupby
+
+    sql = '''SELECT h.tournament,h.id,h.stage,h.played,h.buyin,h.bb,h.net,p.stack
+             FROM hands h LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero'
+             ORDER BY h.tournament,h.played,h.id'''
+    days = defaultdict(list)
+    items = []
+    bins = [0]*6
+    for _, group in groupby(c.execute(sql), lambda r: r['tournament']):
+        rows = list(group)
+        day = (rows[0]['played'] or '?')[:10]
+        if ((f.get('date_from') and day < f['date_from']) or
+                (f.get('date_to') and day >= f['date_to']) or
+                (f.get('buyin') and rows[0]['buyin'] != f['buyin'])):
+            continue
+        item = observation(c, rows)
+        days[day].append(item)
+        items.append(item)
+        if 'bucket' in item:
+            bins[item['bucket']] += 1
+    return dict(metrics=metrics(items), days={day: metrics(days[day]) for day in sorted(days, reverse=True)},
+                bins=bins, items=sorted(items, key=lambda i: i['day'], reverse=True))

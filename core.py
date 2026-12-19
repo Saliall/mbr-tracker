@@ -1,6 +1,7 @@
 """Native PokerCraft parser and post-session statistics. No client integration."""
 import io, re, zipfile, sqlite3, json, hashlib
 from pathlib import Path
+import final_facts
 from dataclasses import dataclass, field
 from collections import defaultdict, Counter
 
@@ -39,6 +40,8 @@ class Hand:
     actions: list = field(default_factory=list)
     board: tuple = ()
     lock_board: tuple | None = None
+    postflop_actors: set = field(default_factory=set)
+    decisions: list = field(default_factory=list)
     snapshots: list = field(default_factory=list)
     pot: int = 0
     rake: int = 0
@@ -136,7 +139,15 @@ def parse(raw):
             exhausted = total-invested[name]==remaining
             if amount<last_raise and not exhausted: raise ValueError('short raise without all-in')
             push = push or exhausted
-        if street==0 and not forced_fold:
+        if h.table_size==9:
+            if not forced_fold:
+                final_facts.record(h,name,street,typ,tocall=tocall,can_raise=can_raise,
+                    first=name not in acted,raises=raises,callers=limpers,opener=opener,
+                    aggressor=last_aggressor,preflop=preflop_aggressor,checked=checked,
+                    cbet=flop_bettor,push=push or (typ=='calls' and amount==remaining),price=price)
+            if street==0 and typ=='calls': limpers+=1
+            if street==1 and name==preflop_aggressor and typ=='bets': flop_bettor=name
+        elif street==0 and not forced_fold:
             # Hand-level frequencies: only players who actually faced a decision.
             p.stats.setdefault('VPIP',(0,1)); p.stats.setdefault('PFR',(0,1))
             if typ in ('calls','raises') and amount>0:
@@ -158,7 +169,7 @@ def parse(raw):
             if price>0 and flop_bettor and name!=flop_bettor and tocall>0 and last_aggressor==flop_bettor: p.mark('Fold vs flop cbet',typ=='folds')
             if name!=preflop_aggressor and preflop_aggressor and not h.players[preflop_aggressor].allin and not h.players[preflop_aggressor].folded and not cbet_seen and price==0 and can_raise: p.mark('Flop donk',typ=='bets')
         if street>0 and name in checked and tocall>0:
-            if can_raise: p.mark('Check raise',typ=='raises')
+            if can_raise and h.table_size!=9: p.mark('Check raise',typ=='raises')
             checked.discard(name)
         if typ=='folds': p.folded=True
         if typ=='checks': checked.add(name)
@@ -177,7 +188,7 @@ def parse(raw):
         p.allin=p.paid==p.stack
         if push and not p.allin: raise ValueError('all-in inconsistent with stack')
         acted[name]=price; h.actions.append((street,name,typ,amount))
-    if not (summary and seen_hole and pot_seen and 'Hero' in h.players and sb_name and bb_name): raise ValueError('incomplete hand')
+    if not (summary and seen_hole and pot_seen and 'Hero' in h.players and (sb_name or h.table_size==9) and bb_name): raise ValueError('incomplete hand')
     if sum(p.paid for p in h.players.values())!=h.pot or sum(p.won for p in h.players.values())+h.rake!=h.pot: raise ValueError('pot imbalance')
     if any(not 0<=p.paid<=p.stack for p in h.players.values()): raise ValueError('invalid contribution total')
     if any(p.folded and p.won for p in h.players.values()): raise ValueError('folded winner')
@@ -185,14 +196,19 @@ def parse(raw):
         if sum(p.won for p in h.players.values() if p.paid<=cap)>sum(min(p.paid,cap) for p in h.players.values()):
             raise ValueError('award exceeds eligible layers')
     ordered=sorted(h.players,key=lambda n: h.players[n].seat); b=ordered.index(bb_name); order=ordered[b+1:]+ordered[:b+1]; other=[n for n in order if n not in (sb_name,bb_name)]
-    positions={0:[],1:['BTN'],2:['CO','BTN'],3:['UTG','CO','BTN'],4:['UTG','HJ','CO','BTN'],5:['UTG','UTG+1','HJ','CO','BTN'],6:['UTG','UTG+1','MP','HJ','CO','BTN'],7:['UTG','UTG+1','MP','MP+1','HJ','CO','BTN']}
-    for n,pos in zip(other,positions.get(len(other),[])): h.players[n].position=pos
-    h.players[sb_name].position='SB'; h.players[bb_name].position='BB'
+    if h.table_size==9:
+        final_facts.position_map(h,sb_name,bb_name,other)
+    else:
+        positions={0:[],1:['BTN'],2:['CO','BTN'],3:['UTG','CO','BTN'],4:['UTG','HJ','CO','BTN'],5:['UTG','UTG+1','HJ','CO','BTN'],6:['UTG','UTG+1','MP','HJ','CO','BTN'],7:['UTG','UTG+1','MP','MP+1','HJ','CO','BTN']}
+        for n,pos in zip(other,positions.get(len(other),[])): h.players[n].position=pos
+        h.players[sb_name].position='SB'; h.players[bb_name].position='BB'
     flop_players=set(); folded_pre=set()
     for st,n,typ,_ in h.actions:
         if st==0 and typ=='folds': folded_pre.add(n)
     if h.board: flop_players=set(h.players)-folded_pre
     postflop_decisions={n for st,n,typ,_ in h.actions if st>0 and typ in ('folds','checks','calls','bets','raises')}
+    if h.table_size==9:
+        postflop_decisions=h.postflop_actors
     for n in flop_players:
         p=h.players[n]; showdown=not p.folded and len([q for q in h.players.values() if not q.folded])>1
         p.mark('WTSD',showdown); p.mark('WWSF',p.won>0)

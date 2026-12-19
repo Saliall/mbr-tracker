@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Database, X } from 'lucide-react';
+import { call } from './data';
+
+type FileInfo = {
+  id: number; name: string; path: string; active: number; owned: number;
+  size: number; rush: number; final: number; tournaments: number;
+  start?: string; end?: string; version: number; error?: string;
+};
+type Hand = { id: string; played: string; stage: string; tournament: string };
+const request = <T,>(action: string, options = {}) => call<T>('database', {action, ...options});
+
+export function DatabaseManager({ disabled }: { disabled: boolean }) {
+  const [open, show] = useState(false), [busy, wait] = useState(false);
+  const [files, setFiles] = useState<FileInfo[]>([]), [key, select] = useState(0);
+  const [name, edit] = useState(''), [message, notify] = useState('');
+  const [form, setForm] = useState(''), [rows, page] = useState<Hand[]>([]);
+  const [ids, pick] = useState<string[]>([]), [query, search] = useState('');
+  const [history, move] = useState(['']);
+  const selected = files.find(f => f.id === key), active = files.find(f => f.active);
+  function reset() { setForm(''); edit(''); notify(''); pick([]); search(''); page([]); }
+  async function run(task: () => Promise<void>) {
+    if (busy || disabled) return;
+    wait(true); notify('');
+    try { await task(); } catch (e) { notify(String(e)); } finally { wait(false); }
+  }
+  async function list(prefer = 0) {
+    const data = await request<FileInfo[]>('list');
+    setFiles(data); select(data.find(f => f.id === prefer)?.id ?? data[0]?.id ?? 0);
+  }
+  function perform(action: string, whole = false) {
+    run(async () => {
+      const result = await request<number | 'cancelled' | {copied:number; duplicates:number} | null>(
+        action, {key, name, ids, whole});
+      if (result === 'cancelled') return;
+      if (action === 'switch' || (action === 'rename' && selected?.active)) {
+        location.reload(); return;
+      }
+      reset();
+      notify(result && typeof result === 'object' ? `Copied ${result.copied} · Duplicates ${result.duplicates}` : 'Done');
+      await list(typeof result === 'number' ? result : key);
+    });
+  }
+  function load(path: string[]) {
+    run(async () => {
+      page(await request<Hand[]>('page', {after: path[path.length-1], query: query.trim()}));
+      move(path);
+    });
+  }
+  return <>
+    <button className="nav" disabled={disabled} title="Manage databases" onClick={() => {
+      reset(); show(true); run(() => list());
+    }}><Database/><span>Databases</span></button>
+    {open && createPortal(<div className="overlay">
+      <div className="panel modal" role="dialog" aria-label="Databases" style={{width:'min(1040px,100%)'}}>
+        <div className="panelhead"><h2>Databases · Active: {active?.name}</h2>
+          <button className="icon ml-auto" aria-label="Close" disabled={busy} onClick={() => show(false)}><X/></button>
+        </div>
+        <fieldset className="modalbody" disabled={busy}>
+          <p>Switch to a database before importing PokerCraft. Opening or restoring adds a separate entry.</p>
+          <div style={{overflow:'auto',maxHeight:'32vh'}}>
+            <table><thead><tr>{['Database','File size','Rush','Final','Tournaments','History','Schema'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+              <tbody>{files.map(f=><tr key={f.id}>
+                <td><button className={'btn '+(key===f.id?'selected':'')} onClick={()=>{reset(); select(f.id)}}>{f.active?'✓ ':''}{f.name}</button></td>
+                {f.error ? <td colSpan={6}>{f.error}</td> : <><td>{f.size.toLocaleString()} B</td><td>{f.rush}</td><td>{f.final}</td><td>{f.tournaments}</td>
+                  <td>{f.start?.slice(0,10) ?? '—'} – {f.end?.slice(0,10) ?? '—'}</td><td>{f.version}</td></>}
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <p style={{overflowWrap:'anywhere',marginBlock:12}}>{selected?.path}</p>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn primary" disabled={!selected || !!selected.active || !!selected.error} onClick={()=>perform('switch')}>Switch</button>
+            {['create','open','restore','rename','remove'].map(a=><button key={a} className="btn capitalize"
+              disabled={a==='remove' && (key===1 || !!selected?.active)} onClick={()=>{reset();setForm(a)}}>{a}</button>)}
+            <button className="btn" disabled={!selected || !!selected.error} onClick={()=>perform('backup')}>Backup</button>
+            <button className="btn" disabled={!selected || !!selected.active || !!selected.error || !!active?.error}
+              onClick={()=>{reset(); setForm('copy');load([''])}}>Copy from active…</button>
+          </div>
+          {form && form!=='copy' && <form className="mt-4" onSubmit={e=>{e.preventDefault();perform(form)}}>
+            <p>{form==='remove' ? `${selected?.owned?'Permanently delete file':'Unregister only, keep file'}: type “${selected?.name}” to confirm.` : 'Enter a unique display name.'}</p>
+            <input className="btn" required maxLength={100} value={name} onChange={e=>edit(e.target.value)} placeholder="Database name"/>{' '}
+            <button className="btn" disabled={!name.trim() || (form==='remove' && name!==selected?.name)}>Confirm {form}</button>
+          </form>}
+          {form==='copy' && <div className="mt-4">
+            <h2>{active?.name} → {selected?.name} · {ids.length} selected</h2>
+            <input className="btn" placeholder="Hand or tournament ID" value={query} onChange={e=>search(e.target.value)}/>{' '}
+            <button className="btn" onClick={()=>load([''])}>Search</button>{' '}
+            <button className="btn" disabled={history.length<2} onClick={()=>load(history.slice(0,-1))}>Previous</button>{' '}
+            <button className="btn" disabled={rows.length<=100} onClick={()=>load([...history,rows[99].id])}>Next</button>
+            <div style={{maxHeight:'22vh',overflow:'auto',marginBlock:12}}>
+              {!rows.length && !busy && 'No matching hands'}
+              {rows.slice(0,100).map(r=><label key={r.id} style={{display:'block'}}>
+                <input type="checkbox" checked={ids.includes(r.id)} onChange={e=>pick(e.target.checked?[...ids,r.id]:ids.filter(i=>i!==r.id))}/> {r.id} · Tournament {r.tournament} · {r.stage} · {r.played}
+              </label>)}
+            </div>
+            <button className="btn" disabled={!ids.length} onClick={()=>perform('copy')}>Copy selected hands</button>{' '}
+            <button className="btn" disabled={!ids.length} onClick={()=>perform('copy',true)}>Copy their entire tournaments</button>
+          </div>}
+          <div role="status" className="mt-3">{busy?'Working…':message}</div>
+        </fieldset>
+      </div>
+    </div>, document.body)}
+  </>;
+}
