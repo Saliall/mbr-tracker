@@ -136,6 +136,8 @@ export default function App() {
     }
   }
   const close = () => open("");
+  const appliedFilters = Object.entries(filters).filter(([,value])=>value);
+  const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
   const replay = hand ?? data?.rows[0];
   const importer = <button className="btn primary" disabled={!!busy} onClick={() => execute("import")}><Upload /> Import hands</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
@@ -169,6 +171,7 @@ export default function App() {
         <h1>{page}</h1>
         <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? "Both stages" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? "Local database" : "Browser preview"}</span>
+        {appliedFilters.length > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length} active filters</span>}
         {busy && <span className="workspace-busy" role="status">{busy}</span>}
       </div>
       {meta?.needs && !progress && <div className="migration">Stored hands need recalculation to schema v{meta.analysis}.</div>}
@@ -185,7 +188,8 @@ export default function App() {
         </> : <p className="empty panel">Final reports require the desktop app.</p>)}
         {page === "Graphs" && (desktop ?
           <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
-          : <div className="desktop-graph"><Chart data={data} /></div>)}
+          : stage === "rush" ? <div className="desktop-graph"><Chart data={data} /></div>
+          : <p className="empty panel">Final graphs require the desktop app.</p>)}
         {page === "Positions" && (desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
           : <p className="empty panel">Detailed position reports require the desktop app.</p>)}
         {page === "Player Profile" && (desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
@@ -198,6 +202,7 @@ export default function App() {
           <section className="panel tracker-hands"><History key={JSON.stringify([filters,refresh,data.database])} query={handScope("final",filters)} /></section>
           : <p className="empty panel">Final hands require the desktop app.</p>)}
         {page === "Replayer" && stage === "final" && <p className="analysis-note">This version replays Rush hands only. Open Hands to inspect Final archives.</p>}
+        {page === "Replayer" && stage === "rush" && appliedFilters.length > 0 && hand && <p className="analysis-note">Showing the previously selected archive hand; filters apply to the Hands list.</p>}
         {page === "Replayer" && (replay ? <Replay key={replay.id} hand={replay} back={() => navigate("Hands")} />
           : <div className="panel empty">No Rush hands to replay</div>)}
         {page === "Decision Analysis" && <section className="panel unavailable"><LockKeyhole /><h2>Decision Analysis · Unavailable</h2>

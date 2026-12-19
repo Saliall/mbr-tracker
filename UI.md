@@ -88,3 +88,25 @@ their hands. Whole tournaments include all hands available in the source.
 Individual copies mark affected tournaments incomplete for transition analytics.
 Copy the whole tournament from a complete source to reconcile. Conflicting
 stored results abort the copy. Existing version migrations are separate.
+
+## Desktop workspaces
+
+Rush / Final and the applied hand filters are shared across analytical tabs;
+draft filter edits are kept separately until Apply. Graphs uses the existing
+filtered Explorer query for either stage and either display unit. Positions
+uses backend totals and the existing events/opportunities counts; unavailable
+totals stay blank rather than being estimated from the visible rows. Its Stats
+Explorer still opens a matching hand list. Player Profile keeps the original
+stat matrices and event/opportunity drill-down.
+
+Tournaments and Rush → Final are cross-stage, using period and buy-in only.
+The latter reports known-outcome final rate and probable-start coverage
+separately. Final hands remain available as raw archived text; the existing
+Rush Replayer is unchanged.
+
+Run `node screens.cjs` after the production build and native equity compile
+(Playwright/Chromium installed; Python test dependencies available). It exercises
+the built app through the real desktop command handler and temporary SQLite at
+1366×768 and 1920×1080, replacing the Qt transport and native file chooser only.
+All captures use synthetic archive fixtures, not a customer's database. Use
+`UI_SCREENSHOTS` to choose a screenshot directory.

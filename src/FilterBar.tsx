@@ -48,6 +48,7 @@ export function FilterBar({draft, applied, choices, positionChoices, setDraft, a
     <div className="filter-actions">
       <button className="btn primary" type="submit" disabled={!dirty || !!invalid}>Apply</button>
       <button className="btn" type="button" onClick={clear}>Clear</button>
+      {dirty && !invalid && <span className="filter-pending">Not applied</span>}
       {invalid && <span className="negative filter-error" role="alert">Check date or stack bounds</span>}
     </div>
   </form>;

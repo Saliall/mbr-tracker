@@ -86,3 +86,14 @@
 .histogram-grid button { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; min-height: 80px; padding: 4px; font-size: 11px; color: #b6c2d0; border-radius: 4px; }
 .histogram-grid button:hover, .histogram-grid [aria-pressed="true"] { background: #1b312f; color: #def7ee; }
 .histogram-grid button span { display: block; width: min(80%, 48px); border-radius: 3px 3px 0 0; background: #4fab97; }
+.workspace-title .workspace-scope { color: #b7c8db; border-left: 1px solid #394658; padding-left: 8px; }
+.filter-pending { color: #d2b37d; font-size: 10px; white-space: nowrap; }
+.desktop-workspace .metrics { gap: 8px; }
+.desktop-workspace .metric { height: 90px; padding: 10px 12px; }
+.desktop-workspace .metric .value { font-size: clamp(20px, 1.65vw, 29px); margin-block: 4px 2px; }
+.desktop-workspace .metric .spark { bottom: 8px; height: 25px; }
+.desktop-workspace .dashboard { height: clamp(265px, 39vh, 430px); }
+.desktop-workspace .dashboard .panelhead, .desktop-workspace .tracker-hands .panelhead { height: 38px; min-height: 38px; }
+.desktop-workspace .tracker-hands > .panel > table :is(th,td) { height: 29px; }
+.desktop-workspace .settings > div { padding: 9px 13px; min-height: 46px; }
+.desktop-workspace .workspace-nav button:focus-visible { outline-offset: -2px; }
