@@ -257,6 +257,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
       await bulk.getByRole("button",{name:"Find saved reviews",exact:true}).click();
       await bulk.getByRole("button",{name:"Resume saved settings",exact:true}).click();
       await bulk.getByRole("button",{name:"Open BR9900 in replay",exact:true}).waitFor();
+      await page.getByLabel("Review range").fill("KsKd");
+      assert.equal(await bulk.getByRole("button",{name:"Open BR9900 in replay",exact:true}).count(),0,
+                   "past archive scores must not remain under changed assumptions");
+      await page.getByLabel("Review range").fill("9h9d");
       await page.locator(".decision-review").getByRole("button",{name:"Replay BR9900",exact:true}).click();
       assert.equal((await page.locator(".hr-street").innerText()).toLowerCase(),"river");
     }

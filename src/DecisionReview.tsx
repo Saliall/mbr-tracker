@@ -68,7 +68,7 @@ export function DecisionReview({filters,replay}:{filters:Filters;replay:(id:stri
       <div className="night-row"><button className="btn primary" disabled={busy} onClick={run}>Scan archive batch</button>
         {busy&&<><button className="btn" onClick={cancel}>Cancel review</button><span role="status">{count||"Reading archive…"}</span></>}
       </div>
-      <BulkReview replay={replay} settings={()=>({filters:handScope("final",filters),observed_action:observed,
+      <BulkReview key={JSON.stringify([filters,observed,range,profile,confirmed])} replay={replay} settings={()=>({filters:handScope("final",filters),observed_action:observed,
         range,profile:confirmed&&profile.trim()?JSON.parse(profile):null,complete:confirmed,assumed:confirmed,seed:2718,samples:2000})}/>
       {current?.error&&<p role="alert">{current.error}</p>}
       {current?.data&&<>
