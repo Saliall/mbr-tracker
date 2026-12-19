@@ -500,16 +500,9 @@ export default function App() {
             )}
             {!desktop && page === 1 && <StatTable data={data} />}
             {page === 3 && history(true)}
-            {page === 4 &&
-              (replay ? (
-                <Replay
-                  key={replay.id}
-                  hand={replay}
-                  back={() => navigate(3)}
-                />
-              ) : (
-                <div className="panel empty">No Rush hands to replay</div>
-              ))}
+            {page === 4 && (
+              <Replay key={JSON.stringify([replay?.id, refresh, data?.database])} hand={replay} back={() => navigate(3)} />
+            )}
             {!desktop && page === 2 && (
               <section className="panel" style={{ padding: 20, overflowX: "auto" }}>
                 <h2>Final Tables · All stored Final hands</h2>

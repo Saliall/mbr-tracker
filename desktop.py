@@ -85,18 +85,8 @@ def run(kind, payload, report=lambda event: None):
             # store.import_paths recalculates first and reports isolated per-file errors.
             return store.import_paths(c, payload, progress=report)
         if kind == 'replay':
-            row = c.execute("SELECT raw,actions FROM hands WHERE id=? AND stage='rush'",
-                            (payload,)).fetchone()
-            if row is None:
-                raise ValueError('No stored Rush hand with that ID')
-            seats = [dict(item) for item in c.execute(
-                'SELECT name,position,seat,stack,cards FROM players WHERE hand_id=? ORDER BY seat',
-                (payload,))]
-            for seat in seats:
-                seat['cards'] = json.loads(seat.pop('cards'))
-            hero = next(index for index, seat in enumerate(seats) if seat['name'] == 'Hero')
-            return dict(raw=row['raw'], actions=json.loads(row['actions']),
-                        seats=seats[hero:] + seats[:hero])
+            from hand_replay import load_replay
+            return load_replay(c, payload)
         c.execute('BEGIN')
         if kind == 'explore':
             from explorer import explore

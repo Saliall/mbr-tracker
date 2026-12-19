@@ -1,8 +1,8 @@
-const { chromium } = require("playwright");
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const assert = require("node:assert/strict");
 const { pathToFileURL } = require("node:url");
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM || undefined});
   try {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 1000 },
@@ -38,11 +38,9 @@ const { pathToFileURL } = require("node:url");
     await page.locator(".search input").fill("BR4278612950");
     assert.equal(await page.locator("tbody tr").count(), 1);
     await page.locator("tbody tr").first().click();
-    await page.waitForSelector(".felt");
-    for (let i = 0; i < 9; i++) await click("Next");
+    // The browser demo does not fabricate a replay for generated summary rows.
+    await page.getByText("Recorded hand histories are available in the desktop app.").waitFor();
     await snap("replayer");
-    await click("Source");
-    await page.waitForSelector("pre");
     await click("Settings");
     await snap("settings");
     await click("Import hands");
