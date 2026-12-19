@@ -6,17 +6,18 @@ equity library and release manifest lookup.
 """
 import json
 import sys
+import os
+from tempfile import TemporaryDirectory
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from threading import Event, Lock
 
 import store  # noqa: F401  (re-exported for the UI layer)
 import updater
 import final_tables
 import database_manager as databases
+from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.1'
+UI_VERSION = '0.3.0-alpha.2'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review')
@@ -64,6 +65,16 @@ def prepare(c, report):
         store.rebuild_analysis(c, progress=report)
 
 
+def cancellable_query(connection, cancelled):
+    if cancelled():
+        raise RuntimeError("Cancelled")
+    connection.set_progress_handler(lambda: int(cancelled()), 2000)
+
+
+def mutates(kind, payload):
+    return kind == 'import' or (kind == 'database' and payload.get('action') not in ('list', 'page'))
+
+
 def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
     """Execute one command on the worker thread. Qt is imported only by main()."""
     if kind not in COMMANDS:
@@ -74,6 +85,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
     if kind == 'night_review':
         from night_review import fetch_page, review
         with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+            cancellable_query(c, cancelled)
             c.execute('BEGIN')
             frozen = fetch_page(c, payload, database_id=manager.get()["id"])
         return review(frozen, payload, cancelled=cancelled, report=report)
@@ -81,6 +93,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
         from night_archive import load_prefix
         from night_ranges import equity
         with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+            cancellable_query(c, cancelled)
             c.execute('BEGIN')
             state = load_prefix(c, payload, database_id=manager.get()["id"])
         if kind == 'night_analyze':
@@ -97,10 +110,12 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
         release = updater.check(ENGINE_VERSION)
         return {'tag': release['tag_name']} if release else None
     if kind == 'database':
-        return databases.command(payload)
+        return databases.command(payload, report=report)
     with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
         if kind != 'status':
             prepare(c, report)
+        if kind != 'import':
+            cancellable_query(c, cancelled)
         if kind == 'status':
             # Reported before any recalculation so the UI can show pending work.
             return dict(overview(c), database=manager.get()['name'])
@@ -110,6 +125,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
             return store.import_paths(c, payload, progress=report)
         if kind == 'replay':
             from hand_replay import load_replay
+            cancellable_query(c, cancelled)
             c.execute('BEGIN')
             return load_replay(c, payload)
         c.execute('BEGIN')
@@ -134,7 +150,7 @@ def asset():
         'index.html' if packaged else 'dist/index.html')
 
 
-def main():
+def main(smoke=None):
     from PySide6.QtCore import QObject, Signal, Slot, QUrl
     from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
     from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -150,11 +166,18 @@ def main():
     except RuntimeError as error:
         QMessageBox.warning(None, 'MBR Tracker', str(error))
         return
-    window = QWebEngineView()
-    pool = ThreadPoolExecutor(max_workers=1)
-    analysis_pool = ThreadPoolExecutor(max_workers=1)
-    jobs = {}
-    jobs_lock = Lock()
+    normal = Lane(12, "mbr-database")
+    analysis = Lane(2, "mbr-analysis")
+
+    class Window(QWebEngineView):
+        def closeEvent(self, event):
+            if normal.metrics()["writes"]:
+                event.ignore()
+                QMessageBox.information(self, "MBR Tracker", "A database operation is still running. Close again once it has finished.")
+            else:
+                super().closeEvent(event)
+
+    window = Window()
     url = QUrl.fromLocalFile(str(source))
     url.setFragment('desktop')
 
@@ -168,58 +191,80 @@ def main():
 
         @Slot(str)
         def send(self, message):
-            key, kind, payload = json.loads(message)
+            key = None
+            try:
+                if len(message) > 1024 * 1024:
+                    raise ValueError("Request is too large")
+                key, kind, payload = json.loads(message)
+                if type(key) is not int or not isinstance(kind, str):
+                    raise ValueError("Invalid request")
+                if payload is None:
+                    payload = {}
+                if not isinstance(payload, dict) and not (kind == 'replay' and isinstance(payload, str)):
+                    raise ValueError("Invalid request payload")
+                if kind == 'cancel_request':
+                    target = payload.get("request")
+                    found = type(target) is int and (normal.cancel(key=target) or analysis.cancel(key=target))
+                    self.reply(key, found)
+                    return
+                if kind == 'night_cancel':
+                    token = payload.get("token")
+                    self.reply(key, isinstance(token, str) and analysis.cancel(tag=token))
+                    return
+                if kind not in COMMANDS:
+                    raise ValueError("Unknown command")
+                self.admit(key, kind, payload)
+            except (ValueError, TypeError, Rejected) as exc:
+                if type(key) is int:
+                    self.reply(key, error=str(exc))
 
-            if kind == 'night_cancel':
-                with jobs_lock:
-                    target = jobs.get(payload.get("token"))
-                    if target is not None:
-                        target.set()
-                self.result.emit(json.dumps([key, bool(target), None]))
-                return
+        def reply(self, key, value=None, error=None):
+            try:
+                envelope = json.dumps([key, value, error], allow_nan=False, default=str)
+            except (ValueError, TypeError, RecursionError):
+                envelope = json.dumps([key, None, "Could not encode the operation result"])
+            self.result.emit(envelope)
 
-            token = None
-            event = Event()
+        def admit(self, key, kind, payload):
+            tag = None
             if kind in ('night_equity', 'night_analyze', 'night_review'):
-                token = payload.get("token")
-                with jobs_lock:
-                    if not isinstance(token,str) or not 1<=len(token)<=100 or token in jobs or len(jobs)>=2:
-                        self.result.emit(json.dumps([key, None, "Analysis queue is full or request token is invalid"]))
-                        return
-                    jobs[token] = event
+                tag = payload.get("token")
+                if not isinstance(tag, str) or not 1 <= len(tag) <= 100:
+                    raise ValueError("Invalid analysis request token")
 
-            def emit(event):
-                self.progress.emit(json.dumps(event, allow_nan=False, default=str))
-
+            action = payload.get('action') if kind == 'database' else None
             if kind == 'import':
-                payload, _ = QFileDialog.getOpenFileNames(
-                    window, 'Import PokerCraft', '',
-                    'PokerCraft (*.txt *.zip *.TXT *.ZIP)')
+                if smoke:
+                    payload = [smoke[1]]
+                else:
+                    payload, _ = QFileDialog.getOpenFileNames(
+                        window, 'Import PokerCraft', '',
+                        'PokerCraft (*.txt *.zip *.TXT *.ZIP)')
                 if not payload:
-                    self.result.emit(json.dumps([key, None, None]))
+                    self.reply(key)
                     return
 
-            if kind == 'database' and payload['action'] in ('backup', 'open', 'restore'):
-                save = payload['action'] == 'backup'
+            if action in ('backup', 'open', 'restore'):
+                save = action == 'backup'
                 choose = QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
                 path, _ = choose(window, 'Choose a new backup filename' if save else 'Open MBR database',
                                  '', 'SQLite (*.sqlite3 *.sqlite *.db);;All files (*)')
                 if not path:
-                    self.result.emit(json.dumps([key, 'cancelled', None]))
+                    self.reply(key, 'cancelled')
                     return
                 payload['path'] = path
 
-            def work():
-                try:
-                    output = json.dumps([key, run(kind, payload, emit, event.is_set), None],
-                                        allow_nan=False, default=str)
-                except Exception as error:
-                    output = json.dumps([key, None, str(error)])
-                if token is not None:
-                    with jobs_lock:
-                        jobs.pop(token, None)
-                self.result.emit(output)
-            (analysis_pool if token is not None else pool).submit(work)
+            if action in ('switch', 'open', 'create', 'restore'):
+                normal.cancel(all_reads=True)
+                analysis.cancel(all_reads=True)
+
+            def emit(event):
+                self.progress.emit(json.dumps(event, allow_nan=False, default=str))
+
+            (analysis if tag is not None else normal).submit(
+                key, lambda cancelled: run(kind, payload, emit, cancelled),
+                lambda result, error, _queued, _elapsed: self.reply(key, result, error),
+                mutates=mutates(kind, payload), tag=tag)
 
     page = Page(window)
     window.setPage(page)
@@ -232,13 +277,15 @@ def main():
     window.setMinimumSize(900, 620)
     window.load(url)
     window.show()
-    app.exec()
-    with jobs_lock:
-        for event in jobs.values():
-            event.set()
-    analysis_pool.shutdown()
-    pool.shutdown()
-    lock.close()
+    if smoke:
+        from qt_smoke import exercise
+        exercise(app, window, page, smoke[0], UI_VERSION)
+    try:
+        return app.exec()
+    finally:
+        analysis.close()
+        normal.close()
+        lock.close()
 
 
 def package_smoke(destination):
@@ -265,5 +312,9 @@ def package_smoke(destination):
 if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == "--package-smoke":
         package_smoke(sys.argv[2])
+    elif len(sys.argv) == 4 and sys.argv[1] == '--qt-smoke':
+        with TemporaryDirectory(prefix='mbr-qt-isolated-') as isolated:
+            os.environ['LOCALAPPDATA'] = isolated
+            sys.exit(main((str(Path(sys.argv[2]).resolve()), str(Path(sys.argv[3]).resolve()))))
     else:
-        main()
+        sys.exit(main())

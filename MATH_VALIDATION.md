@@ -48,3 +48,26 @@ reused. No schema or migration changes. Candidate model: `mbr-final-0.3.0-a1`.
 - No external solver parity, real/private range validation, native Windows
   interactive replay, site-specific cent splitting, uncapped ranges/trees,
   calibrated future-bounty model, or proof of historical site terms.
+
+## Engineering hardening · a2 partial monetary EV
+- Independent three-seat raw-history fixture: Hero starts at 100; a folded SB
+  contributes 10 dead chips; 200-stack Villain's river shove has 100 returned
+  on a short call. Fold stacks are 80/230/70; a Hero win leads to 210/100/70
+  and no bounty, since Villain remains alive. A closed-form three-seat ICM
+  calculation and an independently determined third-place payout verify the
+  actual values. Changing the collected-winner suffix leaves the counterfactual
+  output unchanged. Uses only synthetic archives.
+- Dollar sampling SE is derived from the variability of sampled loss/tie/win
+  *modeled expected payments*, not from percentage-point equity SE. Fold is
+  deterministic in these supported scenarios, so Call and Call−Fold have
+  the same sampling SE. A conservative 95% Hoeffding interval for the
+  difference uses feasible modeled payout extrema (or a rule upper bound
+  when an unseen tie needs an unspecified odd-chip rule). Unobserved but
+  possible outcomes are not forced to have zero uncertainty.
+- Exact enumeration reports no Monte Carlo interval. Independent numerical
+  moment and rare-outcome checks, and seeded native preflop Monte Carlo
+  with repeatable USD interval, are in tests/test_hardening_money.py.
+- Labels are partial USD: prize ICM plus *expected immediate* bounty. Actual
+  bounty draw risk, range sensitivity and rule uncertainty are separate.
+  No PokerOK defaults added. Existing future bounty heuristic remains
+  separate and optional. Ranking is not a diagnosis of a strategic error.

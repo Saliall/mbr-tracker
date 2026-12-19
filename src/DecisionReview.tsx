@@ -70,7 +70,7 @@ export function DecisionReview({filters,replay}:{filters:Filters;replay:(id:stri
       {current?.error&&<p role="alert">{current.error}</p>}
       {current?.data&&<>
         <p>{current.data.scanned} scanned · {current.data.items.length} candidates · {current.data.scored} scored · {current.data.rejected} archives without validated snapshots</p>
-        <div className="table-scroll"><table className="compact-grid"><thead><tr>{["Hand","Tournament","Buy-in","Position","Eff. BB","Decision","Observed","Modeled loss USD","Coverage"].map(s=><th key={s}>{s}</th>)}</tr></thead>
+        <div className="table-scroll"><table className="compact-grid"><thead><tr>{["Hand","Tournament","Buy-in","Position","Eff. BB","Decision","Observed","Modeled gap (partial USD)","Coverage"].map(s=><th key={s}>{s}</th>)}</tr></thead>
           <tbody>{current.data.items.map(r=><tr key={r.id+":"+r.index}>
             <td><button className="history-link" onClick={()=>replay(r.id,r.action_index,r.street)}>Replay {r.id}</button></td>
             <td>{r.tournament}</td><td>{r.buyin}</td><td>{r.position||"—"}</td><td>{r.effective_bb.toFixed(2)}</td><td>{r.street} #{r.index+1}</td><td>{r.action}</td>

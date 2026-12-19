@@ -24,3 +24,16 @@ synthetic or explicitly authorized local archives only, not public uploads.
 7. In Decision Review verify no monetary value without assumptions. Score
    only an explicitly chosen scenario and jump to a decision from the table.
    The loss column is a model comparison, not a proven mistake.
+
+## Alpha.2 additions to the optional later walkthrough
+- Keep the alpha.1 and beta downloads; check that a2 was extracted separately.
+- Close while a synthetic import is running: it must not silently interrupt
+  a transaction; close again after it completes. Trigger rapid filter changes
+  and confirm a discarded result cannot replace the newest scope.
+- Try a malformed member inside ZIP with valid hands before and after it:
+  the report should name an error and import the valid hands. Never simulate
+  physical power or disk exhaustion on a real archive.
+- Confirm Graphs values/filters and BB/Chips did not change; switch Rush/Final.
+- On a Monte Carlo comparison, check that partial monetary sampling error
+  is separate from equity and does not claim PokerOK rules, future bounty
+  or strategy correctness. Independently validate the configured rules.

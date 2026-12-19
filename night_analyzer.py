@@ -1,5 +1,5 @@
 """Counterfactual model for closed fold/call decisions, with no suffix inputs."""
-from math import fsum
+from math import fsum, log, sqrt
 from mbr_math import icm
 from night_math import MODEL, profile, resolve, roster
 from night_ranges import equity
@@ -16,6 +16,27 @@ def supported(state):
     if not state["hole"] or not all(state["hole"]) or not all(state["board"]):
         return "Hero or the already-dealt board has unknown cards"
     return None
+
+
+def money_sampling(eq, cases, mean, delta, bounds):
+    """Uncertainty in estimating the *modeled mean* from sampled deals.
+
+    Conditional on chosen ranges/rules, payouts are deterministic branch
+    expectations. Bounty draw variance and incorrect assumptions are separate.
+    Fold is deterministic and therefore call and call-minus-fold share one SE.
+    """
+    if eq["method"] == "exact":
+        return dict(method="exact", stderr_usd=None, delta_ci95=None,
+                    distinguishable=None)
+    n = eq["iterations"]
+    variance = fsum(q * (r["monetary_usd"] - mean)**2 for q, r in cases)
+    stderr = sqrt(variance / (n - 1))
+    # A finite-sample Hoeffding interval does not use observed extrema: an
+    # unseen rare result cannot create a spuriously exact interval.
+    half = (bounds[1] - bounds[0]) * sqrt(log(40) / (2 * n))
+    low, high = delta-half, delta+half
+    return dict(method="Hoeffding 95% (sampling only)", stderr_usd=stderr,
+                delta_ci95=[low, high], distinguishable=low > 0 or high < 0)
 
 
 def analyze(state, *, complete, config, ranges, seed=1, samples=6000,
@@ -55,12 +76,27 @@ def analyze(state, *, complete, config, ranges, seed=1, samples=6000,
 
     fold=branch(True)
     rows=[]
+    def modeled_bounds(outcomes):
+        # If odd-chip policy was not needed for the observed sample but could
+        # matter in an unseen tie, use the conservative prize-plus-bounty bound.
+        try:
+            limits = [outcomes[z]["monetary_usd"] for z in range(3)]
+        except KeyError:
+            try:
+                limits = [(outcomes[z] if z in outcomes else branch(False,z))["monetary_usd"] for z in range(3)]
+            except ValueError:
+                return 0.0, rule["payouts"][0]+(len(names)-1)*rule["mean"]
+        return min(limits), max(limits)
     for text in ranges:
         eq=equity(state["hole"],state["board"],[text],seed=seed,samples=samples,cancelled=cancelled)
-        cases=[(eq[k],branch(False,score)) for k,score in (("loss",0),("ties",1),("win",2)) if eq[k]>0]
+        labels = ("loss", "ties", "win")
+        outcomes = {i:branch(False,i) for i,k in enumerate(labels) if eq[k]>0}
+        cases = [(eq[labels[i]], result) for i,result in outcomes.items()]
         call={k:None if fold[k] is None else fsum(q*r[k] for q,r in cases) for k in fold}
         delta={k:None if fold[k] is None else call[k]-fold[k] for k in fold}
-        rows.append(dict(range=text,equity=eq,fold=fold,call=call,delta=delta))
+        bounds = modeled_bounds(outcomes) if eq["method"] != "exact" else None
+        sampling = money_sampling(eq, cases, call["monetary_usd"], delta["monetary_usd"], bounds)
+        rows.append(dict(range=text,equity=eq,fold=fold,call=call,delta=delta,sampling=sampling))
     return dict(model=MODEL,rule=rule,hero="Hero",opponent=names[v], pot_odds=state["call"]/pot_call,
                 contested_after_call=pot_call,call_chips=state["call"],initial_icm_usd=initial,
                 input=dict(hand=state["hand_id"],index=state["index"],action_index=state["action_index"],

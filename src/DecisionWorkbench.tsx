@@ -10,8 +10,9 @@ type Rule = {id:string; room:string; verified:string; mean:number; variance:numb
 type Model = {rule:Rule;field_size:number;players:{name:string;position:string;start:number;stack:number;paid:number;initial_icm:number;effective?:{start:number;behind:number}}[];notes:string[]};
 type Equity = {method:string;iterations:number;seed:number|null;equity:number;stderr:number|null;win:number;ties:number;loss:number};
 type Value = {end_chips:number;chip_ev:number;icm_usd:number;icm_change_usd:number;immediate_usd:number;bounty_shares:number;monetary_usd:number;future_heuristic_usd:number|null};
+type MoneySampling = {method:string;stderr_usd:number|null;delta_ci95:[number,number]|null;distinguishable:boolean|null};
 type Analysis = {model:string; rule:Rule; pot_odds:number; call_chips:number;contested_after_call:number;
-  input:unknown;models:{range:string;equity:Equity;fold:Value;call:Value;delta:Value}[]};
+  input:unknown;models:{range:string;equity:Equity;fold:Value;call:Value;delta:Value;sampling:MoneySampling}[]};
 const dollars = (x:number)=>"$"+x.toFixed(4);
 
 export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number}}) {
@@ -150,15 +151,20 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
             {modeled.data.models.map((m,i)=><div key={i}>
               <h4>{i?"Sensitivity range":"Primary range"} · {m.equity.method} · equity {(m.equity.equity*100).toFixed(2)}% · {m.equity.iterations} deals
                 {m.equity.stderr!==null&&` · seed ${m.equity.seed} · sampling SE ${(m.equity.stderr*100).toFixed(2)} pp`}</h4>
-              <div className="table-scroll"><table className="compact-grid"><thead><tr>{["Action","Chip EV","ICM USD","ICM change USD","Immediate bounty USD","Expected KO shares","Modeled total USD","Future heuristic USD"].map(s=><th key={s}>{s}</th>)}</tr></thead>
+              <div className="table-scroll"><table className="compact-grid"><thead><tr>{["Action","Chip EV","ICM USD","ICM change USD","Immediate bounty USD","Expected KO shares","ICM + immediate (partial USD)","Future heuristic USD"].map(s=><th key={s}>{s}</th>)}</tr></thead>
                 <tbody>{([["Fold",m.fold],["Call",m.call],["Call − Fold",m.delta]] as const).map(([label,v])=><tr key={label}>
                   <th>{label}</th><td>{v.chip_ev.toFixed(2)}</td><td>{dollars(v.icm_usd)}</td><td>{dollars(v.icm_change_usd)}</td>
                   <td>{dollars(v.immediate_usd)}</td><td>{v.bounty_shares.toFixed(4)}</td><td>{dollars(v.monetary_usd)}</td>
                   <td>{v.future_heuristic_usd===null?"—":dollars(v.future_heuristic_usd)}</td></tr>)}</tbody></table></div>
+              {m.sampling?.delta_ci95&&<p>
+                Partial USD, call − fold: {m.sampling.method} interval {m.sampling.delta_ci95.map(dollars).join(" to ")}.
+                {m.sampling.stderr_usd!==null&&` Sampling SE ${dollars(m.sampling.stderr_usd)}.`}
+                {!m.sampling.distinguishable&&" The advantage is not distinguishable from zero at this sample size."}
+              </p>}
             </div>)}
             <details><summary>Reproducible model parameters</summary><pre>{JSON.stringify({
               model:modeled.data.model,input:modeled.data.input,rule:modeled.data.rule,ranges:modeled.data.models.map(x=>x.range)},null,2)}</pre></details>
-            <p>These are modeled alternatives, not an optimal action or a measured strategic loss.</p>
+            <p>Values omit future bounty unless shown separately. Sampling uncertainty does not account for range assumptions, unverified rules, or model limitations. These comparisons do not establish an optimal action or a measured strategic loss.</p>
           </div>}
         </section>
         {result?.error && <p role="alert">{result.error}</p>}

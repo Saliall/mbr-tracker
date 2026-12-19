@@ -1,0 +1,52 @@
+# Engineering hardening: measured Graphs latency
+
+## Fixture and method
+Linux x86_64, Python 3.12.16, SQLite 3.55.0, GCC 14.2, 9 logical CPUs.
+`python -m tools.hardening_bench --workdir /empty/path --size 100000 --profile mixed`.
+Mixed builds half Rush and half Final. Seven deterministic profiles include
+simple, Rush, Final, all-in-heavy, multiway-heavy, postflop-heavy and mixed.
+Fixtures include no-contest, showdown, multiple streets, split, side pots,
+short call, dead money, and multiple blind/buy-in/date/roster settings.
+All templates are parsed and chip conservation checked by tests. These are
+validation scenarios, not a population survey or a random deal generator.
+
+One fresh archive per size, chunks of 2,000, WAL checkpoint before reads.
+Identical SQLite file, filters, and connection per A/B comparison. Nine
+repeats with alternating relative order, one unreported warmup for query
+plan/result equivalence, then first measured call and 8 warm calls used
+for median/percentile. No OS page-cache flush. Timings are backend only;
+the separate JSON measure does not include Qt transport or rendering.
+Threads/FD/RSS for the scheduler soak are in STABILITY_RESULTS.md.
+
+## Data on the mixed profile
+- 10,000 rows: import 4.13 s, DB 53.1 MB. Graphs median / p95 in ms:
+  Rush 106 / 107 → 47 / 48; Final 155 / 171 → 49 / 64.
+- 50,000 rows: import 22.86 s, DB 271.2 MB. Rush 655 / 754 → 320 / 373;
+  Final 862 / 901 → 313 / 340.
+- 100,000 rows: import 45.08 s, DB 545.7 MB. Rush 1,413 / 1,472 → 692 / 745;
+  Final 1,944 / 2,153 → 709 / 829. Database connection open alone: 0.26 ms;
+  not app startup. At 100k: scoped Final 115 ms median, Profile 529 ms,
+  Stat Detail 391 ms, replay 0.88 ms, Review 100 hands unscored 53.9 ms.
+- The 100k reduced Graphs JSON was ~92.5 KB Rush and ~61.6 KB Final (compact
+  UTF-8 bytes). Savings are from one skipped stats join/aggregate, not transport.
+- 500k and 1M mixed archives, real user histories, and frontend latency
+  percentiles were not measured in this source session.
+
+`EXPLAIN QUERY PLAN` shows the unused aggregate joins stats/players and
+creates temporary trees for GROUP BY and ORDER BY. Graphs now requests
+the same points, breakdown, totals, units, positions and filters without
+computing the unrelated hit/opportunity matrix. Overview, Positions and
+Stats Explorer still use the full response. The chart path adds no schema
+migration, no result cache, and no new window/ordering semantics. Tested
+old and new payloads for equality of all chart data, including
+Showdown + Non-showdown + Unclassified = Net at every retained point.
+
+## Range Engine
+`python -m tools.hardening_range_timing`: fixed seed 787, nominal 3,000
+samples; standalone backend calculation, not UI. Median / p95:
+HU preflop Monte Carlo 20.6 / 22.0 ms; HU flop exact (14,850 deals)
+47.4 / 66.7 ms; HU turn exact (484 deals) 2.06 / 2.10 ms; multiway flop
+Monte Carlo 22.8 / 23.0 ms. Profiling flags sampling and tally loops;
+one evaluate7 call with a reused ctypes array was ~0.31 μs, versus ~1.42 μs
+with fresh marshalling (C++ + ctypes + Python loop, not FFI alone). The
+sampled workloads did not justify changing the native evaluator.

@@ -78,27 +78,55 @@ def snapshot(source, target):
         tmp.unlink(missing_ok=True)
 
 
+def sync_directory(path):
+    if os.name != 'nt':
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def retained_path(path):
+    return path.with_name('.mbr-retained-' + path.name)
+
+
 @contextmanager
 def session():
     """One writer lease shared by both hosts, including migration and import."""
     legacy = store.db_path().absolute()
-    with closing(sqlite3.connect(legacy.parent / 'catalog.sqlite3', timeout=0)) as db, db:
+    manager = None
+    with closing(sqlite3.connect(legacy.parent / 'catalog.sqlite3', timeout=0)) as db:
         db.row_factory = sqlite3.Row
         try:
-            db.execute('BEGIN IMMEDIATE')
-        except sqlite3.OperationalError as error:
-            raise RuntimeError('Database manager busy or unavailable') from error
-        db.execute('''CREATE TABLE IF NOT EXISTS files(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE COLLATE NOCASE NOT NULL,
-          path TEXT UNIQUE NOT NULL, owned INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 0)''')
-        if not db.execute('SELECT 1 FROM files').fetchone():
-            if not legacy.exists():
-                if any(Path(str(legacy) + suffix).exists() for suffix in ('-wal', '-shm', '-journal')):
-                    raise RuntimeError('Main file missing with SQLite sidecars present. Recover before opening.')
-                with closing(store.connect(legacy, migrate=False)):
-                    pass
-            db.execute("INSERT INTO files(name,path,owned,active) VALUES('Main',?,0,1)", (str(legacy),))
-        yield Manager(db, legacy.parent)
+            with db:
+                try:
+                    db.execute('BEGIN IMMEDIATE')
+                except sqlite3.OperationalError as error:
+                    raise RuntimeError('Database manager busy or unavailable') from error
+                db.execute('''CREATE TABLE IF NOT EXISTS files(
+                  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE COLLATE NOCASE NOT NULL,
+                  path TEXT UNIQUE NOT NULL, owned INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 0)''')
+                if not db.execute('SELECT 1 FROM files').fetchone():
+                    if not legacy.exists():
+                        if any(Path(str(legacy) + suffix).exists() for suffix in ('-wal', '-shm', '-journal')):
+                            raise RuntimeError('Main file missing with SQLite sidecars present. Recover before opening.')
+                        with closing(store.connect(legacy, migrate=False)):
+                            pass
+                    db.execute("INSERT INTO files(name,path,owned,active) VALUES('Main',?,0,1)", (str(legacy),))
+                manager = Manager(db, legacy.parent)
+                try:
+                    yield manager
+                except BaseException:
+                    manager.finish_removed(committed=False)
+                    raise
+        except BaseException:
+            # SQLite COMMIT itself can fail (e.g. FULL or IOERR).
+            if manager is not None:
+                manager.finish_removed(committed=False)
+            raise
+        if manager is not None:
+            manager.finish_removed(committed=True)
 
 
 def stamp(path):
@@ -122,6 +150,7 @@ def summary(path, file_stamp, wal_stamp):
 class Manager:
     def __init__(self, db, root):
         self.db, self.root = db, root
+        self.removed = []
 
     def get(self, key=None):
         row = self.db.execute('SELECT * FROM files WHERE active=1' if key is None else
@@ -134,6 +163,10 @@ class Manager:
         path = self.get(key)['path']
         if options.get('migrate', True):
             summary.cache_clear()
+        original = Path(path)
+        safety = retained_path(original)
+        if not original.exists() and safety.is_file():
+            raise sqlite3.OperationalError('Managed archive missing after interrupted removal. Safety copy: ' + str(safety))
         verify(path, False)
         return store.connect(uri(path, 'rw'), **options)
 
@@ -158,6 +191,8 @@ class Manager:
 
     def attach(self, name, path):
         path = Path(path).resolve(strict=True)
+        if path.name.startswith('.mbr-retained-'):
+            raise ValueError('Copy the retained archive to a separate SQLite filename before attaching')
         for item, in self.db.execute('SELECT path FROM files'):
             if Path(item).exists() and path.samefile(item):
                 raise ValueError('Already registered')
@@ -191,8 +226,30 @@ class Manager:
                 if c.execute('PRAGMA journal_mode=DELETE').fetchone()[0] != 'delete':
                     raise RuntimeError('Database in use')
                 c.execute('BEGIN EXCLUSIVE')
+            recovery = retained_path(path)
+            # Retain the same finalized SQLite bytes until the catalogue
+            # transaction commits. Hardlink failure leaves the original intact.
+            os.link(path, recovery)
+            self.removed.append((path, recovery))
+            sync_directory(path.parent)
             path.unlink()
         self.db.execute('DELETE FROM files WHERE id=?', (key,))
+
+    def finish_removed(self, *, committed):
+        while self.removed:
+            path,recovery = self.removed[0]
+            if not committed:
+                if not path.exists():
+                    os.link(recovery, path)
+                    sync_directory(path.parent)
+                if not path.samefile(recovery):
+                    raise RuntimeError('A different file appeared during rollback; safety copy retained: ' + str(recovery))
+            try:
+                recovery.unlink()
+            except OSError as error:
+                raise RuntimeError('Managed archive safety copy retained: ' + str(recovery)) from error
+            self.removed.pop(0)
+            sync_directory(path.parent)
 
     def backup(self, key, path):
         snapshot(self.get(key)['path'], Path(path))
@@ -206,6 +263,9 @@ class Manager:
                 item.update(summary(path, stamp(path), stamp(wal) if wal.exists() else None))
             except (OSError, ValueError, sqlite3.Error) as error:
                 item['error'] = str(error)
+                recovery = retained_path(Path(item['path']))
+                if recovery.is_file() and not Path(item['path']).exists():
+                    item['error'] += ' · Interrupted removal; safety copy: ' + str(recovery)
             yield item
 
     def page(self, after='', query=''):

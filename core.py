@@ -216,19 +216,34 @@ def parse(raw):
         if showdown: p.mark('W$SD',p.won>0)
     return h
 
-def texts(path):
+def texts(path, on_member_error=None):
+    """Yield supported text streams; optionally report and skip malformed ZIP members."""
     budget=1_000_000_000
     def walk(data,name,depth):
         nonlocal budget
         if depth>5: raise ValueError('nested ZIP limit')
         if name.lower().endswith('.zip'):
             with zipfile.ZipFile(io.BytesIO(data)) as z:
+                found=False
                 for item in z.infolist():
-                    if not item.is_dir() and item.filename.lower().endswith(('.txt','.zip')):
-                        if item.file_size>100_000_000 or item.file_size>budget: raise ValueError('archive size limit')
-                        budget-=item.file_size
-                        yield from walk(z.read(item),name+'!'+item.filename,depth+1)
-        elif name.lower().endswith('.txt'): yield name,data.decode('utf-8-sig')
+                    if item.is_dir() or not item.filename.lower().endswith(('.txt','.zip')):
+                        continue
+                    found=True
+                    if item.file_size>100_000_000 or item.file_size>budget:
+                        raise ValueError('archive size limit')
+                    budget-=item.file_size
+                    member=name+'!'+item.filename
+                    try:
+                        yield from walk(z.read(item),member,depth+1)
+                    except (ValueError,RuntimeError,OSError,zipfile.BadZipFile) as error:
+                        if on_member_error is None:
+                            raise
+                        on_member_error(member,error)
+                if not found: raise ValueError('no supported TXT or ZIP members')
+        elif name.lower().endswith('.txt'):
+            yield name,data.decode('utf-8-sig')
+        else:
+            raise ValueError('expected TXT or ZIP input')
     p=Path(path)
     if p.stat().st_size>100_000_000: raise ValueError('input size limit')
     yield from walk(p.read_bytes(),p.name,0)
