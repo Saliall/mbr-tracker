@@ -68,3 +68,21 @@
 .pp-profile .pp { min-width: 0; }
 .pp-profile .pp-grid { gap: 10px; }
 .pp-profile .pp-summary { margin-top: 0; }
+.tournament-index, .flow-analysis { display: grid; gap: 9px; min-width: 0; }
+.archive-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(115px,1fr)); margin: 0; padding: 3px 8px 8px; }
+.archive-metrics > div { border-left: 1px solid #354354; padding: 3px 8px; min-width: 0; }
+.archive-metrics > div:first-child { border-left: 0; }
+.archive-metrics dt { color: #a6b6c8; font-size: 11px; }
+.archive-metrics dd { margin: 0; font-size: 20px; font-weight: 650; color: #e2eff8; }
+.history-link { color: #69dbbf; padding: 1px 3px; border-radius: 3px; }
+.history-link:hover, .history-link[aria-pressed="true"] { background: #25423e; color: white; }
+.raw-history { border-block: 1px solid var(--line); padding: 7px 10px; }
+.raw-history pre { margin-top: 6px; max-height: 34vh; overflow: auto; }
+.daily-detail { max-height: 235px; }
+.flow-histogram { padding: 8px 10px 0; }
+.flow-histogram h2 { font-size: 13px; }
+.flow-histogram p { color: #a6b6c8; font-size: 11px; }
+.histogram-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 6px; max-width: 700px; }
+.histogram-grid button { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; min-height: 80px; padding: 4px; font-size: 11px; color: #b6c2d0; border-radius: 4px; }
+.histogram-grid button:hover, .histogram-grid [aria-pressed="true"] { background: #1b312f; color: #def7ee; }
+.histogram-grid button span { display: block; width: min(80%, 48px); border-radius: 3px 3px 0 0; background: #4fab97; }

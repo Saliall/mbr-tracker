@@ -23,17 +23,25 @@ function Raw({id}:{id:string}) {
   const result=useQuery<string>({raw:id});
   return <pre style={{whiteSpace:'pre-wrap'}}>{result?.error??result?.value??'Loading…'}</pre>;
 }
-function History({query}:{query:object}) {
+export function History({query}:{query:object}) {
   const [offset,move]=useState(0);
   const [raw,show]=useState('');
   const result=useQuery<Page>({...query,page:true,offset});
   const d=result?.value;
-  if(!d) return <p>{result?.error??'Loading hands…'}</p>;
-  return <><h2>Hands · {d.count}</h2>
-    <button className="btn" disabled={!offset} onClick={()=>{show("");move(offset-100)}}>Previous</button> {d.count?offset+1:0}–{offset+d.rows.length} <button className="btn" disabled={offset+100>=d.count} onClick={()=>{show("");move(offset+100)}}>Next</button>
-    {raw&&<><button className="btn" onClick={()=>show('')}>Close {raw}</button><Raw id={raw}/></>}
-    <table style={{width:'100%',textAlign:'right',lineHeight:2}}><thead><tr>{['Hand','Tournament','Played','Stage','Seats','Position','Net','EV','BB','Coverage'].map(k=><th key={k}>{k}</th>)}</tr></thead>
-    <tbody>{d.rows.map(r=><tr key={r.id}><td><button onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{r.stage}</td><td>{r.seats}</td><td>{r.position}</td><td>{num(r.net)}</td><td>{num(r.ev)}</td><td>{num(r.bb)}</td><td>{r.ev_status}</td></tr>)}</tbody></table></>;
+  if(!d) return <p className="empty" role="status">{result?.error??'Loading hands…'}</p>;
+  return <div className="archive-history">
+    <div className="analysis-toolbar">
+      <strong>Hands · {num(d.count)}</strong><span>{d.count?offset+1:0}–{offset+d.rows.length}</span>
+      <button className="btn" disabled={!offset} onClick={()=>{show("");move(offset-100)}}>Previous</button>
+      <button className="btn" disabled={offset+100>=d.count} onClick={()=>{show("");move(offset+100)}}>Next</button>
+    </div>
+    {raw&&<div className="raw-history"><button className="btn" onClick={()=>show('')}>Close {raw}</button><Raw id={raw}/></div>}
+    <div className="table-scroll"><table className="compact-grid"><thead><tr>{['Hand','Tournament','Played','Stage','Seats','Position','Net','EV','BB','Coverage'].map(k=><th key={k} scope="col">{k}</th>)}</tr></thead>
+    <tbody>{d.rows.map(r=><tr key={r.id}><td><button className="history-link" onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{r.stage}</td><td>{r.seats}</td><td>{r.position}</td>
+      <ResultCell field="chips" value={r.net}/><ResultCell field="ev" value={r.ev}/><td>{num(r.bb)}</td><td>{r.ev_status}</td></tr>)}</tbody></table>
+      {!d.rows.length && <p className="analysis-note">No recorded hands match this selection.</p>}
+    </div>
+  </div>;
 }
 const base:Record<string,string>={n:'Hands',chips:'Net Chips',ev:'All-in EV Chips',rate:'BB/100',adjusted:'EV BB/100',unresolved:'Partial / unresolved'};
 function value(r:Row,k:string){return k in base?r[k as Exclude<keyof Row,'facts'|'counts'|'position'>]:r.facts[k]}
@@ -162,7 +170,6 @@ export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
   const toggle=(list:string[],s:string)=>list.includes(s)?list.filter(x=>x!==s):[...list,s];
   useEffect(()=>select(undefined),[filters]);
   const history={...query,...drill};
-  const [showFlow,toggleFlow]=useState(false);
   return <>
     <section className="panel position-view">
       <div className="analysis-toolbar">
@@ -205,10 +212,6 @@ export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
         </details>
       </>}
     </section>
-    {stage==='final'&&<section className="panel">
-      <button className="btn" onClick={()=>toggleFlow(!showFlow)}>Rush → Final {showFlow?'−':'+'}</button>
-      {showFlow&&<Flow query={{transitions:true,date_from:query.date_from,date_to:query.date_to,buyin:query.buyin}}/>}
-    </section>}
     {d && <section className="panel tracker-hands">
       {drill&&<button className="btn" onClick={()=>select(undefined)}>Hand list only: {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
       <History key={JSON.stringify(history)} query={history}/>
@@ -232,39 +235,4 @@ function total(d:Snapshot,key:string) {
   }
   const pair=d.stats[key];
   return pair?.[1] ? 100*pair[0]/pair[1] : null;
-}
-
-type Tournament={history:string;observedStack?:number;id:string;day:string;buyin:string;status:string;outcome:string|null;reason:string;first?:string;chips?:number;bb?:number;rank?:number;share?:number;rush:number;bucket?:number};
-type Metrics=Record<string,number|null>;
-type TransitionData={metrics:Metrics;days:Record<string,Metrics>;items:Tournament[];bins:number[]};
-const metricNames:Record<string,string>={observed:'Tournaments',known:'Known results',coverage:'Result coverage %',finals:'Final',rate:'Final / known %',probable:'Probable starts',stackCoverage:'Starts / Final %',terminal:'Continuous to bust',incomplete:'Unverified prefix',rushN:'Rush sample',rush:'Mean Rush hands',chips:'Mean chips',median_chips:'Median chips',bb:'Mean BB',median_bb:'Median BB',share:'Mean share %',rank:'Mean rank'};
-function Flow({query}:{query:object}) {
-  const result=useQuery<TransitionData>(query);
-  const [day,setDay]=useState(''),[bucket,setBucket]=useState(-1),[offset,page]=useState(0),[id,select]=useState('');
-  const [status,filter]=useState('');
-  const d=result?.value;
-  if(!d) return <p>{result?.error??'Loading tournaments…'}</p>;
-  function reset(){page(0);select('')}
-  const items=d.items.filter(i=>(!day||i.day===day)&&(bucket<0||i.bucket===bucket)&&(!status||i.status===status||i.outcome===status));
-  const summary=(m:Metrics)=>Object.keys(metricNames).map(k=><td key={k} style={{paddingRight:14}}>{num(m[k])}</td>);
-  return <div style={{lineHeight:2}}>
-    <h2>Rush → Final · period and buy-in only</h2>
-    <p>Observed Final or Rush bust confirms an outcome, not a complete history. First Final hand cannot be independently verified. Stack metrics use probable starts only. First seen stack is before forced bets. Only nine occupied seats with positive stacks with a continuous Rush prefix qualify. A continuous record to bust does not prove a complete history. List filters do not change totals.</p>
-    <div style={{maxHeight:230,overflow:'auto'}}><table style={{whiteSpace:'nowrap',textAlign:'right'}}>
-      <thead><tr><th>First seen</th>{Object.entries(metricNames).map(([k,label])=><th key={k} style={{paddingRight:14}}>{label}</th>)}</tr></thead>
-      <tbody><tr><th><button onClick={()=>{reset();setDay('')}}>All days</button></th>{summary(d.metrics)}</tr>
-      {Object.entries(d.days).map(([k,m])=><tr key={k}><td><button onClick={()=>{reset();setDay(k)}}>{k}</button></td>{summary(m)}</tr>)}</tbody>
-    </table></div>
-    <p>Probable starts · BB · full period</p>
-    {['<5','5–10','10–15','15–20','20–30','30+'].map((label,i)=><button className="btn" key={i} onClick={()=>{reset();setBucket(i)}}>{i===bucket?'✓ ':''}{label}: {d.bins[i]}</button>)}
-    <button className="btn" onClick={()=>{reset();setDay('');setBucket(-1);filter('')}}>Reset list</button>
-    <select className="btn" value={status} onChange={e=>{reset();filter(e.target.value)}}>{['','Final','Bust','Probable start','Confirmed bust','Incomplete'].map(s=><option key={s} value={s}>{s||'All results'}</option>)}</select>
-    <h2>{day||'All days'} · {items.length} tournaments</h2>
-    <button className="btn" disabled={!offset} onClick={()=>{select("");page(offset-50)}}>Previous</button> {items.length?offset+1:0}–{Math.min(items.length,offset+50)} <button className="btn" disabled={offset+50>=items.length} onClick={()=>{select("");page(offset+50)}}>Next</button>
-    <div style={{maxHeight:265,overflow:'auto'}}><table style={{width:'100%',textAlign:'right',whiteSpace:'nowrap'}}>
-      <thead><tr>{['Tournament','Day','Buy-in','Result','Prefix','History','Rush seen','First seen stack','First candidate','Chips','BB','Share %','Rank'].map(k=><th key={k}>{k}</th>)}</tr></thead>
-      <tbody>{items.slice(offset,offset+50).map(i=><tr key={i.id}><td><button onClick={()=>select(i.id)}>{i.id}</button></td><td>{i.day}</td><td>{i.buyin}</td><td>{i.outcome??'—'}</td><td title={i.reason}>{i.status}</td><td>{i.history}</td><td>{i.rush}</td><td>{num(i.observedStack)}</td><td>{i.first??'—'}</td><td>{num(i.chips)}</td><td>{num(i.bb)}</td><td>{num(i.share)}</td><td>{num(i.rank)}</td></tr>)}</tbody>
-    </table></div>
-    {id&&<><button className="btn" onClick={()=>select('')}>Tournament {id} ×</button><div style={{maxHeight:"48vh",overflow:"auto"}}><History key={id} query={{tournament:id}}/></div></>}
-  </div>;
 }

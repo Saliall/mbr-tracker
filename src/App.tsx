@@ -1,5 +1,5 @@
 import { DatabaseManager } from "./DatabaseManager";
-import { Explorer, ProfileWorkspace } from "./Explorer";
+import { Explorer, History, ProfileWorkspace } from "./Explorer";
 import { useState, useEffect, type ReactNode } from "react";
 import { Database, Download, FolderInput, Info, Layers, LockKeyhole, RefreshCw, Spade, Upload, X } from "lucide-react";
 import { report, status as overview, positions, initial, desktop, call, engine, onProgress,
@@ -7,10 +7,11 @@ import { report, status as overview, positions, initial, desktop, call, engine, 
 import { Metrics, Stats, Chart, fmt } from "./Analytics";
 import { Hands, Replay } from "./Hands";
 import { FilterBar } from "./FilterBar";
-import { GraphWorkspace, StageOverview } from "./Graphs";
+import { GraphWorkspace, handScope, StageOverview } from "./Graphs";
+import { TournamentWorkspace } from "./Tournaments";
 import "./desktop-workspace.css";
 
-const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Hands", "Replayer", "Decision Analysis", "Settings"] as const;
+const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Settings"] as const;
 type Page = (typeof workspaces)[number];
 export type Stage = "rush" | "final";
 
@@ -166,7 +167,7 @@ export default function App() {
     <main className="workspace-main">
       <div className="workspace-title">
         <h1>{page}</h1>
-        <span className="workspace-stage-tag">{stage === "rush" ? "Rush" : "Final"}</span>
+        <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? "Both stages" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? "Local database" : "Browser preview"}</span>
         {busy && <span className="workspace-busy" role="status">{busy}</span>}
       </div>
@@ -189,7 +190,14 @@ export default function App() {
           : <p className="empty panel">Detailed position reports require the desktop app.</p>)}
         {page === "Player Profile" && (desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
           stage={stage} filters={filters} /> : <p className="empty panel">Player Profile requires the desktop app.</p>)}
-        {page === "Hands" && history(true)}
+        {(page === "Tournaments" || page === "Rush → Final") && (desktop ?
+          <TournamentWorkspace key={JSON.stringify([page,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
+            mode={page === "Tournaments" ? "index" : "flow"} filters={filters} />
+          : <p className="empty panel">Tournament reports require the desktop app.</p>)}
+        {page === "Hands" && (stage === "rush" ? <div className="tracker-hands">{history(true)}</div> : desktop ?
+          <section className="panel tracker-hands"><History key={JSON.stringify([filters,refresh,data.database])} query={handScope("final",filters)} /></section>
+          : <p className="empty panel">Final hands require the desktop app.</p>)}
+        {page === "Replayer" && stage === "final" && <p className="analysis-note">This version replays Rush hands only. Open Hands to inspect Final archives.</p>}
         {page === "Replayer" && (replay ? <Replay key={replay.id} hand={replay} back={() => navigate("Hands")} />
           : <div className="panel empty">No Rush hands to replay</div>)}
         {page === "Decision Analysis" && <section className="panel unavailable"><LockKeyhole /><h2>Decision Analysis · Unavailable</h2>
