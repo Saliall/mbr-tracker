@@ -30,3 +30,5 @@ samples/
 .benchmarks/
 *.prof
 benchmark.json
+node_modules/
+*.pdb

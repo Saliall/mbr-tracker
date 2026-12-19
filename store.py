@@ -9,16 +9,44 @@ SCHEMA='''
 CREATE TABLE IF NOT EXISTS hands(id TEXT PRIMARY KEY,tournament TEXT NOT NULL,stage TEXT NOT NULL,table_size INTEGER,played TEXT,buyin TEXT,level INTEGER,bb INTEGER,raw TEXT NOT NULL,digest TEXT NOT NULL,board TEXT,actions TEXT,net INTEGER,ev REAL,ev_status TEXT);
 CREATE TABLE IF NOT EXISTS players(hand_id TEXT REFERENCES hands(id) ON DELETE CASCADE,name TEXT,seat INTEGER,position TEXT,stack INTEGER,effective_bb REAL,paid INTEGER,won INTEGER,cards TEXT,folded INTEGER,PRIMARY KEY(hand_id,name));
 CREATE TABLE IF NOT EXISTS stats(hand_id TEXT,name TEXT,stat TEXT,hits INTEGER,opps INTEGER,PRIMARY KEY(hand_id,name,stat),FOREIGN KEY(hand_id,name) REFERENCES players(hand_id,name) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS final_context(
+    hand_id TEXT PRIMARY KEY REFERENCES hands(id) ON DELETE CASCADE,
+    participants INTEGER NOT NULL, prior TEXT, active INTEGER, facing_push INTEGER,
+    effective_bb REAL NOT NULL, vs_bb REAL, decisions TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS final_filter ON final_context(participants,prior,effective_bb);
 CREATE INDEX IF NOT EXISTS hands_filter ON hands(stage,played,buyin,level);
 CREATE INDEX IF NOT EXISTS players_filter ON players(name,position,effective_bb,hand_id);
 CREATE INDEX IF NOT EXISTS stats_filter ON stats(name,hand_id,stat);
 '''
 def db_path():
     p=Path(os.environ.get('LOCALAPPDATA',Path.home()/'.local/share'))/'MBRTracker'; p.mkdir(parents=True,exist_ok=True); return p/'tracker.sqlite3'
-ANALYSIS_VERSION=3
+ANALYSIS_VERSION=4
+
+
+def save_analysis(c, h):
+    if h.stage == 'final':
+        first = next((d for d in h.decisions if d['street'] == 0), {})
+        start = min(h.hero.stack, max(p.stack for p in h.players.values() if p is not h.hero)) / h.bb
+        c.execute('INSERT OR REPLACE INTO final_context VALUES(?,?,?,?,?,?,?,?)',
+                  (h.id, len(h.players), first.get('prior'), first.get('active'),
+                   first.get('facing_push'), first.get('effective_bb', start), first.get('vs_bb'), json.dumps(h.decisions)))
+    c.executemany('INSERT INTO stats VALUES(?,?,?,?,?)',
+                  [(h.id,n,k,a,b) for n,p in h.players.items() for k,(a,b) in p.stats.items()])
+
 
 def needs_reanalysis(c):
     return c.execute('PRAGMA user_version').fetchone()[0]<ANALYSIS_VERSION
+
+def _saved_hands(c, stages):
+    after = ''
+    while True:
+        batch = c.execute('SELECT id,raw,net,stage FROM hands WHERE stage IN '+stages+
+                          ' AND id>? ORDER BY id LIMIT 512', (after,)).fetchall()
+        if not batch:
+            return
+        yield from batch
+        after = batch[-1]['id']
+
 
 def rebuild_analysis(c, progress=lambda n:None):
     """Atomic recalculation from stored original hands; no deletion/reimport."""
@@ -27,16 +55,21 @@ def rebuild_analysis(c, progress=lambda n:None):
         c.execute('BEGIN IMMEDIATE')
         # Recheck after getting the writer lock (another instance might have migrated).
         if not needs_reanalysis(c): return
-        rows=c.execute("SELECT id,raw,net FROM hands WHERE stage='rush' ORDER BY id").fetchall()
-        total=len(rows)
+        previous=c.execute('PRAGMA user_version').fetchone()[0]
+        stages="('rush','final')" if previous<3 else "('final')"
+        total=c.execute('SELECT count(*) FROM hands WHERE stage IN '+stages).fetchone()[0]
+        rows=_saved_hands(c,stages)
         for i,row in enumerate(rows,1):
             h=parse(row['raw'])
-            if h.id!=row['id'] or h.stage!='rush' or h.hero.won-h.hero.paid!=row['net']:
+            if h.id!=row['id'] or h.stage!=row['stage'] or h.hero.won-h.hero.paid!=row['net']:
                 raise ValueError('Stored hand failed reanalysis invariant: '+row['id'])
             value,status=adjusted(h)
             c.execute('UPDATE hands SET ev=?,ev_status=? WHERE id=?',(value,status,h.id))
             c.execute('DELETE FROM stats WHERE hand_id=?',(h.id,))
-            c.executemany('INSERT INTO stats VALUES(?,?,?,?,?)',[(h.id,n,k,a,b) for n,p in h.players.items() for k,(a,b) in p.stats.items()])
+            if h.stage=='final':
+                c.executemany('UPDATE players SET position=? WHERE hand_id=? AND name=?',
+                              [(p.position,h.id,n) for n,p in h.players.items()])
+            save_analysis(c,h)
             if i%100==0 or i==total: progress({'reanalyzed':i,'total':total})
         c.execute(f'PRAGMA user_version={ANALYSIS_VERSION}')
 
@@ -66,13 +99,13 @@ def import_paths(c,paths,progress=lambda n:None):
                             if row[0]!=digest: raise ValueError('conflicting duplicate')
                             counts['duplicates']+=1; continue
                         h=parse(raw); actual=h.hero.won-h.hero.paid
-                        ev,status=adjusted(h) if h.stage=='rush' else (None,'not analyzed')
+                        ev,status=adjusted(h) if h.stage in ('rush','final') else (None,'not analyzed')
                         with c:
                             c.execute('INSERT INTO hands VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(h.id,h.tournament,h.stage,h.table_size,h.date,h.buyin,h.level,h.bb,h.raw,digest,json.dumps(h.board),json.dumps(h.actions),actual,ev,status))
                             for n,p in h.players.items():
                                 eff=min(p.stack,max((q.stack for m,q in h.players.items() if m!=n),default=0))/h.bb
                                 c.execute('INSERT INTO players VALUES(?,?,?,?,?,?,?,?,?,?)',(h.id,n,p.seat,p.position,p.stack,eff,p.paid,p.won,json.dumps(p.cards),int(p.folded)))
-                                if h.stage=='rush': c.executemany('INSERT INTO stats VALUES(?,?,?,?,?)',[(h.id,n,k,a,b) for k,(a,b) in p.stats.items()])
+                            if h.stage in ('rush','final'): save_analysis(c,h)
                         counts[h.stage]+=1
                         if sum(counts.values())%100==0: progress(dict(counts))
                     except (ValueError,OverflowError,KeyError,IndexError,sqlite3.Error) as e: fail(f'{source}: {raw.splitlines()[0]}: {e}')

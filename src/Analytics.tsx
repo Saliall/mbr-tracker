@@ -1,0 +1,430 @@
+import { useState, useEffect, useRef } from "react";
+import {
+  Layers,
+  TrendingUp,
+  ChartNoAxesCombined,
+  Target,
+  Activity,
+  Maximize2,
+  Minimize2,
+  ArrowUpRight,
+  ChevronDown,
+  ArrowDownUp,
+  Info,
+} from "lucide-react";
+import type { Report, Stat } from "./data";
+export const fmt = (v: number, d = 0, sign = false) =>
+  (sign && v > 0 ? "+" : "") +
+  v.toLocaleString("en-US", {
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+  });
+const colors = ["#6aa8ff", "#32dfad", "#ac8aff", "#32dfad", "#ac8aff"];
+function Spark({ values, index }: { values: number[]; index: number }) {
+  const min = Math.min(...values),
+    range = Math.max(...values) - min || 1;
+  const path = values
+    .map(
+      (v, i) =>
+        `${i ? "L" : "M"}${(i * 98) / (values.length - 1)},${30 - ((v - min) / range) * 26}`,
+    )
+    .join(" ");
+  const color = colors[index];
+  return (
+    <svg className="spark" viewBox="0 0 100 36" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id={"spark" + index} x2="0" y2="1">
+          <stop stopColor={color} stopOpacity=".24" />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={path + " L98 36 H0 Z"} fill={`url(#spark${index})`} />
+      <path
+        d={path}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+export function Metrics({ data }: { data: Report }) {
+  const { graph, summary: s } = data;
+  const end = graph[graph.length - 1];
+  const list = [
+    fmt(s.n),
+    fmt(end[1], 1, true),
+    fmt(end[2], 1, true),
+    fmt(s.bb100, 2, true),
+    fmt(s.evbb100, 2, true),
+  ];
+  return (
+    <div className="metrics">
+      {[Layers, TrendingUp, ChartNoAxesCombined, Activity, Target].map(
+        (Icon, i) => {
+          const series =
+            i === 0
+              ? data.volume
+              : graph
+                  .filter(
+                    (_, j) =>
+                      j % Math.ceil(graph.length / 46) === 0 ||
+                      j === graph.length - 1,
+                  )
+                  .map(([n, a, b], j, points) =>
+                    i === 0
+                      ? n
+                      : i < 3
+                        ? i === 1
+                          ? a
+                          : b
+                        : ((i === 3 ? a : b) -
+                            points[Math.max(0, j - 10)][i === 3 ? 1 : 2]) /
+                          (n - points[Math.max(0, j - 10)][0] || 1),
+                  );
+          return (
+            <article
+              className="panel metric"
+              key={i}
+              title={
+                [
+                  "Rush hands · daily volume (up to 45 active days)",
+                  "Cumulative net won in big blinds",
+                  "Known-card all-in EV · preliminary",
+                  "Big blinds won per 100 hands",
+                  "All-in EV per 100 hands · preliminary",
+                ][i]
+              }
+            >
+              <div className="flex items-center gap-2">
+                <Icon size={17} color={colors[i]} />
+                {
+                  ["Hands", "Net won", "All-in EV", "Win rate", "EV win rate"][
+                    i
+                  ]
+                }
+              </div>
+              <div
+                className="value"
+                style={{
+                  color:
+                    i === 0
+                      ? undefined
+                      : list[i].startsWith("-")
+                        ? "var(--red)"
+                        : colors[i],
+                }}
+              >
+                {s.n || !i ? list[i] : "—"}
+              </div>
+              {i > 0 ? (
+                <small>{i < 3 ? "BB" : "BB/100"}</small>
+              ) : (
+                <small>Rush · 5-max</small>
+              )}
+              {series.length > 1 && <Spark values={series} index={i} />}
+            </article>
+          );
+        },
+      )}
+    </div>
+  );
+}
+export function Chart({ data }: { data: Report }) {
+  const [full, expand] = useState(false),
+    [limit, setLimit] = useState(0),
+    [hover, setHover] = useState<number | null>(null),
+    [net, setNet] = useState(true),
+    [ev, setEv] = useState(true);
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, width] = useState(700);
+  useEffect(() => {
+    const observer = new ResizeObserver(([e]) => width(e.contentRect.width));
+    observer.observe(ref.current!);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") expand(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("keydown", key);
+    };
+  }, []);
+  const pts = data.graph.filter(
+      (p) => p[0] >= data.summary.n - limit || !limit,
+    ),
+    start = pts[0][0],
+    span = data.summary.n - start || 1;
+  const vals = pts.flatMap((p) => [net ? p[1] : p[2], ev ? p[2] : p[1]]);
+  const low = Math.min(0, ...vals),
+    high = Math.max(0, ...vals),
+    delta = (high - low || 5) / 5,
+    pow = 10 ** Math.floor(Math.log10(delta)),
+    step =
+      ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((d) => d * pow >= delta) ??
+        10) * pow;
+  const min = Math.floor(low / step) * step,
+    max = Math.ceil(high / step) * step || (!low ? step : 0);
+  const y = (v: number) => 100 - (100 * (v - min)) / (max - min),
+    x = (v: number) => (100 * (v - start)) / span;
+  const path = (index: number) =>
+    pts
+      .map(
+        (p, j) =>
+          `${j ? "L" : "M"}${x(p[0]).toFixed(3)},${y(p[index]).toFixed(3)}`,
+      )
+      .join(" ");
+  const at = hover === null ? null : pts[Math.round(hover * (pts.length - 1))];
+  const ticks = Math.min(span, w < 500 ? 4 : 6);
+  return (
+    <div className={"panel chart " + (full ? "expanded" : "")}>
+      <div className="panelhead">
+        <h2>Performance</h2>
+        <div className="grow" />
+        <label className="selectbox">
+          <select
+            aria-label="Graph range"
+            value={limit}
+            onChange={(e) => setLimit(+e.target.value)}
+          >
+            {[0, 1000, 5000, 10000].map((n) => (
+              <option key={n} value={n}>
+                {n ? "Last " + fmt(n) : "All hands"}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} />
+        </label>
+        <button
+          className="icon"
+          aria-label={full ? "Close chart" : "Expand chart"}
+          onClick={() => expand(!full)}
+        >
+          {full ? <Minimize2 /> : <Maximize2 />}
+        </button>
+      </div>
+      <div className="legend">
+        <button
+          aria-pressed={net}
+          onClick={() => {
+            if (!ev) setEv(true);
+            setNet(!net);
+          }}
+        >
+          <i />
+          Net won (BB)
+        </button>
+        <button
+          aria-pressed={ev}
+          onClick={() => {
+            if (!net) setNet(true);
+            setEv(!ev);
+          }}
+        >
+          <i className="ev" />
+          All-in EV (BB)
+        </button>
+      </div>
+      <div
+        className="plot"
+        ref={ref}
+        onPointerMove={(e) =>
+          setHover(
+            Math.max(
+              0,
+              Math.min(
+                1,
+                (e.clientX - e.currentTarget.getBoundingClientRect().left) / w,
+              ),
+            ),
+          )
+        }
+        onPointerLeave={() => setHover(null)}
+      >
+        {Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => (
+          <div
+            className="gridline"
+            key={i}
+            style={{ top: y(min + i * step) + "%" }}
+          >
+            <span>{fmt(min + i * step, step < 1 ? 2 : step % 1 ? 1 : 0)}</span>
+          </div>
+        ))}
+        {pts.length > 1 &&
+          Array.from({ length: ticks + 1 }, (_, i) => (
+            <span
+              className="xlabel"
+              key={i}
+              style={{ left: (100 * i) / ticks + "%" }}
+            >
+              {fmt(Math.round(start + (i * span) / ticks))}
+            </span>
+          ))}
+        {pts.length > 1 ? (
+          <svg
+            className="plotSvg"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+          >
+            <defs>
+              <linearGradient id="fill" x2="0" y2="1">
+                <stop stopColor="#20e9af" stopOpacity=".23" />
+                <stop offset="1" stopColor="#20e9af" stopOpacity=".015" />
+              </linearGradient>
+            </defs>
+            {net && <path d={path(1) + " L100 100 H0 Z"} fill="url(#fill)" />}
+            {[2, 1].map(
+              (i) =>
+                (i === 1 ? net : ev) && (
+                  <path
+                    key={i}
+                    d={path(i)}
+                    vectorEffect="non-scaling-stroke"
+                    fill="none"
+                    stroke={colors[i]}
+                    strokeWidth={i === 1 ? 2 : 1.8}
+                    strokeLinejoin="round"
+                  />
+                ),
+            )}
+          </svg>
+        ) : (
+          <div className="empty absolute inset-0">
+            No hands in this selection
+          </div>
+        )}
+        {at && pts.length > 1 && (
+          <div className="cross" style={{ left: x(at[0]) + "%" }}>
+            <div
+              className="tip"
+              style={x(at[0]) > 55 ? { right: 10 } : { left: 10 }}
+            >
+              {fmt(at[0])} hands
+              {net && (
+                <div className="positive">Net {fmt(at[1], 2, true)} BB</div>
+              )}
+              {ev && <div className="purple">EV {fmt(at[2], 2, true)} BB</div>}
+            </div>
+            {[1, 2].map(
+              (i) =>
+                (i === 1 ? net : ev) && (
+                  <b
+                    key={i}
+                    style={{ top: y(at[i]) + "%", background: colors[i] }}
+                  />
+                ),
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+const names: Record<string, string> = {
+  "3bet": "3-Bet",
+  "Flop cbet": "Flop C-Bet",
+  "4bet": "4-Bet",
+};
+const percent = (s: Stat) => (s.opps ? (100 * s.hits) / s.opps : 0);
+export function Stats({ data, open }: { data: Report; open: () => void }) {
+  return (
+    <section className="panel stats">
+      <div className="panelhead">
+        <h2>Key stats</h2>
+        <button className="link ml-auto" onClick={open}>
+          View all <ArrowUpRight size={15} />
+        </button>
+      </div>
+      <div className="bars">
+        {["VPIP", "PFR", "3bet", "Flop cbet", "WTSD", "W$SD"].map((key, i) => {
+          const s = data.stats.find((v) => v.stat === key);
+          return (
+            <div
+              key={key}
+              title={
+                s
+                  ? `${s.hits} hits / ${s.opps} opportunities`
+                  : "No opportunities"
+              }
+            >
+              <div className="flex justify-between items-center">
+                {names[key] || key}
+                <strong>{s?.opps ? fmt(percent(s), 1) + "%" : "—"}</strong>
+              </div>
+              <div className="track">
+                <div
+                  style={{
+                    width: (s ? percent(s) : 0) + "%",
+                    background: [
+                      "#32dcac",
+                      "#69a9ff",
+                      "#ac8aff",
+                      "#f5b664",
+                      "#53cddd",
+                      "#f084a5",
+                    ][i],
+                  }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+export function StatTable({ data }: { data: Report }) {
+  const [sort, set] = useState({ index: 0, dir: 1 });
+  const list = data.stats
+    .map((s) => [names[s.stat] || s.stat, percent(s), s.hits, s.opps])
+    .sort(
+      (a, b) =>
+        sort.dir *
+        (typeof a[sort.index] === "string"
+          ? String(a[sort.index]).localeCompare(String(b[sort.index]))
+          : Number(a[sort.index]) - Number(b[sort.index])),
+    );
+  return (
+    <section className="panel">
+      <div className="panelhead">
+        <h2>Rush statistics</h2>
+        <span className="muted ml-auto">Hero · 5-max</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            {["Statistic", "Frequency", "Hits", "Opportunities"].map(
+              (name, index) => (
+                <th key={name}>
+                  <button
+                    onClick={() =>
+                      set({ index, dir: index === sort.index ? -sort.dir : -1 })
+                    }
+                  >
+                    {name}
+                    <ArrowDownUp size={12} />
+                  </button>
+                </th>
+              ),
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((r) => (
+            <tr key={r[0]}>
+              {r.map((v, i) => (
+                <td key={i}>{i === 1 ? (r[3] ? fmt(+v, 1) + "%" : "—") : v}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!list.length && <div className="empty">No opportunities</div>}
+      <p className="note">
+        <Info size={15} /> Frequencies are based on opportunities, not total
+        hands.
+      </p>
+    </section>
+  );
+}
