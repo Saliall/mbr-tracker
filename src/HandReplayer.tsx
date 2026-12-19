@@ -1,4 +1,4 @@
-import {t} from "./i18n";
+import {t,formatMessage} from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, SkipBack, SkipForward } from "lucide-react";
 import "./hand-replayer.css";
@@ -108,7 +108,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
                 top: (50 + 36 * Math.cos(angle)) + "%",
               }} className={"hr-seat" + (p.folded ? " is-folded" : "") + (active ? " is-actor" : "") + (isHero ? " is-hero" : "")}>
                 {(isHero || frame.shown_cards?.[name]?.length) ? (
-                  <div className="hr-hole" role="group" aria-label={isHero ? "Hero cards" : name + " shown cards"}>
+                  <div className="hr-hole" role="group" aria-label={isHero ? t("Hero cards") : formatMessage("{name} shown cards",{name})}>
                     {isHero ? (frame.hero_cards.length > 0 && <Cards list={frame.hero_cards} />)
                       : <Cards list={frame.shown_cards?.[name] ?? []} />}
                   </div>
@@ -134,7 +134,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
             <button className="icon" aria-label={t("First step")} title={t("First step")} disabled={index === 0} onClick={() => setStep(0)}><SkipBack /></button>
             <button className="icon" aria-label={t("Previous")} title={t("Previous")} disabled={index === 0} onClick={() => setStep(index - 1)}><ChevronLeft /></button>
             <input type="range" min={0} max={last} value={index} disabled={!last}
-              aria-label={t("Step")} aria-valuetext={`Step ${index + 1} of ${last + 1}`}
+              aria-label={t("Step")} aria-valuetext={formatMessage("Step {current} of {total}",{current:index+1,total:last+1})}
               onChange={event => setStep(Number(event.target.value))} />
             <button className="icon" aria-label={t("Next")} title={t("Next")} disabled={index === last} onClick={() => setStep(index + 1)}><ChevronRight /></button>
             <button className="icon" aria-label={t("Last step")} title={t("Last step")} disabled={index === last} onClick={() => setStep(last)}><SkipForward /></button>

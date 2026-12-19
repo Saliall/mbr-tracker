@@ -1,4 +1,4 @@
-import {t} from "./i18n";
+import {t,formatMessage,locale} from "./i18n";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -15,10 +15,11 @@ import { desktop, call, type Hand } from "./data";
 import { Cards, HandReplayer, type ReplayData } from "./HandReplayer";
 import { fmt } from "./Analytics";
 export { Cards } from "./HandReplayer";
-function time(s: string) {
-  const [date, t] = s.split(" ");
-  const [y, m, d] = date.split("/");
-  return `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m - 1]} ${d}, ${y}  ${t}`;
+function time(value:string) {
+  const match=value.match(/^(\d{4})[/-](\d{2})[/-](\d{2}) (\d{2}:\d{2}:\d{2})$/);
+  if(!match) return value;
+  const stamp=new Date(Date.UTC(+match[1],+match[2]-1,+match[3]));
+  return new Intl.DateTimeFormat(locale(),{timeZone:"UTC",year:"numeric",month:"short",day:"2-digit"}).format(stamp)+"  "+match[4];
 }
 const columns = [
   "Date & time",
@@ -78,7 +79,7 @@ export function Hands({
   return (
     <section className="panel hands">
       <div className="panelhead">
-        <h2>{all ? "Hand history" : "Recent hands"}</h2>
+        <h2>{t(all ? "Hand history" : "Recent hands")}</h2>
         {all ? (
           <div className="search ml-auto">
             <Search size={15} />
@@ -112,7 +113,7 @@ export function Hands({
                       go(0);
                     }}
                   >
-                    {name}
+                    {t(name)}
                     {sort.index === index ? (
                       sort.dir === 1 ? (
                         <ArrowUp />
@@ -144,7 +145,7 @@ export function Hands({
                 </td>
                 {[h.net, h.ev].map((v, i) => (
                   <td
-                    title={`${fmt(v, 2, true)} chips${i ? " · " + h.ev_status : ""}`}
+                    title={`${fmt(v, 2, true)} chips${i ? " · " + t(h.ev_status) : ""}`}
                     key={i}
                     className={v < 0 ? "negative" : v > 0 ? "positive" : ""}
                   >
@@ -156,11 +157,11 @@ export function Hands({
                     <td>{h.id}</td>
                     <td>{h.level}</td>
                     <td>${h.buyin}</td>
-                    <td>{h.ev_status}</td>
+                    <td>{t(h.ev_status)}</td>
                   </>
                 )}
                 <td>
-                  <button className="play" aria-label={"Replay " + h.id}>
+                  <button className="play" aria-label={formatMessage("Replay {id}",{id:h.id})}>
                     <Play size={11} fill="currentColor" />
                   </button>
                 </td>
@@ -217,7 +218,7 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment }: {
         <button className="link" aria-label={"Back to " + backLabel} onClick={back}>
           <ChevronLeft size={16} /> {backLabel}
         </button>
-        <h2>{id || "Replayer"}</h2>
+        <h2>{id || t("Replayer")}</h2>
         {current?.data?.stage && <span className="replay-stage">{current.data.stage === "rush" ? "Rush" : current.data.stage === "final" ? "Final" : "Other stage"}</span>}
         {current?.data && (
           <button className="btn ml-auto" onClick={() => toggle(!raw)}>

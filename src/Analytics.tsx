@@ -134,11 +134,11 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
 export type ExtraLine={id?:string;name:string;color:string;points:number[]};
 const graphColors=["","#37d89b","#ff9c45"];
 const chartHelp:Record<string,string>={
-  Net:"Фактический результат: выигранные фишки минус вложенные, включая возвраты.",
-  EV:"Оценка результата олл-инов по известным картам. Это не EV всей стратегии.",
-  Showdown:"Фактический результат раздач, где Hero дошёл до шоудауна.",
-  "Non-showdown":"Фактический результат раздач, где Hero не дошёл до шоудауна.",
-  Unclassified:"Раздачи, для которых архив не позволяет надёжно определить тип результата.",
+  Net:"Net result: chips collected minus chips committed, including returns.",
+  EV:"All-in result based on known cards. This is not the EV of a strategy.",
+  Showdown:"Net result of hands in which Hero reached showdown.",
+  "Non-showdown":"Net result of hands in which Hero did not reach showdown.",
+  Unclassified:"Hands for which the archive cannot reliably establish a result class.",
 };
 export function Chart({ data, units = "BB", extra=[] }: {
   data: Pick<Report, "graph" | "summary">;
@@ -234,14 +234,14 @@ export function Chart({ data, units = "BB", extra=[] }: {
         </button>
       </div>
       <div className="legend">
-        <button aria-pressed={net} title={chartHelp.Net} onClick={()=>toggle("net")}>
+        <button aria-pressed={net} title={t(chartHelp.Net)} onClick={()=>toggle("net")}>
           <i style={{background:graphColors[1]}}/> {t("Net won (")}{units}) <strong>{fmt(data.graph.at(-1)?.[1]??0,1,true)}</strong>
         </button>
-        <button aria-pressed={ev} title={chartHelp.EV} onClick={()=>toggle("ev")}>
+        <button aria-pressed={ev} title={t(chartHelp.EV)} onClick={()=>toggle("ev")}>
           <i style={{background:graphColors[2]}}/> All-in EV ({units}) <strong>{fmt(data.graph.at(-1)?.[2]??0,1,true)}</strong>
         </button>
         {extra.map(line=><button key={line.id??line.name} aria-label={t(line.name)}
-          title={chartHelp[line.name]} aria-pressed={!hidden.includes(line.id??line.name)}
+          title={chartHelp[line.name]?t(chartHelp[line.name]):undefined} aria-pressed={!hidden.includes(line.id??line.name)}
           onClick={()=>toggle(line.id??line.name)}>
           <i style={{background:line.color}}/>{t(line.name)} <strong>{fmt(line.points.at(-1)??0,1,true)}</strong>
         </button>)}

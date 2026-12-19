@@ -110,3 +110,10 @@
 .flow-analysis .archive-metrics dt{padding:1px}
 .daily-final{margin:6px 12px;display:grid;grid-template-columns:130px minmax(150px,420px);align-items:center;gap:8px}
 .daily-final svg{height:42px;width:100%}
+
+/* Keep every workspace reachable without horizontally panning the desktop header. */
+@media (min-width:1051px) and (max-width:1450px) {
+  .desktop-workspace[lang="ru"] .workspace-top { gap:8px; padding-inline:12px; }
+  .desktop-workspace[lang="ru"] .workspace-nav { flex:1; }
+  .desktop-workspace[lang="ru"] .workspace-nav button { flex-shrink:0; padding-inline:5px; font-size:11px; }
+}
