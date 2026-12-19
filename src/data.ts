@@ -39,6 +39,7 @@ export type Report = {
   graph: Point[];
   totals: Record<string, number>;
   path: string;
+  database?: string;
   needs?: boolean;
   analysis?: number;
   engine?: string;

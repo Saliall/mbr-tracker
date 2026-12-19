@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS final_context(
     hand_id TEXT PRIMARY KEY REFERENCES hands(id) ON DELETE CASCADE,
     participants INTEGER NOT NULL, prior TEXT, active INTEGER, facing_push INTEGER,
     effective_bb REAL NOT NULL, vs_bb REAL, decisions TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS partial_tournaments(tournament TEXT PRIMARY KEY);
 CREATE INDEX IF NOT EXISTS final_filter ON final_context(participants,prior,effective_bb);
 CREATE INDEX IF NOT EXISTS hands_filter ON hands(stage,played,buyin,level);
 CREATE INDEX IF NOT EXISTS hands_by_tournament ON hands(tournament,played,id);
@@ -75,7 +76,7 @@ def rebuild_analysis(c, progress=lambda n:None):
         c.execute(f'PRAGMA user_version={ANALYSIS_VERSION}')
 
 def connect(path=None, *, migrate=True, progress=lambda n:None):
-    c=sqlite3.connect(path or db_path(),timeout=30)
+    c=sqlite3.connect(path or db_path(),timeout=30,uri=isinstance(path,str) and path.startswith("file:"))
     try:
         c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON'); c.execute('PRAGMA journal_mode=WAL'); c.executescript(SCHEMA)
         if migrate: rebuild_analysis(c,progress)
@@ -129,11 +130,12 @@ def list_hands(c,**filters):
     q,args=selection(**filters)
     return c.execute('SELECT h.id,h.played,p.position,p.effective_bb,h.net,h.ev,h.ev_status'+q+' ORDER BY h.played DESC,h.id DESC LIMIT 1000',args).fetchall()
 
-def graph(c,**filters):
+def graph(c,*,total=None,**filters):
     q,args=selection(**filters)
-    rows=c.execute('SELECT h.net*1.0/h.bb actual,h.ev/h.bb ev'+q+' ORDER BY h.played,h.id',args).fetchall()
-    out=[(0,0)]; a=b=0; step=max(1,len(rows)//800)
+    if total is None: total=c.execute('SELECT count(*)'+q,args).fetchone()[0]
+    rows=c.execute('SELECT h.net*1.0/h.bb actual,h.ev/h.bb ev'+q+' ORDER BY h.played,h.id',args)
+    out=[(0,0)]; a=b=0; step=max(1,total//800)
     for i,r in enumerate(rows,1):
         a+=r[0]; b+=r[1]
-        if i%step==0 or i==len(rows): out.append((a,b))
+        if i%step==0 or i==total: out.append((a,b))
     return out

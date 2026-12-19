@@ -201,3 +201,12 @@ against paged hands. First observed Final stacks matched raw Seat lines
 in 72 tournaments. 52 probable nine-seat starts, 20 short tables excluded.
 136 tournaments, 135 known outcomes. Continuous observations to a bust
 in 122 cases do not prove complete histories. No unknown stage inferred.
+
+## Database Manager on Windows, base 7e5cab6
+100 tests including both adapters' shared database operations, import locking,
+rollback and conflicting analysis. Qt and Tk smoke checks used isolated copies.
+An existing v4 database matched a fresh PokerCraft import (3,527, zero errors).
+Copied one hand from each of 136 tournaments, then expanded to all hands.
+Repeat transfer skipped 3,527 duplicates. Both directions of SQL EXCEPT
+matched the original for hands, players, stats and final_context after copy
+and restore. Rush +26,568, Final +72,146, unknown -714. No private inputs tracked.

@@ -73,3 +73,18 @@ unavailable until it finishes.
 - The replayer shows the original raw text, engine-recorded action increments in chips,
   seat order starting at Hero, and each seat's stored cards (which may include a single
   revealed card). It does not infer stacks or predict actions.
+
+## Databases
+Both Windows clients share one active database and allow one running instance.
+Main references the original tracker.sqlite3. Close older clients and external
+writers first. Use trusted local files. Backup saves one verified SQLite snapshot
+to a new filename. Restore makes a separate managed copy. Open registers the
+original file in place, so switching to it may upgrade it. Back it up first.
+Remove unregisters external files and permanently deletes managed files after
+name confirmation. Main and the active database are protected.
+
+Select the destination before copying from the active database. Sources retain
+their hands. Whole tournaments include all hands available in the source.
+Individual copies mark affected tournaments incomplete for transition analytics.
+Copy the whole tournament from a complete source to reconcile. Conflicting
+stored results abort the copy. Existing version migrations are separate.

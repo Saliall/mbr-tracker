@@ -13,11 +13,12 @@ from contextlib import closing
 import store  # noqa: F401  (re-exported for the UI layer)
 import updater
 import final_tables
+import database_manager as databases
 
 UI_VERSION = '0.2.0-alpha.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database')
 
 
 def overview(c):
@@ -26,7 +27,7 @@ def overview(c):
         totals=dict(c.execute('SELECT stage,count(*) FROM hands GROUP BY stage')),
         choices=[row[0] for row in c.execute(
             "SELECT DISTINCT buyin FROM hands WHERE stage IN ('rush','final') ORDER BY CAST(buyin AS REAL)")],
-        path=str(store.db_path()),
+        path=c.execute('PRAGMA database_list').fetchone()[2],
         needs=store.needs_reanalysis(c),
         analysis=store.ANALYSIS_VERSION,
     )
@@ -45,7 +46,7 @@ def snapshot(c, filters):
         rows.append(item)
     step = max(1, summary['n'] // 800)
     graph = [[min(index * step, summary['n']), actual, adjusted]
-             for index, (actual, adjusted) in enumerate(store.graph(c, **filters))]
+             for index, (actual, adjusted) in enumerate(store.graph(c, total=summary['n'], **filters))]
     volume = [row[0] for row in c.execute(
         'SELECT count(*)' + query + ' GROUP BY substr(h.played,1,10)'
         ' ORDER BY substr(h.played,1,10) DESC LIMIT 45', args)][::-1]
@@ -71,13 +72,16 @@ def run(kind, payload, report=lambda event: None):
         # packaged Tk release and its assets are left untouched.
         release = updater.check(ENGINE_VERSION)
         return {'tag': release['tag_name']} if release else None
-    with closing(store.connect(migrate=False)) as c:
+    if kind == 'database':
+        return databases.command(payload)
+    with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
         if kind != 'status':
             prepare(c, report)
         if kind == 'status':
             # Reported before any recalculation so the UI can show pending work.
-            return overview(c)
+            return dict(overview(c), database=manager.get()['name'])
         if kind == 'import':
+            databases.summary.cache_clear()
             # store.import_paths recalculates first and reports isolated per-file errors.
             return store.import_paths(c, payload, progress=report)
         if kind == 'replay':
@@ -97,7 +101,7 @@ def run(kind, payload, report=lambda event: None):
         if kind == 'explore':
             from explorer import explore
             return explore(c, payload)
-        return snapshot(c, payload)
+        return dict(snapshot(c, payload), database=manager.get()['name'])
 
 
 def asset():
@@ -108,7 +112,7 @@ def asset():
 
 def main():
     from PySide6.QtCore import QObject, Signal, Slot, QUrl
-    from PySide6.QtWidgets import QApplication, QFileDialog
+    from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
     from PySide6.QtWebEngineWidgets import QWebEngineView
     from PySide6.QtWebEngineCore import QWebEnginePage
     from PySide6.QtWebChannel import QWebChannel
@@ -117,6 +121,11 @@ def main():
     if not source.exists():
         raise SystemExit('UI build not found: run "npm ci && npm run build" first')
     app = QApplication(sys.argv)
+    try:
+        lock = databases.instance_lock()
+    except RuntimeError as error:
+        QMessageBox.warning(None, 'MBR Tracker', str(error))
+        return
     window = QWebEngineView()
     pool = ThreadPoolExecutor(max_workers=1)
     url = QUrl.fromLocalFile(str(source))
@@ -145,6 +154,16 @@ def main():
                     self.result.emit(json.dumps([key, None, None]))
                     return
 
+            if kind == 'database' and payload['action'] in ('backup', 'open', 'restore'):
+                save = payload['action'] == 'backup'
+                choose = QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
+                path, _ = choose(window, 'Choose a new backup filename' if save else 'Open MBR database',
+                                 '', 'SQLite (*.sqlite3 *.sqlite *.db);;All files (*)')
+                if not path:
+                    self.result.emit(json.dumps([key, 'cancelled', None]))
+                    return
+                payload['path'] = path
+
             def work():
                 try:
                     output = json.dumps([key, run(kind, payload, emit), None],
@@ -167,6 +186,7 @@ def main():
     window.show()
     app.exec()
     pool.shutdown()
+    lock.close()
 
 
 if __name__ == '__main__':

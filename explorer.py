@@ -111,6 +111,9 @@ def observation(c, rows):
     final = [r for r in rows if r['stage'] == 'final']
     item = dict(id=first['tournament'], day=(first['played'] or '?')[:10], buyin=first['buyin'],
                 rush=len(rush), history='Unverified', status='Incomplete', outcome=None, reason='Missing or conflicting data')
+    if c.execute("SELECT 1 FROM partial_tournaments WHERE tournament=?", (first["tournament"],)).fetchone():
+        item["reason"] = "Partial database copy"
+        return item
     if not first['tournament'] or not first['buyin'] or any(not r['played'] or r['buyin'] != first['buyin'] for r in rows):
         return item
     if final:

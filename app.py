@@ -2,14 +2,17 @@ import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 import threading,queue,sys,json
 import store
+import database_manager as databases
+import database_dialog
 VERSION='0.1.0-alpha.2.1'
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__(); self.title('MBR Rush Tracker '+VERSION); self.geometry('1100x740'); self.minsize(820,570)
-        self.conn=store.connect(migrate=False); self.q=queue.Queue(); self.status=tk.StringVar(value='Local database: '+str(store.db_path())); self.busy=False; self.checking=False
+        path=database_dialog.initialize(self); self.q=queue.Queue(); self.status=tk.StringVar(value='Local database: '+path); self.busy=False; self.checking=False
         top=ttk.Frame(self,padding=10); top.pack(fill='x'); self.imp=ttk.Button(top,text='Import PokerCraft TXT / ZIP',command=self.start); self.imp.pack(side='left')
         ttk.Button(top,text='Check for update',command=self.update_check).pack(side='left',padx=8)
+        ttk.Button(top,text='Databases',command=lambda: None if self.busy else database_dialog.Dialog(self)).pack(side='left')
         self.vars={k:tk.StringVar() for k in ('position','min_bb','max_bb','buyin','level','date_from','date_to')}; f=ttk.Frame(self,padding=8); f.pack(fill='x')
         for i,(k,label) in enumerate(zip(self.vars,('Position','Min eff. BB','Max eff. BB (excl.)','Buy-in','Level','From YYYY/MM/DD','To (exclusive)'))):
             ttk.Label(f,text=label).grid(row=0,column=i,sticky='w'); v=self.vars[k]
@@ -41,7 +44,7 @@ class App(tk.Tk):
         for t in (self.st,self.ht): t.delete(*t.get_children())
         for s in stats: self.st.insert('', 'end',values=(s['stat'],f"{100*s['hits']/s['opps']:.2f}%",s['hits'],s['opps']))
         for h in store.list_hands(self.conn,**f): self.ht.insert('','end',values=(h[0],h[1],h[2],f'{h[3]:.1f}',h[4],f'{h[5]:.1f}',h[6]))
-        self.points=store.graph(self.conn,**f); self.draw()
+        self.points=store.graph(self.conn,total=r['n'],**f); self.draw()
     def draw(self):
         c=self.canvas;c.delete('all'); w=max(c.winfo_width(),100);h=max(c.winfo_height(),100);lo=min(0,min((min(p) for p in self.points),default=0));hi=max(0,max((max(p) for p in self.points),default=0)); span=max(hi-lo,1)
         y=lambda n: h-20-(n-lo)/span*(h-45); x=lambda i: 18+i/max(1,len(self.points)-1)*(w-36)
@@ -53,8 +56,8 @@ class App(tk.Tk):
         self.busy=True; self.imp.configure(state='disabled'); self.status.set('Recalculating existing hands for the new version; original histories are preserved...')
         def work():
             try:
-                c=store.connect(progress=lambda n:self.q.put(('progress',n)))
-                c.close()
+                with databases.session() as manager:
+                    manager.connect(progress=lambda n:self.q.put(('progress',n))).close()
                 self.q.put(('reanalysis_done',None))
             except Exception as e:self.q.put(('reanalysis_error',str(e)))
         threading.Thread(target=work,daemon=True).start()
@@ -66,9 +69,10 @@ class App(tk.Tk):
         self.busy=True; self.imp.configure(state='disabled');self.status.set('Importing and calculating exact equity...')
         def work():
             try:
-                c=store.connect()
-                try:r=store.import_paths(c,paths,lambda n:self.q.put(('progress',n)))
-                finally:c.close()
+                with databases.session() as manager:
+                    c=manager.connect()
+                    try:r=store.import_paths(c,paths,lambda n:self.q.put(('progress',n)))
+                    finally:c.close()
                 self.q.put(('done',r))
             except Exception as e:self.q.put(('error',str(e)))
         threading.Thread(target=work,daemon=True).start()

@@ -1,3 +1,4 @@
+import { DatabaseManager } from "./DatabaseManager";
 import { Explorer } from "./Explorer";
 import { useState, useEffect, type ReactNode } from "react";
 import {
@@ -361,6 +362,7 @@ export default function App() {
         </div>
         <div className="grow" />
         <div className="bottom">
+          {desktop && <DatabaseManager disabled={!!busy} />}
           {nav(6)}
           <button
             className="nav fold"
@@ -380,7 +382,7 @@ export default function App() {
             <Spade size={19} fill="currentColor" />
           </div>
           <span>
-            Hero<small>{desktop ? "Local database" : "Demo profile"}</small>
+            Hero<small>{desktop ? (data?.database || "Local database") : "Demo profile"}</small>
           </span>
           <ChevronDown size={16} className="ml-auto muted" />
         </button>
