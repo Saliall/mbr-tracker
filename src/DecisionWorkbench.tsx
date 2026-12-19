@@ -4,11 +4,14 @@ import {Cards} from "./HandReplayer";
 import {RangeEditor} from "./RangeEditor";
 import "./night.css";
 
-type Decision = {index:number;action_index:number;street:string;call:number;pot:number;legal:string[];board:string[];hole:(string|null)[]|null;player_count:number};
-type Context = {decisions:Decision[];tournament:string};
+type Decision = {reason:string|null;index:number;action_index:number;street:string;call:number;pot:number;legal:string[];board:string[];hole:(string|null)[]|null;player_count:number};
+type Context = {decisions:Decision[];tournament:string;database_id:number};
 type Rule = {id:string; room:string; verified:string; mean:number; variance:number; payouts:number[]; outcomes:[string,string][];model:string};
 type Model = {rule:Rule;field_size:number;players:{name:string;position:string;start:number;stack:number;paid:number;initial_icm:number;effective?:{start:number;behind:number}}[];notes:string[]};
 type Equity = {method:string;iterations:number;seed:number|null;equity:number;stderr:number|null;win:number;ties:number;loss:number};
+type Value = {end_chips:number;chip_ev:number;icm_usd:number;icm_change_usd:number;immediate_usd:number;bounty_shares:number;monetary_usd:number;future_heuristic_usd:number|null};
+type Analysis = {model:string; rule:Rule; pot_odds:number; call_chips:number;contested_after_call:number;
+  input:unknown;models:{range:string;equity:Equity;fold:Value;call:Value;delta:Value}[]};
 const dollars = (x:number)=>"$"+x.toFixed(4);
 
 export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number}}) {
@@ -20,6 +23,11 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
   const [mode,setMode]=useState("");
   const [custom,setCustom]=useState("");
   const [range,setRange]=useState("");
+  const [alternative,setAlternative]=useState("");
+  const [odd,setOdd]=useState(false);
+  const [future,setFuture]=useState(false);
+  const [accepted,setAccepted]=useState(false);
+  const [analysis,setAnalysis]=useState<{key:string;data?:Analysis;error?:string}>();
   const [seed,setSeed]=useState(2718);
   const [samples,setSamples]=useState(6000);
   const [calc,setCalc]=useState<{key:string;data?:Equity;error?:string}>();
@@ -28,7 +36,7 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
   const [model,setModel]=useState<{key:string;data?:Model;error?:string}>();
   const details=ctx?.id===id?ctx.data:undefined;
   const decision=details?.decisions.find(s=>s.index===index);
-  const key=JSON.stringify([id,index,complete,mode,custom]);
+  const key=JSON.stringify([id,index,complete,mode,custom,details?.database_id]);
   const result=model?.key===key?model:undefined;
   useEffect(()=>{
     if(!desktop||!id) return;
@@ -40,7 +48,9 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
     },error=>{if(active)setCtx({id,error:String(error)})});
     return()=>{active=false;};
   },[id,initial?.action]);
-  const calcKey=JSON.stringify([id,index,range,seed,samples]);
+  const calcKey=JSON.stringify([id,index,range,seed,samples,details?.database_id]);
+  const analysisKey=JSON.stringify([key,calcKey,alternative,odd,future,accepted]);
+  const modeled=analysis?.key===analysisKey?analysis:undefined;
   const computed=calc?.key===calcKey?calc:undefined;
   function cancel() {
     const token=activeJob.current;
@@ -58,7 +68,7 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
     const token=Date.now().toString(36)+Math.random().toString(36);
     activeJob.current=token;setJob(true);setCalc(undefined);
     try {
-      const data=await call<Equity>("night_equity",{hand:id,index,ranges:[range],seed,samples,token});
+      const data=await call<Equity>("night_equity",{hand:id,index,ranges:[range],seed,samples,token,database_id:details?.database_id});
       if(activeJob.current===token)setCalc({key:calcKey,data});
     } catch(error) {
       if(activeJob.current===token)setCalc({key:calcKey,error:String(error)});
@@ -69,9 +79,24 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
   function getProfile() {
     return mode==="eu"?{official:"gg-eu-mbr-2026-12-19"}:mode==="custom"?JSON.parse(custom):{};
   }
+  async function runAnalysis() {
+    if(activeJob.current)return;
+    const token=Date.now().toString(36)+Math.random().toString(36);
+    activeJob.current=token;setJob(true);setAnalysis(undefined);
+    try {
+      const data=await call<Analysis>("night_analyze",{hand:id,index,complete,profile:getProfile(),
+        ranges:alternative.trim()?[range,alternative]:[range],seed,samples,token,database_id:details?.database_id,
+        odd_clockwise:odd,future});
+      if(activeJob.current===token)setAnalysis({key:analysisKey,data});
+    } catch(error) {
+      if(activeJob.current===token)setAnalysis({key:analysisKey,error:String(error)});
+    } finally {
+      if(activeJob.current===token){activeJob.current=null;setJob(false);}
+    }
+  }
   async function showModel() {
     try {
-      const data=await call<Model>("night_model",{hand:id,index,complete,profile:getProfile()});
+      const data=await call<Model>("night_model",{hand:id,index,complete,profile:getProfile(),database_id:details?.database_id});
       setModel({key,data});
     } catch(error) {setModel({key,error:String(error)});}
   }
@@ -110,6 +135,32 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
             placeholder={'{"room":"PokerOK","payouts":[],"outcomes":[]}'}/>
         </label>}
         <button className="btn" disabled={!complete||!mode} onClick={showModel}>Show ICM baseline</button>
+        <section className="night-range">
+          <h3>Counterfactual fold / call</h3>
+          {decision.reason ? <p role="status">{decision.reason}</p> : <>
+            <label className="night-field">Sensitivity range (optional, same notation)<input aria-label="Sensitivity range" value={alternative} onChange={e=>setAlternative(e.target.value)}/></label>
+            <label className="night-row"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> Assume one bounty per KO, split among winners of the last relevant pot; no per-share rounding or per-pot rake.</label>
+            <label className="night-row"><input type="checkbox" checked={odd} onChange={e=>setOdd(e.target.checked)}/> Assume odd chips start clockwise after the button if needed</label>
+            <label className="night-row"><input type="checkbox" checked={future} onChange={e=>setFuture(e.target.checked)}/> Show future-bounty chip-share heuristic separately (not included in total)</label>
+            <button className="btn primary" disabled={!mode||!complete||!accepted||!range||job} onClick={runAnalysis}>Compare fold and call</button>
+          </>}
+          {modeled?.error&&<p role="alert">{modeled.error}</p>}
+          {modeled?.data&&<div className="night-results">
+            <p>Pot odds {(modeled.data.pot_odds*100).toFixed(2)}% · {modeled.data.call_chips} to call · {modeled.data.contested_after_call} contestable chips</p>
+            {modeled.data.models.map((m,i)=><div key={i}>
+              <h4>{i?"Sensitivity range":"Primary range"} · {m.equity.method} · equity {(m.equity.equity*100).toFixed(2)}% · {m.equity.iterations} deals
+                {m.equity.stderr!==null&&` · seed ${m.equity.seed} · sampling SE ${(m.equity.stderr*100).toFixed(2)} pp`}</h4>
+              <div className="table-scroll"><table className="compact-grid"><thead><tr>{["Action","Chip EV","ICM USD","ICM change USD","Immediate bounty USD","Expected KO shares","Modeled total USD","Future heuristic USD"].map(s=><th key={s}>{s}</th>)}</tr></thead>
+                <tbody>{([["Fold",m.fold],["Call",m.call],["Call − Fold",m.delta]] as const).map(([label,v])=><tr key={label}>
+                  <th>{label}</th><td>{v.chip_ev.toFixed(2)}</td><td>{dollars(v.icm_usd)}</td><td>{dollars(v.icm_change_usd)}</td>
+                  <td>{dollars(v.immediate_usd)}</td><td>{v.bounty_shares.toFixed(4)}</td><td>{dollars(v.monetary_usd)}</td>
+                  <td>{v.future_heuristic_usd===null?"—":dollars(v.future_heuristic_usd)}</td></tr>)}</tbody></table></div>
+            </div>)}
+            <details><summary>Reproducible model parameters</summary><pre>{JSON.stringify({
+              model:modeled.data.model,input:modeled.data.input,rule:modeled.data.rule,ranges:modeled.data.models.map(x=>x.range)},null,2)}</pre></details>
+            <p>These are modeled alternatives, not an optimal action or a measured strategic loss.</p>
+          </div>}
+        </section>
         {result?.error && <p role="alert">{result.error}</p>}
         {result?.data && <div>
           <h3>ICM before forced bets · {result.data.field_size} remaining</h3>

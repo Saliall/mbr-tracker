@@ -19,7 +19,7 @@ import database_manager as databases
 UI_VERSION = '0.2.0-beta.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze')
 
 
 def overview(c):
@@ -71,12 +71,18 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
     if kind == 'night_range':
         from night_ranges import status
         return status(payload["range"], payload["hero"], payload["board"])
-    if kind == 'night_equity':
+    if kind in ('night_equity', 'night_analyze'):
         from night_archive import load_prefix
         from night_ranges import equity
         with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
             c.execute('BEGIN')
-            state = load_prefix(c, payload)
+            state = load_prefix(c, payload, database_id=manager.get()["id"])
+        if kind == 'night_analyze':
+            from night_analyzer import analyze
+            return analyze(state, complete=payload["complete"], config=payload["profile"],
+                           ranges=payload["ranges"], samples=payload["samples"], seed=payload["seed"],
+                           odd_clockwise=payload.get("odd_clockwise"), future=payload.get("future"),
+                           cancelled=cancelled)
         return equity(state["hole"] or [], state["board"], payload["ranges"],
                       samples=payload["samples"], seed=payload["seed"], cancelled=cancelled)
     if kind == 'check':
@@ -103,7 +109,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
         c.execute('BEGIN')
         if kind in ('night_context', 'night_model'):
             from night_archive import route
-            return route(c, kind, payload)
+            return route(c, kind, payload, database_id=manager.get()["id"])
         if kind == 'explore':
             from explorer import explore
             return explore(c, payload)
@@ -162,7 +168,7 @@ def main():
 
             token = None
             event = Event()
-            if kind == 'night_equity':
+            if kind in ('night_equity', 'night_analyze'):
                 token = payload.get("token")
                 with jobs_lock:
                     if not isinstance(token,str) or not 1<=len(token)<=100 or token in jobs or len(jobs)>=2:

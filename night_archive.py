@@ -17,23 +17,25 @@ def archived(c, ident):
 
 
 def decision_labels(raw):
-    return [dict(index=s["index"], action_index=s["action_index"], street=s["street"],
+    from night_analyzer import supported
+    return [dict(reason=supported(s), index=s["index"], action_index=s["action_index"], street=s["street"],
                  call=s["call"], pot=s["pot"], legal=s["legal"],
                  board=s["board"], hole=s["hole"], player_count=len(s["players"]))
             for s in decisions(raw)]
 
 
-def route(c, kind, payload):
+def route(c, kind, payload, *, database_id):
     if kind == "night_context":
         row = archived(c, payload.get("hand"))
-        return dict(decisions=decision_labels(row["raw"]), tournament=row["tournament"])
+        return dict(decisions=decision_labels(row["raw"]), tournament=row["tournament"], database_id=database_id)
     if kind == "night_model":
-        row = archived(c, payload.get("hand"))
-        s = prefix(row["raw"], payload.get("index"))
+        s = load_prefix(c, payload, database_id=database_id)
         return describe(s, payload.get("profile") or {}, payload.get("complete"))
     raise ValueError("Unknown night command")
 
 
-def load_prefix(c, payload):
+def load_prefix(c, payload, *, database_id):
+    if payload.get("database_id") != database_id:
+        raise ValueError("Active archive changed; reload the decision")
     row = archived(c, payload.get("hand"))
     return prefix(row["raw"], payload.get("index"))

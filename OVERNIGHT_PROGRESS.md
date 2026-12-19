@@ -35,3 +35,12 @@ Exact small weighted enumeration; collision-free Monte Carlo via whole-deal
 rejection, seed, samples and sampling error. C++ evaluate7 reused. Numeric UI
 is heads-up; multi-opponent equity engine tested on synthetic boards. Qt
 calculation worker is bounded and cancellable; it releases the DB before compute.
+
+## 3 · Final fold/call
+Counterfactual branch support only when Hero faces a sole remaining opponent
+already all-in, so neither branch requires guessed later actions. Other folded
+seats can contribute dead money to valid pots. Fold settlement and uncalled
+returns are resolved independently; showdown shares come from the entered
+range, never the exposed opponent cards. Supports a separate sensitivity range,
+explicit odd-chip/Future assumptions, and chip EV, ICM, immediate and total USD
+columns. Scope is bound to the active archive ID. No push/shove trees or GTO.
