@@ -627,6 +627,8 @@
   "unresolved": "Не рассчитано",
   "unscored": "без оценки",
   "unsupported decision moments ·": "неподдерживаемых решений ·",
+  "{count} combinations · weighted {weight} / {legal} legal · {share}%": "Комбинаций: {count} · Сумма весов: {weight} из {legal} доступных · {share}%",
+  "{hand} · {selected}/{legal} selected · {blocked} blocked · weighted {weight}": "{hand} · Выбрано: {selected} из {legal} · Заблокировано: {blocked} · Сумма весов: {weight}",
   "{name} shown cards": "Открытые карты: {name}",
   "· Analysis schema v": "· Версия схемы анализа",
   "· E[bounty]": "· Среднее баунти",
