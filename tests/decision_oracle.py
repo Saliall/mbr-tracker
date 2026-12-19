@@ -40,8 +40,8 @@ class DecisionOracle:
         if d and not p['folded']:
             p['street_contributed']-=d; p['total_contributed']-=d; p['stack']+=d; p['returned']+=d
     def bounds(self,i):
-        p=self.p[i]; call=max(0,self.target(i)-p['street_contributed']); cap=p['street_contributed']+p['stack']; minimum=self.bb if self.price<self.bb else self.price+self.step
-        right=i not in self.seen or self.price-self.seen[i]>=self.step or (self.seen[i]==0 and self.price>0)
+        p=self.p[i]; call=max(0,self.target(i)-p['street_contributed']); cap=p['street_contributed']+p['stack']; minimum=self.price+self.step
+        right=i not in self.seen or self.price-self.seen[i]>=self.step
         raise_ok=right and len(self.active())>1 and cap>self.price
         return call,cap,minimum,right,raise_ok
     def legal_actions_for_current(self):
@@ -65,8 +65,7 @@ class DecisionOracle:
             else:
                 if not ok or to>cap or (to<m and to!=cap):raise ValidationError('raise size/right')
                 old=self.price; self.pay(i,to-p['street_contributed']); self.price=to
-                if old<self.bb and to>=self.bb:self.step=to
-                elif to-old>=self.step:self.step=to-old
+                if to-old>=self.step:self.step=to-old
         self.seen[i]=self.price; self.anchor=i; self.close()
     def advance_to(self,s):
         if s not in STREETS or STREETS.index(s)<self.street:raise ValidationError('street')
