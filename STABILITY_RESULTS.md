@@ -60,3 +60,17 @@ An additional scheduler regression cancels a real in-progress, seeded
 50,000-deal Monte Carlo task at its next cancellation checkpoint and then
 runs a follow-up job on the same worker. The 10k worker burst test separately
 covers backpressure, pending requests and drain of writes.
+
+## Completion: genuine Qt soak found two lease races
+In native Qt/WebEngine plus React, overlap between prefix reads, review,
+switching and duplicate import reproduced otherwise-valid requests failing
+because the short catalogue writer lease was occupied. A new desktop-only
+bounded 350 ms SQLite busy wait happens before acquisition. No mutation is
+retried after it starts. Tk/catalogue defaults and the actual instance lock
+remain unchanged. Regression tests release a short lease and verify both
+import and review continue; a long-held lease still rejects without writing.
+`python -m tools.native_qt_soak --rounds 50 --output result.json` uses real
+Qt, WebEngine, QWebChannel, React and disposable archives (PySide6 and
+psutil required). The smoke and 50-round runs passed; larger results follow
+in the final measured checkpoint. Queue and worker times are separate from
+end-to-end DOM-ready timings.

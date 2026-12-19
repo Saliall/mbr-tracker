@@ -84,7 +84,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
         return status(payload["range"], payload["hero"], payload["board"])
     if kind == 'night_review':
         from night_review import fetch_page, review
-        with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+        with databases.session(lease_timeout=.35) as manager, closing(manager.connect(migrate=False)) as c:
             cancellable_query(c, cancelled)
             c.execute('BEGIN')
             frozen = fetch_page(c, payload, database_id=manager.get()["id"])
@@ -92,7 +92,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
     if kind in ('night_equity', 'night_analyze'):
         from night_archive import load_prefix
         from night_ranges import equity
-        with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+        with databases.session(lease_timeout=.35) as manager, closing(manager.connect(migrate=False)) as c:
             cancellable_query(c, cancelled)
             c.execute('BEGIN')
             state = load_prefix(c, payload, database_id=manager.get()["id"])
@@ -110,8 +110,8 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
         release = updater.check(ENGINE_VERSION)
         return {'tag': release['tag_name']} if release else None
     if kind == 'database':
-        return databases.command(payload, report=report)
-    with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+        return databases.command(payload, report=report, lease_timeout=.35)
+    with databases.session(lease_timeout=.35) as manager, closing(manager.connect(migrate=False)) as c:
         if kind != 'status':
             prepare(c, report)
         if kind != 'import':
@@ -150,7 +150,7 @@ def asset():
         'index.html' if packaged else 'dist/index.html')
 
 
-def main(smoke=None):
+def main(smoke=None, soak=None):
     from PySide6.QtCore import QObject, Signal, Slot, QUrl
     from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
     from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -234,8 +234,8 @@ def main(smoke=None):
 
             action = payload.get('action') if kind == 'database' else None
             if kind == 'import':
-                if smoke:
-                    payload = [smoke[1]]
+                if smoke or soak:
+                    payload = [smoke[1] if smoke else soak.fixture]
                 else:
                     payload, _ = QFileDialog.getOpenFileNames(
                         window, 'Import PokerCraft', '',
@@ -263,8 +263,13 @@ def main(smoke=None):
 
             (analysis if tag is not None else normal).submit(
                 key, lambda cancelled: run(kind, payload, emit, cancelled),
-                lambda result, error, _queued, _elapsed: self.reply(key, result, error),
+                lambda result, error, queued, elapsed: self.finished(key, kind, result, error, queued, elapsed),
                 mutates=mutates(kind, payload), tag=tag)
+
+        def finished(self, key, kind, result, error, queued, elapsed):
+            if soak:
+                soak.response(kind, error, queued, elapsed)
+            self.reply(key, result, error)
 
     page = Page(window)
     window.setPage(page)
@@ -280,6 +285,8 @@ def main(smoke=None):
     if smoke:
         from qt_smoke import exercise
         exercise(app, window, page, smoke[0], UI_VERSION)
+    if soak:
+        soak.start(app, window, page, bridge, normal, analysis)
     try:
         return app.exec()
     finally:
