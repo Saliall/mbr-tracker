@@ -30,3 +30,17 @@ Extract the artifact somewhere separate. Use the included checksum with
 supply an absolute output path outside the installation directory. The explicit
 Qt smoke entry point overrides LOCALAPPDATA to a temporary directory, so no
 real archive is used. See MANUAL_TEST_PLAN.md for a future wider walkthrough.
+
+## Confirmed artifact record (work branch; does not alter the built commit)
+- SHA `dcf006098312256fa228ad427cb18e4ef0d1ac83`, [run 50514545473](https://github.com/Saliall/mbr-tracker/actions/runs/50514545473),
+  Windows build and UI jobs succeeded. Windows pytest: 214 passed.
+- [Windows alpha.2](https://github.com/Saliall/mbr-tracker/actions/runs/50514545473/artifacts/17321050298)
+  ZIP 223,860,856 bytes; runner scheduled removal on 2027-03-19.
+- EXE SHA256: `301fe7672ea93dae418b0e0b8903d7292dc4484caa5d95205446022e83fc4fe0`.
+- ZIP SHA256 (GitHub artifact metadata):
+  `3132f99c118dff7e04046be1d61260d2ced4fd6a3e97aeba0ca1a27f8a2d8a4c`.
+- Verified DLL, rules/model and equity; real packaged Qt fixture passed
+  from the Cyrillic path with another CWD and PATH excluding Python.
+  One Windows runner cold end-to-end attempt took 10.70 s including
+  PyInstaller extraction and clean exit; in-process Qt scenario took 0.779 s.
+  Not a manual Windows check, no real user archive, no timing distribution.

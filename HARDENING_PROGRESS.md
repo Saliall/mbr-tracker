@@ -1,4 +1,15 @@
 # Engineering hardening · 0.3.0-alpha.2
+## Latest confirmed handoff
+Integration SHA: `dcf006098312256fa228ad427cb18e4ef0d1ac83` (all local and Windows gates green).
+[Windows CI run 50514545473](https://github.com/Saliall/mbr-tracker/actions/runs/50514545473)
+and [alpha.2 artifact](https://github.com/Saliall/mbr-tracker/actions/runs/50514545473/artifacts/17321050298).
+This work-branch note records confirmation without changing the checksumed
+integration commit. Branches, previous artifacts and PRs were preserved.
+Resume from the integration SHA above. Run `python tools/hardening_verify.py full`;
+then profile the main report and Player Profile (mixed 100k), before touching
+persistent Decision Review. Never seed production checks with private histories.
+
+## Recovery history
 Starting SHA: `7b21304aa9b43accb8ab4ccda7cdee86c1da8f54` (PR #6).
 Last confirmed runnable checkpoint: that same SHA, [Windows CI](https://github.com/Saliall/mbr-tracker/actions/runs/50508715161).
 Integration: `dot/engineering-hardening`; active work: `dot/hardening-work/baseline`.
