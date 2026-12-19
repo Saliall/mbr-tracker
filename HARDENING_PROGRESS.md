@@ -25,3 +25,24 @@ Browser tests use Playwright installed separately and synthetic archives.
 Next work branch: `dot/hardening-work/data-safety`. First reproduce a bad
 ZIP member hiding a later valid member, then force a worker exit during a
 SQLite transaction. See ARCHITECTURE_AUDIT.md for boundaries and hypotheses.
+
+## Stage 2 · Data safety (WIP, tests first)
+Branch `dot/hardening-work/data-safety`; baseline accepted for unchanged
+runtime. Reproducers: corrupt ZIP member between valid hands, unknown/partial
+TXT, injected SQLITE_FULL, child exits during SQLite transaction, and catalog
+rollback after managed removal. No real archives used. Next: isolate archive
+members, stop writes on fatal storage failure, and retain a recovery hardlink
+until the catalog commits. Do not integrate this red-test checkpoint.
+- WIP: ZIP member errors now stay local, unsupported-only text is reported,
+  and fatal SQLite errors stop the batch at the last committed hand. Targeted
+  import/crash tests passed; the catalogue-removal rollback test is still red
+  on this branch. Next: implement recoverable managed removal.
+- Recovery hardlink before unlink; catalogue rollback restores the original,
+  and a process exit leaves a validated safety copy with explicit recovery
+  message. Existing delete confirmation and external-file protection stay.
+  Stage 2 details in STABILITY_RESULTS.md; next: full gate, then promote the
+  checked tree and wait for CI before the next stage.
+- Full gate reproduced a race in the replay-only browser fixture: Overview
+  could render before navigation but the fake bridge replied to explore with
+  the wrong contract. Fixed the fixture's response, not the assertions;
+  real-backend Chromium coverage is unchanged.

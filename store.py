@@ -84,6 +84,13 @@ def connect(path=None, *, migrate=True, progress=lambda n:None):
     except Exception:
         c.close(); raise
 
+_FATAL_IMPORT_CODES = {
+    sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB,
+    sqlite3.SQLITE_READONLY, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED,
+    sqlite3.SQLITE_NOMEM, sqlite3.SQLITE_PROTOCOL,
+}
+
+
 def import_paths(c,paths,progress=lambda n:None):
     rebuild_analysis(c,progress)
     counts=Counter(); errors=[]
@@ -92,8 +99,10 @@ def import_paths(c,paths,progress=lambda n:None):
         if len(errors)<500: errors.append(msg)
     for path in paths:
         try:
-            for source,txt in texts(path):
+            for source,txt in texts(path,lambda name,error:fail(f'{name}: {error}')):
+                found=False
                 for raw in hands(txt):
+                    found=True
                     try:
                         digest=hashlib.sha256(raw.encode()).hexdigest(); ident=raw.split(':',1)[0].split('#')[-1]
                         row=c.execute('SELECT digest FROM hands WHERE id=?',(ident,)).fetchone()
@@ -110,7 +119,13 @@ def import_paths(c,paths,progress=lambda n:None):
                             if h.stage in ('rush','final'): save_analysis(c,h)
                         counts[h.stage]+=1
                         if sum(counts.values())%100==0: progress(dict(counts))
-                    except (ValueError,OverflowError,KeyError,IndexError,sqlite3.Error) as e: fail(f'{source}: {raw.splitlines()[0]}: {e}')
+                    except (ValueError,OverflowError,KeyError,IndexError,sqlite3.Error) as e:
+                        if isinstance(e,sqlite3.Error) and (getattr(e,'sqlite_errorcode',0)&0xff) in _FATAL_IMPORT_CODES:
+                            counts['stopped']=1
+                            fail(f'Import stopped; committed hands kept: {source}: {e}')
+                            return dict(counts),errors
+                        fail(f'{source}: {raw.splitlines()[0]}: {e}')
+                if not found: fail(f'{source}: no compatible PokerCraft BR hands')
         except (OSError,ValueError,RuntimeError,zipfile.BadZipFile) as e: fail(f'{path}: {e}')
     return dict(counts),errors
 

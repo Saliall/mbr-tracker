@@ -33,6 +33,8 @@ print(json.dumps({"BR1": replay(allin()), "BR9": replay(raw)}))
         volume: [rows.length], rows, stats: [], graph: [[0,0,0], [rows.length,0,0]], path: "", needs: false,
         summary: {n: rows.length, chips: 0, ev: 0, bb100: 0, evbb100: 0, unresolved: 0}
       };
+      const explorer = {n: rows.length, positions: [], stats: {}, lines: {}, trend: null,
+        graph: report.graph, summary: report.summary, volume: report.volume};
       const append = HTMLHeadElement.prototype.append;
       HTMLHeadElement.prototype.append = function(...children) {
         const script = children.find(node => node.src === "qrc:///qtwebchannel/qwebchannel.js");
@@ -44,7 +46,7 @@ print(json.dumps({"BR1": replay(allin()), "BR9": replay(raw)}))
             send: async request => {
               const [id, type, payload] = JSON.parse(request);
               if (type === "replay") await globalThis.recordReplayRequest(payload);
-              onResult(JSON.stringify([id, type === "replay" ? data[payload] : report, ""]));
+              onResult(JSON.stringify([id, type === "replay" ? data[payload] : type === "explore" ? explorer : report, ""]));
             },
           }}});
         };
