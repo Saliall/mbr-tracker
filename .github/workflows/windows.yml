@@ -41,6 +41,7 @@ jobs:
       - name: Package UI
         run: |
           python -m pip install PySide6==6.12.1 pyinstaller==6.11.1
+          python -m pip freeze
           python -m PyInstaller --noconfirm --clean --onefile --windowed --name MBRTrackerUI --add-binary "equity.dll;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" desktop.py
           $checksum = (Get-FileHash dist/MBRTrackerUI.exe -Algorithm SHA256).Hash.ToLower()
           $checksum | Set-Content -Encoding ascii dist/MBRTrackerUI.exe.sha256
@@ -55,9 +56,53 @@ jobs:
           $expected = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
           if (-not $result.bundled -or $result.version -ne $expected -or $result.native_equity -ne 0.5) { throw 'Packaged resources did not verify' }
           Get-Content $smoke
+      - name: Smoke-test packaged Qt, WebChannel, import and replay
+        timeout-minutes: 3
+        run: |
+          $smokeDir = Join-Path $env:RUNNER_TEMP 'MBR UI проверка'
+          New-Item -ItemType Directory -Force $smokeDir | Out-Null
+          $exe = Join-Path $smokeDir 'MBR Tracker UI.exe'
+          Copy-Item 'dist/MBRTrackerUI.exe' $exe
+          $fixture = Join-Path $smokeDir 'синтетическая раздача.txt'
+          $json = Join-Path $smokeDir 'qt-result.json'
+          python -c "from tests.fixtures import walk; from pathlib import Path; import sys; Path(sys.argv[1]).write_text(walk(871), encoding='utf-8')" $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Synthetic fixture generation failed' }
+          $originalPath = $env:Path
+          $originalTemp = $env:TEMP
+          $originalTmp = $env:TMP
+          $expected = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
+          try {
+            $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+            $env:TEMP = $smokeDir
+            $env:TMP = $smokeDir
+            $env:QTWEBENGINE_CHROMIUM_FLAGS = '--disable-gpu'
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $argsForTest = @('--qt-smoke', ('"{0}"' -f $json), ('"{0}"' -f $fixture))
+            $proc = Start-Process -FilePath $exe -WorkingDirectory $env:RUNNER_TEMP -ArgumentList $argsForTest -PassThru
+            if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw 'Packaged Qt timeout' }
+            if ($proc.ExitCode -ne 0 -or -not (Test-Path $json)) {
+              if (Test-Path $json) { Get-Content $json }
+              throw "Packaged Qt check failed ($($proc.ExitCode))"
+            }
+            $result = Get-Content $json -Raw | ConvertFrom-Json
+            if ($result.version -ne $expected -or -not $result.window_loaded -or -not $result.webchannel -or $result.imported -ne 1 -or -not $result.replay) {
+              throw "Packaged Qt function did not verify: $(Get-Content $json -Raw)"
+            }
+            Write-Host "MBR_TRACKER_QT_SMOKE_SECONDS=$($clock.Elapsed.TotalSeconds)"
+            Get-Content $json
+          } finally {
+            $env:Path = $originalPath
+            $env:TEMP = $originalTemp
+            $env:TMP = $originalTmp
+          }
+      - name: Read packaged UI version
+        id: ui-version
+        run: |
+          $version = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ github.head_ref == 'dot/overnight-development' && 'MBRTrackerUI-0.3.0-alpha.1-windows' || 'MBRTrackerUI-windows' }}
+          name: MBRTrackerUI-${{ steps.ui-version.outputs.version }}-windows
           if-no-files-found: error
           path: |
             dist/MBRTrackerUI.exe

@@ -1,3 +1,20 @@
+# MBR Tracker Desktop 0.3.0-alpha.2 — Engineering hardening candidate
+
+Based strictly on PR #6 alpha.1 at `7b21304aa9b43accb8ab4ccda7cdee86c1da8f54`.
+In the new [draft PR #7](https://github.com/Saliall/mbr-tracker/pull/7),
+with separately preserved data-safety, queue, math, Graphs and packaging
+snapshots. No official release, schema migration or legacy updater change.
+
+- See HARDENING_PROGRESS.md for continuation and confirmed checkpoints.
+- See STABILITY_RESULTS.md, MATH_VALIDATION.md and PERFORMANCE_COMPARISON.md
+  for results and evidence boundaries; Windows results are linked from
+  WINDOWS_VALIDATION.md and PR checks.
+- KNOWN_LIMITATIONS.md and HARDENING_BACKLOG.md distinguish deferred work
+  from implemented safeguards. Decision Review still intentionally pages.
+- Production archives and a human-operated Windows GUI were not used.
+
+---
+
 # MBR Tracker Desktop 0.2.0-beta.1
 
 Beta candidate for review. Base: `integration/prototype` at `ec790c9`. This

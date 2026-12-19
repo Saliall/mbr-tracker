@@ -36,3 +36,17 @@ while retaining commits. No shape-preserving schema change is justified yet.
 
 Math issue: equity-share sampling SE is not USD EV sampling SE; use payout by
 outcome and the same sampled probabilities. Keep range/rule uncertainty apart.
+
+## Hardening outcomes
+- Workers are now bounded and SQLite interruption is installed *after*
+  mandatory schema preparation and outside mutations. UI request-ID guards
+  still provide the final defense against stale responses; cancellation is
+  resource management, not proof of data authorization or identity.
+- The stats aggregation was a measured duplicate cost for Graphs (not a
+  duplicate definition). A graph-only scope omits it; the original path
+  remains authoritative for hit/opportunity views.
+- Still open: archive parsing is repeated for Decision Review's candidate
+  and observed-action passes. Profile and main report remain measurable
+  query costs. No speculative indexes, recursive import changes, shared
+  SQLite connections, runtime dependency removal, or broad module renames
+  were justified by these measurements.

@@ -75,3 +75,47 @@ terminal fold/call ledger and sampling controls; local oracle tests passed.
 Candidate still requires full UI/regression and Windows checks before it is
 a confirmed checkpoint. Next: verify end-to-end UI labels, promote, then
 isolate the Graphs-only optimization on a representative archive.
+## Stage 4–5 · Representative data and Graphs (independent work)
+This work started from the confirmed queue SHA
+`12e8035e409f3370f6d81283f61750b17ec0c679` while the money candidate was
+awaiting CI. Branch `dot/hardening-work/graphs`; data and exact chart
+equivalence tests checked on synthetic fixtures only. Same-environment
+A/B benchmark 10k/50k/100k; on 100k Final graph median 1.94 s to 0.71 s.
+See PERFORMANCE_COMPARISON.md for methodology and remaining measurements.
+Next: recheck on the confirmed money snapshot before integrating.
+
+## Stage 9 / 11 · Packaging checkpoint (independent work)
+`dot/hardening-work/windows-package` starts from the confirmed queue
+checkpoint while other candidates run CI. Target UI version 0.3.0-alpha.2,
+with packaged native math smoke and an additional real Qt scenario.
+Standalone local full gate and Linux Qt source smoke passed. Windows
+Unicode/cwd/PATH behavior remains a candidate until Actions finishes.
+Next: validate this snapshot together with confirmed mathematical and
+Graphs changes, then check both Windows jobs and retain the new artifact.
+
+## Alpha.2 integration candidate
+Last confirmed Windows CI integration before this candidate:
+`35d1904eb551856bf6caa9d42fc5a5d8ca6740c2`,
+[Windows CI run 50513924789](https://github.com/Saliall/mbr-tracker/actions/runs/50513924789).
+It includes data safety, bounded work and monetary validation. Both
+independent Graphs and versioned packaging stages are now combined on
+`dot/hardening-work/alpha2-integration` for one complete final gate.
+The standalone stage snapshots are preserved at
+`1178bde2915ef2c98d34dd709d0086243918aa96` (Graphs) and
+`7e80a64d857534ecd2de06c657d206028cf921a4` (packaging).
+No protected branch, release or beta artifact was changed.
+
+To resume: `git fetch origin dot/engineering-hardening`, verify the exact
+candidate SHA and both Windows jobs on [PR #7](https://github.com/Saliall/mbr-tracker/pull/7),
+then `git worktree add -b dot/hardening-work/next ../mbr-next origin/dot/engineering-hardening`.
+If the newest run is not green, replace the last argument with the last
+confirmed SHA above. Install pinned dependencies, run the full verifier,
+then reproduce the hot Profile/Positions reads on a synthetic mixed 100k
+archive. Do not start global Decision Review storage without a tested
+per-database identity/version and safe invalidation design.
+- Combined gate locally green: 213 pytest, six adapter checks, Ruff,
+  TypeScript, Vite, 1366×768 and 1920×1080 Chromium, replay browser suite,
+  and real Qt source import/replay/exit on a disposable archive.
+- Windows frozen GUI smoke is an explicit new CI gate, distinct from the
+  existing DLL/rule package check and from Chromium. If it fails, do not
+  present this candidate as the last confirmed build.
