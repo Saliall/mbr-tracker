@@ -17,7 +17,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.2'
+UI_VERSION = '0.3.0-alpha.3'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review')
@@ -72,7 +72,7 @@ def cancellable_query(connection, cancelled):
 
 
 def mutates(kind, payload):
-    return kind == 'import' or (kind == 'database' and payload.get('action') not in ('list', 'page'))
+    return kind == 'import' or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
 
 
 def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
@@ -275,11 +275,13 @@ def main(smoke=None):
     window.setWindowTitle('MBR Tracker %s (engine %s)' % (UI_VERSION, ENGINE_VERSION))
     window.resize(1440, 960)
     window.setMinimumSize(900, 620)
+    if smoke:
+        from qt_smoke import exercise, seed_recovery
+        retained = seed_recovery(smoke[1])
     window.load(url)
     window.show()
     if smoke:
-        from qt_smoke import exercise
-        exercise(app, window, page, smoke[0], UI_VERSION)
+        exercise(app, window, page, smoke[0], UI_VERSION, retained)
     try:
         return app.exec()
     finally:

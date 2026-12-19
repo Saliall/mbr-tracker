@@ -1,3 +1,15 @@
+# Engineering Hardening Completion · alpha.3
+
+## Authoritative checkpoint
+- Confirmed SHA: `dcf006098312256fa228ad427cb18e4ef0d1ac83` (alpha.2).
+- [Green CI](https://github.com/Saliall/mbr-tracker/actions/runs/50514545473) · [Windows artifact](https://github.com/Saliall/mbr-tracker/actions/runs/50514545473/artifacts/17321050298).
+- Candidate: HEAD of `dot/engineering-hardening-completion`, if newer than the confirmed SHA. A journal-only commit does not claim to validate itself.
+- Active branch: `dot/hardening-completion-work/recovery`. Baseline reproduced (214 Python, adapter, both Chromium suites). PR #7 head and artifact match this SHA.
+- Restoration: fetch both refs; before working, inspect the candidate's Actions run and compare its exact head SHA and both job results. If absent or failed, start a new worktree at the confirmed SHA. Use `python tools/hardening_verify.py full` with the documented dev dependencies. Never rewrite a ref.
+- Next: verify safe recovery from the retained hardlink without touching the old entry, then run native Qt soak, revisit measured report costs, and implement or isolate resumable Review. All data are synthetic.
+
+---
+
 # Engineering hardening · 0.3.0-alpha.2
 Starting SHA: `7b21304aa9b43accb8ab4ccda7cdee86c1da8f54` (PR #6).
 Last confirmed runnable checkpoint: that same SHA, [Windows CI](https://github.com/Saliall/mbr-tracker/actions/runs/50508715161).
@@ -124,3 +136,12 @@ per-database identity/version and safe invalidation design.
   range/review/stat queries and stale decision rejection, with intact
   final counts, integrity and foreign keys. Monte Carlo now has a
   dedicated in-flight worker cancellation regression.
+
+## Completion: verified recovery checkpoint
+A native Database Manager path verifies and restores retained copies under
+a new name without switching or deleting anything. Linux packaged-source Qt
+smoke really imported, replayed, recovered and switched. Portable tests cover
+child exit after unlink, interruption after publishing a restored file,
+second-instance exclusion, invalid token, corrupt data and duplicate name.
+Next: validate Windows hardlinks through the real packaged CI smoke, then run
+native Qt soak and measure report computations separately.

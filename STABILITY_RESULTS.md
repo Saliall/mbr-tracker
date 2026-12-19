@@ -60,3 +60,15 @@ An additional scheduler regression cancels a real in-progress, seeded
 50,000-deal Monte Carlo task at its next cancellation checkpoint and then
 runs a follow-up job on the same worker. The 10k worker burst test separately
 covers backpressure, pending requests and drain of writes.
+
+## Completion: retained archive recovery
+Database Manager discovers retained snapshots in its own managed directory,
+including orphaned tokens. The full integrity and foreign-key gate runs while
+making a detached copy. Registered source entry and active database are
+unchanged; successful recovery does not remove the retained link. Verified:
+interrupted remove and restore in separate child processes, duplicate label
+rejection, corrupt retained bytes left intact, symlink rejection on POSIX,
+second-process instance lock and reopen after release. Interrupted restore
+after file publication can leave a valid but unregistered detached snapshot;
+the source stays available and retry creates another unique file. No
+automatic cleanup scans remove database files.
