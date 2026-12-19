@@ -46,3 +46,21 @@
 .desktop-graph .plot { margin: 15px 26px 34px 63px; }
 .desktop-graph .panelhead { height: 34px; }
 .overview-coverage { color: #aab8c9; font-size: 11px; }
+.analysis-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 7px 10px; font-size: 11px; }
+.analysis-toolbar label { display: flex; align-items: center; gap: 5px; }
+.analysis-toolbar .btn, .analysis-extra .btn { min-height: 26px; height: 26px; padding: 0 7px; font-size: 11px; }
+.analysis-columns { position: relative; }
+.analysis-columns summary, .analysis-extra summary { cursor: pointer; color: #b6c8df; padding: 4px 6px; }
+.analysis-columns > div { position: absolute; z-index: 4; width: 220px; display: grid; gap: 4px; padding: 8px; max-height: 48vh; overflow-y: auto; }
+.analysis-extra { border-top: 1px solid var(--line); padding: 3px 8px; font-size: 11px; }
+.analysis-note { padding: 6px 10px; color: #a7b5c7; font-size: 11px; }
+.table-scroll { overflow: auto; }
+.compact-grid { width: 100%; text-align: right; white-space: nowrap; border-collapse: collapse; }
+.desktop-workspace .compact-grid :is(th,td) { height: 26px; padding: 0 9px; font-size: 11px; line-height: 1.15; }
+.compact-grid thead { color: #afbed2; background: #19212c; }
+.compact-grid thead th button { display: inline-flex; gap: 3px; }
+.compact-grid th:first-child, .compact-grid td:first-child { text-align: left; }
+.compact-grid tbody tr:nth-child(even) { background: #151d27; }
+.compact-grid tfoot { border-top: 1px solid #495869; background: #1d2b37; font-weight: 700; }
+.compact-grid .positive { color: #59e4b7; }
+.compact-grid .negative { color: #ff8291; }

@@ -148,21 +148,74 @@ export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
         graph:d.trend ?? d.graph}}/>
       <div className="coverage">Chips {num(d.summary.chips)} · EV chips {num(d.summary.ev)} · Partial or unresolved: {d.summary.unresolved} / {d.n}</div>
     </>}
-    <section className="panel" style={{padding:16,overflowX:'auto'}}>
-    {stage==='final'&&<><button className="btn" onClick={()=>toggleFlow(!showFlow)}>Rush → Final {showFlow?'−':'+'}</button>
-      {showFlow&&<Flow query={{transitions:true,date_from:query.date_from,date_to:query.date_to,buyin:query.buyin}}/>}</>}
-    <h2>Position Explorer · {stage} · active filters</h2>
-    Seats <select className="btn" value={seats} onChange={e=>{limit(e.target.value);pick([]);select(undefined)}}><option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}</select> <button className="btn" onClick={()=>{pick([]);select(undefined)}}>All positions</button> <button className="btn" onClick={()=>unit(!chips)}>{chips?'Chips':'BB'} ⇄</button>
-    {!d?<p>{response?.error??'Loading…'}</p>:<>
-    <details><summary>Columns</summary>{options.map(k=><label key={k}><input type="checkbox" checked={cols.includes(k)} onChange={()=>setCols(toggle(cols,k))}/> {base[k]??k}　</label>)}</details>
-    <table style={{width:'100%',textAlign:'right',lineHeight:2,whiteSpace:'nowrap'}}><thead><tr><th>Position</th>{cols.map(k=><th key={k}><button onClick={()=>{order(k);flip(sort===k?-direction:-1)}}>{base[k]??k+' %'} {sort===k?(direction>0?'↑':'↓'):''}</button></th>)}</tr></thead>
-    <tbody>{[...d.positions].sort((a,b)=>{const x=value(a,sort),y=value(b,sort);return x==null?Number(y!=null):y==null?-1:direction*(x-y)}).map(r=><tr key={r.position}><th><label><input type="checkbox" checked={chosen.includes(r.position)} onChange={()=>{pick(toggle(chosen,r.position));select(undefined)}}/> {r.position}</label></th>{cols.map(k=><td key={k}>{num(value(r,k))}</td>)}</tr>)}</tbody></table>
-    <p>Selected: {chosen.join(', ')||'All'} · {d.n} hands · cumulative {chips?'Chips':'BB'} · known-card EV</p>
-    <Lines d={d}/>
-    <Facts stats={d.stats} select={select}/>
-    {drill&&<button className="btn" onClick={()=>select(undefined)}>Hand list only: {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
-    <div style={{maxHeight:"55vh",overflow:"auto"}}><History key={JSON.stringify(history)} query={history}/></div></>}
-  </section></>} </>;
+    <section className="panel position-view">
+      <div className="analysis-toolbar">
+        <label>Seats <select className="btn" aria-label="Position table seats" value={seats}
+          onChange={e=>{limit(e.target.value);pick([]);select(undefined)}}>
+          <option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
+        </select></label>
+        <button className="btn" disabled={!chosen.length} onClick={()=>{pick([]);select(undefined)}}>All positions</button>
+        {d && <><Facts stats={d.stats} select={select}/>
+          <details className="analysis-columns"><summary>Columns</summary><div className="panel">
+            {options.map(k=><label key={k}><input type="checkbox" checked={cols.includes(k)}
+              onChange={()=>setCols(toggle(cols,k))}/> {base[k]??k}</label>)}
+          </div></details></>}
+        <span className="muted">{chosen.length ? chosen.join(', ') : 'All positions'} · {num(d?.n)} hands</span>
+      </div>
+      {!d ? <p className="empty" role="status">{response?.error??'Loading positions…'}</p> : <>
+        <div className="table-scroll">
+          <table className="position-grid compact-grid">
+            <thead><tr><th scope="col">Position</th>{cols.map(k=><th key={k} scope="col"
+              aria-sort={sort!==k?'none':direction>0?'ascending':'descending'}>
+              <button onClick={()=>{order(k);flip(sort===k?-direction:-1)}}>{base[k]??k+' %'} {sort===k?(direction>0?'↑':'↓'):''}</button>
+            </th>)}</tr></thead>
+            <tbody>{[...d.positions].sort((a,b)=>{const x=value(a,sort),y=value(b,sort);return x==null?Number(y!=null):y==null?-1:direction*(x-y)}).map(r=>
+              <tr key={r.position}>
+                <th scope="row"><label><input type="checkbox" checked={chosen.includes(r.position)}
+                  onChange={()=>{pick(toggle(chosen,r.position));select(undefined)}}/> {r.position || '—'}</label></th>
+                {cols.map(k=><ResultCell key={k} field={k} value={value(r,k)} />)}
+              </tr>)}
+              {!d.positions.length && <tr><td colSpan={cols.length+1}>No hands match the current filters.</td></tr>}
+            </tbody>
+            <tfoot><tr><th scope="row">{chosen.length?'Selected total':'Total'}</th>{cols.map(k=>
+              <ResultCell key={k} field={k} value={total(d,k)} />)}</tr></tfoot>
+          </table>
+        </div>
+        <p className="analysis-note">Known-card all-in EV. Missing values are shown as —. Totals reflect selected positions, or all positions if none are selected.</p>
+        <details className="analysis-extra">
+          <summary>Position lines · {chips?'Chips':'BB'}</summary>
+          <div className="analysis-toolbar"><button className="btn" onClick={()=>unit(!chips)}>{chips?'Show BB':'Show chips'}</button></div>
+          <Lines d={d}/>
+        </details>
+      </>}
+    </section>
+    {stage==='final'&&<section className="panel">
+      <button className="btn" onClick={()=>toggleFlow(!showFlow)}>Rush → Final {showFlow?'−':'+'}</button>
+      {showFlow&&<Flow query={{transitions:true,date_from:query.date_from,date_to:query.date_to,buyin:query.buyin}}/>}
+    </section>}
+    {d && <section className="panel tracker-hands">
+      {drill&&<button className="btn" onClick={()=>select(undefined)}>Hand list only: {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
+      <History key={JSON.stringify(history)} query={history}/>
+    </section>}
+  </>} </>;
+}
+
+const performanceFields = new Set(['chips','ev','rate','adjusted']);
+function ResultCell({field,value}: {field:string;value:number|null|undefined}) {
+  const performance = performanceFields.has(field);
+  const tone = performance && value != null ? value>0?'positive':value<0?'negative':'' : '';
+  return <td className={tone}>{performance && value != null ? fmt(value, Number.isInteger(value)?0:2, true) : num(value)}</td>;
+}
+function total(d:Snapshot,key:string) {
+  if(key==='n') return d.n;
+  if(performanceFields.has(key) || key==='unresolved') {
+    // When the graph is unavailable, the endpoint doesn't supply a reliable aggregate.
+    if(!d.graph.length) return null;
+    const s = d.summary;
+    return {chips:s.chips,ev:s.ev,rate:s.bb100,adjusted:s.evbb100,unresolved:s.unresolved}[key];
+  }
+  const pair=d.stats[key];
+  return pair?.[1] ? 100*pair[0]/pair[1] : null;
 }
 
 type Tournament={history:string;observedStack?:number;id:string;day:string;buyin:string;status:string;outcome:string|null;reason:string;first?:string;chips?:number;bb?:number;rank?:number;share?:number;rush:number;bucket?:number};
