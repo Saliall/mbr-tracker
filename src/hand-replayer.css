@@ -157,3 +157,14 @@
   border-radius: 6px;
   font-size: 12px;
 }
+
+/* Keep playback controls on screen below the desktop toolbar and filter bar. */
+@media (min-width: 1041px) and (max-height: 820px) {
+  .desktop-workspace .replay .panelhead { height: 38px; min-height: 38px; }
+  .desktop-workspace .hr-lookup { padding-block: 5px; }
+  .desktop-workspace .hand-replayer { padding: 10px 14px; }
+  .desktop-workspace .hr-toolbar { margin-bottom: 7px; }
+  .desktop-workspace .hr-arena { min-height: 330px; }
+  .desktop-workspace .hr-events { height: 292px; }
+  .desktop-workspace .hr-now { min-height: 25px; padding-block: 5px 2px; }
+}

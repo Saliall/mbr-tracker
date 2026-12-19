@@ -125,6 +125,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
       await page.locator(".replay .hr-felt").waitFor();
       assert.equal(await page.locator("[data-replay-seat]").count(), 9);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,"Final table overflow");
+      const controls = await page.getByRole("group",{name:"Playback controls"}).boundingBox();
+      assert(controls && controls.y + controls.height <= height,"Final playback controls must fit on the desktop");
       await page.screenshot({path: directory + "/" + width + "x" + height + "-final-replay.png"});
     }
     await nav("Tournaments").click();
