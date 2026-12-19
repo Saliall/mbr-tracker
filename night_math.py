@@ -6,7 +6,7 @@ from fractions import Fraction
 from decision_state import decisions
 from mbr_math import RULES, awarded, icm, settle
 
-MODEL = "mbr-final-0.3.0-a1"
+MODEL = "mbr-final-0.3.0-a2"
 EU = "gg-eu-mbr-2026-12-19"
 
 

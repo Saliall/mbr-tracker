@@ -29,3 +29,11 @@
   steal/resteal, fold-to-4bet не подменены более широкими суррогатами.
 - Профилирование синтетическое; реальные архивы и ручной Windows GUI в
   этой сессии не проверялись. См. MANUAL_TEST_PLAN и BENCHMARK_RESULTS.
+
+## Engineering hardening
+- Partial monetary EV includes prize ICM and expected immediate bounty only.
+  Its confidence interval estimates deal-sampling uncertainty in the chosen
+  model, not opponent range, rule validity, prize draw risk, or model error.
+- Explicit job cancellation is for reads only. Database writes, restore and
+  migration complete on transactional boundaries; busy non-cancellable work
+  can still delay shutdown. No concurrent-write performance claims.
