@@ -52,8 +52,8 @@ const eventName = ({event, street}: Frame) => event.kind === "street"
   ? streetNames[street] : eventNames[event.kind] ?? event.kind;
 
 /** Presentation only: render snapshots without access to the DB or global navigation. */
-export function HandReplayer({ data,onAnalyze }: { data:ReplayData; onAnalyze?: (action:number)=>void }) {
-  const [step, setStep] = useState(0);
+export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData; onAnalyze?: (action:number)=>void;initialMoment?:{action:number;street:string} }) {
+  const [step, setStep] = useState(()=>Math.max(0,initialMoment?data.frames.findIndex(f=>f.action_count===initialMoment.action&&f.street===initialMoment.street):0));
   const [useBB, setBB] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLButtonElement>(null);

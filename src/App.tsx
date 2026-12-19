@@ -7,12 +7,13 @@ import { report, status as overview, positions, initial, desktop, call, engine, 
 import { Metrics, Stats, Chart, fmt } from "./Analytics";
 import { Hands, Replay } from "./Hands";
 import { DecisionWorkbench } from "./DecisionWorkbench";
+import { DecisionReview } from "./DecisionReview";
 import { FilterBar } from "./FilterBar";
 import { GraphWorkspace, handScope, StageOverview } from "./Graphs";
 import { TournamentWorkspace } from "./Tournaments";
 import "./desktop-workspace.css";
 
-const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Settings"] as const;
+const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Decision Review", "Settings"] as const;
 type Page = (typeof workspaces)[number];
 export type Stage = "rush" | "final";
 
@@ -59,7 +60,7 @@ export default function App() {
   const [draft, setDraft] = useState(initial);
   const [response, load] = useState<{key:string; data?:Report; error?:string}>();
   const [analysisTarget, setAnalysisTarget] = useState<{id:string;action?:number}>();
-  const [selected, choose] = useState<{id:string; from:Page}>();
+  const [selected, choose] = useState<{id:string; from:Page; moment?:{action:number;street:string}}>();
   const [task, setTask] = useState("");
   const [message, notify] = useState("");
   const [refresh, reload] = useState(0);
@@ -232,11 +233,13 @@ export default function App() {
           <section className="panel tracker-hands"><History key={JSON.stringify([filters,refresh,data.database])} query={handScope("final",filters)} openReplay={openReplay} /></section>
           : <p className="empty panel">Final hands require the desktop app.</p>)}
         {page === "Replayer" && (
-          <Replay key={JSON.stringify([replay?.id,stage,refresh,data.database])} hand={replay}
+          <Replay key={JSON.stringify([replay?.id,stage,refresh,data.database])} hand={replay} moment={selected?.moment}
             backLabel={selected?.from ?? "Hands"} back={() => navigate(selected?.from ?? "Hands")}
             onAnalyze={(id,action)=>{setAnalysisTarget({id,action}); navigate("Decision Analysis");}} />
         )}
         {page === "Decision Analysis" && <DecisionWorkbench key={refresh} initial={analysisTarget} />}
+        {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters}
+          replay={(id,action,street)=>{setStage("final");choose({id,from:"Decision Review",moment:{action,street}});go("Replayer");}} />}
         {page === "Settings" && <section className="panel settings">
                 <div>
                   <Database />

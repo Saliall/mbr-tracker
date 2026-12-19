@@ -19,7 +19,7 @@ import database_manager as databases
 UI_VERSION = '0.2.0-beta.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review')
 
 
 def overview(c):
@@ -71,6 +71,12 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
     if kind == 'night_range':
         from night_ranges import status
         return status(payload["range"], payload["hero"], payload["board"])
+    if kind == 'night_review':
+        from night_review import fetch_page, review
+        with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
+            c.execute('BEGIN')
+            frozen = fetch_page(c, payload, database_id=manager.get()["id"])
+        return review(frozen, payload, cancelled=cancelled, report=report)
     if kind in ('night_equity', 'night_analyze'):
         from night_archive import load_prefix
         from night_ranges import equity
@@ -174,7 +180,7 @@ def main():
 
             token = None
             event = Event()
-            if kind in ('night_equity', 'night_analyze'):
+            if kind in ('night_equity', 'night_analyze', 'night_review'):
                 token = payload.get("token")
                 with jobs_lock:
                     if not isinstance(token,str) or not 1<=len(token)<=100 or token in jobs or len(jobs)>=2:

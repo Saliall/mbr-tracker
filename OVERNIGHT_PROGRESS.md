@@ -58,3 +58,12 @@ Same stored hits/opportunities and filters; only cards explicitly dealt to
 Hero enter the matrix. Unknown and showdown-only cards contribute to coverage
 denominators only. A 12-entry per-view cache is reset across archive revisions;
 request-key guard, pin, Esc close, 300 ms tooltip, 0% distinct from no sample.
+
+## 6 · Decision Review
+Page through 100 filtered Final hands at a time; candidates are only supported
+terminal fold/call prefixes, with actual recorded choice stored separately.
+No score without explicitly confirmed, user-supplied batch assumptions.
+At most 20 scored per page; sorting is within the scanned page. UI progress,
+cancellation, four-result cache on the current filter/archive revision, and
+direct jumps to the exact replay moment. Research records include score and
+its model inputs; no persistent database table or cross-client cache.
