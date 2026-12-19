@@ -404,9 +404,13 @@ def command(request, report=lambda event: None, *, lease_timeout=0):
                 raise ValueError('Explicit confirmation is required to classify a new copy')
             if type(key) is not int or key <= 0:
                 raise ValueError('Select a database')
+            summaries = request.get('summaries', [])
+            if not isinstance(summaries, list) or not all(isinstance(s, str) for s in summaries):
+                raise ValueError('Invalid PokerCraft summary selection')
+            finishes = store.read_tournament_finishes(summaries) if summaries else None
             target = manager.create(name, manager.get(key)['path'])
             with closing(manager.connect(target, migrate=False)) as c:
-                reasons=store.reclassify_unknown(c, progress=report)
+                reasons=store.reclassify_unknown(c, progress=report, finishes=finishes)
                 if c.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or c.execute('PRAGMA foreign_key_check').fetchone():
                     raise RuntimeError('Database integrity check failed')
             return dict(key=target,count=sum(reasons.values()),reasons=reasons)

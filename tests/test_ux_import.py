@@ -116,3 +116,69 @@ def test_final_evidence_refuses_conflicting_rush_tail(tmp_path):
     p.write_text(early()+"\n"+heads_up(finish="Hero finished the tournament in 10th place")+"\n"+final,encoding="utf-8")
     with closing(store.connect(tmp_path/"tracker.db")) as c:
         assert store.import_paths(c,[p])[0]=={"rush":1,"unknown":1,"final":1}
+
+
+def finished_summary(place=10, buyin="1", start="2026/01/01 00:00:00", players=18):
+    suffix={9:"th",10:"th",11:"th"}.get(place,"th")
+    return (f"Tournament #1, Mystery Battle Royale ${buyin}, Hold'em No Limit\n"
+            f"Buy-in: $0.5+$0.08+$0.42\n{players} Players\nTotal Prize Pool: $15\n"
+            f"Tournament started {start}\n{place}{suffix} : Hero, $0\n"
+            f"You finished the tournament in {place}{suffix} place.\nYou received a total of $0.\n")
+
+
+def changed_table():
+    return heads_up().replace("Table '1'","Table 'New'").replace("Level4","Level6")
+
+
+def test_tournament_summary_recovers_terminal_rush_after_table_change(tmp_path):
+    p=tmp_path/"archive.txt"
+    s=tmp_path/"summary.txt"
+    p.write_text(early()+"\n"+changed_table(),encoding="utf-8")
+    s.write_text(finished_summary(),encoding="utf-8-sig")
+    with closing(store.connect(tmp_path/"tracker.db")) as c:
+        counts,errors,audit=store.import_paths(c,[p,s],detailed=True)
+        assert not errors and counts=={"rush":2}
+        assert audit["tournament_summaries"]==1 and audit["found"]==2
+        assert audit["reasons"]=={"rush_verified_by_tournament_summary":1}
+        assert tuple(c.execute("SELECT stage,net FROM hands WHERE id='BR20'").fetchone())==("rush",-714)
+        assert store.import_paths(c,[s,p])[0]=={"duplicates":2}
+
+
+@pytest.mark.parametrize("unproven",[
+    finished_summary(place=9),finished_summary(buyin="3"),finished_summary(players=17),
+    finished_summary(start="2026/01/02 00:00:00"),
+])
+def test_unproven_tournament_summary_does_not_infer_stage(tmp_path,unproven):
+    p=tmp_path/"archive.txt"
+    s=tmp_path/"summary.txt"
+    p.write_text(early()+"\n"+changed_table(),encoding="utf-8")
+    s.write_text(unproven,encoding="utf-8")
+    with closing(store.connect(tmp_path/"tracker.db")) as c:
+        store.import_paths(c,[s,p],detailed=True)
+        assert tuple(c.execute("SELECT stage,net FROM hands WHERE id='BR20'").fetchone())==("unknown",-714)
+
+
+def test_tournament_summary_conflict_and_safe_copy(tmp_path,monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA",str(tmp_path))
+    p=tmp_path/"archive.txt"
+    s=tmp_path/"summary.txt"
+    conflict=tmp_path/"conflict.txt"
+    p.write_text(early()+"\n"+changed_table(),encoding="utf-8")
+    s.write_text(finished_summary(),encoding="utf-8")
+    conflict.write_text(finished_summary(place=11),encoding="utf-8")
+    db.command({"action":"list"})
+    with db.session() as m, closing(m.connect()) as c:
+        counts,errors,audit=store.import_paths(c,[s,p,conflict],detailed=True)
+        assert counts=={"rush":1,"unknown":1,"errors":1}
+        assert len(errors)==1 and audit["reasons"]["conflicting_tournament_summary"]==1
+        assert store.import_paths(c,[p,s])[0]=={"duplicates":2}
+        assert c.execute("SELECT stage FROM hands WHERE id='BR20'").fetchone()[0]=="unknown"
+        raw=tuple(c.execute("SELECT raw,digest,net FROM hands WHERE id='BR20'").fetchone())
+    result=db.command({"action":"classify_copy","key":1,"name":"Verified","confirm":True,"summaries":[str(s)]})
+    assert result["count"]==1
+    with db.session() as m, closing(m.connect()) as old, closing(m.connect(result["key"])) as new:
+        assert m.get()["id"]==1
+        assert old.execute("SELECT stage FROM hands WHERE id='BR20'").fetchone()[0]=="unknown"
+        assert new.execute("SELECT stage FROM hands WHERE id='BR20'").fetchone()[0]=="rush"
+        assert tuple(new.execute("SELECT raw,digest,net FROM hands WHERE id='BR20'").fetchone())==raw
+        assert new.execute("PRAGMA integrity_check").fetchone()[0]=="ok"

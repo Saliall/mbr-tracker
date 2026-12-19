@@ -1,4 +1,4 @@
-import {t,localError,locale} from "./i18n";
+import {t,localError,locale,formatMessage} from "./i18n";
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Database, X } from 'lucide-react';
@@ -20,9 +20,10 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
   const [form, setForm] = useState(''), [rows, page] = useState<Hand[]>([]);
   const [ids, pick] = useState<string[]>([]), [query, search] = useState('');
   const [recovery, setRecovery] = useState<Recovery[]>([]), [token, setToken] = useState('');
+  const [withSummaries, setWithSummaries]=useState(false);
   const [history, move] = useState(['']);
   const selected = files.find(f => f.id === key), active = files.find(f => f.active);
-  function reset() { setForm(''); setToken(''); edit(''); notify(''); pick([]); search(''); page([]); }
+  function reset() { setForm(''); setWithSummaries(false); setToken(''); edit(''); notify(''); pick([]); search(''); page([]); }
   async function run(task: () => Promise<void>) {
     if (busy || disabled) return;
     wait(true); notify('');
@@ -36,7 +37,7 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
   function perform(action: string, whole = false) {
     run(async () => {
       const result = await request<number | 'cancelled' | {copied:number; duplicates:number} | {key:number;count:number} | null>(
-        action, {key, name, ids, whole, token, confirm:action==='classify_copy'});
+        action, {key, name, ids, whole, token, confirm:action==='classify_copy', with_summaries:withSummaries});
       if (result === 'cancelled') return;
       if (action === 'switch' || (action === 'rename' && selected?.active)) {
         reset();
@@ -45,7 +46,7 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
         return;
       }
       reset();
-      notify(action==='recover_copy' ? t("Copy verified and restored separately. Safety copy kept.") : result && typeof result === 'object' ? ('count' in result ? `Separate copy created. Reclassified: ${result.count}; original unchanged.` : `Copied ${result.copied} · Duplicates ${result.duplicates}`) : 'Done');
+      notify(action==='recover_copy' ? t("Copy verified and restored separately. Safety copy kept.") : result && typeof result === 'object' ? ('count' in result ? formatMessage("Separate copy created. Reclassified: {count}; original unchanged.",{count:result.count}) : formatMessage("Copied {count} · Duplicates {duplicates}",{count:result.copied,duplicates:result.duplicates})) : t("Done"));
       await list(typeof result === 'number' ? result : result && typeof result==='object' && 'key' in result ? result.key : key);
     });
   }
@@ -93,6 +94,8 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
           </div>
           {form && form!=='copy' && <form className="mt-4" onSubmit={e=>{e.preventDefault();perform(form)}}>
             <p>{form==='remove' ? `${selected?.owned?'Permanently delete file':'Unregister only, keep file'}: type “${selected?.name}” to confirm.` : form==='classify_copy' ? t("A new verified copy will be created. Only proven stages will change. The original and active database will stay as they are.") : t("Enter a unique display name.")}</p>
+            {form==='classify_copy' && <label style={{display:'block',marginBlock:'8px'}}><input type="checkbox" checked={withSummaries}
+              onChange={event=>setWithSummaries(event.target.checked)} /> {t("Use original PokerCraft tournament summaries (optional)")}</label>}
             <input className="btn" required maxLength={100} value={name} onChange={e=>edit(e.target.value)} placeholder={t("Database name")}/>{' '}
             <button className="btn" disabled={!name.trim() || (form==='remove' && name!==selected?.name)}>{t("Confirm")} {t(form==='recover_copy'?'recovery':form==='classify_copy'?'new copy':form)}</button>
           </form>}

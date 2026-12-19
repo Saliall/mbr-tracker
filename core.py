@@ -1,6 +1,8 @@
 """Native PokerCraft parser and post-session statistics. No client integration."""
 import io, re, zipfile, sqlite3, json, hashlib
 from pathlib import Path
+from datetime import datetime
+from decimal import Decimal
 import final_facts
 from dataclasses import dataclass, field
 from collections import defaultdict, Counter
@@ -225,6 +227,42 @@ def parse(raw):
         if n in postflop_decisions: p.mark('WTSD postflop',showdown)
         if showdown: p.mark('W$SD',p.won>0)
     return h
+
+
+SUMMARY_HEAD = re.compile(
+    r"Tournament #(\d+), Mystery Battle Royale \$([0-9]+(?:[.,][0-9]{1,2})?), Hold'em No Limit")
+SUMMARY_START = re.compile(r"Tournament started (\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2})")
+SUMMARY_FINISH = re.compile(r"You finished the tournament in (\d+)(?:st|nd|rd|th) place\.")
+SUMMARY_PLAYERS = re.compile(r"(\d+) Players")
+
+
+@dataclass(frozen=True)
+class TournamentFinish:
+    buyin: Decimal
+    started: str
+    players: int
+    place: int
+
+
+def tournament_finish(text):
+    """Recognize only PokerCraft's standalone English Mystery Battle Royale summary."""
+    lines = text.strip().splitlines()
+    if not lines or not lines[0].startswith('Tournament #') or 'Mystery Battle Royale' not in lines[0]:
+        return None
+    header = SUMMARY_HEAD.fullmatch(lines[0].strip())
+    def match_one(pattern):
+        found = [m[1] for line in lines if (m := pattern.fullmatch(line.strip()))]
+        if len(found) != 1:
+            raise ValueError('Malformed PokerCraft tournament summary')
+        return found[0]
+    if not header:
+        raise ValueError('Malformed PokerCraft tournament summary')
+    stamp = match_one(SUMMARY_START)
+    datetime.strptime(stamp, "%Y/%m/%d %H:%M:%S")
+    players, place = int(match_one(SUMMARY_PLAYERS)), int(match_one(SUMMARY_FINISH))
+    if not 2 <= players <= 1000 or not 1 <= place <= players:
+        raise ValueError('Invalid PokerCraft tournament result')
+    return header[1], TournamentFinish(Decimal(header[2].replace(',', '.')), stamp, players, place)
 
 def texts(path, on_member_error=None):
     """Yield supported text streams; optionally report and skip malformed ZIP members."""

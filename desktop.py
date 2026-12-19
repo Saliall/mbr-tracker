@@ -304,6 +304,19 @@ def main(smoke=None, soak=None):
             else:
                 path = None
 
+            if action == 'classify_copy':
+                # Files are selected by the user, never arbitrary paths sent by the renderer.
+                payload.pop('summaries', None)
+                if payload.get('with_summaries') is True:
+                    selected_summaries, _ = QFileDialog.getOpenFileNames(
+                        window, self.text('Select original PokerCraft tournament summaries',
+                                          'Выберите оригинальные итоги турниров PokerCraft'),
+                        '', 'PokerCraft (*.txt *.zip *.TXT *.ZIP)')
+                    if not selected_summaries:
+                        self.reply(key, 'cancelled')
+                        return
+                    payload['summaries'] = selected_summaries
+
             if action in ('backup', 'open', 'restore'):
                 save = action == 'backup'
                 choose = QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
