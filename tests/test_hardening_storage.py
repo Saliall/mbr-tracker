@@ -1,6 +1,5 @@
 """Only temporary databases. Faults never target real user files."""
 from contextlib import closing
-import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -107,3 +106,29 @@ def test_catalogue_abort_after_managed_remove_retains_data(tmp_path,monkeypatch)
     assert path.exists()
     with dm.session() as m, closing(m.connect(key)) as c:
         check(c,1)
+
+
+def test_process_exit_after_unlink_retains_recoverable_archive(tmp_path,monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA",str(tmp_path))
+    p=tmp_path/"recovery.txt"
+    p.write_text(walk(20))
+    with dm.session() as m:
+        key=m.create("Kept")
+        path=Path(m.get(key)["path"])
+        with closing(m.connect(key)) as c:
+            store.import_paths(c,[p])
+    code="""
+import sys,os,database_manager as dm
+with dm.session() as m:
+    m.remove(int(sys.argv[1]),"Kept")
+    os._exit(79)
+"""
+    result=subprocess.run([sys.executable,"-c",code,str(key)],check=False,cwd=Path(__file__).resolve().parents[1],timeout=30)
+    assert result.returncode==79
+    with dm.session() as m:
+        row=next(x for x in m.listing() if x["id"]==key)
+        assert not path.exists() and "safety copy" in row["error"]
+        safety=dm.retained_path(path)
+        with closing(sqlite3.connect(dm.uri(safety),uri=True)) as c:
+            check(c,1)
+        assert dm.verify(safety)==store.ANALYSIS_VERSION

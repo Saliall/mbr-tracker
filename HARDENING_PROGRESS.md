@@ -37,3 +37,12 @@ until the catalog commits. Do not integrate this red-test checkpoint.
   and fatal SQLite errors stop the batch at the last committed hand. Targeted
   import/crash tests passed; the catalogue-removal rollback test is still red
   on this branch. Next: implement recoverable managed removal.
+- Recovery hardlink before unlink; catalogue rollback restores the original,
+  and a process exit leaves a validated safety copy with explicit recovery
+  message. Existing delete confirmation and external-file protection stay.
+  Stage 2 details in STABILITY_RESULTS.md; next: full gate, then promote the
+  checked tree and wait for CI before the next stage.
+- Full gate reproduced a race in the replay-only browser fixture: Overview
+  could render before navigation but the fake bridge replied to explore with
+  the wrong contract. Fixed the fixture's response, not the assertions;
+  real-backend Chromium coverage is unchanged.
