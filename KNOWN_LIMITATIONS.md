@@ -37,3 +37,16 @@
 - Explicit job cancellation is for reads only. Database writes, restore and
   migration complete on transactional boundaries; busy non-cancellable work
   can still delay shutdown. No concurrent-write performance claims.
+
+## Completion: resumable Decision Review
+The optional bulk path reads a consistent snapshot of the active archive and
+writes completed batches to a separate local SQLite results store. Active
+archive ID and a content fingerprint isolate overlapping BR IDs; settings
+and model version are part of job identity. A physical archive stamp guards
+result paging: normal checkpoint/mtime changes may conservatively require
+resume/verification even if the logical revision stayed the same. A long
+review can hold an archive read snapshot and delay WAL truncation until it
+pauses or closes; writes are not silently interrupted. The separate derived
+database is not a user history backup and currently has no automatic job
+purge. Unscored candidates remain unscored. Partial EV and the deal-sampling
+interval do not account for risk from the model, uncertain rules or ranges.

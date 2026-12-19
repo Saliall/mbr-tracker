@@ -20,7 +20,7 @@ from task_lane import Lane, Rejected
 UI_VERSION = '0.3.0-alpha.2'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
 
 
 def overview(c):
@@ -82,6 +82,11 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
     if kind == 'night_range':
         from night_ranges import status
         return status(payload["range"], payload["hero"], payload["board"])
+    if kind in ('night_bulk', 'night_bulk_page', 'night_bulk_list'):
+        from night_bulk import list_saved, result_page, scan
+        if kind == 'night_bulk':
+            return scan(payload, cancelled=cancelled, report=report)
+        return result_page(payload) if kind == 'night_bulk_page' else list_saved()
     if kind == 'night_review':
         from night_review import fetch_page, review
         with databases.session() as manager, closing(manager.connect(migrate=False)) as c:
@@ -227,7 +232,7 @@ def main(smoke=None):
 
         def admit(self, key, kind, payload):
             tag = None
-            if kind in ('night_equity', 'night_analyze', 'night_review'):
+            if kind in ('night_equity', 'night_analyze', 'night_review', 'night_bulk'):
                 tag = payload.get("token")
                 if not isinstance(tag, str) or not 1 <= len(tag) <= 100:
                     raise ValueError("Invalid analysis request token")

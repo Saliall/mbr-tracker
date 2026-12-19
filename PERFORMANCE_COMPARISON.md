@@ -50,3 +50,14 @@ Monte Carlo 22.8 / 23.0 ms. Profiling flags sampling and tally loops;
 one evaluate7 call with a reused ctypes array was ~0.31 μs, versus ~1.42 μs
 with fresh marshalling (C++ + ctypes + Python loop, not FFI alone). The
 sampled workloads did not justify changing the native evaluator.
+
+## Completion: resumable Decision Review workload
+On the mixed 100,000 archive (50,000 Final), unscored discovery processed
+50,000 hands and saved 37,500 supported decision candidates in 29.84 s,
+with 0 parse rejections. An explicitly synthetic rules/range run on the
+2.50 buy-in scope processed and scored 8,334/8,334 candidates in 14.57 s.
+These are different workloads; the faster narrower run is not evidence
+that scoring is cheaper per hand. Both runs include revision scan,
+independent parsing, storage writes and the final durable checkpoint.
+Only archived decision prefixes were analyzed, and score uncertainty
+remains local to the stated partial model.

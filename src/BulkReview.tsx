@@ -1,0 +1,100 @@
+import {useEffect,useRef,useState} from "react";
+import {call,onProgress} from "./data";
+
+type Job={job:string;revision:string;scanned:number;candidates:number;scored:number;unsupported:number;rejected:number;done:boolean};
+type Result=Job&{receipt:string};
+type Saved=Job&{config:Record<string,unknown>};
+type Row={id:string;action_index:number;index:number;street:string;action:string;loss_usd:number|null;classification:string;coverage:string};
+type Page=Job&{items:Row[];offset:number;next_offset:number|null};
+type Props={settings:()=>object; replay:(id:string,action:number,street:string)=>void};
+
+export function BulkReview({settings,replay}:Props) {
+  const [last,setLast]=useState<Result>();
+  const [page,setPage]=useState<Page>();
+  const [saved,setSaved]=useState<Saved[]>([]);
+  const [selected,select]=useState("");
+  const [busy,working]=useState(false);
+  const [message,setMessage]=useState("");
+  const token=useRef<string|null>(null);
+  const alive=useRef(true);
+  useEffect(()=>{
+    alive.current=true;
+    const stop=onProgress(event=>{
+      const e=event as {bulk_scanned?:number;bulk_candidates?:number;bulk_scored?:number};
+      if(token.current&&typeof e.bulk_scanned==="number")
+        setMessage(e.bulk_scanned+" scanned · "+e.bulk_candidates+" candidates · "+e.bulk_scored+" scored (saved)");
+    });
+    return()=>{
+      alive.current=false;
+      stop();
+      if(token.current)void call("night_cancel",{token:token.current}).catch(()=>{});
+      token.current=null;
+    };
+  },[]);
+  async function loadPage(run:Result,offset:number) {
+    const next=await call<Page>("night_bulk_page",{job:run.job,receipt:run.receipt,offset});
+    if(alive.current)setPage(next);
+  }
+  async function start(config?:object) {
+    if(token.current||busy)return;
+    const key="bulk-"+Date.now().toString(36)+Math.random().toString(36);
+    token.current=key;working(true);setLast(undefined);setPage(undefined);setMessage("Checking the active archive revision…");
+    try {
+      const result=await call<Result>("night_bulk",{...(config??settings()),token:key});
+      if(token.current!==key)return;
+      setLast(result);await loadPage(result,0);
+      if(alive.current)setMessage("Finished and saved for this archive revision.");
+    } catch (e) {
+      if(alive.current)setMessage(String(e).includes("Cancelled")?"Paused. Completed batches are saved; start or resume to continue.":String(e));
+    } finally {
+      if(token.current===key){token.current=null;working(false);}
+    }
+  }
+  async function list() {
+    working(true);setMessage("");
+    try {
+      const records=await call<Saved[]>("night_bulk_list");
+      if(alive.current){setSaved(records);select(records[0]?.job??"");if(!records.length)setMessage("No saved reviews for this archive.");}
+    } catch(e) {if(alive.current)setMessage(String(e));}
+    finally {if(alive.current)working(false);}
+  }
+  async function move(offset:number) {
+    if(!last||busy)return;
+    working(true);
+    try {await loadPage(last,offset);}
+    catch(e){if(alive.current){setPage(undefined);setMessage(String(e));}}
+    finally{if(alive.current)working(false);}
+  }
+  return <section className="panel" aria-label="Resumable archive review">
+    <h3>Resumable archive review</h3>
+    <p>Full archival scan. Completed batches are saved locally. Scores are partial modeled differences, not proven mistakes. Without verified user assumptions, candidates are not given a score.</p>
+    <div className="night-row">
+      <button className="btn primary" disabled={busy} onClick={()=>void start()}>Scan full archive</button>
+      {token.current&&<button className="btn" onClick={()=>void call("night_cancel",{token:token.current}).catch(()=>{})}>Pause archive review</button>}
+      <button className="btn" disabled={busy} onClick={()=>void list()}>Find saved reviews</button>
+      {!!saved.length&&<>
+        <select aria-label="Saved review" value={selected} disabled={busy} onChange={e=>select(e.target.value)}>
+          {saved.map(r=><option key={r.job} value={r.job}>{r.done?"Finished":"Paused"} · {r.scanned} scanned · {r.scored} scored · {r.job.slice(0,8)}</option>)}
+        </select>
+        <button className="btn" disabled={busy||!selected} onClick={()=>void start(saved.find(r=>r.job===selected)?.config)}>Resume saved settings</button>
+      </>}
+    </div>
+    {!!message&&<p role="status">{message}</p>}
+    {page&&<>
+      <p>{page.scanned} scanned · {page.candidates} candidates · {page.scored} scored · {page.unsupported} unsupported decision moments · {page.rejected} unreadable archives</p>
+      <p>Global sort: modeled gap descending; unscored candidates last.</p>
+      <div className="table-scroll"><table className="compact-grid"><thead><tr>
+        <th>Hand</th><th>Decision</th><th>Observed</th><th>Partial USD</th><th>Classification</th>
+      </tr></thead><tbody>
+        {page.items.map(r=><tr key={r.id+":"+r.index}>
+          <td><button className="history-link" onClick={()=>replay(r.id,r.action_index,r.street)}>Open {r.id} in replay</button></td>
+          <td>{r.street} #{r.index+1}</td><td>{r.action}</td>
+          <td>{r.loss_usd===null?"—":r.loss_usd.toFixed(4)}</td><td title={r.coverage}>{r.classification}</td>
+        </tr>)}
+      </tbody></table></div>
+      <button className="btn" disabled={busy||page.offset===0} onClick={()=>void move(page.offset-50)}>Previous result page</button>{" "}
+      <button className="btn" disabled={busy||page.next_offset===null}
+        onClick={()=>{if(page.next_offset!==null)void move(page.next_offset)}}>Next result page</button>
+    </>}
+  </section>;
+}
