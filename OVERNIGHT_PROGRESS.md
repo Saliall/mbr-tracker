@@ -67,3 +67,10 @@ At most 20 scored per page; sorting is within the scanned page. UI progress,
 cancellation, four-result cache on the current filter/archive revision, and
 direct jumps to the exact replay moment. Research records include score and
 its model inputs; no persistent database table or cross-client cache.
+
+## 7 · Graphs and performance harness
+Graph breakdown uses stored WTSD and only conclusive fold/no-contest evidence.
+Uncertain cases have a separate line; both chip and BB identities tested;
+legends, zoom windows and hover remain compatible with shared filters.
+Synthetic scalable generator and timings are in tools/overnight_bench.py and
+BENCHMARK_RESULTS.md. No schema/index change or premature optimization.

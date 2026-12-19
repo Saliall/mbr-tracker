@@ -131,15 +131,18 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
     </div>
   );
 }
-export function Chart({ data, units = "BB" }: {
+export type ExtraLine={name:string;color:string;points:number[]};
+export function Chart({ data, units = "BB", extra=[] }: {
   data: Pick<Report, "graph" | "summary">;
   units?: "BB" | "chips";
+  extra?: ExtraLine[];
 }) {
   const [full, expand] = useState(false),
     [limit, setLimit] = useState(0),
     [hover, setHover] = useState<number | null>(null),
     [net, setNet] = useState(true),
     [ev, setEv] = useState(true);
+  const [lines,setLines]=useState<string[]>([]);
   const ref = useRef<HTMLDivElement>(null);
   const [w, width] = useState(700);
   useEffect(() => {
@@ -154,12 +157,16 @@ export function Chart({ data, units = "BB" }: {
       window.removeEventListener("keydown", key);
     };
   }, []);
+  const windowSize=limit<0?Math.ceil(data.summary.n*Math.abs(limit)/100):limit;
   const pts = data.graph.filter(
-      (p) => p[0] >= data.summary.n - limit || !limit,
+      (p) => p[0] >= data.summary.n - windowSize || !windowSize,
     ),
     start = pts[0]?.[0] ?? 0,
     span = data.summary.n - start || 1;
-  const vals = pts.flatMap((p) => [net ? p[1] : p[2], ev ? p[2] : p[1]]);
+  const offset=data.graph.length-pts.length;
+  const visible=extra.filter(line=>lines.includes(line.name)&&line.points.length===data.graph.length);
+  const vals = [...pts.flatMap((p) => [net ? p[1] : p[2], ev ? p[2] : p[1]]),
+    ...visible.flatMap(line=>line.points.slice(offset))];
   const low = Math.min(0, ...vals),
     high = Math.max(0, ...vals),
     delta = (high - low || 5) / 5,
@@ -178,7 +185,9 @@ export function Chart({ data, units = "BB" }: {
           `${j ? "L" : "M"}${x(p[0]).toFixed(3)},${y(p[index]).toFixed(3)}`,
       )
       .join(" ");
-  const at = hover === null ? null : pts[Math.round(hover * (pts.length - 1))];
+  const position=hover===null?-1:pts.reduce((best,p,i)=>Math.abs(x(p[0])/100-hover) <
+    Math.abs(x(pts[best][0])/100-hover)?i:best,0);
+  const at=pts[position]??null;
   const ticks = Math.min(span, w < 500 ? 4 : 6);
   return (
     <div className={"panel chart " + (full ? "expanded" : "")}>
@@ -191,9 +200,9 @@ export function Chart({ data, units = "BB" }: {
             value={limit}
             onChange={(e) => setLimit(+e.target.value)}
           >
-            {[0, 1000, 5000, 10000].map((n) => (
+            {[0, -25, -50, 1000, 5000, 10000].map((n) => (
               <option key={n} value={n}>
-                {n ? "Last " + fmt(n) : "All hands"}
+                {n < 0 ? "Last " + Math.abs(n) + "%" : n ? "Last " + fmt(n) : "All hands"}
               </option>
             ))}
           </select>
@@ -228,6 +237,10 @@ export function Chart({ data, units = "BB" }: {
           <i className="ev" />
           All-in EV ({units})
         </button>
+        {extra.map(line=><button key={line.name} aria-pressed={lines.includes(line.name)}
+          onClick={()=>setLines(items=>items.includes(line.name)?items.filter(name=>name!==line.name):[...items,line.name])}>
+          <i style={{background:line.color}}/>{line.name}
+        </button>)}
       </div>
       <div
         className="plot"
@@ -291,6 +304,8 @@ export function Chart({ data, units = "BB" }: {
                   />
                 ),
             )}
+            {visible.map(line=><path key={line.name} vectorEffect="non-scaling-stroke" fill="none" stroke={line.color}
+              strokeWidth="1.7" d={pts.map((p,j)=>`${j?"L":"M"}${x(p[0]).toFixed(3)},${y(line.points[offset+j]).toFixed(3)}`).join(" ")}/>)}
           </svg>
         ) : (
           <div className="empty absolute inset-0">
@@ -308,6 +323,7 @@ export function Chart({ data, units = "BB" }: {
                 <div className="positive">Net {fmt(at[1], 2, true)} {units}</div>
               )}
               {ev && <div className="purple">EV {fmt(at[2], 2, true)} {units}</div>}
+              {visible.map(line=><div key={line.name} style={{color:line.color}}>{line.name} {fmt(line.points[position+offset],2,true)} {units}</div>)}
             </div>
             {[1, 2].map(
               (i) =>
