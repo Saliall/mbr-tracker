@@ -1,7 +1,7 @@
 import {PlayerProfile} from './PlayerProfile';
 import {useEffect, useState} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
-import {fmt, Metrics} from './Analytics';
+import {fmt} from './Analytics';
 
 type Row = {counts:Record<string,[number,number]>; position:string; facts:Record<string,number>; n:number; chips:number|null; ev:number|null; rate:number|null; adjusted:number|null; unresolved:number};
 export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; graph:Point[]; lines:Record<string,number[]>};
@@ -111,8 +111,46 @@ function Facts({stats,select}:{stats:Snapshot['stats'];select:(v:Drill)=>void}) 
       </div></div>}
   </>;
 }
+export function ProfileWorkspace({stage,filters}:{stage:string;filters:Filters}) {
+  const [drill, select] = useState<Drill>();
+  const [seats, setSeats] = useState('');
+  const [position, setPosition] = useState('');
+  const query = {...filters,stage,seats,date_from:filters.date_from.replace(/-/g,'/'),date_to:filters.date_to.replace(/-/g,'/')};
+  const chosen = position ? [position] : [];
+  const response = useQuery<Snapshot>({...query,chosen});
+  const data = response?.value;
+  useEffect(()=>select(undefined),[filters,stage,seats,position]);
+  useEffect(()=>{
+    if(drill) document.getElementById('profile-hands')?.scrollIntoView({block:'nearest'});
+  },[drill]);
+  const history = {...query,chosen,...drill};
+  return <section className="pp-profile">
+    <div className="panel analysis-toolbar">
+      <strong>Hero</strong>
+      <label>Seats <select className="btn" aria-label="Profile seats" value={seats}
+        onChange={event=>{setSeats(event.target.value);setPosition('')}}>
+        <option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
+      </select></label>
+      <label>Breakdown <select className="btn" aria-label="Profile position" value={position} onChange={event=>setPosition(event.target.value)}>
+        <option value="">All positions</option>
+        {[...new Set([...(data?.positions.map(row=>row.position)??[]),...(position?[position]:[])])].filter(Boolean).map(pos=><option key={pos}>{pos}</option>)}
+      </select></label>
+      {data && <Facts stats={data.stats} select={select}/>}
+    </div>
+    {!data ? <p className="empty panel" role="status">{response?.error??'Loading player profile…'}</p> : <>
+      <PlayerProfile data={data} stage={stage} chosen={chosen} definitions={definitions} select={select}/>
+      {drill && <section id="profile-hands" className="panel tracker-hands">
+        <div className="analysis-toolbar">
+          <button className="btn" onClick={()=>select({...drill,hits:!drill.hits})}>{drill.stat} · {drill.chosen?.join()||'Total'} · {drill.hits?'Events':'Opportunities'} ⇄</button>
+          <button className="btn" onClick={()=>select(undefined)}>Close drill</button>
+        </div>
+        <History key={JSON.stringify(history)} query={history}/>
+      </section>}
+    </>}
+  </section>;
+}
+
 export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
-  const [profile,setProfile]=useState(false);
   const [drill,select]=useState<Drill>();
   const [chosen,pick]=useState<string[]>([]), [chips,unit]=useState(false), [seats,limit]=useState('');
   const [cols,setCols]=useState([...Object.keys(base),'VPIP','PFR','3bet']);
@@ -122,32 +160,10 @@ export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
   const d=response?.value;
   const options=Array.from(new Set([...Object.keys(base),...(d?.positions??[]).flatMap(r=>Object.keys(r.facts))]));
   const toggle=(list:string[],s:string)=>list.includes(s)?list.filter(x=>x!==s):[...list,s];
-  // Retain the local tab, seats and visible selection, never the previous drill.
   useEffect(()=>select(undefined),[filters]);
-  useEffect(()=>{
-    if(profile && drill) document.getElementById('profile-hands')?.scrollIntoView({block:'start'});
-  },[profile,drill]);
   const history={...query,...drill};
   const [showFlow,toggleFlow]=useState(false);
   return <>
-    <div className="pp-tabs">
-      {['Position Explorer','Player Profile'].map((label,i)=><button key={label} className={'btn'+(profile===!!i?' selected':'')} aria-pressed={profile===!!i} onClick={()=>{setProfile(!!i);select(undefined)}}>{label}</button>)}
-      {profile&&<><strong>Hero · {stage}</strong><label>Seats <select className="btn" value={seats} onChange={e=>{limit(e.target.value);pick([]);select(undefined)}}><option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}</select></label>
-      {chosen.length>0&&<button className="btn" onClick={()=>{pick([]);select(undefined)}}>{chosen.join(', ')} ×</button>}</>}
-    </div>
-    {profile ? (!d?<p>{response?.error??'Loading…'}</p>:<>
-      <PlayerProfile data={d} stage={stage} chosen={chosen} definitions={definitions} select={select}/>
-      {drill&&<section id="profile-hands" className="panel" style={{padding:12,maxHeight:"55vh",overflow:'auto'}}>
-        <button className="btn" onClick={()=>select({...drill,hits:!drill.hits})}>{drill.stat} · {drill.chosen?.join()||'Total'} · {drill.hits?'Events':'Opportunities'} ⇄</button>
-        <button className="btn" onClick={()=>select(undefined)}>Close</button>
-        <History key={JSON.stringify(history)} query={history}/>
-      </section>}
-    </>):<>
-    {d && d.graph.length > 0 && <>
-      <Metrics stage={stage} data={{summary:d.summary, volume:d.volume,
-        graph:d.trend ?? d.graph}}/>
-      <div className="coverage">Chips {num(d.summary.chips)} · EV chips {num(d.summary.ev)} · Partial or unresolved: {d.summary.unresolved} / {d.n}</div>
-    </>}
     <section className="panel position-view">
       <div className="analysis-toolbar">
         <label>Seats <select className="btn" aria-label="Position table seats" value={seats}
@@ -197,7 +213,7 @@ export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
       {drill&&<button className="btn" onClick={()=>select(undefined)}>Hand list only: {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
       <History key={JSON.stringify(history)} query={history}/>
     </section>}
-  </>} </>;
+  </>;
 }
 
 const performanceFields = new Set(['chips','ev','rate','adjusted']);

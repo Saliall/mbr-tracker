@@ -64,3 +64,7 @@
 .compact-grid tfoot { border-top: 1px solid #495869; background: #1d2b37; font-weight: 700; }
 .compact-grid .positive { color: #59e4b7; }
 .compact-grid .negative { color: #ff8291; }
+.pp-profile { display: grid; min-width: 0; gap: 8px; }
+.pp-profile .pp { min-width: 0; }
+.pp-profile .pp-grid { gap: 10px; }
+.pp-profile .pp-summary { margin-top: 0; }

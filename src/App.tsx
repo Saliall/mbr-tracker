@@ -1,5 +1,5 @@
 import { DatabaseManager } from "./DatabaseManager";
-import { Explorer } from "./Explorer";
+import { Explorer, ProfileWorkspace } from "./Explorer";
 import { useState, useEffect, type ReactNode } from "react";
 import { Database, Download, FolderInput, Info, Layers, LockKeyhole, RefreshCw, Spade, Upload, X } from "lucide-react";
 import { report, status as overview, positions, initial, desktop, call, engine, onProgress,
@@ -10,7 +10,7 @@ import { FilterBar } from "./FilterBar";
 import { GraphWorkspace, StageOverview } from "./Graphs";
 import "./desktop-workspace.css";
 
-const workspaces = ["Overview", "Graphs", "Positions", "Hands", "Replayer", "Decision Analysis", "Settings"] as const;
+const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Hands", "Replayer", "Decision Analysis", "Settings"] as const;
 type Page = (typeof workspaces)[number];
 export type Stage = "rush" | "final";
 
@@ -187,6 +187,8 @@ export default function App() {
           : <div className="desktop-graph"><Chart data={data} /></div>)}
         {page === "Positions" && (desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
           : <p className="empty panel">Detailed position reports require the desktop app.</p>)}
+        {page === "Player Profile" && (desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
+          stage={stage} filters={filters} /> : <p className="empty panel">Player Profile requires the desktop app.</p>)}
         {page === "Hands" && history(true)}
         {page === "Replayer" && (replay ? <Replay key={replay.id} hand={replay} back={() => navigate("Hands")} />
           : <div className="panel empty">No Rush hands to replay</div>)}
