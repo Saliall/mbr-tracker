@@ -65,3 +65,12 @@ read effects and run the complete gate. No production data was used.
 - Next: confirm this integration candidate in Windows CI, then independently
   validate modeled monetary outcomes and Monte Carlo uncertainty. A native
   Qt end-to-end fixture is still pending; Chromium alone is not that check.
+
+## Stage 9 / 11 · Packaging checkpoint (independent work)
+`dot/hardening-work/windows-package` starts from the confirmed queue
+checkpoint while other candidates run CI. Target UI version 0.3.0-alpha.2,
+with packaged native math smoke and an additional real Qt scenario.
+Standalone local full gate and Linux Qt source smoke passed. Windows
+Unicode/cwd/PATH behavior remains a candidate until Actions finishes.
+Next: validate this snapshot together with confirmed mathematical and
+Graphs changes, then check both Windows jobs and retain the new artifact.

@@ -6,6 +6,8 @@ equity library and release manifest lookup.
 """
 import json
 import sys
+import os
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from contextlib import closing
 
@@ -15,7 +17,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.1'
+UI_VERSION = '0.3.0-alpha.2'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review')
@@ -148,7 +150,7 @@ def asset():
         'index.html' if packaged else 'dist/index.html')
 
 
-def main():
+def main(smoke=None):
     from PySide6.QtCore import QObject, Signal, Slot, QUrl
     from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
     from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -232,9 +234,12 @@ def main():
 
             action = payload.get('action') if kind == 'database' else None
             if kind == 'import':
-                payload, _ = QFileDialog.getOpenFileNames(
-                    window, 'Import PokerCraft', '',
-                    'PokerCraft (*.txt *.zip *.TXT *.ZIP)')
+                if smoke:
+                    payload = [smoke[1]]
+                else:
+                    payload, _ = QFileDialog.getOpenFileNames(
+                        window, 'Import PokerCraft', '',
+                        'PokerCraft (*.txt *.zip *.TXT *.ZIP)')
                 if not payload:
                     self.reply(key)
                     return
@@ -272,8 +277,11 @@ def main():
     window.setMinimumSize(900, 620)
     window.load(url)
     window.show()
+    if smoke:
+        from qt_smoke import exercise
+        exercise(app, window, page, smoke[0], UI_VERSION)
     try:
-        app.exec()
+        return app.exec()
     finally:
         analysis.close()
         normal.close()
@@ -304,5 +312,9 @@ def package_smoke(destination):
 if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == "--package-smoke":
         package_smoke(sys.argv[2])
+    elif len(sys.argv) == 4 and sys.argv[1] == '--qt-smoke':
+        with TemporaryDirectory(prefix='mbr-qt-isolated-') as isolated:
+            os.environ['LOCALAPPDATA'] = isolated
+            sys.exit(main((str(Path(sys.argv[2]).resolve()), str(Path(sys.argv[3]).resolve()))))
     else:
-        main()
+        sys.exit(main())
