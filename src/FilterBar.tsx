@@ -1,3 +1,4 @@
+import {t} from "./i18n";
 import { date, type Filters } from "./data";
 
 const presets = [["all","All time"],["1","Today"],["7","Last 7 days"],["30","Last 30 days"],["90","Last 90 days"],["custom","Custom range"]] as const;
@@ -24,13 +25,13 @@ export function FilterBar({draft, applied, choices, positionChoices, setDraft, a
   const dirty = field.some(([key]) => applied[key] !== draft[key]);
   const invalid = (draft.date_from && draft.date_to && draft.date_from >= draft.date_to)
     || (draft.min_bb && draft.max_bb && Number(draft.min_bb) >= Number(draft.max_bb));
-  return <form className="workspace-filters" aria-label="Global filters"
+  return <form className="workspace-filters" aria-label={t("Global filters")}
     onSubmit={event => {event.preventDefault(); if (!invalid) apply(draft);}}>
     <label className="filter-field">
-      <span>Period</span>
-      <select aria-label="Period preset" value="" onChange={event => range(event.target.value)}>
-        <option value="" disabled>Presets…</option>
-        {presets.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+      <span>{t("Period")}</span>
+      <select aria-label={t("Period preset")} value="" onChange={event => range(event.target.value)}>
+        <option value="" disabled>{t("Presets…")}</option>
+        {presets.map(([value,label]) => <option key={value} value={value}>{t(label)}</option>)}
       </select>
     </label>
     {field.map(([key,label]) => {
@@ -38,18 +39,18 @@ export function FilterBar({draft, applied, choices, positionChoices, setDraft, a
       const visible = options && [...new Set([...options,...(draft[key]?[draft[key]]:[])])];
       const change = (value: string) => setDraft({...draft,[key]:value});
       return <label className={"filter-field filter-" + key} key={key}>
-        <span>{label}</span>
+        <span>{t(label)}</span>
         {visible ? <select aria-label={label} value={draft[key]} onChange={e=>change(e.target.value)}>
-          <option value="">All</option>{visible.map(option=><option key={option} value={option}>{key==="buyin"?"$":""}{option}</option>)}
+          <option value="">{t("All")}</option>{visible.map(option=><option key={option} value={option}>{key==="buyin"?"$":""}{option}</option>)}
         </select> : <input aria-label={label} id={"filter-"+key} type={key.startsWith("date")?"date":"number"} min="0"
-          step={key==="level"?1:"any"} placeholder="Any" value={draft[key]} onChange={e=>change(e.target.value)} />}
+          step={key==="level"?1:"any"} placeholder={t("Any")} value={draft[key]} onChange={e=>change(e.target.value)} />}
       </label>;
     })}
     <div className="filter-actions">
-      <button className="btn primary" type="submit" disabled={!dirty || !!invalid}>Apply</button>
-      <button className="btn" type="button" onClick={clear}>Clear</button>
-      {dirty && !invalid && <span className="filter-pending">Not applied</span>}
-      {invalid && <span className="negative filter-error" role="alert">Check date or stack bounds</span>}
+      <button className="btn primary" type="submit" disabled={!dirty || !!invalid}>{t("Apply")}</button>
+      <button className="btn" type="button" onClick={clear}>{t("Clear")}</button>
+      {dirty && !invalid && <span className="filter-pending">{t("Not applied")}</span>}
+      {invalid && <span className="negative filter-error" role="alert">{t("Check date or stack bounds")}</span>}
     </div>
   </form>;
 }

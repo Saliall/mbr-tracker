@@ -1,3 +1,6 @@
+import {t,localError} from "./i18n";
+import {RangeEditor} from "./RangeEditor";
+import {RuleFields,emptyRules,makeRules,readyRules} from "./RuleFields";
 import {useEffect,useRef,useState} from "react";
 import {call,desktop,onProgress,type Filters} from "./data";
 import {handScope} from "./Graphs";
@@ -6,11 +9,14 @@ import {BulkReview} from "./BulkReview";
 
 type Candidate={id:string;action_index:number;street:string;index:number;tournament:string;buyin:string;position:string;effective_bb:number;action:string;loss_usd:number|null;coverage:string;analysis:unknown};
 type Review={items:Candidate[];scanned:number;rejected:number;next_offset:number|null;scored:number};
-export function DecisionReview({filters,replay}:{filters:Filters;replay:(id:string,action:number,street:string)=>void}) {
+export function DecisionReview({filters,replay,analyze}:{filters:Filters;replay:(id:string,action:number,street:string)=>void;analyze?:(id:string,action:number)=>void}) {
   const [offset,setOffset]=useState(0);
   const [observed,setObserved]=useState("");
   const [range,setRange]=useState("");
   const [profile,setProfile]=useState("");
+  const [room,setRoom]=useState("pokerok");
+  const [rules,setRules]=useState(emptyRules);
+  const [assumptions,assume]=useState(false);
   const [confirmed,confirm]=useState(false);
   const [result,setResult]=useState<{key:string;data?:Review;error?:string}>();
   const [busy,working]=useState(false);
@@ -48,39 +54,64 @@ export function DecisionReview({filters,replay}:{filters:Filters;replay:(id:stri
     } finally {if(job.current===token){job.current=null;working(false);}}
   }
 
+  const config=room==="eu"?{official:"gg-eu-mbr-2026-12-19"}:room==="custom"&&readyRules(rules)?makeRules(rules):null;
+  const scored=!!(config&&range&&assumptions);
   return <section className="panel night-workbench decision-review">
-    <h2>Final Decision Review</h2>
-    <p>Archive candidates, not proven mistakes. Global date, buy-in, position and effective stack filters apply. Only terminal fold/call is supported; 100 archived hands per page, up to 20 scored decisions.</p>
-    {!desktop?<p>Desktop archive required.</p>:<>
-      <div className="night-row"><label>Observed action <select value={observed} onChange={e=>{setObserved(e.target.value);setOffset(0);}}>
-        <option value="">All</option><option value="fold">Fold</option><option value="call">Call</option></select></label>
-        <span>Archive offset {offset}</span>
-        <button className="btn" disabled={busy||!offset} onClick={()=>setOffset(Math.max(0,offset-100))}>Previous batch</button>
-        <button className="btn" disabled={busy||current?.data?.next_offset==null} onClick={()=>setOffset(current?.data?.next_offset??offset)}>Next batch</button>
+    <h2>{t("Final Decision Review")}</h2>
+    <p>{t("Find archived Final decisions to study. Results are not proven mistakes.")}</p>
+    {!desktop?<p>{t("Desktop archive required.")}</p>:<>
+      <section className="review-steps" aria-label={t("Archive review settings")}>
+        <h3>{t("1. Choose decisions")}</h3>
+        <p>{t("Uses the global date, buy-in, position and stack filters. Only decisions between folding and calling an all-in are supported.")}</p>
+        <label>{t("Observed action")} <select aria-label={t("Archive action filter")} value={observed} onChange={e=>{setObserved(e.target.value);setOffset(0);}}>
+          <option value="">{t("All")}</option><option value="fold">{t("Fold")}</option><option value="call">{t("Call")}</option></select></label>
+        <h3>{t("2. Choose a rule profile and range")}</h3>
+        <label>{t("Review rule profile")} <select aria-label={t("Review rule profile")} value={room} onChange={e=>{setRoom(e.target.value);assume(false);}}>
+          <option value="pokerok">{t("PokerOK · unscored candidates only")}</option>
+          <option value="eu">{t("GGPoker EU snapshot (not PokerOK)")}</option>
+          <option value="custom">{t("Custom documented payouts")}</option>
+        </select></label>
+        {room==="pokerok"&&<p>{t("No verified PokerOK payout profile is bundled. You can still find decisions to review without a monetary score.")}</p>}
+        {room==="custom"&&<RuleFields value={rules} onChange={r=>{setRules(r);assume(false);}}/>}
+        {room!=="pokerok"&&<>
+          <details><summary>{t("Choose opponent range")}</summary><RangeEditor value={range} onChange={setRange} hero={[]} board={[]}/></details>
+          <label><input type="checkbox" checked={assumptions} disabled={!config} onChange={e=>assume(e.target.checked)}/> {t("I know these rules apply and the archives contain complete Final rosters.")}</label>
+        </>}
+        {room!=="pokerok"&&!scored&&<p>{t("Until both a range and applicable rules are confirmed, the scan will list candidates without monetary scores.")}</p>}
+        <h3>{t("3. Start or resume")}</h3>
+      </section>
+      <BulkReview key={JSON.stringify([filters,observed,range,profile,confirmed,room,rules,assumptions])} replay={replay} analyze={analyze}
+        settings={()=>({filters:handScope("final",filters),observed_action:observed,
+        range:scored?range:null,profile:scored?config:null,complete:scored,assumed:scored,seed:2718,samples:2000})}/>
+      <details className="analysis-extra"><summary>{t("Advanced batch preview")}</summary>
+      <div className="night-row"><label>{t("Observed action")} <select value={observed} onChange={e=>{setObserved(e.target.value);setOffset(0);}}>
+        <option value="">{t("All")}</option><option value="fold">{t("Fold")}</option><option value="call">{t("Call")}</option></select></label>
+        <span>{t("Archive offset")} {offset}</span>
+        <button className="btn" disabled={busy||!offset} onClick={()=>setOffset(Math.max(0,offset-100))}>{t("Previous batch")}</button>
+        <button className="btn" disabled={busy||current?.data?.next_offset==null} onClick={()=>setOffset(current?.data?.next_offset??offset)}>{t("Next batch")}</button>
       </div>
-      <label className="night-field">Optional experimental range shared across this batch
-        <input aria-label="Review range" placeholder="Leave empty for unscored candidates" value={range} onChange={e=>setRange(e.target.value)}/>
+      <label className="night-field">{t("Optional experimental range shared across this batch")}
+        <input aria-label={t("Review range")} placeholder={t("Leave empty for unscored candidates")} value={range} onChange={e=>setRange(e.target.value)}/>
       </label>
-      <label className="night-field">Explicit rules profile JSON for scored batches
+      <label className="night-field">{t("Explicit rules profile JSON for scored batches")}
         <textarea value={profile} onChange={e=>setProfile(e.target.value)} placeholder={'{"official":"gg-eu-mbr-2026-12-19"} (not PokerOK)'}/>
       </label>
-      <label className="night-row"><input type="checkbox" checked={confirmed} onChange={e=>confirm(e.target.checked)}/> Confirm complete Final rosters and that the stated model, last-pot split and no per-pot rake apply to this batch.</label>
-      <div className="night-row"><button className="btn primary" disabled={busy} onClick={run}>Scan archive batch</button>
-        {busy&&<><button className="btn" onClick={cancel}>Cancel review</button><span role="status">{count||"Reading archive…"}</span></>}
+      <label className="night-row"><input type="checkbox" checked={confirmed} onChange={e=>confirm(e.target.checked)}/> {t("Confirm complete Final rosters and that the stated model, last-pot split and no per-pot rake apply to this batch.")}</label>
+      <div className="night-row"><button className="btn primary" disabled={busy} onClick={run}>{t("Scan archive batch")}</button>
+        {busy&&<><button className="btn" onClick={cancel}>{t("Cancel review")}</button><span role="status">{count||"Reading archive…"}</span></>}
       </div>
-      <BulkReview key={JSON.stringify([filters,observed,range,profile,confirmed])} replay={replay} settings={()=>({filters:handScope("final",filters),observed_action:observed,
-        range,profile:confirmed&&profile.trim()?JSON.parse(profile):null,complete:confirmed,assumed:confirmed,seed:2718,samples:2000})}/>
-      {current?.error&&<p role="alert">{current.error}</p>}
+      {current?.error&&<p role="alert">{localError(current.error)}</p>}
       {current?.data&&<>
-        <p>{current.data.scanned} scanned · {current.data.items.length} candidates · {current.data.scored} scored · {current.data.rejected} archives without validated snapshots</p>
-        <div className="table-scroll"><table className="compact-grid"><thead><tr>{["Hand","Tournament","Buy-in","Position","Eff. BB","Decision","Observed","Modeled gap (partial USD)","Coverage"].map(s=><th key={s}>{s}</th>)}</tr></thead>
+        <p>{current.data.scanned} {t("scanned ·")} {current.data.items.length} {t("candidates ·")} {current.data.scored} {t("scored ·")} {current.data.rejected} {t("archives without validated snapshots")}</p>
+        <div className="table-scroll"><table className="compact-grid"><thead><tr>{["Hand","Tournament","Buy-in","Position","Eff. BB","Decision","Observed","Modeled gap (partial USD)","Coverage"].map(s=><th key={s}>{t(s)}</th>)}</tr></thead>
           <tbody>{current.data.items.map(r=><tr key={r.id+":"+r.index}>
-            <td><button className="history-link" onClick={()=>replay(r.id,r.action_index,r.street)}>Replay {r.id}</button></td>
-            <td>{r.tournament}</td><td>{r.buyin}</td><td>{r.position||"—"}</td><td>{r.effective_bb.toFixed(2)}</td><td>{r.street} #{r.index+1}</td><td>{r.action}</td>
+            <td><button className="history-link" onClick={()=>replay(r.id,r.action_index,r.street)}>{t("Replay")} {r.id}</button></td>
+            <td>{r.tournament}</td><td>{r.buyin}</td><td>{r.position||"—"}</td><td>{r.effective_bb.toFixed(2)}</td><td>{t(r.street)} #{r.index+1}</td><td>{t(r.action)}</td>
             <td>{r.loss_usd===null?"—":r.loss_usd.toFixed(4)}</td><td title={r.coverage}>{r.coverage}</td>
           </tr>)}</tbody></table></div>
-        {!!current.data.scored&&<details><summary>Scored research records and model parameters</summary><pre>{JSON.stringify(current.data.items.filter(r=>r.analysis),null,2)}</pre></details>}
+        {!!current.data.scored&&<details><summary>{t("Scored research records and model parameters")}</summary><pre>{JSON.stringify(current.data.items.filter(r=>r.analysis),null,2)}</pre></details>}
       </>}
+      </details>
     </>}
   </section>;
 }

@@ -1,3 +1,4 @@
+import {t} from "./i18n";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -82,7 +83,7 @@ export function Hands({
           <div className="search ml-auto">
             <Search size={15} />
             <input
-              placeholder="Hand ID, cards, position…"
+              placeholder={t("Hand ID, cards, position…")}
               value={query}
               onChange={(e) => {
                 go(0);
@@ -92,7 +93,7 @@ export function Hands({
           </div>
         ) : (
           <button className="link ml-auto" onClick={open}>
-            View all hands <ArrowRight size={15} />
+            {t("View all hands")} <ArrowRight size={15} />
           </button>
         )}
       </div>
@@ -168,10 +169,10 @@ export function Hands({
           </tbody>
         </table>
       </div>
-      {!list.length && <div className="empty">No matching hands</div>}
+      {!list.length && <div className="empty">{t("No matching hands")}</div>}
       {all && (
         <div className="note">
-          {fmt(list.length)} results · Latest 1,000 Rush hands
+          {fmt(list.length)} {t("results · Latest 1,000 Rush hands")}
           <div className="grow" />
           <button
             className="icon"
@@ -233,9 +234,9 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment }: {
           setQuery(candidate);
           toggle(false);
         }}>
-          <label htmlFor="replay-id">Archived hand ID</label>
+          <label htmlFor="replay-id">{t("Archived hand ID")}</label>
           <input id="replay-id" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="BR…" pattern="[Bb][Rr][0-9]+" required />
-          <button type="submit" className="btn">Open hand</button>
+          <button type="submit" className="btn">{t("Open hand")}</button>
         </form>
       )}
       {current?.data ? (

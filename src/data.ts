@@ -1,3 +1,4 @@
+import {getLanguage,onLanguageChange} from "./i18n";
 export type Hand = {
   id: string;
   played: string;
@@ -105,6 +106,9 @@ function connect() {
           callbacks.get(id)?.(data, error);
           callbacks.delete(id);
         });
+        const publishLocale=()=>b.send(JSON.stringify([++serial,"ui_locale",{language:getLanguage()}]));
+        publishLocale();
+        onLanguageChange(publishLocale);
         finish(b);
       });
     };

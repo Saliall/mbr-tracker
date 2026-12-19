@@ -1,3 +1,4 @@
+import {t} from "./i18n";
 import {useEffect,useState} from "react";
 import {call} from "./data";
 
@@ -43,16 +44,16 @@ export function RangeEditor({value,onChange,hero,board}: {value:string;onChange:
     }
   }
   return <section className="night-range">
-    <h3>Opponent range editor</h3>
+    <h3>{t("Opponent range editor")}</h3>
     <div className="night-row">
-      <label>Weight % <input type="number" aria-label="Range weight" min={0} max={100} value={weight} onChange={e=>setWeight(Math.min(100,Math.max(0,+e.target.value)))}/></label>
-      <button className="btn" onClick={()=>paint(handClasses.filter(s=>s.length===2))}>Pairs</button>
-      <button className="btn" onClick={()=>paint(handClasses.filter(s=>s.endsWith("s")))}>Suited</button>
-      <button className="btn" onClick={()=>paint(handClasses.filter(s=>s.endsWith("o")))}>Offsuit</button>
-      <button className="btn" onClick={()=>paint(handClasses)}>All</button>
-      <button className="btn" onClick={()=>onChange("")}>Clear range</button>
+      <label>{t("Weight %")} <input type="number" aria-label={t("Range weight")} min={0} max={100} value={weight} onChange={e=>setWeight(Math.min(100,Math.max(0,+e.target.value)))}/></label>
+      <button className="btn" onClick={()=>paint(handClasses.filter(s=>s.length===2))}>{t("Pairs")}</button>
+      <button className="btn" onClick={()=>paint(handClasses.filter(s=>s.endsWith("s")))}>{t("Suited")}</button>
+      <button className="btn" onClick={()=>paint(handClasses.filter(s=>s.endsWith("o")))}>{t("Offsuit")}</button>
+      <button className="btn" onClick={()=>paint(handClasses)}>{t("All")}</button>
+      <button className="btn" onClick={()=>onChange("")}>{t("Clear range")}</button>
     </div>
-    <div className="night-matrix" aria-label="169 hand classes">
+    <div className="night-matrix" aria-label={t("169 hand classes")}>
       {handClasses.map(s=>{
         const cell=data?.classes[s];
         return <button key={s} aria-label={s} type="button" aria-pressed={keys.has(s)||!!cell?.selected}
@@ -62,16 +63,16 @@ export function RangeEditor({value,onChange,hero,board}: {value:string;onChange:
           onClick={()=>paint([s],keys.has(s)&&weight===100)}>{s}</button>;
       })}
     </div>
-    <div className="night-row"><span role="status">{data?`${data.combinations} combinations · weighted ${data.weighted.toFixed(2)} / ${data.legal} legal · ${(100*data.fraction).toFixed(2)}%`:"Validating range…"}</span></div>
+    <div className="night-row"><span role="status">{data?`${data.combinations} combinations · weighted ${data.weighted.toFixed(2)} / ${data.legal} legal · ${(100*data.fraction).toFixed(2)}%`:t("Validating range…")}</span></div>
     {result?.key===key&&result.error&&<p role="alert">{result.error}</p>}
-    <label className="night-field">Range text (import / export: AA,AKs:50,AsKs:0)
-      <textarea aria-label="Opponent range text" value={value} onChange={e=>onChange(e.target.value)}/>
+    <label className="night-field">{t("Range text (import / export: AA,AKs:50,AsKs:0)")}
+      <textarea aria-label={t("Opponent range text")} value={value} onChange={e=>onChange(e.target.value)}/>
     </label>
     <div className="night-row">
-      <label>Range name <input value={name} onChange={e=>setName(e.target.value)} /></label>
-      <button className="btn" disabled={!data||!name.trim()} onClick={store}>Save range</button>
-      <label>Load range <select aria-label="Load range" value="" onChange={e=>{onChange(saved[e.target.value]);setName(e.target.value)}}>
-        <option value="" disabled>Saved range…</option>{Object.keys(saved).sort().map(n=><option key={n}>{n}</option>)}
+      <label>{t("Range name")} <input value={name} onChange={e=>setName(e.target.value)} /></label>
+      <button className="btn" disabled={!data||!name.trim()} onClick={store}>{t("Save range")}</button>
+      <label>{t("Load range")} <select aria-label={t("Load range")} value="" onChange={e=>{onChange(saved[e.target.value]);setName(e.target.value)}}>
+        <option value="" disabled>{t("Saved range…")}</option>{Object.keys(saved).sort().map(n=><option key={n}>{n}</option>)}
       </select></label>
     </div>
   </section>;

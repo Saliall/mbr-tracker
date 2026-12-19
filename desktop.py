@@ -20,7 +20,7 @@ from task_lane import Lane, Rejected
 UI_VERSION = '0.3.0-alpha.4'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
 
 
 def overview(c):
@@ -142,7 +142,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
         if kind == 'night_activity':
             from night_stats import activity
             return activity(c, payload)
-        if kind in ('night_context', 'night_model'):
+        if kind in ('night_context', 'night_table', 'night_model'):
             from night_archive import route
             return route(c, kind, payload, database_id=manager.get()["id"])
         if kind == 'explore':
@@ -164,7 +164,7 @@ def main(smoke=None, soak=None):
     from PySide6.QtCore import QObject, Signal, Slot, QUrl
     from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
     from PySide6.QtWebEngineWidgets import QWebEngineView
-    from PySide6.QtWebEngineCore import QWebEnginePage
+    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
     from PySide6.QtWebChannel import QWebChannel
 
     source = asset()
@@ -206,7 +206,9 @@ def main(smoke=None, soak=None):
         def closeEvent(self, event):
             if normal.metrics()["writes"]:
                 event.ignore()
-                QMessageBox.information(self, "MBR Tracker", "A database operation is still running. Close again once it has finished.")
+                QMessageBox.information(self, "MBR Tracker", bridge.text(
+                    "A database operation is still running. Close again once it has finished.",
+                    "Операция с базой ещё выполняется. Дождитесь её завершения и снова закройте окно."))
             else:
                 super().closeEvent(event)
 
@@ -221,6 +223,10 @@ def main(smoke=None, soak=None):
     class Bridge(QObject):
         result = Signal(str)
         progress = Signal(str)
+        language = 'ru'
+
+        def text(self, english, russian):
+            return russian if self.language == 'ru' else english
 
         @Slot(str)
         def send(self, message):
@@ -235,6 +241,12 @@ def main(smoke=None, soak=None):
                     payload = {}
                 if not isinstance(payload, dict) and not (kind == 'replay' and isinstance(payload, str)):
                     raise ValueError("Invalid request payload")
+                if kind == 'ui_locale':
+                    language = payload.get('language')
+                    if language in ('ru', 'en'):
+                        self.language = language
+                    self.reply(key, True)
+                    return
                 if kind == 'cancel_request':
                     target = payload.get("request")
                     found = type(target) is int and (normal.cancel(key=target) or analysis.cancel(key=target))
@@ -277,14 +289,14 @@ def main(smoke=None, soak=None):
                     payload = [smoke[1] if smoke else soak.fixture]
                 else:
                     payload, _ = QFileDialog.getOpenFileNames(
-                        window, 'Import PokerCraft', '',
+                        window, self.text('Import PokerCraft', 'Импорт из PokerCraft'), '',
                         'PokerCraft (*.txt *.zip *.TXT *.ZIP)')
                 if not payload:
                     self.reply(key)
                     return
 
             if kind == 'diagnostics':
-                path, _ = QFileDialog.getSaveFileName(window, 'Export local diagnostics',
+                path, _ = QFileDialog.getSaveFileName(window, self.text('Export local diagnostics', 'Экспорт локальной диагностики'),
                                                       'MBR-diagnostics.json', 'JSON (*.json)')
                 if not path:
                     self.reply(key, 'cancelled')
@@ -295,8 +307,12 @@ def main(smoke=None, soak=None):
             if action in ('backup', 'open', 'restore'):
                 save = action == 'backup'
                 choose = QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
-                path, _ = choose(window, 'Choose a new backup filename' if save else 'Open MBR database',
-                                 '', 'SQLite (*.sqlite3 *.sqlite *.db);;All files (*)')
+                title = self.text('Choose a new backup filename', 'Имя файла резервной копии') if save else (
+                    self.text('Restore MBR database', 'Восстановление базы MBR') if action == 'restore' else
+                    self.text('Open MBR database', 'Открытие базы MBR'))
+                path, _ = choose(window, title, '', self.text(
+                    'SQLite (*.sqlite3 *.sqlite *.db);;All files (*)',
+                    'SQLite (*.sqlite3 *.sqlite *.db);;Все файлы (*)'))
                 if not path:
                     self.reply(key, 'cancelled')
                     return
@@ -328,6 +344,14 @@ def main(smoke=None, soak=None):
     channel = QWebChannel(page)
     channel.registerObject('tracker', bridge)
     page.setWebChannel(channel)
+    if smoke or soak:
+        fixture_language = getattr(soak, 'language', 'en')
+        language_script = QWebEngineScript()
+        language_script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+        language_script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+        language_script.setSourceCode(
+            "try { localStorage.setItem('mbr-language', " + json.dumps(fixture_language) + "); } catch (_) {}")
+        page.scripts().insert(language_script)
     window.setWindowTitle('MBR Tracker %s (engine %s)' % (UI_VERSION, ENGINE_VERSION))
     window.resize(1440, 960)
     window.setMinimumSize(900, 620)
