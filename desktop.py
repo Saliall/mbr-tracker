@@ -20,7 +20,7 @@ from task_lane import Lane, Rejected
 UI_VERSION = '0.3.0-alpha.3'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
 
 
 def overview(c):
@@ -142,7 +142,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
         if kind == 'night_activity':
             from night_stats import activity
             return activity(c, payload)
-        if kind in ('night_context', 'night_model'):
+        if kind in ('night_context', 'night_table', 'night_model'):
             from night_archive import route
             return route(c, kind, payload, database_id=manager.get()["id"])
         if kind == 'explore':

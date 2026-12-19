@@ -1,28 +1,32 @@
+import {Cards} from "./HandReplayer";
 import {useEffect,useRef,useState} from "react";
 import {call,onProgress} from "./data";
 
 type Job={job:string;revision:string;scanned:number;candidates:number;scored:number;unsupported:number;rejected:number;done:boolean};
-type Result=Job&{receipt:string};
+type Result=Job&{receipt:string;total?:number};
 type Saved=Job&{config:Record<string,unknown>};
-type Row={id:string;action_index:number;index:number;street:string;action:string;loss_usd:number|null;classification:string;coverage:string};
+type Row={id:string;action_index:number;index:number;street:string;action:string;loss_usd:number|null;classification:string;coverage:string;hero?:(string|null)[];position?:string;effective_bb?:number;alternatives?:string[]};
 type Page=Job&{items:Row[];offset:number;next_offset:number|null};
-type Props={settings:()=>object; replay:(id:string,action:number,street:string)=>void};
+type Props={settings:()=>object; replay:(id:string,action:number,street:string)=>void;analyze?:(id:string,action:number)=>void};
 
-export function BulkReview({settings,replay}:Props) {
+export function BulkReview({settings,replay,analyze}:Props) {
   const [last,setLast]=useState<Result>();
   const [page,setPage]=useState<Page>();
   const [saved,setSaved]=useState<Saved[]>([]);
   const [selected,select]=useState("");
   const [busy,working]=useState(false);
   const [message,setMessage]=useState("");
+  const [progress,setProgress]=useState<{done:number;total:number}>();
   const token=useRef<string|null>(null);
   const alive=useRef(true);
   useEffect(()=>{
     alive.current=true;
     const stop=onProgress(event=>{
-      const e=event as {bulk_scanned?:number;bulk_candidates?:number;bulk_scored?:number};
-      if(token.current&&typeof e.bulk_scanned==="number")
+      const e=event as {bulk_scanned?:number;bulk_total?:number;bulk_candidates?:number;bulk_scored?:number};
+      if(token.current&&typeof e.bulk_scanned==="number") {
+        setProgress({done:e.bulk_scanned,total:e.bulk_total??0});
         setMessage(e.bulk_scanned+" scanned · "+e.bulk_candidates+" candidates · "+e.bulk_scored+" scored (saved)");
+      }
     });
     return()=>{
       alive.current=false;
@@ -38,7 +42,7 @@ export function BulkReview({settings,replay}:Props) {
   async function start(config?:object) {
     if(token.current||busy)return;
     const key="bulk-"+Date.now().toString(36)+Math.random().toString(36);
-    token.current=key;working(true);setLast(undefined);setPage(undefined);setMessage("Checking the active archive revision…");
+    token.current=key;working(true);setLast(undefined);setPage(undefined);setProgress(undefined);setMessage("Checking the active archive revision…");
     try {
       const result=await call<Result>("night_bulk",{...(config??settings()),token:key});
       if(token.current!==key)return;
@@ -80,16 +84,19 @@ export function BulkReview({settings,replay}:Props) {
       </>}
     </div>
     {!!message&&<p role="status">{message}</p>}
+    {progress&&progress.total>0&&<label>Archive scan progress <progress value={progress.done} max={progress.total}/>
+      <span>{progress.done} / {progress.total}</span></label>}
     {page&&<>
       <p>{page.scanned} scanned · {page.candidates} candidates · {page.scored} scored · {page.unsupported} unsupported decision moments · {page.rejected} unreadable archives</p>
       <p>Global sort: modeled gap descending; unscored candidates last.</p>
       <div className="table-scroll"><table className="compact-grid"><thead><tr>
-        <th>Hand</th><th>Decision</th><th>Observed</th><th>Partial USD</th><th>Classification</th>
+        <th>Hand</th><th>Hero cards</th><th>Position</th><th>Effective BB</th><th>Decision</th><th>Observed</th><th>Alternative</th><th>Partial USD</th><th>Classification</th>{analyze&&<th>Analysis</th>}
       </tr></thead><tbody>
         {page.items.map(r=><tr key={r.id+":"+r.index}>
           <td><button className="history-link" onClick={()=>replay(r.id,r.action_index,r.street)}>Open {r.id} in replay</button></td>
-          <td>{r.street} #{r.index+1}</td><td>{r.action}</td>
-          <td>{r.loss_usd===null?"—":r.loss_usd.toFixed(4)}</td><td title={r.coverage}>{r.classification}</td>
+          <td><Cards list={(r.hero??[]).filter((x):x is string=>x!==null)}/></td><td>{r.position??"—"}</td><td>{r.effective_bb?.toFixed(1)??"—"}</td>
+          <td>{r.street} #{r.index+1}</td><td>{r.action}</td><td>{r.alternatives?.filter(x=>x!==r.action).join(", ")??"—"}</td>
+          <td>{r.loss_usd===null?"—":r.loss_usd.toFixed(4)}</td><td title={r.coverage}>{r.classification}</td>{analyze&&<td><button className="history-link" onClick={()=>analyze(r.id,r.action_index)}>Analyze decision</button></td>}
         </tr>)}
       </tbody></table></div>
       <button className="btn" disabled={busy||page.offset===0} onClick={()=>void move(page.offset-50)}>Previous result page</button>{" "}

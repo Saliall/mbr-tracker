@@ -249,7 +249,7 @@ export default function App() {
             onAnalyze={(id,action)=>{setAnalysisTarget({id,action}); navigate("Decision Analysis");}} />
         )}
         {page === "Decision Analysis" && <DecisionWorkbench key={refresh} initial={analysisTarget} />}
-        {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters}
+        {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters} analyze={(id,action)=>{setStage("final");setAnalysisTarget({id,action});go("Decision Analysis");}}
           replay={(id,action,street)=>{setStage("final");choose({id,from:"Decision Review",moment:{action,street}});go("Replayer");}} />}
         {page === "Settings" && <section className="panel settings">
                 <div>

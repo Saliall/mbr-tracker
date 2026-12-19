@@ -1,6 +1,7 @@
+import {DecisionTable} from "./DecisionTable";
+import {RuleFields,emptyRules,makeRules,readyRules} from "./RuleFields";
 import {useEffect,useRef,useState} from "react";
 import {call,desktop} from "./data";
-import {Cards} from "./HandReplayer";
 import {RangeEditor} from "./RangeEditor";
 import "./night.css";
 
@@ -23,6 +24,15 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
   const [complete,setComplete]=useState(false);
   const [mode,setMode]=useState("");
   const [custom,setCustom]=useState("");
+  const [draftRules,setDraftRules]=useState(emptyRules);
+  const [recent,setRecent]=useState<{id:string;played:string}[]>([]);
+  useEffect(()=>{
+    if(!desktop||initial?.id)return;
+    const abort=new AbortController();
+    call<{rows:{id:string;played:string}[]}>("explore",{stage:"final",page:true},abort.signal)
+      .then(data=>{if(!abort.signal.aborted)setRecent(data.rows.slice(0,30));}).catch(()=>{});
+    return ()=>abort.abort();
+  },[initial?.id]);
   const [range,setRange]=useState("");
   const [alternative,setAlternative]=useState("");
   const [odd,setOdd]=useState(false);
@@ -37,7 +47,7 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
   const [model,setModel]=useState<{key:string;data?:Model;error?:string}>();
   const details=ctx?.id===id?ctx.data:undefined;
   const decision=details?.decisions.find(s=>s.index===index);
-  const key=JSON.stringify([id,index,complete,mode,custom,details?.database_id]);
+  const key=JSON.stringify([id,index,complete,mode,custom,draftRules,details?.database_id]);
   const result=model?.key===key?model:undefined;
   useEffect(()=>{
     if(!desktop||!id) return;
@@ -78,8 +88,9 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
     }
   }
   function getProfile() {
-    return mode==="eu"?{official:"gg-eu-mbr-2026-12-19"}:mode==="custom"?JSON.parse(custom):{};
+    return mode==="eu"?{official:"gg-eu-mbr-2026-12-19"}:mode==="custom"?(custom.trim()?JSON.parse(custom):makeRules(draftRules)):{};
   }
+  const rulesReady=mode==="eu"||(mode==="custom"&&(!!custom.trim()||readyRules(draftRules)));
   async function runAnalysis() {
     if(activeJob.current)return;
     const token=Date.now().toString(36)+Math.random().toString(36);
@@ -106,36 +117,46 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
     <h2>Final decision lab</h2>
     <p>Archived hands only. Model inputs are not taken from later cards, action, or actual prizes.</p>
     {!desktop ? <p>Available in the desktop app.</p> : <>
+      {!!recent.length&&<label>Pick a recent Final hand <select aria-label="Recent Final hand" value={id}
+        onChange={e=>{selectHand(e.currentTarget.value);setInput(e.currentTarget.value);setComplete(false);}}>
+        <option value="">Select a hand</option>{recent.map(h=><option key={h.id} value={h.id}>{h.id} · {h.played}</option>)}
+      </select></label>}
       <form className="night-row" onSubmit={e=>{e.preventDefault();selectHand(input.trim().toUpperCase());setComplete(false);}}>
         <label>Archived Final hand <input aria-label="Archived Final hand" placeholder="BR…" required value={input} onChange={e=>setInput(e.target.value)}/></label>
         <button className="btn">Load decision moments</button>
       </form>
       {ctx?.id===id && ctx.error && <p role="alert">{ctx.error}</p>}
       {details && !details.decisions.length && <p>No recorded Hero decision in this hand.</p>}
-      {decision && <>
+      {decision && details && <div className="decision-layout">
+        <section className="decision-pane"><h3>Situation before the decision</h3>
         <div className="night-row"><label>Decision <select aria-label="Hero decision" value={index} onChange={e=>setIndex(Number(e.target.value))}>
           {details?.decisions.map(s=><option key={s.index} value={s.index}>#{s.index+1} {s.street} · {s.action_index} recorded actions</option>)}
         </select></label><span>Pot {decision.pot} chips · call {decision.call} · {decision.legal.join(", ")}</span></div>
-        <div className="night-row"><strong>Known Hero</strong><Cards list={(decision.hole??[]).filter((x):x is string=>x!==null)}/><strong>Known board</strong><Cards list={decision.board.filter(Boolean)}/></div>
+        <DecisionTable hand={id} index={index} database_id={details.database_id}/>
+        </section><section className="decision-pane range-pane">
         <RangeEditor value={range} onChange={setRange} hero={(decision.hole??[]).filter((x):x is string=>x!==null)} board={decision.board.filter(Boolean)}/>
-        <div className="night-row">
+        <details className="night-row"><summary>Simulation settings</summary>
           <label>Seed <input type="number" min={0} max={4294967295} value={seed} onChange={e=>setSeed(+e.target.value)}/></label>
           <label>Monte Carlo samples <input type="number" min={1000} max={50000} step={1000} value={samples} onChange={e=>setSamples(+e.target.value)}/></label>
+        </details><div className="night-row">
           <button className="btn" disabled={job||!range||decision.player_count!==2} onClick={runEquity}>Compute range equity (heads-up)</button>
           {job&&<button className="btn" onClick={cancel}>Cancel calculation</button>}
         </div>
         {computed?.error&&<p role="alert">{computed.error}</p>}
         {computed?.data&&<p>{computed.data.method} · {computed.data.iterations} deals · equity {(100*computed.data.equity).toFixed(2)}%
           {computed.data.stderr!==null&&` · seed ${computed.data.seed} · sampling SE ${(100*computed.data.stderr).toFixed(2)} pp`}</p>}
+        </section><section className="decision-pane result-pane"><h3>Analysis result</h3>
         <label className="night-row"><input type="checkbox" checked={complete} onChange={e=>setComplete(e.target.checked)}/> I confirm the archive includes every remaining player</label>
         <label>Rules profile <select aria-label="Rules profile" value={mode} onChange={e=>setMode(e.target.value)}>
           <option value="">Select explicitly</option><option value="eu">GGPoker EU snapshot (not PokerOK)</option><option value="custom">User-defined payouts and bounty distribution</option>
         </select></label>
-        {mode==="custom" && <label className="night-field">Profile JSON: room, payouts in USD, outcomes as [USD, probability]
-          <textarea aria-label="Custom rules JSON" value={custom} onChange={e=>setCustom(e.target.value)}
-            placeholder={'{"room":"PokerOK","payouts":[],"outcomes":[]}'}/>
-        </label>}
-        <button className="btn" disabled={!complete||!mode} onClick={showModel}>Show ICM baseline</button>
+        {mode==="custom" && <>
+          <RuleFields value={draftRules} onChange={setDraftRules}/>
+          <details><summary>Import advanced rules</summary>
+            <label className="night-field">Custom rules JSON<textarea aria-label="Custom rules JSON" value={custom} onChange={e=>setCustom(e.target.value)}/></label>
+          </details>
+        </>}
+        <button className="btn" disabled={!complete||!rulesReady} onClick={showModel}>Show ICM baseline</button>
         <section className="night-range">
           <h3>Counterfactual fold / call</h3>
           {decision.reason ? <p role="status">{decision.reason}</p> : <>
@@ -143,7 +164,7 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
             <label className="night-row"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> Assume one bounty per KO, split among winners of the last relevant pot; no per-share rounding or per-pot rake.</label>
             <label className="night-row"><input type="checkbox" checked={odd} onChange={e=>setOdd(e.target.checked)}/> Assume odd chips start clockwise after the button if needed</label>
             <label className="night-row"><input type="checkbox" checked={future} onChange={e=>setFuture(e.target.checked)}/> Show future-bounty chip-share heuristic separately (not included in total)</label>
-            <button className="btn primary" disabled={!mode||!complete||!accepted||!range||job} onClick={runAnalysis}>Compare fold and call</button>
+            <button className="btn primary" disabled={!rulesReady||!complete||!accepted||!range||job} onClick={runAnalysis}>Compare fold and call</button>
           </>}
           {modeled?.error&&<p role="alert">{modeled.error}</p>}
           {modeled?.data&&<div className="night-results">
@@ -178,7 +199,8 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
             {result.data.notes.map(note=><p key={note}>{note}</p>)}
           </details>
         </div>}
-      </>}
+        </section>
+      </div>}
     </>}
   </section>;
 }
