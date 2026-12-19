@@ -7,9 +7,10 @@ import { report, status as overview, positions, initial, desktop, call, engine, 
 import { Metrics, Stats, Chart, fmt } from "./Analytics";
 import { Hands, Replay } from "./Hands";
 import { FilterBar } from "./FilterBar";
+import { GraphWorkspace, StageOverview } from "./Graphs";
 import "./desktop-workspace.css";
 
-const workspaces = ["Overview", "Positions", "Hands", "Replayer", "Decision Analysis", "Settings"] as const;
+const workspaces = ["Overview", "Graphs", "Positions", "Hands", "Replayer", "Decision Analysis", "Settings"] as const;
 type Page = (typeof workspaces)[number];
 export type Stage = "rush" | "final";
 
@@ -172,12 +173,18 @@ export default function App() {
       {meta?.needs && !progress && <div className="migration">Stored hands need recalculation to schema v{meta.analysis}.</div>}
       {progress && <div className="migration"><RefreshCw className="spin" size={16}/> Recalculating stored hands: {fmt(progress.reanalyzed ?? 0)} / {fmt(progress.total ?? 0)}.</div>}
       {data ? <div className="stack workspace-page" data-page={page}>
-        {page === "Overview" && (stage === "rush" ? <>
+        {page === "Overview" && (desktop ? <>
+          <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
+            openPositions={() => navigate("Positions")} />
+          {stage === "rush" && history()}
+        </> : stage === "rush" ? <>
           <Metrics data={data} />
           <div className="dashboard"><Chart data={data} /><Stats data={data} open={() => navigate("Positions")} /></div>
           {history()}
-        </> : desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
-          : <p className="empty panel">Final reports require the desktop app.</p>)}
+        </> : <p className="empty panel">Final reports require the desktop app.</p>)}
+        {page === "Graphs" && (desktop ?
+          <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
+          : <div className="desktop-graph"><Chart data={data} /></div>)}
         {page === "Positions" && (desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
           : <p className="empty panel">Detailed position reports require the desktop app.</p>)}
         {page === "Hands" && history(true)}

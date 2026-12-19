@@ -7,7 +7,7 @@ type Row = {counts:Record<string,[number,number]>; position:string; facts:Record
 export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; graph:Point[]; lines:Record<string,number[]>};
 type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number}[]};
 const num = (x:number|null|undefined) => x == null ? '—' : fmt(x, Number.isInteger(x)?0:2);
-function useQuery<T>(request:object) {
+export function useQuery<T>(request:object) {
   const key=JSON.stringify(request);
   const [result,set]=useState<{key:string; value?:T; error?:string}>();
   useEffect(()=>{
