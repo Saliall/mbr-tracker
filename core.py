@@ -45,8 +45,11 @@ class Hand:
     snapshots: list = field(default_factory=list)
     pot: int = 0
     rake: int = 0
+    table_label: str = ''
+    finish_place: int | None = None
+    stage_evidence: str | None = None
     @property
-    def stage(self): return {5:'rush',9:'final'}.get(self.table_size,'unknown')
+    def stage(self): return self.stage_evidence or {5:'rush',9:'final'}.get(self.table_size,'unknown')
     @property
     def hero(self): return self.players['Hero']
 
@@ -54,6 +57,7 @@ def parse(raw):
     lines=raw.strip().splitlines(); m=HEADER.fullmatch(lines[0]); t=TABLE.fullmatch(lines[1]) if len(lines)>1 else None
     if not m or not t: raise ValueError('unsupported header/table')
     h=Hand('BR'+m[1],m[2],m[3],*[integer(m[i]) for i in range(4,8)],m[8],int(t[2]),int(t[3]),raw.strip())
+    h.table_label=t[1]
     if h.bb<=0: raise ValueError('invalid blind')
     street=-1; invested=defaultdict(int); price=0; last_raise=h.bb; raises=0; limpers=0; acted={}; summary=False; seen_hole=False; pot_seen=False; last_aggressor=None; preflop_aggressor=None; opener=None; cbet_seen=False; flop_bettor=None; checked=set(); sb_name=bb_name=None
     def check_cards():
@@ -75,6 +79,12 @@ def parse(raw):
     for line in lines[2:]:
         if line=='*** SUMMARY ***': lock(); summary=True; continue
         if summary:
+            # Strictly scoped to the hand's summary, not chat, nickname or board.
+            if (placement:=re.fullmatch(r'Hero finished (?:the tournament )?in (\d+)(?:st|nd|rd|th) place[.!]?',line)):
+                position=int(placement[1])
+                if h.finish_place is not None and h.finish_place!=position:
+                    raise ValueError('conflicting finish placements')
+                h.finish_place=position
             if line.startswith('Total pot '):
                 x=re.fullmatch(r'Total pot '+NUM+r' \| Rake '+NUM+r'(?: \| (?:Jackpot|Bingo|Fortune|Tax) 0)*',line)
                 if not x: raise ValueError('unsupported fees')
@@ -248,6 +258,7 @@ def texts(path, on_member_error=None):
     if p.stat().st_size>100_000_000: raise ValueError('input size limit')
     yield from walk(p.read_bytes(),p.name,0)
 
-def hands(text):
-    for block in re.split(r'(?im)(?=^Poker Hand #)',text):
-        if block.strip().lower().startswith('poker hand #br'): yield block.strip()
+def hands(text, *, include_other=False):
+    for block in re.split(r'(?im)(?=^[ 	]*Poker Hand #)',text):
+        if block.strip().lower().startswith('poker hand #' if include_other else 'poker hand #br'):
+            yield block.strip()

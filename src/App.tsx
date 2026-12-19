@@ -13,6 +13,17 @@ import { GraphWorkspace, handScope, StageOverview } from "./Graphs";
 import { TournamentWorkspace } from "./Tournaments";
 import "./desktop-workspace.css";
 
+type ImportAudit = {found:number;imported:number;duplicates:number;rush:number;final:number;unknown:number;
+  hand_errors:number;source_errors:number;stopped:boolean;reasons:Record<string,number>};
+const importReason:Record<string,string> = {
+  stage_unproven:"Not enough evidence for the stage",
+  rush_between_confirmed_hands:"Rush continuity between confirmed hands",
+  rush_continuity_and_pre_final_finish:"Continuous Rush history and known pre-Final finish",
+  unsupported_header:"Unsupported hand or header", incomplete_hand:"Incomplete hand",
+  invalid_hand:"Invalid hand history", conflicting_duplicate:"Conflicting record with the same hand ID",
+  sqlite_stop:"Database stopped accepting writes"
+};
+
 const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Decision Review", "Settings"] as const;
 type Page = (typeof workspaces)[number];
 export type Stage = "rush" | "final";
@@ -156,18 +167,17 @@ export default function App() {
             : "No newer compatible upstream release found.",
         );
       } else {
-        const result = await call<[Record<string, number>, string[]] | null>(
-          "import",
-        );
+        const result = await call<[Record<string, number>, string[], ImportAudit?] | null>("import");
         if (result) {
-          notify(
-            "PokerCraft import\n" +
-              (Object.entries(result[0])
-                .map(([k, v]) => `${k}: ${fmt(v)}`)
-                .join(" · ") || "No recognizable hands found.") +
-              "\n" +
-              result[1].join("\n"),
-          );
+          const [counts, errors, audit] = result;
+          const rows = audit
+            ? [`Found: ${audit.found} · Imported: ${audit.imported}`,
+               `rush: ${audit.rush} · final: ${audit.final} · Unknown stage: ${audit.unknown} · duplicates: ${audit.duplicates}`,
+               `Rejected hands: ${audit.hand_errors} · Source issues: ${audit.source_errors}`,
+               audit.stopped ? "Import stopped. Hands already saved are kept; the archive was not fully read." : "",
+               ...Object.entries(audit.reasons).map(([k,v])=>`${importReason[k]??k}: ${v}`)]
+            : [Object.entries(counts).map(([k,v])=>`${k}: ${fmt(v)}`).join(" · ") || "No recognizable hands found."];
+          notify(["PokerCraft import",...rows,...errors].filter(Boolean).join("\n"));
           refreshArchive();
         }
       }

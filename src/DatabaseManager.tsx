@@ -34,8 +34,8 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
   }
   function perform(action: string, whole = false) {
     run(async () => {
-      const result = await request<number | 'cancelled' | {copied:number; duplicates:number} | null>(
-        action, {key, name, ids, whole, token});
+      const result = await request<number | 'cancelled' | {copied:number; duplicates:number} | {key:number;count:number} | null>(
+        action, {key, name, ids, whole, token, confirm:action==='classify_copy'});
       if (result === 'cancelled') return;
       if (action === 'switch' || (action === 'rename' && selected?.active)) {
         reset();
@@ -44,8 +44,8 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
         return;
       }
       reset();
-      notify(action==='recover_copy' ? 'Copy verified and restored separately. Safety copy kept.' : result && typeof result === 'object' ? `Copied ${result.copied} · Duplicates ${result.duplicates}` : 'Done');
-      await list(typeof result === 'number' ? result : key);
+      notify(action==='recover_copy' ? 'Copy verified and restored separately. Safety copy kept.' : result && typeof result === 'object' ? ('count' in result ? `Separate copy created. Reclassified: ${result.count}; original unchanged.` : `Copied ${result.copied} · Duplicates ${result.duplicates}`) : 'Done');
+      await list(typeof result === 'number' ? result : result && typeof result==='object' && 'key' in result ? result.key : key);
     });
   }
   function load(path: string[]) {
@@ -85,14 +85,15 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
             <button className="btn primary" disabled={!selected || !!selected.active || !!selected.error} onClick={()=>perform('switch')}>Switch</button>
             {['create','open','restore','rename','remove'].map(a=><button key={a} className="btn capitalize"
               disabled={a==='remove' && (key===1 || !!selected?.active)} onClick={()=>{reset();setForm(a)}}>{a}</button>)}
+            <button className="btn" disabled={!selected || !!selected.error} onClick={()=>{reset();setForm('classify_copy')}}>Check stages in a new copy</button>
             <button className="btn" disabled={!selected || !!selected.error} onClick={()=>perform('backup')}>Backup</button>
             <button className="btn" disabled={!selected || !!selected.active || !!selected.error || !!active?.error}
               onClick={()=>{reset(); setForm('copy');load([''])}}>Copy from active…</button>
           </div>
           {form && form!=='copy' && <form className="mt-4" onSubmit={e=>{e.preventDefault();perform(form)}}>
-            <p>{form==='remove' ? `${selected?.owned?'Permanently delete file':'Unregister only, keep file'}: type “${selected?.name}” to confirm.` : 'Enter a unique display name.'}</p>
+            <p>{form==='remove' ? `${selected?.owned?'Permanently delete file':'Unregister only, keep file'}: type “${selected?.name}” to confirm.` : form==='classify_copy' ? 'A new verified copy will be created. Only proven stages will change. The original and active database will stay as they are.' : 'Enter a unique display name.'}</p>
             <input className="btn" required maxLength={100} value={name} onChange={e=>edit(e.target.value)} placeholder="Database name"/>{' '}
-            <button className="btn" disabled={!name.trim() || (form==='remove' && name!==selected?.name)}>Confirm {form==='recover_copy'?'recovery':form}</button>
+            <button className="btn" disabled={!name.trim() || (form==='remove' && name!==selected?.name)}>Confirm {form==='recover_copy'?'recovery':form==='classify_copy'?'new copy':form}</button>
           </form>}
           {form==='copy' && <div className="mt-4">
             <h2>{active?.name} → {selected?.name} · {ids.length} selected</h2>

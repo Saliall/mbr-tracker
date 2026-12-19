@@ -17,7 +17,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.3'
+UI_VERSION = '0.3.0-alpha.4'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
@@ -77,7 +77,7 @@ def mutates(kind, payload):
     return kind == 'import' or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
 
 
-def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
+def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, audit_import=False):
     """Execute one command on the worker thread. Qt is imported only by main()."""
     if kind not in COMMANDS:
         raise ValueError('Unknown command')
@@ -129,7 +129,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False):
         if kind == 'import':
             databases.summary.cache_clear()
             # store.import_paths recalculates first and reports isolated per-file errors.
-            return store.import_paths(c, payload, progress=report)
+            return store.import_paths(c, payload, progress=report, detailed=audit_import)
         if kind == 'replay':
             from hand_replay import load_replay
             cancellable_query(c, cancelled)
@@ -318,7 +318,7 @@ def main(smoke=None, soak=None):
 
             (analysis if tag is not None else normal).submit(
                 key, lambda cancelled: diagnostics.export(path) if kind == 'diagnostics'
-                else run(kind, payload, emit, cancelled), finished,
+                else run(kind, payload, emit, cancelled, audit_import=kind=='import'), finished,
                 mutates=kind == 'diagnostics' or mutates(kind, payload), tag=tag)
 
 
