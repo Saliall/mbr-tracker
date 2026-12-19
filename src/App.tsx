@@ -201,10 +201,9 @@ export default function App() {
         {page === "Hands" && (stage === "rush" ? <div className="tracker-hands">{history(true)}</div> : desktop ?
           <section className="panel tracker-hands"><History key={JSON.stringify([filters,refresh,data.database])} query={handScope("final",filters)} /></section>
           : <p className="empty panel">Final hands require the desktop app.</p>)}
-        {page === "Replayer" && stage === "final" && <p className="analysis-note">This version replays Rush hands only. Open Hands to inspect Final archives.</p>}
-        {page === "Replayer" && stage === "rush" && appliedFilters.length > 0 && hand && <p className="analysis-note">Showing the previously selected archive hand; filters apply to the Hands list.</p>}
-        {page === "Replayer" && (replay ? <Replay key={replay.id} hand={replay} back={() => navigate("Hands")} />
-          : <div className="panel empty">No Rush hands to replay</div>)}
+        {page === "Replayer" && (
+          <Replay key={JSON.stringify([replay?.id,refresh,data.database])} hand={replay} back={() => navigate("Hands")} />
+        )}
         {page === "Decision Analysis" && <section className="panel unavailable"><LockKeyhole /><h2>Decision Analysis · Unavailable</h2>
           <p>Decision EV, ICM and Mystery Bounty EV are not implemented. Known-card all-in EV is not decision EV.</p>
           <button className="btn" onClick={() => navigate("Overview")}>Back to overview</button></section>}

@@ -59,18 +59,19 @@ class AdapterTest(unittest.TestCase):
             self.assertEqual(run('status', None)['totals'], {'rush': 3})
 
     def test_partial_reveal_is_exposed(self):
-        # The report lists Hero rows only; revealed cards surface in the replayer.
+        # Revealed cards must not leak into earlier steps.
         run('import', [str(self.sample)])
-        seats = {seat['name']: seat['cards'] for seat in run('replay', 'BR3')['seats']}
-        self.assertEqual(seats['SB'], ['5c'])
-        self.assertEqual(seats['Hero'], ['As', 'Ad'])
+        frames = run('replay', 'BR3')['frames']
+        self.assertTrue(all('SB' not in f.get('shown_cards', {}) for f in frames[:-1]))
+        self.assertEqual(frames[-1]['shown_cards']['SB'], ['5c'])
+        self.assertEqual(frames[-1]['hero_cards'], ['As', 'Ad'])
 
     def test_replay_keeps_original_text(self):
         run('import', [str(self.sample)])
         replay = run('replay', 'BR1')
         self.assertEqual(replay['raw'].strip(), self.sample.read_bytes().decode('utf8').split('Poker Hand #BR2')[0].strip())
-        self.assertEqual(replay['actions'][-1][2], 'collect')
-        self.assertEqual([seat['name'] for seat in replay['seats']][0], 'Hero')
+        self.assertEqual(replay['frames'][-1]['event']['kind'], 'collect')
+        self.assertIn('Hero', [seat['name'] for seat in replay['seats']])
         with self.assertRaises(ValueError):
             run('replay', 'BR404')
 

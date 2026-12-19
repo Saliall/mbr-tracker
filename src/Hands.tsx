@@ -5,32 +5,15 @@ import {
   ArrowUp,
   ArrowDownUp,
   Play,
-  Pause,
-  SkipBack,
-  SkipForward,
-  RotateCcw,
   ChevronLeft,
   ChevronRight,
   Search,
   FileText,
 } from "lucide-react";
-import { desktop, call, example, type Hand, type ReplayData } from "./data";
+import { desktop, call, type Hand } from "./data";
+import { Cards, HandReplayer, type ReplayData } from "./HandReplayer";
 import { fmt } from "./Analytics";
-const suits: Record<string, string> = { h: "♥", s: "♠", c: "♣", d: "♦" };
-export function Cards({ list }: { list: string[] }) {
-  return (
-    <div className="cards">
-      {list.length
-        ? list.map((c, i) => (
-            <span key={i} className={"card " + c[1]}>
-              {c[0]}
-              <i>{suits[c[1]]}</i>
-            </span>
-          ))
-        : "—"}
-    </div>
-  );
-}
+export { Cards } from "./HandReplayer";
 function time(s: string) {
   const [date, t] = s.split(" ");
   const [y, m, d] = date.split("/");
@@ -210,190 +193,59 @@ export function Hands({
     </section>
   );
 }
-export function Replay({ hand: h, back }: { hand: Hand; back: () => void }) {
-  const [data, load] = useState<ReplayData>(),
-    [step, set] = useState(0),
-    [playing, run] = useState(false),
-    [raw, toggle] = useState(false),
-    [error, fail] = useState("");
+export function Replay({ hand, back }: { hand?: Hand; back: () => void }) {
+  const [id, select] = useState(hand?.id ?? "");
+  const [query, setQuery] = useState(id);
+  const [result, load] = useState<{ id: string; data?: ReplayData; error?: string }>();
+  const [raw, toggle] = useState(false);
   useEffect(() => {
-    if (desktop)
-      call<ReplayData>("replay", h.id)
-        .then(load)
-        .catch((e) => fail(String(e)));
-    else load(example(h));
-  }, [h]);
-  const actions = data?.actions || [],
-    end = actions.length;
-  useEffect(() => {
-    if (!playing) return;
-    if (step >= end) {
-      run(false);
-      return;
-    }
-    const timer = setTimeout(() => set(step + 1), 850);
-    return () => clearTimeout(timer);
-  }, [step, playing, end]);
-  useEffect(() => {
-    const active = document.querySelector<HTMLElement>(".events .current");
-    if (active) {
-      const parent = active.closest<HTMLElement>(".events")!;
-      parent.scrollTop = active.offsetTop - parent.clientHeight / 2;
-    }
-  }, [step, raw]);
-  const current = actions[step - 1],
-    street = current?.[0] ?? -1,
-    players =
-      data?.seats?.map((s) => s.name) ??
-      Array.from(new Set(actions.map((a) => a[1]))).sort((a) =>
-        a === "Hero" ? -1 : 0,
-      );
-  function jump(i: number) {
-    run(false);
-    set(i);
-  }
-  if (!data) return <div className="empty">{error || "Loading…"}</div>;
+    if (!desktop || !id) return;
+    let active = true;
+    call<ReplayData>("replay", id).then(
+      (data) => { if (active) load({ id, data }); },
+      (error: unknown) => { if (active) load({ id, error: String(error) }); },
+    );
+    return () => { active = false; };
+  }, [id]);
+
+  const current = result?.id === id ? result : undefined;
   return (
     <section className="panel replay">
       <div className="panelhead">
         <button className="link" onClick={back}>
           <ChevronLeft size={16} /> Hands
         </button>
-        <h2>{h.id}</h2>
-        <button className="btn ml-auto" onClick={() => toggle(!raw)}>
-          <FileText size={15} />
-          {raw ? "Table" : "Source"}
-        </button>
+        <h2>{id || "Replayer"}</h2>
+        {current?.data && (
+          <button className="btn ml-auto" onClick={() => toggle(!raw)}>
+            <FileText size={15} /> {raw ? "Table" : "Source"}
+          </button>
+        )}
       </div>
-      {raw ? (
-        <pre>{data.raw}</pre>
-      ) : (
+      {desktop && (
+        <form className="hr-lookup" onSubmit={(event) => {
+          event.preventDefault();
+          const candidate = query.trim().toUpperCase();
+          if (!/^BR[0-9]+$/.test(candidate)) return;
+          select(candidate);
+          setQuery(candidate);
+          toggle(false);
+        }}>
+          <label htmlFor="replay-id">Archived hand ID</label>
+          <input id="replay-id" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="BR…" pattern="[Bb][Rr][0-9]+" required />
+          <button type="submit" className="btn">Open hand</button>
+        </form>
+      )}
+      {current?.data ? (
         <>
-          <div className="replayLayout">
-            <div className="felt">
-              <div className="center">
-                <div className="muted">
-                  {
-                    ["Blinds & antes", "Preflop", "Flop", "Turn", "River"][
-                      street + 1
-                    ]
-                  }
-                </div>
-                <Cards list={h.board.slice(0, street > 0 ? street + 2 : 0)} />
-              </div>
-              {players.map((name, i) => {
-                const angle = (-Math.PI * 2 * i) / players.length;
-                const seat = data.seats?.[i];
-                const last = actions
-                  .slice(0, step)
-                  .reverse()
-                  .find((a) => a[1] === name);
-                return (
-                  <div
-                    key={name}
-                    className={
-                      "seat " +
-                      (current?.[1] === name ? "acting " : "") +
-                      (last?.[2] === "folds" ? "folded" : "")
-                    }
-                    style={{
-                      left: 50 + 47 * Math.sin(angle) + "%",
-                      top: 50 + 49 * Math.cos(angle) + "%",
-                    }}
-                  >
-                    {(seat?.cards.length ? seat.cards : name === "Hero" ? h.cards : []).map(
-              (c, i) => (
-                <Cards key={i} list={[c]} />
-              ),
-            )}
-                    <strong>{name}</strong>
-                    {seat && (
-                      <div className="muted">
-                        {seat.position} · Start {fmt(seat.stack)}
-                      </div>
-                    )}
-                    <div>
-                      {last
-                        ? last[2] + (last[3] ? " " + fmt(last[3]) : "")
-                        : "—"}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="events">
-              {actions.map(([st, name, action, value], i) => (
-                <div key={i}>
-                  {(i === 0 || actions[i - 1][0] !== st) && (
-                    <h3>
-                      {
-                        ["Blinds & antes", "Preflop", "Flop", "Turn", "River"][
-                          st + 1
-                        ]
-                      }
-                    </h3>
-                  )}
-                  <button
-                    className={step === i + 1 ? "current" : ""}
-                    onClick={() => jump(i + 1)}
-                  >
-                    <span>{name}</span>
-                    <span>{action}</span>
-                    <b>{value ? fmt(value) : ""}</b>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="controls">
-            <button
-              className="icon"
-              aria-label="Restart"
-              onClick={() => jump(0)}
-            >
-              <RotateCcw />
-            </button>
-            <button
-              className="icon"
-              aria-label="Previous"
-              disabled={!step}
-              onClick={() => jump(step - 1)}
-            >
-              <SkipBack />
-            </button>
-            <button
-              className="btn primary"
-              aria-label="Play or pause"
-              onClick={() => {
-                if (step === end) set(0);
-                run(!playing);
-              }}
-            >
-              {playing ? <Pause /> : <Play />}
-            </button>
-            <button
-              className="icon"
-              aria-label="Next"
-              disabled={step === end}
-              onClick={() => jump(step + 1)}
-            >
-              <SkipForward />
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={end}
-              value={step}
-              onChange={(e) => jump(+e.target.value)}
-            />
-            {step} / {end}
-          </div>
-          <p className="note">
-            {desktop
-              ? "Amounts are action increments in chips."
-              : "Synthetic action sequence · illustrative only, not a reconstruction."}
-          </p>
+          <div hidden={raw}><HandReplayer key={id} data={current.data} /></div>
+          {raw && <pre>{current.data.raw}</pre>}
         </>
+      ) : (
+        <div className="empty" role={current?.error ? "alert" : "status"}>
+          {!desktop ? "Recorded hand histories are available in the desktop app."
+            : current?.error || (id ? "Loading recorded hand…" : "Enter an archived hand ID.")}
+        </div>
       )}
     </section>
   );

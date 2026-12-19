@@ -71,7 +71,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
         ["Overview",".metric","overview"],["Graphs",".desktop-graph .plotSvg","graphs"],
         ["Positions",".position-grid tfoot","positions"],["Player Profile",".pp-summary","profile"],
         ["Tournaments",".tournament-index tbody tr","tournaments"],["Rush → Final",".flow-analysis","transition"],
-        ["Hands",".tracker-hands tbody tr","hands"],["Replayer",".replay .felt","replayer"],
+        ["Hands",".tracker-hands tbody tr","hands"],["Replayer",".replay .hr-felt","replayer"],
         ["Decision Analysis",".unavailable","decision"],["Settings",".settings","settings"],
       ]) {
         await button("Rush").click();
