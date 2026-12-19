@@ -40,3 +40,20 @@ import, replay and clean close using the packaged Qt app. The final candidate
 also gates on canceling a Final calculation. Use the forward-only confirmed
 ref and the final candidate CI to distinguish them; no clean offline Windows
 installation test or manual GUI test is implied.
+
+## Final alpha.3 Windows confirmation
+`dd2e7a4ac28fd5906be3ec550b1bc5a908b9df4e` · [CI #50518172349](https://github.com/Saliall/mbr-tracker/actions/runs/50518172349)
+· [Windows EXE archive](https://github.com/Saliall/mbr-tracker/actions/runs/50518172349/artifacts/17321831738).
+Both Windows jobs passed; 236 pytest passed, one POSIX-specific symlink test
+skipped as designed. Linux full suite: 237 passed, no skips; six adapter
+tests, Ruff, tsc, Vite, 1366×768 and 1920×1080 Chromium, real Qt smoke.
+The Windows packaged run took 10.42 s for one onefile process with native
+Qt, WebChannel, import, replay, independent recovered copy, active-base switch
+and canceled Final range analysis; internal scenario 1.28 s. It ran from
+a path with spaces and Cyrillic, another working directory and PATH without
+Python. This is not a clean Windows machine without installed Python or an
+offline OS-network-blocked test.
+EXE SHA256: `314dc79166915b7e1d9c1b85919e680897f9b7c505071529fd52ef08e91f2a8f`.
+ZIP SHA256: `87d7e47d3fd05ec34b489a946b07e6e4696b5518da28f0cede94981f6156b009`.
+The original alpha.2, recovery and combined intermediate artifact remain
+unmodified; no official release or merge. This journal postdates the binary.
