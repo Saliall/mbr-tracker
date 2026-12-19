@@ -102,8 +102,11 @@ def stats(values):
 
 
 class Soak:
-    def __init__(self, path, fixture, rounds):
+    def __init__(self, path, fixture, rounds, idle_seconds=0, probe_trim=False):
         self.path, self.fixture, self.rounds = path, str(fixture), rounds
+        self.idle_seconds=idle_seconds
+        self.probe_trim=probe_trim
+        self.probes=[]
         self.lock = Lock()
         self.requests = defaultdict(lambda: (deque(maxlen=400), deque(maxlen=400)))
         self.errors = defaultdict(int)
@@ -174,7 +177,36 @@ class Soak:
             if payload:
                 state=json.loads(payload)
                 if state["done"]:
-                    finish(state)
+                    if self.idle_seconds and not state.get("error"):
+                        timer.stop()
+                        probe("before_idle")
+                        QTimer.singleShot(self.idle_seconds*1000,lambda:idle_finished(state))
+                    else:
+                        finish(state)
+
+        def probe(name):
+            memory()
+            processes=[process,*process.children(recursive=True)]
+            private=[0,0]
+            for i,current in enumerate(processes):
+                try:
+                    private[int(i>0)]+=current.memory_full_info().uss
+                except (psutil.Error,OSError,AttributeError):
+                    continue
+            self.probes.append(dict(name=name,private_rss=private,**self.samples[-1]))
+
+        def idle_finished(state):
+            probe("after_idle")
+            if self.probe_trim:
+                import ctypes
+                import gc
+                gc.collect()
+                try:
+                    ctypes.CDLL(None).malloc_trim(0)
+                except AttributeError:
+                    pass
+                probe("after_gc_and_allocator_trim")
+            finish(state)
 
         def finish(state):
             timer.stop()
@@ -189,7 +221,7 @@ class Soak:
             state["frontend_dom_ready"]={k:stats(v) for k,v in state.pop("times",{}).items()}
             self.path.write_text(json.dumps(dict(**state,elapsed=round(perf_counter()-start,3),
                 samples=self.samples,queue_peaks=limits,requests=requests,bridge_errors=errors,
-                serialization=serialization,payload_max_bytes=payload_max,
+                serialization=serialization,payload_max_bytes=payload_max,idle_probes=self.probes,
                 bridge_delivery_including_js_parse=bridge_times,
                 python_errors=python_errors,qt_errors=qt_errors)),encoding="utf-8")
             sys.excepthook,threading.excepthook=old_hook,old_thread
@@ -234,10 +266,14 @@ def main():
 
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--rounds",type=int,required=True)
+    p.add_argument("--idle-seconds",type=int,default=0)
+    p.add_argument("--probe-trim",action="store_true")
     p.add_argument("--output",type=Path,required=True)
     a=p.parse_args()
     if not 1<=a.rounds<=800:
         p.error("Use 1–800 rounds")
+    if not 0<=a.idle_seconds<=120 or (a.probe_trim and not a.idle_seconds):
+        p.error("Idle probe is 0–120 seconds; trimming requires an idle phase")
     with TemporaryDirectory(prefix="mbr-native-soak-") as home:
         os.environ["LOCALAPPDATA"]=home
         primary=Path(home)/"primary.txt"
@@ -249,7 +285,7 @@ def main():
         run("database",dict(action="switch",key=key))
         run("import",[alternate])
         run("database",dict(action="switch",key=1))
-        raise SystemExit(launch(soak=Soak(a.output,primary,a.rounds)))
+        raise SystemExit(launch(soak=Soak(a.output,primary,a.rounds,a.idle_seconds,a.probe_trim)))
 
 
 if __name__=="__main__":

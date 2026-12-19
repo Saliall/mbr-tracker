@@ -2,7 +2,7 @@
 
 ## Authoritative checkpoint
 - The advancing, non-forced [last-confirmed ref](https://github.com/Saliall/mbr-tracker/tree/dot/hardening-completion-work/last-confirmed) points to the exact latest successful integration SHA. It only advances after both Windows jobs succeed and the artifact is present. It does not point to a later journal commit.
-- Confirmed at the time of this journal edit: `5b76bcc5333f0790a807e7126fdefd7ecd611546` (alpha.3 recovery), [green CI](https://github.com/Saliall/mbr-tracker/actions/runs/50516220315), [Windows artifact](https://github.com/Saliall/mbr-tracker/actions/runs/50516220315/artifacts/17321172662). Original alpha.2 `dcf006098312256fa228ad427cb18e4ef0d1ac83`, PR #7 and its artifacts remain unchanged.
+- Confirmed at the time of this journal edit: `e10aa4bb91cc4500054a2b55f26a725015fa07d7` (alpha.3 completion), [green Windows CI](https://github.com/Saliall/mbr-tracker/actions/runs/50517724963), [Windows artifact](https://github.com/Saliall/mbr-tracker/actions/runs/50517724963/artifacts/17321417746). The original alpha.2, PR #7 and the recovery artifact all remain untouched.
 - Candidate: HEAD of `dot/engineering-hardening-completion` if different from the last-confirmed ref. Before resuming compare them, then read the exact SHA's [PR #8 checks](https://github.com/Saliall/mbr-tracker/pull/8/checks), and keep verified versus candidate artifacts separate.
 - Active branch: `dot/hardening-completion-work/integration`. Separate reviewable checkpoints: baseline, recovery, native-soak, reports, math-regression, resumable-review and diagnostics.
 - Current combined work has independent synthetic unit and UI verification; see COMPLETION_STATUS.md and the measurements. The packages are not declared confirmed until Windows CI succeeds for the candidate SHA.
@@ -146,3 +146,9 @@ child exit after unlink, interruption after publishing a restored file,
 second-instance exclusion, invalid token, corrupt data and duplicate name.
 Next: validate Windows hardlinks through the real packaged CI smoke, then run
 native Qt soak and measure report computations separately.
+
+The integrated Windows smoke already passed true import, replay, recovery,
+base switch and analysis cancellation. A later Chromium check found
+displayed bulk results needed clearing when analyst assumptions were changed;
+the next candidate adds that scope guard. The 10k native run is recorded in
+STABILITY_RESULTS.md. Continue to verify the newest candidate SHA separately.

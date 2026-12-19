@@ -100,3 +100,31 @@ end-to-end DOM-ready timings.
 - Interactive Graphs DOM-ready median/p95 111.2/120.4 ms on tiny archives;
   explore job queue p95 0.38 ms and backend p95 2.58 ms. DOM-ready includes
   app debounce, transport, backend and rendering; it is not rendering in isolation.
+
+Final combined review round-trip found one additional stale-view defect:
+after editing decision assumptions, a completed bulk table could remain
+visible with its old scores. The bulk UI now resets/cancels its view by
+filter, observed action, range, profile and roster confirmation key;
+stored historical checkpoints remain available through explicit resume.
+The Chromium regression first failed against the old bundle, then passed.
+
+### 10k combined Qt verification
+480 rounds executed 10,108 real DOM actions in 216.82 s on Linux offscreen
+Qt. There were 120 analysis cancellations, 145 stale report cancellations
+and 31 stale replay cancellations, with no unexpected backend/JS/Python
+errors or hangs. Sampled queue peaks: two normal, one analysis.
+Explore queue/backend median 0.091/1.60 ms (p95 0.627/2.98); JSON encode
+median/p95 0.023/0.138 ms; Qt delivery plus JS parse 1/5 ms, measured
+with same-process host/renderer wall timestamps (ms resolution). Graphs
+click-to-DOM-ready 111.5/119.4 ms including debounce; no isolated browser
+paint measurement. Actual databases in this GUI trace were tiny canaries.
+Separately, 24 cooperative in-flight cancellation trials at the next
+Monte Carlo checkpoint showed median 0.053 ms / p95 2.974 ms from cancel
+to worker callback; this isolates queue and engine, not Qt.
+
+Summed process-tree RSS was 354 MiB initially, 585 midway and 636 at
+finish, with 638 MiB peak. Main/children RSS at finish 315/322 MiB;
+threads reached 41/18 and descriptor totals 46/79 from 42/67. The rise
+does not establish or exclude a leak; the offscreen software renderer
+and the bounded timing sampler are part of the observed processes. A
+separate idle/allocator experiment is documented in the final evidence.
