@@ -17,10 +17,10 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.4'
+UI_VERSION = '0.3.0-alpha.5'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
 
 
 def overview(c):
@@ -97,7 +97,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
             frozen = fetch_page(c, payload, database_id=manager.get()["id"])
         return review(frozen, payload, cancelled=cancelled, report=report)
     if kind in ('night_equity', 'night_analyze'):
-        from night_archive import load_prefix
+        from night_archive import equity_reason, load_prefix
         from night_ranges import equity
         with databases.session(lease_timeout=.35) as manager, closing(manager.connect(migrate=False)) as c:
             cancellable_query(c, cancelled)
@@ -109,6 +109,8 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
                            ranges=payload["ranges"], samples=payload["samples"], seed=payload["seed"],
                            odd_clockwise=payload.get("odd_clockwise"), future=payload.get("future"),
                            cancelled=cancelled)
+        if reason := equity_reason(state):
+            raise ValueError(reason)
         return equity(state["hole"] or [], state["board"], payload["ranges"],
                       samples=payload["samples"], seed=payload["seed"], cancelled=cancelled)
     if kind == 'check':
@@ -142,7 +144,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
         if kind == 'night_activity':
             from night_stats import activity
             return activity(c, payload)
-        if kind in ('night_context', 'night_table', 'night_model'):
+        if kind in ('night_candidates', 'night_context', 'night_table', 'night_model'):
             from night_archive import route
             return route(c, kind, payload, database_id=manager.get()["id"])
         if kind == 'explore':

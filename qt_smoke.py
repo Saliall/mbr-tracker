@@ -23,6 +23,61 @@ Hero collected 200 from pot
 Total pot 200 | Rake 0
 """
 
+RIVER_SMOKE = """Poker Hand #BR998: Tournament #78, Mystery Battle Royale $2.50 Hold'em No Limit - Level 7(10/20(0)) - 2026/01/01 00:01:00
+Table '1' 9-max Seat #1 is the button
+Seat 1: Hero (200 in chips)
+Seat 2: V (200 in chips)
+Hero: posts small blind 10
+V: posts big blind 20
+*** HOLE CARDS ***
+Dealt to Hero [As Ad]
+Hero: calls 10
+V: checks
+*** FLOP *** [2c 3s 4d]
+V: checks
+Hero: checks
+*** TURN *** [2c 3s 4d] [9c]
+V: checks
+Hero: checks
+*** RIVER *** [2c 3s 4d 9c] [Th]
+V: bets 180 and is all-in
+Hero: calls 180 and is all-in
+Hero collected 400 from pot
+*** SUMMARY ***
+Total pot 400 | Rake 0
+"""
+
+FOUR_SEAT_SMOKE = """Poker Hand #BR996: Tournament #79, Mystery Battle Royale $2.50 Hold'em No Limit - Level 7(10/20(0)) - 2026/01/01 00:02:00
+Table '1' 9-max Seat #1 is the button
+Seat 1: Hero (100 in chips)
+Seat 2: F (79 in chips)
+Seat 3: V (200 in chips)
+Seat 4: T (101 in chips)
+F: posts small blind 10
+V: posts big blind 20
+*** HOLE CARDS ***
+Dealt to Hero [2c 3d]
+T: calls 20
+Hero: calls 20
+F: folds
+V: checks
+*** FLOP *** [As Ks Qs]
+V: bets 21
+T: calls 21
+Hero: calls 21
+*** TURN *** [As Ks Qs] [Js]
+V: bets 20
+T: folds
+Hero: calls 20
+*** RIVER *** [As Ks Qs Js] [Ts]
+V: bets 139 and is all-in
+Hero: calls 39 and is all-in
+Uncalled bet (100) returned to V
+Hero collected 125 from pot
+V collected 126 from pot
+*** SUMMARY ***
+Total pot 251 | Rake 0"""
+
 def seed_recovery(fixture):
     """Seed the exact retained-file state on the isolated smoke catalogue."""
     from contextlib import closing
@@ -37,9 +92,9 @@ def seed_recovery(fixture):
         with closing(manager.connect(key)) as connection:
             with TemporaryDirectory(prefix="mbr-smoke-fixture-") as directory:
                 final = Path(directory) / "final.txt"
-                final.write_text(FINAL_SMOKE, encoding="utf-8")
+                final.write_text(FINAL_SMOKE+"\n"+RIVER_SMOKE+"\n"+FOUR_SEAT_SMOKE, encoding="utf-8")
                 counts, errors = store.import_paths(connection, [fixture, final])
-            if counts != {"rush": 1, "final": 1} or errors:
+            if counts != {"rush": 1, "final": 3} or errors:
                 raise RuntimeError("Invalid recovery smoke fixture")
             connection.execute("PRAGMA journal_mode=DELETE")
     os.link(original, db.retained_path(original))
@@ -73,7 +128,7 @@ def exercise(app, window, page, destination, version, retained):
             return
         timer.stop()
         result = dict(version=version, window_loaded=True, webchannel=True,
-                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, scenario_seconds=round(perf_counter()-started, 3))
+                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, language_switched=True, scenario_seconds=round(perf_counter()-started, 3))
         Path(destination).write_text(json.dumps(result), encoding="utf-8")
         saved = True
         window.close()
@@ -161,7 +216,113 @@ def exercise(app, window, page, destination, version, retained):
             },3);
             return true;
         })()""",
-        """Boolean(document.querySelector('.night-workbench [role="alert"]')?.textContent.includes('Cancelled'))""",
+        """(() => {
+            if(!document.querySelector('.night-workbench [role="alert"]')?.textContent.includes('Cancelled')) return false;
+            document.querySelector('nav button[data-workspace="Decision Review"]').click(); return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Scan full archive');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const tr=[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('BR996'));
+            const b=tr&&[...tr.querySelectorAll('button')].find(x=>x.textContent.trim()==='Analyze decision');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const range=document.querySelector('[aria-label="Opponent range text"]');
+            if(!range||document.querySelectorAll('.decision-seat').length!==4)return false;
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(range,'4c5d');
+            range.dispatchEvent(new Event('input',{bubbles:true}));return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('.night-workbench button')].find(x=>x.textContent==='Compute range equity (heads-up)');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            if(!document.querySelector('.night-workbench')?.textContent.includes('50.00%'))return false;
+            document.querySelector('nav button[data-workspace="Decision Review"]').click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Find saved reviews');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Resume saved settings');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const tr=[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('BR998'));
+            const b=tr&&[...tr.querySelectorAll('button')].find(x=>x.textContent.trim()==='Analyze decision');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const range=document.querySelector('[aria-label="Opponent range text"]');
+            if(!range||document.querySelector('[aria-label="Hero decision"]')?.value!=='3')return false;
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(range,'KsKd');
+            range.dispatchEvent(new Event('input',{bubbles:true}));return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('.night-workbench button')].find(x=>x.textContent==='Compute range equity (heads-up)');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const root=document.querySelector('.night-workbench');
+            if(!root?.textContent.includes('100.00%'))return false;
+            const mode=root.querySelector('[aria-label="Rules profile"]');
+            if(!mode)return false;
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(mode,'custom');
+            mode.dispatchEvent(new Event('change',{bubbles:true}));return true;
+        })()""",
+        """(() => {
+            const root=document.querySelector('.night-workbench');
+            const area=root?.querySelector('[aria-label="Custom rules JSON"]');
+            if(!area)return false;
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(area,
+                JSON.stringify({room:'Synthetic smoke',payouts:[4,3,2],outcomes:[[0.5,0.75],[2.5,0.25]]}));
+            area.dispatchEvent(new Event('input',{bubbles:true}));
+            for(const check of root.querySelectorAll('.result-pane input[type="checkbox"]')){
+                const text=check.parentElement.textContent;
+                if((text.includes('archive includes')||text.includes('Assume one bounty'))&&!check.checked)check.click();
+            }
+            return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('.night-workbench button')].find(x=>x.textContent==='Compare fold and call');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const modeled=document.querySelector('.night-results');
+            if(!modeled?.textContent.includes('45.00%')||!modeled.textContent.includes('$1.5500'))return false;
+            document.querySelector('nav button[data-workspace="Graphs"]').click();
+            return true;
+        })()""",
+        """(() => {
+            const range=document.querySelector('[aria-label="Graph range"]');
+            if(!range||!document.querySelector('.plotSvg'))return false;
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(range,'-25');
+            range.dispatchEvent(new Event('change',{bubbles:true}));return true;
+        })()""",
+        """(() => {
+            const graph=document.querySelector('.graph-workbench');
+            if(!document.querySelector('.plotSvg')||!graph?.textContent.includes('1 hands'))return false;
+            document.querySelector('nav button[data-workspace="Settings"]').click();return true;
+        })()""",
+        """(() => {
+            const mode=document.querySelector('[aria-label="Language"]');
+            if(!mode)return false;
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(mode,'ru');
+            mode.dispatchEvent(new Event('change',{bubbles:true}));return true;
+        })()""",
+        """Boolean(document.querySelector('[data-workspace="Settings"]')?.textContent.includes('Настройки'))""",
     ]
 
     def tick():

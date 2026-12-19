@@ -7,6 +7,10 @@ import final_facts
 from dataclasses import dataclass, field
 from collections import defaultdict, Counter
 
+EXTENDED_STATS=frozenset(('Steal','Fold vs Steal','Call vs Steal','3Bet vs Steal',
+                          'Fold vs open','Call vs open','Turn cbet','River cbet',
+                          'Fold vs Turn cbet','Fold vs River cbet'))
+
 HEADER = re.compile(r"Poker Hand #BR(\d+): Tournament #(\d+), Mystery Battle Royale \$([\d.,]+) Hold'em No Limit - Level\s*(\d+)\(([\d,]+)/([\d,]+)\(([\d,]+)\)\) - (\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2})")
 TABLE = re.compile(r"Table '([^']+)' (\d+)-max Seat #(\d+) is the button")
 NUM = r'([\d,]+)'
@@ -62,6 +66,7 @@ def parse(raw):
     h.table_label=t[1]
     if h.bb<=0: raise ValueError('invalid blind')
     street=-1; invested=defaultdict(int); price=0; last_raise=h.bb; raises=0; limpers=0; acted={}; summary=False; seen_hole=False; pot_seen=False; last_aggressor=None; preflop_aggressor=None; opener=None; cbet_seen=False; flop_bettor=None; checked=set(); sb_name=bb_name=None
+    steal_events=[]; steal_open=None; continuation=None; continuation_bettor=None; continuation_seen=False
     def check_cards():
         known = list(h.board) + [c for p in h.players.values() for c in p.cards]
         if len(set(known)) != len(known): raise ValueError('duplicate card')
@@ -104,6 +109,9 @@ def parse(raw):
             new = cards(line)
             if street not in (0,1,2) or not line.startswith(('*** FLOP ***','*** TURN ***','*** RIVER ***')[street]) or len(new)!=street+3 or new[:len(h.board)]!=h.board:
                 raise ValueError('invalid board transition')
+            continuation=(preflop_aggressor if street==0 else
+                          continuation_bettor if continuation_bettor==last_aggressor else None)
+            continuation_bettor=None; continuation_seen=False
             lock(); street+=1; h.board=new; check_cards(); invested.clear(); price=0; last_raise=h.bb; acted.clear(); checked.clear(); continue
         if line in ('*** SHOWDOWN ***','*** SHOW DOWN ***'): lock(); continue
         if (x:=re.fullmatch(r'Dealt to (.+?)(?: \[([^]]+)\])?\s*',line)):
@@ -151,6 +159,29 @@ def parse(raw):
             exhausted = total-invested[name]==remaining
             if amount<last_raise and not exhausted: raise ValueError('short raise without all-in')
             push = push or exhausted
+        if not forced_fold:
+            if street==0:
+                if name not in acted and raises==0 and limpers==0 and can_raise and tocall>0:
+                    steal_events.append((name,None,typ,can_raise))
+                    if typ=='raises':
+                        steal_open=name
+                if tocall and raises==1:
+                    if h.table_size!=9:
+                        p.mark('Fold vs open',typ=='folds')
+                        p.mark('Call vs open',typ=='calls')
+                    if steal_open and steal_open!=name and limpers==0:
+                        steal_events.append((name,steal_open,typ,can_raise))
+            elif street in (1,2,3) and continuation:
+                label=('','Flop','Turn','River')[street]
+                if name==continuation and not price and can_raise and not continuation_seen:
+                    continuation_seen=True
+                    if street>1:
+                        p.mark(label+' cbet',typ=='bets')
+                    if typ=='bets':
+                        continuation_bettor=name
+                if (street>1 and tocall and continuation_bettor and name!=continuation_bettor
+                        and last_aggressor==continuation_bettor):
+                    p.mark('Fold vs '+label+' cbet',typ=='folds')
         if h.table_size==9:
             if not forced_fold:
                 final_facts.record(h,name,street,typ,tocall=tocall,can_raise=can_raise,
@@ -214,6 +245,16 @@ def parse(raw):
         positions={0:[],1:['BTN'],2:['CO','BTN'],3:['UTG','CO','BTN'],4:['UTG','HJ','CO','BTN'],5:['UTG','UTG+1','HJ','CO','BTN'],6:['UTG','UTG+1','MP','HJ','CO','BTN'],7:['UTG','UTG+1','MP','MP+1','HJ','CO','BTN']}
         for n,pos in zip(other,positions.get(len(other),[])): h.players[n].position=pos
         h.players[sb_name].position='SB'; h.players[bb_name].position='BB'
+    late=('CO','BTN','SB','BTN/SB')
+    for actor,opening,action,legal_raise in steal_events:
+        p=h.players[actor]
+        if opening is None and p.position in late:
+            p.mark('Steal',action=='raises')
+        if opening is not None and h.players[opening].position in late and p.position in ('SB','BB'):
+            p.mark('Fold vs Steal',action=='folds')
+            p.mark('Call vs Steal',action=='calls')
+            if legal_raise:
+                p.mark('3Bet vs Steal',action=='raises')
     flop_players=set(); folded_pre=set()
     for st,n,typ,_ in h.actions:
         if st==0 and typ=='folds': folded_pre.add(n)

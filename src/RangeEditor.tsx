@@ -1,5 +1,5 @@
 import {t,formatMessage,locale,localError} from "./i18n";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {call} from "./data";
 
 const ranks="AKQJT98765432";
@@ -31,11 +31,14 @@ export function RangeEditor({value,onChange,hero,board}: {value:string;onChange:
   },[key]);
   const data=result?.key===key?result.data:undefined;
   const keys=new Set(items(value).map(field));
+  const brush=useRef<{start:string;seen:Set<string>;clear:boolean;dragged:boolean}|null>(null);
+  const buffer=useRef(value);
+  buffer.current=value;
   function paint(list:string[],clear=false) {
     const replace=new Set(list);
-    const rest=items(value).filter(t=>!replace.has(field(t)));
+    const rest=items(buffer.current).filter(t=>!replace.has(field(t)));
     if(!clear&&weight>0)rest.push(...list.map(s=>s+(weight===100?"":":"+weight)));
-    onChange(rest.join(","));
+    buffer.current=rest.join(",");onChange(buffer.current);
   }
   function store() {
     if(name.trim()&&data) {
@@ -61,7 +64,12 @@ export function RangeEditor({value,onChange,hero,board}: {value:string;onChange:
           data-blocked={cell?.legal===0?"full":cell?.blocked?"partial":"none"}
           style={{"--selection":cell?.legal?cell.weighted/cell.legal:0} as React.CSSProperties}
           title={cell?formatMessage("{hand} · {selected}/{legal} selected · {blocked} blocked · weighted {weight}",{hand:s,selected:cell.selected,legal:cell.legal,blocked:cell.blocked,weight:rangeNumber(cell.weighted)}):s}
-          onClick={()=>paint([s],keys.has(s)&&weight===100)}>{s}</button>;
+          onPointerDown={e=>{if(e.pointerType==="mouse"&&e.button===0)
+            brush.current={start:s,seen:new Set([s]),clear:keys.has(s)&&weight===100,dragged:false};}}
+          onPointerEnter={e=>{const b=brush.current;if(!b||!(e.buttons&1)||b.seen.has(s))return;
+            b.seen.add(s);const begin=!b.dragged;b.dragged=true;paint(begin?[b.start,s]:[s],b.clear);}}
+          onClick={e=>{if(e.detail!==0&&brush.current?.dragged){brush.current=null;return;}
+            brush.current=null;paint([s],keys.has(s)&&weight===100);}}>{s}</button>;
       })}
     </div>
     <div className="night-row"><span role="status">{data?formatMessage("{count} combinations · weighted {weight} / {legal} legal · {share}%",{count:data.combinations,weight:rangeNumber(data.weighted),legal:data.legal,share:rangeNumber(100*data.fraction)}):t("Validating range…")}</span></div>

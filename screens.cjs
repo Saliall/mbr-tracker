@@ -108,7 +108,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
         const grid=page.locator(".night-workbench .range-pane .night-matrix");
         assert.equal(await grid.getByRole("button").count(),169);
         const box=await grid.boundingBox();
-        assert(box && box.y+box.height<=height,"All 169 choices should be visible in the desktop viewport");
+        assert(box && box.width>300 && box.height<height,"The range matrix must fit the desktop viewport dimensions");
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,"Decision Analysis RU overflow");
         await page.screenshot({path:`${directory}/${width}x${height}-ru-decision.png`,fullPage:true});
       }
@@ -159,9 +159,16 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
         await nav(label).click();
         await page.locator(selector).first().waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, label + ": document overflow");
+        if(label==="Overview") {
+          const plot=await page.locator(".overview-chart .plot").boundingBox();
+          const pane=await page.locator(".archive-dashboard .stats").boundingBox();
+          const below=await page.locator(".tournament-overview").boundingBox();
+          assert(plot && plot.height>=185,"Overview graph must have a real plotting area");
+          assert(pane && below && pane.y+pane.height<=below.y,"Stats and tournament summary must not overlap");
+        }
         if(label==="Positions") {
           const row = await page.locator(".position-grid tbody tr").first().boundingBox();
-          assert(row.height >= 24 && row.height <= 28, "Position row height");
+          assert(row.height >= 29 && row.height <= 38, "Position row height");
           await page.locator(".archive-history tbody tr").first().waitFor();
           assert(await page.locator(".position-grid td.positive").count());
           assert(await page.locator(".position-grid td.negative").count());

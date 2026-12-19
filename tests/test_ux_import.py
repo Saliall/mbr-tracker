@@ -171,7 +171,9 @@ def test_tournament_summary_conflict_and_safe_copy(tmp_path,monkeypatch):
         counts,errors,audit=store.import_paths(c,[s,p,conflict],detailed=True)
         assert counts=={"rush":1,"unknown":1,"errors":1}
         assert len(errors)==1 and audit["reasons"]["conflicting_tournament_summary"]==1
-        assert store.import_paths(c,[p,s])[0]=={"duplicates":2}
+        repeated,errors,audit=store.import_paths(c,[p,s],detailed=True)
+        assert repeated=={"duplicates":2,"errors":1}
+        assert len(errors)==1 and audit["reasons"]["conflicting_tournament_summary"]==1
         assert c.execute("SELECT stage FROM hands WHERE id='BR20'").fetchone()[0]=="unknown"
         raw=tuple(c.execute("SELECT raw,digest,net FROM hands WHERE id='BR20'").fetchone())
     result=db.command({"action":"classify_copy","key":1,"name":"Verified","confirm":True,"summaries":[str(s)]})
@@ -181,4 +183,6 @@ def test_tournament_summary_conflict_and_safe_copy(tmp_path,monkeypatch):
         assert old.execute("SELECT stage FROM hands WHERE id='BR20'").fetchone()[0]=="unknown"
         assert new.execute("SELECT stage FROM hands WHERE id='BR20'").fetchone()[0]=="rush"
         assert tuple(new.execute("SELECT raw,digest,net FROM hands WHERE id='BR20'").fetchone())==raw
+        assert store.saved_tournament_finish(old,"1")=={"1":None}
+        assert store.saved_tournament_finish(new,"1")["1"].place==10
         assert new.execute("PRAGMA integrity_check").fetchone()[0]=="ok"

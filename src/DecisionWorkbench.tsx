@@ -6,7 +6,9 @@ import {call,desktop} from "./data";
 import {RangeEditor} from "./RangeEditor";
 import "./night.css";
 
-type Decision = {reason:string|null;index:number;action_index:number;street:string;call:number;pot:number;legal:string[];board:string[];hole:(string|null)[]|null;player_count:number};
+type Decision = {equity_reason:string|null;opponent:string|null;behind:number;opponent_behind:number|null;bb:number;position:string;reason:string|null;index:number;action_index:number;street:string;call:number;pot:number;legal:string[];board:string[];hole:(string|null)[]|null;player_count:number};
+type Candidate=Decision & {id:string;played:string;buyin:string};
+type CandidatePage={rows:Candidate[];scanned:number;next:[string,string]|null};
 type Context = {decisions:Decision[];tournament:string;database_id:number};
 type Rule = {id:string; room:string; verified:string; mean:number; variance:number; payouts:number[]; outcomes:[string,string][];model:string};
 type Model = {rule:Rule;field_size:number;players:{name:string;position:string;start:number;stack:number;paid:number;initial_icm:number;effective?:{start:number;behind:number}}[];notes:string[]};
@@ -26,12 +28,31 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
   const [mode,setMode]=useState("");
   const [custom,setCustom]=useState("");
   const [draftRules,setDraftRules]=useState(emptyRules);
-  const [recent,setRecent]=useState<{id:string;played:string}[]>([]);
+  const [recent,setRecent]=useState<Candidate[]>([]);
+  const [cursor,setCursor]=useState<CandidatePage["next"]>(null);
+  const [scanned,setScanned]=useState(0);
+  const [finding,setFinding]=useState(false);
+  const [findError,setFindError]=useState("");
+  const [target,setTarget]=useState(initial?.action);
+  const userPicked=useRef(Boolean(initial?.id));
+  async function findMore(next:CandidatePage["next"]=null,signal?:AbortSignal) {
+    setFinding(true);setFindError("");
+    try {
+      const result=await call<CandidatePage>("night_candidates",{cursor:next},signal);
+      if(signal?.aborted)return;
+      setRecent(prev=>next?[...prev,...result.rows]:result.rows);
+      setCursor(result.next);setScanned(prev=>next?prev+result.scanned:result.scanned);
+      if(!userPicked.current && result.rows.length) {
+        const first=result.rows[0];
+        userPicked.current=true;setTarget(first.action_index);selectHand(first.id);setInput(first.id);
+      }
+    } catch (e) {if(!signal?.aborted)setFindError(localError(e));}
+    finally {if(!signal?.aborted)setFinding(false);}
+  }
   useEffect(()=>{
-    if(!desktop||initial?.id)return;
+    if(!desktop || initial?.id)return;
     const abort=new AbortController();
-    call<{rows:{id:string;played:string}[]}>("explore",{stage:"final",page:true},abort.signal)
-      .then(data=>{if(!abort.signal.aborted)setRecent(data.rows.slice(0,30));}).catch(()=>{});
+    void findMore(null,abort.signal);
     return ()=>abort.abort();
   },[initial?.id]);
   const [range,setRange]=useState("");
@@ -56,10 +77,13 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
     call<Context>("night_context",{hand:id}).then(data=>{
       if(!active)return;
       setCtx({id,data});
-      setIndex(data.decisions.find(x=>x.action_index===initial?.action)?.index??0);
+      const exact=data.decisions.find(x=>x.action_index===target);
+      const ready=data.decisions.filter(x=>x.equity_reason===null);
+      setIndex(exact?.equity_reason===null?exact.index:
+        [...ready].reverse().find(x=>!x.reason)?.index??ready.at(-1)?.index??exact?.index??0);
     },error=>{if(active)setCtx({id,error:String(error)})});
     return()=>{active=false;};
-  },[id,initial?.action]);
+  },[id,target]);
   const calcKey=JSON.stringify([id,index,range,seed,samples,details?.database_id]);
   const analysisKey=JSON.stringify([key,calcKey,alternative,odd,future,accepted]);
   const modeled=analysis?.key===analysisKey?analysis:undefined;
@@ -118,12 +142,18 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
     <h2>{t("Final decision lab")}</h2>
     <p>{t("Archived hands only. Model inputs are not taken from later cards, action, or actual prizes.")}</p>
     {!desktop ? <p>{t("Available in the desktop app.")}</p> : <>
-      {!!recent.length&&<label>{t("Pick a recent Final hand")} <select aria-label={t("Recent Final hand")} value={id}
-        onChange={e=>{selectHand(e.currentTarget.value);setInput(e.currentTarget.value);setComplete(false);}}>
-        <option value="">{t("Select a hand")}</option>{recent.map(h=><option key={h.id} value={h.id}>{h.id} · {h.played}</option>)}
+      {!!recent.length&&<label>{t("Supported archive decisions")} <select aria-label={t("Recent Final hand")} value={id}
+        onChange={e=>{const pick=recent.find(r=>r.id===e.currentTarget.value);userPicked.current=true;
+          setTarget(pick?.action_index);selectHand(e.currentTarget.value);setInput(e.currentTarget.value);setComplete(false);}}>
+        <option value="">{t("Select a hand")}</option>{recent.map(h=><option key={h.id} value={h.id}>{h.hole?.join(" ")} · {h.position} · {t(h.street)} · {t("Call")} {h.call} · ${h.buyin} · {h.played} · {h.id}</option>)}
       </select></label>}
-      <form className="night-row" onSubmit={e=>{e.preventDefault();selectHand(input.trim().toUpperCase());setComplete(false);}}>
-        <label>{t("Archived Final hand")} <input aria-label={t("Archived Final hand")} placeholder="BR…" required value={input} onChange={e=>setInput(e.target.value)}/></label>
+      <div className="night-row">
+        <button className="btn" disabled={finding} onClick={()=>void findMore(cursor)}>{t(cursor?"Find more decisions":"Find supported decisions")}</button>
+        {finding?<span role="status">{t("Searching Final hands…")}</span>:<small>{scanned} {t("Final hands checked")}{!recent.length&&scanned>0&&" · "+t("No supported decisions in this batch")}</small>}
+      </div>
+      {findError&&<p role="alert">{findError}</p>}
+      <form className="night-row" onSubmit={e=>{e.preventDefault();userPicked.current=true;setTarget(undefined);selectHand(input.trim().toUpperCase());setComplete(false);}}>
+        <label>{t("Archived Final hand")} <input aria-label={t("Archived Final hand")} placeholder="BR…" required value={input} onChange={e=>{userPicked.current=true;setInput(e.target.value);}}/></label>
         <button className="btn">{t("Load decision moments")}</button>
       </form>
       {ctx?.id===id && ctx.error && <p role="alert">{localError(ctx.error)}</p>}
@@ -135,17 +165,21 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
         </select></label><span>{t("Pot")} {decision.pot} {t("chips · call")} {decision.call} · {decision.legal.map(t).join(", ")}</span></div>
         <DecisionTable hand={id} index={index} database_id={details.database_id}/>
         </section><section className="decision-pane range-pane">
+        <div className="night-row">
+          <button className="btn" disabled={job||!range.trim()||!!decision.equity_reason} onClick={runEquity}>{t("Compute range equity (heads-up)")}</button>
+          {job&&<button className="btn" onClick={cancel}>{t("Cancel calculation")}</button>}
+        </div>
+        {decision.equity_reason?<p role="status">{t(decision.equity_reason)}</p>: !range.trim()?<p role="status">{t("Select an opponent range to calculate equity. No payout profile is needed.")}</p>:null}
+        {decision.opponent&&<p>{t("Opponent")} {decision.opponent} · {t("Chips behind: opponent / Hero")} {decision.opponent_behind} / {decision.behind}</p>}
+        {computed?.error&&<p role="alert">{localError(computed.error)}</p>}
+        {computed?.data&&<p>{t(computed.data.method)} · {computed.data.iterations} {t("deals · equity")} {(100*computed.data.equity).toFixed(2)}%
+          {computed.data.stderr!==null&&` · seed ${computed.data.seed} · sampling SE ${(100*computed.data.stderr).toFixed(2)} pp`}</p>}
+
         <RangeEditor value={range} onChange={setRange} hero={(decision.hole??[]).filter((x):x is string=>x!==null)} board={decision.board.filter(Boolean)}/>
         <details className="night-row"><summary>{t("Simulation settings")}</summary>
           <label>Seed <input type="number" min={0} max={4294967295} value={seed} onChange={e=>setSeed(+e.target.value)}/></label>
           <label>{t("Monte Carlo samples")} <input type="number" min={1000} max={50000} step={1000} value={samples} onChange={e=>setSamples(+e.target.value)}/></label>
-        </details><div className="night-row">
-          <button className="btn" disabled={job||!range||decision.player_count!==2} onClick={runEquity}>{t("Compute range equity (heads-up)")}</button>
-          {job&&<button className="btn" onClick={cancel}>{t("Cancel calculation")}</button>}
-        </div>
-        {computed?.error&&<p role="alert">{localError(computed.error)}</p>}
-        {computed?.data&&<p>{t(computed.data.method)} · {computed.data.iterations} {t("deals · equity")} {(100*computed.data.equity).toFixed(2)}%
-          {computed.data.stderr!==null&&` · seed ${computed.data.seed} · sampling SE ${(100*computed.data.stderr).toFixed(2)} pp`}</p>}
+        </details>
         </section><section className="decision-pane result-pane"><h3>{t("Analysis result")}</h3>
         <label className="night-row"><input type="checkbox" checked={complete} onChange={e=>setComplete(e.target.checked)}/> {t("I confirm the archive includes every remaining player")}</label>
         <label>{t("Rules profile")} <select aria-label={t("Rules profile")} value={mode} onChange={e=>setMode(e.target.value)}>
@@ -160,6 +194,9 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
         <button className="btn" disabled={!complete||!rulesReady} onClick={showModel}>{t("Show ICM baseline")}</button>
         <section className="night-range">
           <h3>{t("Counterfactual fold / call")}</h3>
+          {!rulesReady&&<p>{t("Choose payout and bounty rules for ICM; equity above is independent.")}</p>}
+          {rulesReady&&!complete&&<p>{t("Confirm the complete remaining tournament roster.")}</p>}
+          {rulesReady&&complete&&!accepted&&<p>{t("Confirm the stated bounty assumptions before the comparison.")}</p>}
           {decision.reason ? <p role="status">{t(decision.reason)}</p> : <>
             <label className="night-field">{t("Sensitivity range (optional, same notation)")}<input aria-label={t("Sensitivity range")} value={alternative} onChange={e=>setAlternative(e.target.value)}/></label>
             <label className="night-row"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> {t("Assume one bounty per KO, split among winners of the last relevant pot; no per-share rounding or per-pot rake.")}</label>
