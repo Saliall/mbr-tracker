@@ -152,3 +152,12 @@ base switch and analysis cancellation. A later Chromium check found
 displayed bulk results needed clearing when analyst assumptions were changed;
 the next candidate adds that scope guard. The 10k native run is recorded in
 STABILITY_RESULTS.md. Continue to verify the newest candidate SHA separately.
+
+## Completion measurement checkpoint
+The exact 1,000,000 mixed archive is loaded, WAL checkpointed, and query
+benchmark is running against this actual snapshot. Generation progress,
+file bytes and import timings are in PERFORMANCE_COMPARISON.md. The measured
+500k snapshot remains a separate datum. The 200-round idle/allocator
+follow-up is recorded in STABILITY_RESULTS.md; it does not claim no leaks.
+The candidate after UI assumption invalidation is undergoing its own Windows
+CI. Use the authoritative last-confirmed ref, not this journal's own SHA.

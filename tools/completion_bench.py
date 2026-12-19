@@ -99,6 +99,12 @@ def main():
                 print(json.dumps({label+"_ab":dict(before=stats(results[0]),after=stats(results[1]),
                     original_bytes=sizes[0][0],after_bytes=sizes[1][0])}),flush=True)
 
+    try:
+        import resource
+        print(json.dumps(dict(process_peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)),flush=True)
+    except ImportError:
+        pass
+
 
 def stats(v):
     return dict(median_ms=round(median(v[1:]),3),p95_ms=round(quantiles(v[1:],n=20,method="inclusive")[-1],3))

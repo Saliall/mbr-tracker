@@ -99,3 +99,16 @@ synthetic generator was retired and the sequential resume verified
 the exact 500,000 total; the last 76,497 hands took 91.84 s,
 generator peak RSS 34,212 KiB. No claim of one clean total import time for
 all 500k. Windows backend times were not measured under this workload.
+
+### Scale and heavy-profile checkpoints
+- Initial exact 100k mixed ingestion reached that milestone in 120.51 s
+  (generator plus standard importer and periodic checkpoint; no hardware
+  comparison to alpha.2). The reproducible code is in tools/completion_scale.py.
+- Exact 1,000,000 mixed (500,000 Rush + 500,000 Final) is now committed and
+  checkpointed. SQLite file: 5,668,220,928 bytes. The separately measured
+  500,000→1,000,000 pass took 596.96 s (generator plus importer and
+  checkpoint); generator peak RSS 34,236 KiB. No extrapolation. Snapshot
+  opening alone 0.216 ms; feature query profiling is a distinct step.
+- Multiway-heavy 12,000: median/p95 Final graph 94.9/104.3 ms,
+  Profile 133.6/147.8 ms, Stat Detail 65.8/70.6 ms. Small-fixture
+  timings aren't a baseline for million-hand responsiveness.

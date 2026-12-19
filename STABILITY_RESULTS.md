@@ -128,3 +128,15 @@ threads reached 41/18 and descriptor totals 46/79 from 42/67. The rise
 does not establish or exclude a leak; the offscreen software renderer
 and the bounded timing sampler are part of the observed processes. A
 separate idle/allocator experiment is documented in the final evidence.
+
+### Idle/allocator follow-up (opt-in harness, Linux only)
+The separate 200-round run completed 4,212 DOM actions with no errors and
+then idled for 30 seconds. Summed process-tree RSS fell from 613.6 MiB to
+507.0 MiB before intervention, and to 504.4 MiB after Python GC and a
+glibc allocator trim. Main USS was roughly 171.5 MiB before and after idle;
+children USS fell from 145.1 to 107.5 MiB. Threads and descriptors were
+unchanged across the idle samples. There was reclaimable memory; the
+experiment neither identifies every growing allocation nor rules out a
+long-term leak. The trim is not a production workaround.
+Reproduce with `tools.native_qt_soak --rounds 200 --idle-seconds 30 --probe-trim`
+plus the usual venv/display arguments.
