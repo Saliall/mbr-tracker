@@ -57,3 +57,7 @@ EXE SHA256: `314dc79166915b7e1d9c1b85919e680897f9b7c505071529fd52ef08e91f2a8f`.
 ZIP SHA256: `87d7e47d3fd05ec34b489a946b07e6e4696b5518da28f0cede94981f6156b009`.
 The original alpha.2, recovery and combined intermediate artifact remain
 unmodified; no official release or merge. This journal postdates the binary.
+
+Retained intermediate EXE checksums:
+- Recovery run 50516220315: `792d6624cee873f21fd47e37b174285a860e8b4e318f1ac138376ff3c80482ab`.
+- Combined run 50517724963: `19d0756494250030cd8f1d51a602d34ae1cdfc57e1add8946b0351b632d3b02f`.

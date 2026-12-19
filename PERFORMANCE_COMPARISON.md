@@ -112,3 +112,22 @@ all 500k. Windows backend times were not measured under this workload.
 - Multiway-heavy 12,000: median/p95 Final graph 94.9/104.3 ms,
   Profile 133.6/147.8 ms, Stat Detail 65.8/70.6 ms. Small-fixture
   timings aren't a baseline for million-hand responsiveness.
+
+### Completed exact million-hand query profile
+Linux, 500,000 Rush + 500,000 Final, 5,668,220,928 bytes. Three repetitions
+against the same read transaction, with the first excluded from the warm
+summary; only two warm observations make p95 descriptive. Median / p95:
+- Workspace shell 1.491 / 1.493 s, Overview 8.119 / 8.133 s,
+  Positions 12.176 / 12.236 s; filtered Stats Explorer 1.678 / 1.687 s.
+- Graphs Rush 8.743 / 8.921 s; Final 8.644 / 8.733 s; Player Profile
+  9.950 / 10.081 s; optional aggression 5.160 / 5.223 s;
+  Stat Detail 3.982 / 4.012 s.
+- Replay 0.919 / 0.958 ms; 100-archive legacy Decision Review batch
+  63.98 / 67.91 ms (not a full scan). The full bulk Review is separately
+  measured at 100k as above.
+- First timed Overview call was 51.71 s. The OS caches were not explicitly
+  flushed; do not treat it as a guaranteed cold-start benchmark.
+- Bench process peak RSS 31,512 KiB, excluding OS file cache, Qt and other
+  processes. Representative JSON serialization medians: shell 1.86 ms,
+  Graphs Rush 2.19 ms, Positions 1.33 ms. The real Qt bridge delivery and
+  DOM figures are in STABILITY_RESULTS.md and were on small fixture DBs.

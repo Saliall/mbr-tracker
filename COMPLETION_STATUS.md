@@ -19,7 +19,7 @@ runners or Linux offscreen Qt, not a manually operated Windows installation.
    excluded. A detached file may remain after a forced restore crash; no
    automatic file deletion or promotion takes place.
 4. **Native Qt soak:** Linux with real Qt, actual WebEngine subprocesses,
-   QWebChannel and React. 115, 1,059 and 8,427 visual actions after narrow
+   QWebChannel and React. 115, 1,059, 8,427 and 10,108 visual actions after narrow
    lease contention fixes; child and parent RSS, counts, timings and
    expected cancellations recorded. The smoke packaged on Windows is a
    different shorter scenario. Not a proof that there are no leaks.
@@ -28,12 +28,13 @@ runners or Linux offscreen Qt, not a manually operated Windows installation.
    weighted rates; scopes precede the stats aggregate. Stat Detail
    alternate join was slower and not shipped. Positions, Overview and
    Stats Explorer integer counts and scope preserved.
-6. **Scale:** 100k and exact mixed 500k measured. Third-tier 1M generator
-   is subject to time and free reserve; see PERFORMANCE_COMPARISON.md.
+6. **Scale:** Actual mixed 100k, 500k and 1,000,000 snapshots and a
+   12k multiway-heavy control. Query/JSON and import timings measured,
+   with UI/queue/transport separately on small real Qt canaries. At 1M
+   Positions, Profile and Graphs are still multi-second; this is not
+   a claim of fast interactive Windows rendering on a million hands.
    Reproduction: `python -m tools.completion_scale --workdir /dedicated/bench --size 1000000`;
    then `python -m tools.completion_bench /dedicated/bench/scale.sqlite3 --repeats 3`.
-   Total UI/queue/backend/JSON/transfer timings use separately bounded
-   evidence; do not infer a Windows UI p95 from Linux backend timings.
 7. **Math:** Four-seat archive short-call/split/odd-chip oracle; independent
    24 ICM orders, simultaneous bounty attribution and range blockers;
    no future data or inferred PokerOK defaults. Partial modeled money and
@@ -47,6 +48,6 @@ runners or Linux offscreen Qt, not a manually operated Windows installation.
    and no raw private input. Redaction and logger failure tests included.
 10. **Windows and final regression:** Recovery checkpoint has verified
     Windows artifact and real Qt smoke from Unicode path, separate cwd, and
-    PATH excluding Python. Final candidate repeats and extends it; Windows
+    PATH excluding Python. Final validated SHA also checked cancellation; Windows
     without Python installed, network-disabled clean machine and manual GUI
     are not claimed. Neither previous packages nor legacy updater changed.

@@ -7,7 +7,7 @@
 - Active branch: `dot/hardening-completion-work/integration`. Separate reviewable checkpoints: baseline, recovery, native-soak, reports, math-regression, resumable-review and diagnostics.
 - Current combined work has independent synthetic unit and UI verification; see COMPLETION_STATUS.md and the measurements. The packages are not declared confirmed until Windows CI succeeds for the candidate SHA.
 - Restoration: fetch both refs; create a new worktree at the last-confirmed ref, use documented dev requirements and run `python tools/hardening_verify.py full`. To inspect unfinished work check out the integration work ref separately. Do not force-push any existing branch.
-- Next: final combined Qt/Windows gate; finish the 1M scale run without consuming the workspace reserve and record the real measurements. If interrupted, the 500k checkpoint and all tested implementation commits are already durable.
+- Next: use the confirmed SHA if follow-up is authorized. Re-profile million-hand Positions (12.18 s median) and distinguish preserved allocator memory from a steady long-term slope using a longer Windows Qt soak. No outstanding binary candidate.
 
 ---
 
@@ -161,3 +161,10 @@ file bytes and import timings are in PERFORMANCE_COMPARISON.md. The measured
 follow-up is recorded in STABILITY_RESULTS.md; it does not claim no leaks.
 The candidate after UI assumption invalidation is undergoing its own Windows
 CI. Use the authoritative last-confirmed ref, not this journal's own SHA.
+
+## Completion acceptance
+The final Windows and Linux test gates passed and the 100k, 500k and exact
+1M benchmarks completed. All results, residual gaps and the next task are
+in COMPLETION_STATUS.md and PERFORMANCE_COMPARISON.md. The stable pointer
+ref and HARDENING_CHECKPOINT.json identify the packaged runtime; this
+later documentation commit does not masquerade as a newly tested binary.
