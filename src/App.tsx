@@ -198,7 +198,7 @@ export default function App() {
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
-  return (<div className={"desktop-workspace " + (compact ? "dense" : "")}>
+  return (<div lang={lang} className={"desktop-workspace " + (compact ? "dense" : "")}>
     <div className="workspace-chrome">
       <div className="workspace-top">
         <button className="workspace-brand" onClick={() => navigate("Overview")} aria-label={t("MBR Tracker home")}>

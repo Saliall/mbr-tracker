@@ -1,4 +1,4 @@
-import {t} from "./i18n";
+import {t,formatMessage,localError} from "./i18n";
 import {STATS,frequencyHelp} from "./StatInfo";
 import {Cards} from "./HandReplayer";
 import {PlayerProfile} from './PlayerProfile';
@@ -21,14 +21,14 @@ export function useQuery<T>(request:object) {
     const controller=new AbortController();
     const timer=setTimeout(()=>call<T>('explore',JSON.parse(key),controller.signal).then(value=>{
       if(active) set({key,value});
-    },err=>{if(active) set({key,error:String(err)})}),100);
+    },err=>{if(active) set({key,error:localError(err)})}),100);
     return ()=>{active=false;clearTimeout(timer);controller.abort()};
   },[key]);
   return result?.key===key ? result : undefined;
 }
 function Raw({id}:{id:string}) {
   const result=useQuery<string>({raw:id});
-  return <pre style={{whiteSpace:'pre-wrap'}}>{result?.error??result?.value??'Loading…'}</pre>;
+  return <pre style={{whiteSpace:'pre-wrap'}}>{result?.error??result?.value??t('Loading…')}</pre>;
 }
 export type OpenReplay = (id:string, stage:string) => void;
 const handColumns:{title:string;key?:string}[]=[
@@ -50,7 +50,7 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
       <input type="search" className="btn" aria-label={t("Search hands")} placeholder={t("Hand ID, cards, position…")} value={search}
         onChange={e=>{setSearch(e.target.value);reset()}}/>
       <button className="btn" aria-pressed={chips} onClick={()=>{localStorage.setItem("mbr-history-units",chips?"BB":"chips");setChips(!chips);reset();}}>
-        {chips?"Show BB":"Show chips"}
+        {t(chips?"Show BB":"Show chips")}
       </button>
       <button className="btn" disabled={!offset} onClick={()=>reset(offset-100)}>{t("Previous")}</button>
       <button className="btn" disabled={!d||offset+100>=d.count} onClick={()=>reset(offset+100)}>{t("Next")}</button>
@@ -60,12 +60,12 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
     <div className="table-scroll"><table className="compact-grid history-grid"><thead><tr>{handColumns.map(col=><th key={t(col.title)} scope="col"
       aria-sort={col.key===sort?(descending?"descending":"ascending"):undefined}>
       {col.key?<button onClick={()=>{setSort(col.key!);setDescending(col.key===sort?!descending:true);reset()}}>
-        {t(col.title)}{(col.key==="net"||col.key==="ev")?(chips?" · chips":" · BB"):""} {col.key===sort?(descending?"↓":"↑"):""}
-      </button>:col.title}</th>)}{openReplay && <th scope="col">{t("Replay")}</th>}</tr></thead>
+        {t(col.title)}{(col.key==="net"||col.key==="ev")?(" · "+(chips?t("chips"):"BB")):""} {col.key===sort?(descending?"↓":"↑"):""}
+      </button>:t(col.title)}</th>)}{openReplay && <th scope="col">{t("Replay")}</th>}</tr></thead>
     <tbody>{d.rows.map(r=><tr key={r.id} onDoubleClick={()=>openReplay?.(r.id,r.stage)}><td><button className="history-link" onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{t(r.stage)}</td><td>{r.seats}</td><td>{r.position}</td>
       <td className="table-cards">{r.cards.length?<Cards list={r.cards}/>:"—"}</td><td className="table-cards">{r.board.length?<Cards list={r.board}/>:"—"}</td><td>{num(r.effective_bb)}</td>
       <ResultCell field="chips" value={amount(r.net,r.bb)}/><ResultCell field="ev" value={amount(r.ev,r.bb)}/><td>{t(r.ev_status)}</td>
-      {openReplay && <td><button className="history-link replay-shortcut" aria-label={"Replay "+r.id} title={t("Replay")+" "+r.id}
+      {openReplay && <td><button className="history-link replay-shortcut" aria-label={formatMessage("Replay {id}",{id:r.id})} title={t("Replay")+" "+r.id}
         onClick={()=>openReplay(r.id,r.stage)}><SquarePlay size={15}/></button></td>}</tr>)}</tbody></table>
       {!d.rows.length && <p className="analysis-note">{t("No recorded hands match this selection.")}</p>}
     </div></>}
@@ -267,7 +267,7 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
         <p className="analysis-note">{t("Known-card all-in EV. Missing values are shown as —. Totals reflect selected positions, or all positions if none are selected.")}</p>
         <details className="analysis-extra">
           <summary>{t("Position lines ·")} {chips?'Chips':'BB'}</summary>
-          <div className="analysis-toolbar"><button className="btn" onClick={()=>unit(!chips)}>{chips?'Show BB':'Show chips'}</button></div>
+          <div className="analysis-toolbar"><button className="btn" onClick={()=>unit(!chips)}>{t(chips?'Show BB':'Show chips')}</button></div>
           <Lines d={d}/>
         </details>
       </>}

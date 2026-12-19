@@ -86,6 +86,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
           await navBtn(section).click();
           await page.locator(selector).first().waitFor();
           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width, section+" RU overflow");
+          assert(await page.locator("nav.workspace-nav").evaluate(nav=>nav.scrollWidth<=nav.clientWidth+1), "RU navigation should fit");
+          await page.getByLabel(ru("Blind level"),{exact:true}).waitFor();
           if(section==="Decision Review") {
             await button(ru("Scan full archive")).click();
             await page.getByRole("button",{name:/BR9900/}).first().waitFor();

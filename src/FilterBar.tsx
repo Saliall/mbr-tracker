@@ -40,9 +40,9 @@ export function FilterBar({draft, applied, choices, positionChoices, setDraft, a
       const change = (value: string) => setDraft({...draft,[key]:value});
       return <label className={"filter-field filter-" + key} key={key}>
         <span>{t(label)}</span>
-        {visible ? <select aria-label={label} value={draft[key]} onChange={e=>change(e.target.value)}>
+        {visible ? <select aria-label={t(label)} value={draft[key]} onChange={e=>change(e.target.value)}>
           <option value="">{t("All")}</option>{visible.map(option=><option key={option} value={option}>{key==="buyin"?"$":""}{option}</option>)}
-        </select> : <input aria-label={label} id={"filter-"+key} type={key.startsWith("date")?"date":"number"} min="0"
+        </select> : <input aria-label={t(label)} id={"filter-"+key} type={key.startsWith("date")?"date":"number"} min="0"
           step={key==="level"?1:"any"} placeholder={t("Any")} value={draft[key]} onChange={e=>change(e.target.value)} />}
       </label>;
     })}

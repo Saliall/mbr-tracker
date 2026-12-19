@@ -69,8 +69,9 @@ const switchDb=async name=>{
   }
   await stage('Final');
   await nav('Decision Review','.decision-review');
-  await click(()=>button('Scan archive batch'),'review scan');
-  await wait(()=>button('Replay BR9900',q('.decision-review')),'review result');
+  await click(()=>button('Scan full archive'),'review scan');
+  await wait(()=>button('Open BR9900 in replay',q('.decision-review')),'review result');
+  await wait(()=>button('Scan full archive'),'review finished');
   if(i%4===0){
    await nav('Decision Analysis','.night-workbench input');
    enter('[aria-label="Archived Final hand"]','BR9900');
