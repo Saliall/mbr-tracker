@@ -82,3 +82,10 @@ stack controls, real profile JSON, ICM, 100%-equity calling case, Stat Detail
 pin/Esc, scored/unscored review, and exact River replay jump. Preserved the
 beta smoke tests. Native Windows interactive install/launch is not implied.
 See MATH_VALIDATION.md and MANUAL_TEST_PLAN.md.
+
+## 9 · Candidate build
+Version 0.3.0-alpha.1 is limited to this overnight branch. CI packages
+MBRTrackerUI.exe plus SHA256, includes the EU rule JSON and runs the packaged
+executable in a no-GUI self-test against the native DLL and rules. The
+dashboard/legacy Windows GUI is not manually certified. Final PR targets the
+protected beta branch without merging or changing the old artifact.

@@ -16,7 +16,7 @@ import updater
 import final_tables
 import database_manager as databases
 
-UI_VERSION = '0.2.0-beta.1'
+UI_VERSION = '0.3.0-alpha.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_context', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review')
@@ -241,5 +241,29 @@ def main():
     lock.close()
 
 
+def package_smoke(destination):
+    """Packaging check only: run inside the bundled Windows process, no GUI/DB."""
+    from mbr_math import icm
+    from night_math import MODEL, profile
+    from night_ranges import equity
+    from night_analyzer import analyze as analyzer
+    from night_review import review as review_engine
+    from night_stats import detail as matrix
+
+    rule = profile("1", {"official": "gg-eu-mbr-2026-12-19"})
+    money = icm((100, 100), 1, rule["payouts"]).usd
+    result = equity(["2c", "3d"], ["As", "Ks", "Qs", "Js", "Ts"], ["4c5d"])
+    if (rule["mean"] != .945 or money != (3.5, 3.5) or result["equity"] != .5
+            or not all(callable(f) for f in (analyzer, review_engine, matrix))):
+        raise RuntimeError("Bundled math, native evaluator or rules failed the package smoke")
+    Path(destination).write_text(json.dumps(dict(version=UI_VERSION, model=MODEL,
+                                               native_equity=result["equity"], icm=money,
+                                               rules=rule["id"], bundled=bool(getattr(sys,"frozen",False)))),
+                                 encoding="utf-8")
+
+
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--package-smoke":
+        package_smoke(sys.argv[2])
+    else:
+        main()

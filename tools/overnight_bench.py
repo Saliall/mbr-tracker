@@ -9,7 +9,10 @@ from datetime import date,timedelta
 import json
 from pathlib import Path
 import platform
-import resource
+try:
+    import resource
+except ImportError:
+    resource=None  # ru_maxrss is unavailable on Windows.
 import sqlite3
 from time import perf_counter
 
@@ -83,7 +86,7 @@ def main():
             raise RuntimeError("Checkpoint count mismatch")
         print(json.dumps(dict(count=n,delta=n-previous,import_seconds=round(import_sec,3),open_seconds=open_sec,
                               query_seconds=timings,db_bytes=path.stat().st_size,
-                              max_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)),flush=True)
+                              max_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if resource else None)),flush=True)
         previous=target
 
 

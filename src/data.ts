@@ -97,7 +97,7 @@ export function onProgress(fn: (event: Progress) => void) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
-export const engine = { ui: "0.2.0-beta.1", core: "0.1.0-alpha.2.1" };
+export const engine = { ui: "0.3.0-alpha.1", core: "0.1.0-alpha.2.1" };
 export function status() {
   return desktop
     ? call<Report>("status")
