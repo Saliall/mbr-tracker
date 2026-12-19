@@ -1,0 +1,90 @@
+from threading import Event, Thread
+
+import pytest
+
+from task_lane import Lane, Rejected
+
+
+def test_rejects_burst_and_cancels_to_free_capacity():
+    lane = Lane(2)
+    started, done = Event(), Event()
+    replies = []
+
+    def slow(cancelled):
+        started.set()
+        assert done.wait(3)
+        return cancelled()
+
+    def finish(v, err, *time):
+        replies.append((v, err))
+
+    try:
+        lane.submit(1, slow, finish)
+        assert started.wait(2)
+        lane.submit(2, lambda _: None, finish)
+        with pytest.raises(Rejected, match="full"):
+            lane.submit(3, lambda _: None, finish)
+        assert lane.cancel(key=2) and replies[0][1].startswith("Cancelled")
+        lane.submit(3, lambda _: None, finish, mutates=True)
+        assert not lane.cancel(key=3)
+        assert lane.cancel(key=1)
+    finally:
+        done.set()
+        lane.close()
+    assert replies[1][1] == "Cancelled"
+    assert replies[2] == (None, None)
+    assert lane.metrics() == dict(queued=0, running=0, writes=0)
+
+
+def test_close_drains_write_transaction_and_drops_queued_reads():
+    lane = Lane(3)
+    entered, release, closed = Event(), Event(), Event()
+    replies = []
+
+    def write(cancelled):
+        entered.set()
+        assert release.wait(3)
+        assert not cancelled()
+        return "committed"
+
+    def close():
+        lane.close()
+        closed.set()
+
+    lane.submit(1, write, lambda v, e, *_: replies.append((v, e)), mutates=True)
+    assert entered.wait(1)
+    lane.submit(
+        2,
+        lambda _: pytest.fail("queued read must not run"),
+        lambda v, e, *_: replies.append((v, e)),
+    )
+    closer = Thread(target=close)
+    closer.start()
+    try:
+        assert not closed.wait(0.05)
+    finally:
+        release.set()
+        closer.join(3)
+    assert closed.is_set()
+    assert replies == [(None, "Cancelled before start"), ("committed", None)]
+
+
+def test_worker_survives_operation_and_completion_errors():
+    lane = Lane(4)
+    arrived = Event()
+
+    def fail(_):
+        raise ValueError("injected operation failure")
+
+    def fail_callback(value, err, *_):
+        assert value is None and err == "injected operation failure"
+        raise RuntimeError("injected callback failure")
+
+    try:
+        lane.submit(1, fail, fail_callback)
+        lane.submit(
+            2, lambda _: 42, lambda value, *_: arrived.set() if value == 42 else None
+        )
+        assert arrived.wait(2)
+    finally:
+        lane.close()

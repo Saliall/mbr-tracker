@@ -46,3 +46,12 @@ until the catalog commits. Do not integrate this red-test checkpoint.
   could render before navigation but the fake bridge replied to explore with
   the wrong contract. Fixed the fixture's response, not the assertions;
   real-backend Chromium coverage is unchanged.
+
+## Stage 3 · Background work (WIP)
+Last confirmed integration: `1edc11baacd622c898346a78448cafb74fd2080f`,
+[Windows CI run 50512969126](https://github.com/Saliall/mbr-tracker/actions/runs/50512969126).
+Stage 2 has green Windows build/package smoke and verified Linux full gate.
+Working branch `dot/hardening-work/queues`: added a bounded FIFO with cooperative
+read cancellation and uncancellable durable writes. Three standalone tests
+pass. It is not connected to Qt yet. Next: connect the Qt bridge and React
+read effects and run the complete gate. No production data was used.
