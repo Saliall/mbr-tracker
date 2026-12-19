@@ -103,3 +103,19 @@ def test_unpublished_update(monkeypatch):
         raise urllib.error.HTTPError(url,404,'Not Found',{},None)
     monkeypatch.setattr(updater,'get',get)
     assert updater.check('0.1.0-alpha.2') is None
+
+
+def test_single_exposed_card_and_known_hero():
+    raw=allin().replace('Hero: shows [As Ad]','Hero: shows [As]').replace('CO: folds','CO: folds\nCO: shows [Qh]')
+    h=core.parse(raw)
+    assert h.hero.cards==('As','Ad')
+    assert h.players['CO'].cards==('Qh',)
+
+
+def test_nominal_short_bb_call_and_return():
+    # BB all-in below the nominal blind; the room may log a nominal
+    # completion followed by a refund, not only the effective call.
+    raw=walk().replace('Hero (2004','Hero (16').replace('big blind 20','big blind 12')
+    raw=raw.replace('SB: folds','SB: calls 10\nUncalled bet (8) returned to SB\nSB: shows [Ks Kd]\n*** FLOP *** [2c 3c 4d]\n*** TURN *** [2c 3c 4d] [7s]\n*** RIVER *** [2c 3c 4d 7s] [9h]')
+    h=core.parse(raw.replace('collected 50','collected 44').replace('Total pot 50','Total pot 44'))
+    assert h.hero.paid==h.players['SB'].paid==16

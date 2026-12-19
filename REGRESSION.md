@@ -157,3 +157,5 @@ large databases will take longer. On startup it runs off the UI thread.
 
 ## Alpha.2.1 candidate: independent Arena audit integration
 Patch 01 input guards and donk/push accounting, 03 exact suit symmetry and integer share accumulation, 04 payout limits, damaged headers and import exception isolation. Adapted forced all-in blind folds, short posted BB calls and ante returns based on inspection of original 3,527-hand export. Patch 02 changes the EV definition and is intentionally deferred. The full 35,758 Rush corpus must still be verified; independent audit benchmarks are not measurements of this release. Keep private histories out of the repository.
+
+Exact candidate core.py was independently run locally against all 3,527 originals after adapting partial one-card reveals and both effective and nominal short-BB calls. Parser: 2,319 Rush (+26,568 chips), 1,207 Final (+72,146), 1 unknown (-714), zero rejected hands. This is a parser preflight, not a full database/EV benchmark.

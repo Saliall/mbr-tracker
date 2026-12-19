@@ -59,9 +59,10 @@ def parse(raw):
     def hole(name, text):
         new = tuple(text.split())
         old = h.players[name].cards
-        if len(new)!=2 or cards(text)!=new or (old and set(old)!=set(new)):
+        if len(new) not in (1,2) or cards(text)!=new or len(set(new))!=len(new) or len(set(old)|set(new))>2:
             raise ValueError('invalid or changed hole cards')
-        h.players[name].cards = new
+        # Folded players may expose one card; preserve already known cards.
+        h.players[name].cards = tuple(dict.fromkeys(old+new))
         check_cards()
     def lock():
         h.snapshots.append((h.board,{n:(p.paid,p.folded,p.allin) for n,p in h.players.items()}))
@@ -116,6 +117,7 @@ def parse(raw):
         remaining=p.stack-p.paid; tocall=max(0,price-invested[name]); opponents=[q for n,q in h.players.items() if n!=name and not q.folded and not q.allin]
         # If everyone else is folded or all-in, a short posted BB can be
         # matched for its actual amount rather than the nominal blind.
+        nominal_call=tocall
         if not opponents:
             tocall=max(0,max((invested[n] for n,q in h.players.items() if n!=name and not q.folded),default=0)-invested[name])
         can_raise=remaining>tocall and bool(opponents) and (name not in acted or price-acted[name]>=last_raise)
@@ -126,7 +128,7 @@ def parse(raw):
         if (typ=='raises') != (target is not None): raise ValueError('invalid target')
         if (typ in ('checks','folds')) != (x[2] is None): raise ValueError('invalid amount')
         if typ=='checks' and tocall: raise ValueError('check facing bet')
-        if typ=='calls' and (not tocall or amount!=min(remaining,tocall)): raise ValueError('invalid call')
+        if typ=='calls' and (amount<=0 or amount not in (min(remaining,tocall),min(remaining,nominal_call))): raise ValueError('invalid call')
         if israise:
             total = target if typ=='raises' else invested[name]+amount
             if not can_raise or (typ=='bets') != (price==0) or total-price!=amount:
