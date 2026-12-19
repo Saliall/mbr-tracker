@@ -1,0 +1,146 @@
+.pp-tabs,
+.pp-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pp-tabs strong {
+  margin-left: auto;
+  text-transform: capitalize;
+}
+.pp,
+.pp-grid,
+.pp-grid > div {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  align-content: start;
+}
+.pp {
+  font-size: 12px;
+  container-type: inline-size;
+}
+.pp-grid {
+  grid-template-columns: minmax(0, 1.4fr) minmax(390px, 1fr);
+}
+.pp .panel {
+  overflow: auto;
+  border-radius: 8px;
+}
+.pp-summary {
+  justify-content: space-around;
+  padding: 10px;
+  color: var(--muted);
+}
+.pp-summary b {
+  margin-left: 7px;
+  color: var(--text);
+  font-size: 16px;
+}
+.pp-summary span:nth-child(2) b {
+  color: var(--mint);
+}
+.pp-summary span:nth-child(3) b {
+  color: var(--purple);
+}
+.pp table {
+  font-size: 12px;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  white-space: nowrap;
+}
+.pp table th,
+.pp table td {
+  border-top: 0;
+  height: 23px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+}
+.pp th:first-child {
+  text-align: left;
+  padding-left: 12px;
+  color: #c9d2e0;
+}
+.pp table thead th {
+  height: 30px;
+  background: #1a202c;
+  color: var(--muted);
+  font-weight: 600;
+}
+.pp thead th:first-child {
+  font-size: 13px;
+  color: var(--text);
+}
+.pp [data-col]:is([data-col='BB'], [data-col='Flop'], [data-col='MP'], [data-col='MP+1']) {
+  color: #89bcff;
+}
+.pp [data-col]:is([data-col='SB'], [data-col='BTN/SB'], [data-col='Turn'], [data-col='CO']) {
+  color: #d7ad76;
+}
+.pp [data-col]:is([data-col='BTN'], [data-col='River'], [data-col='HJ']) {
+  color: #6ed6bf;
+}
+.pp table tr:last-child td,
+.pp table tbody tr:last-child th {
+  border: 0;
+}
+.pp tbody tr:hover {
+  background: #202838;
+}
+.pp .pp-na,
+.pp p {
+  color: var(--muted);
+}
+.pp td span {
+  display: block;
+  cursor: help;
+}
+.pp button:hover {
+  text-decoration: underline;
+  color: var(--mint);
+}
+@container (max-width:850px) {
+  .pp-grid {
+    grid-template-columns: 100%;
+  }
+}
+
+.pp table tbody th {
+  background: transparent;
+}
+.pp .panel table th:first-child {
+  padding-left: 12px;
+}
+.pp table th[data-col] {
+  font-size: 11px;
+}
+.pp-tabs .btn {
+  height: 30px;
+  padding: 0 10px;
+}
+@media (max-height: 840px) {
+  .pp table tbody :is(td, th) {
+    height: 22px;
+  }
+  .pp,
+  .pp-grid,
+  .pp-grid > div {
+    gap: 6px;
+  }
+  .pp-summary {
+    padding: 6px;
+  }
+}
+@container (max-width:1150px) {
+  .pp table :is(th, td) {
+    padding-inline: 4px;
+  }
+}
+
+.pp button {
+  display: inline-block;
+  text-align: right;
+}

@@ -496,7 +496,7 @@ export default function App() {
               </>
             )}
             {desktop && (page === 1 || page === 2) && (
-              <Explorer key={JSON.stringify([page, filters, refresh])} stage={page === 1 ? "rush" : "final"} filters={filters} />
+              <Explorer key={JSON.stringify([page, refresh, data.database])} stage={page === 1 ? "rush" : "final"} filters={filters} />
             )}
             {!desktop && page === 1 && <StatTable data={data} />}
             {page === 3 && history(true)}

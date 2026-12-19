@@ -1,9 +1,10 @@
+import {PlayerProfile} from './PlayerProfile';
 import {useEffect, useState} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
 import {fmt, Metrics} from './Analytics';
 
-type Row = {position:string; facts:Record<string,number>; n:number; chips:number|null; ev:number|null; rate:number|null; adjusted:number|null; unresolved:number};
-type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; graph:Point[]; lines:Record<string,number[]>};
+type Row = {counts:Record<string,[number,number]>; position:string; facts:Record<string,number>; n:number; chips:number|null; ev:number|null; rate:number|null; adjusted:number|null; unresolved:number};
+export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; graph:Point[]; lines:Record<string,number[]>};
 type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number}[]};
 const num = (x:number|null|undefined) => x == null ? '—' : fmt(x, Number.isInteger(x)?0:2);
 function useQuery<T>(request:object) {
@@ -35,7 +36,7 @@ function History({query}:{query:object}) {
     <tbody>{d.rows.map(r=><tr key={r.id}><td><button onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{r.stage}</td><td>{r.seats}</td><td>{r.position}</td><td>{num(r.net)}</td><td>{num(r.ev)}</td><td>{num(r.bb)}</td><td>{r.ev_status}</td></tr>)}</tbody></table></>;
 }
 const base:Record<string,string>={n:'Hands',chips:'Net Chips',ev:'All-in EV Chips',rate:'BB/100',adjusted:'EV BB/100',unresolved:'Partial / unresolved'};
-function value(r:Row,k:string){return k in base?r[k as Exclude<keyof Row,'facts'|'position'>]:r.facts[k]}
+function value(r:Row,k:string){return k in base?r[k as Exclude<keyof Row,'facts'|'counts'|'position'>]:r.facts[k]}
 function Lines({d}:{d:Snapshot}) {
   if(!d.n||!d.graph.length) return <p>Graph unavailable</p>;
   const curves:[string,number[]][]=[['Net',d.graph.map(p=>p[1])],['EV',d.graph.map(p=>p[2])],...Object.entries(d.lines)];
@@ -83,7 +84,7 @@ function group(k:string){
   if(k.startsWith('W')) return 'Showdown';
   return ['Flop','Turn','River'].find(s=>k.toLowerCase().includes(s.toLowerCase()))??'Preflop';
 }
-type Drill={stat:string;hits:boolean};
+export type Drill={chosen?:string[];stat:string;hits:boolean};
 function Facts({stats,select}:{stats:Snapshot['stats'];select:(v:Drill)=>void}) {
   const [open,set]=useState(false);
   useEffect(()=>{
@@ -111,6 +112,7 @@ function Facts({stats,select}:{stats:Snapshot['stats'];select:(v:Drill)=>void}) 
   </>;
 }
 export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
+  const [profile,setProfile]=useState(false);
   const [drill,select]=useState<Drill>();
   const [chosen,pick]=useState<string[]>([]), [chips,unit]=useState(false), [seats,limit]=useState('');
   const [cols,setCols]=useState([...Object.keys(base),'VPIP','PFR','3bet']);
@@ -120,9 +122,27 @@ export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
   const d=response?.value;
   const options=Array.from(new Set([...Object.keys(base),...(d?.positions??[]).flatMap(r=>Object.keys(r.facts))]));
   const toggle=(list:string[],s:string)=>list.includes(s)?list.filter(x=>x!==s):[...list,s];
+  // Retain the local tab, seats and visible selection, never the previous drill.
+  useEffect(()=>select(undefined),[filters]);
+  useEffect(()=>{
+    if(profile && drill) document.getElementById('profile-hands')?.scrollIntoView({block:'start'});
+  },[profile,drill]);
   const history={...query,...drill};
   const [showFlow,toggleFlow]=useState(false);
   return <>
+    <div className="pp-tabs">
+      {['Position Explorer','Player Profile'].map((label,i)=><button key={label} className={'btn'+(profile===!!i?' selected':'')} aria-pressed={profile===!!i} onClick={()=>{setProfile(!!i);select(undefined)}}>{label}</button>)}
+      {profile&&<><strong>Hero · {stage}</strong><label>Seats <select className="btn" value={seats} onChange={e=>{limit(e.target.value);pick([]);select(undefined)}}><option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}</select></label>
+      {chosen.length>0&&<button className="btn" onClick={()=>{pick([]);select(undefined)}}>{chosen.join(', ')} ×</button>}</>}
+    </div>
+    {profile ? (!d?<p>{response?.error??'Loading…'}</p>:<>
+      <PlayerProfile data={d} stage={stage} chosen={chosen} definitions={definitions} select={select}/>
+      {drill&&<section id="profile-hands" className="panel" style={{padding:12,maxHeight:"55vh",overflow:'auto'}}>
+        <button className="btn" onClick={()=>select({...drill,hits:!drill.hits})}>{drill.stat} · {drill.chosen?.join()||'Total'} · {drill.hits?'Events':'Opportunities'} ⇄</button>
+        <button className="btn" onClick={()=>select(undefined)}>Close</button>
+        <History key={JSON.stringify(history)} query={history}/>
+      </section>}
+    </>):<>
     {d && d.graph.length > 0 && <>
       <Metrics stage={stage} data={{summary:d.summary, volume:d.volume,
         graph:d.trend ?? d.graph}}/>
@@ -142,7 +162,7 @@ export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
     <Facts stats={d.stats} select={select}/>
     {drill&&<button className="btn" onClick={()=>select(undefined)}>Hand list only: {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
     <div style={{maxHeight:"55vh",overflow:"auto"}}><History key={JSON.stringify(history)} query={history}/></div></>}
-  </section></>;
+  </section></>} </>;
 }
 
 type Tournament={history:string;observedStack?:number;id:string;day:string;buyin:string;status:string;outcome:string|null;reason:string;first?:string;chips?:number;bb?:number;rank?:number;share?:number;rush:number;bucket?:number};

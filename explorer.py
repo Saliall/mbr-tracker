@@ -57,12 +57,13 @@ def explore(c, f):
         CASE WHEN count(h.net)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.net/h.bb) END rate,
         CASE WHEN count(h.ev)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.ev/h.bb) END adjusted,
         sum(h.ev IS NULL OR h.ev_status IN ('partial','unresolved')) unresolved'''
-    positions = {r['position']: dict(r, facts={}) for r in c.execute(sql + q + ' GROUP BY p.position', args)}
+    positions = {r['position']: dict(r, facts={}, counts={}) for r in c.execute(sql + q + ' GROUP BY p.position', args)}
     stats = {}
     query = ('SELECT p.position,s.stat,sum(s.hits),sum(s.opps)' + q.replace(
         ' WHERE h.stage', ' JOIN stats s ON s.hand_id=h.id AND s.name=p.name WHERE h.stage')
         + ' GROUP BY p.position,s.stat HAVING sum(s.opps)>0 ORDER BY s.stat')
     for pos, key, hits, opps in c.execute(query, args):
+        positions[pos]['counts'][key] = [hits, opps]
         positions[pos]['facts'][key] = 100 * hits / opps
         if not chosen or pos in chosen:
             pair = stats.setdefault(key, [0, 0])
