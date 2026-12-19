@@ -12,3 +12,16 @@ Actions before treating it as runnable. Pinned dependencies: `npm ci`,
 README. Then run Ruff, adapter and pytest suites, TypeScript, Vite, and both
 Chromium smoke scripts. Next: capture reproduced baseline and inspect SQLite
 paths, write transactions and fault handling before changing runtime code.
+
+## Stage 0–1 · Baseline and architecture
+Source PR and Windows CI verified. Python 3.12.16, SQLite 3.55.0, Node 24.24.0,
+GCC 14.2, Linux x86_64 / 9 logical CPUs; pinned npm lock, pytest 9.2.0,
+Hypothesis 6.177.1, Ruff 0.17.8. Reproduced 192 pytest + six adapter tests,
+Ruff, TypeScript, Vite and both Chromium smoke scripts. The source Windows
+native package smoke was green; not a manual GUI check. This change only
+adds docs and an opt-in verifier (no runtime change).
+Quick/full/long: `python tools/hardening_verify.py quick|full|long`.
+Browser tests use Playwright installed separately and synthetic archives.
+Next work branch: `dot/hardening-work/data-safety`. First reproduce a bad
+ZIP member hiding a later valid member, then force a worker exit during a
+SQLite transaction. See ARCHITECTURE_AUDIT.md for boundaries and hypotheses.
