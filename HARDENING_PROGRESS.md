@@ -25,3 +25,11 @@ Browser tests use Playwright installed separately and synthetic archives.
 Next work branch: `dot/hardening-work/data-safety`. First reproduce a bad
 ZIP member hiding a later valid member, then force a worker exit during a
 SQLite transaction. See ARCHITECTURE_AUDIT.md for boundaries and hypotheses.
+
+## Stage 2 · Data safety (WIP, tests first)
+Branch `dot/hardening-work/data-safety`; baseline accepted for unchanged
+runtime. Reproducers: corrupt ZIP member between valid hands, unknown/partial
+TXT, injected SQLITE_FULL, child exits during SQLite transaction, and catalog
+rollback after managed removal. No real archives used. Next: isolate archive
+members, stop writes on fatal storage failure, and retain a recovery hardlink
+until the catalog commits. Do not integrate this red-test checkpoint.
