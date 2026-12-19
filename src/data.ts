@@ -44,11 +44,6 @@ export type Report = {
   analysis?: number;
   engine?: string;
 };
-export type ReplayData = {
-  seats?: { name: string; position: string; seat: number; stack: number; cards: string[] }[];
-  raw: string;
-  actions: [number, string, string, number][];
-};
 export const positions = ["UTG", "CO", "BTN", "SB", "BB"];
 export const initial = {
   position: "",
@@ -102,7 +97,7 @@ export function onProgress(fn: (event: Progress) => void) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
-export const engine = { ui: "0.2.0-alpha.1", core: "0.1.0-alpha.2.1" };
+export const engine = { ui: "0.2.0-beta.1", core: "0.1.0-alpha.2.1" };
 export function status() {
   return desktop
     ? call<Report>("status")
@@ -278,25 +273,5 @@ function demoReport(f: Filters): Report {
     rows: rows.reverse().slice(0, 1000),
     totals: { rush: samples.length },
     engine: engine.core,
-  };
-}
-export function example(h: Hand): ReplayData {
-  const actions: ReplayData["actions"] = [
-    [-1, "Player 1", "posts", 50],
-    [-1, "Player 2", "posts", 100],
-    [0, "Hero", "raises", 250],
-    [0, "Player 1", "folds", 0],
-    [
-      0,
-      "Player 2",
-      h.board.length ? "calls" : "folds",
-      h.board.length ? 150 : 0,
-    ],
-  ];
-  for (let s = 1; s <= h.board.length - 2; s++)
-    actions.push([s, "Player 2", "checks", 0], [s, "Hero", "checks", 0]);
-  return {
-    actions,
-    raw: "Illustrative action sequence only. No PokerCraft source.",
   };
 }

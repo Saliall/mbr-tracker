@@ -1,13 +1,14 @@
 import {PlayerProfile} from './PlayerProfile';
 import {useEffect, useState} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
-import {fmt, Metrics} from './Analytics';
+import {fmt} from './Analytics';
+import {SquarePlay} from "lucide-react";
 
 type Row = {counts:Record<string,[number,number]>; position:string; facts:Record<string,number>; n:number; chips:number|null; ev:number|null; rate:number|null; adjusted:number|null; unresolved:number};
 export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; graph:Point[]; lines:Record<string,number[]>};
 type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number}[]};
 const num = (x:number|null|undefined) => x == null ? '—' : fmt(x, Number.isInteger(x)?0:2);
-function useQuery<T>(request:object) {
+export function useQuery<T>(request:object) {
   const key=JSON.stringify(request);
   const [result,set]=useState<{key:string; value?:T; error?:string}>();
   useEffect(()=>{
@@ -23,17 +24,28 @@ function Raw({id}:{id:string}) {
   const result=useQuery<string>({raw:id});
   return <pre style={{whiteSpace:'pre-wrap'}}>{result?.error??result?.value??'Loading…'}</pre>;
 }
-function History({query}:{query:object}) {
+export type OpenReplay = (id:string, stage:string) => void;
+export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}) {
   const [offset,move]=useState(0);
   const [raw,show]=useState('');
   const result=useQuery<Page>({...query,page:true,offset});
   const d=result?.value;
-  if(!d) return <p>{result?.error??'Loading hands…'}</p>;
-  return <><h2>Hands · {d.count}</h2>
-    <button className="btn" disabled={!offset} onClick={()=>{show("");move(offset-100)}}>Previous</button> {d.count?offset+1:0}–{offset+d.rows.length} <button className="btn" disabled={offset+100>=d.count} onClick={()=>{show("");move(offset+100)}}>Next</button>
-    {raw&&<><button className="btn" onClick={()=>show('')}>Close {raw}</button><Raw id={raw}/></>}
-    <table style={{width:'100%',textAlign:'right',lineHeight:2}}><thead><tr>{['Hand','Tournament','Played','Stage','Seats','Position','Net','EV','BB','Coverage'].map(k=><th key={k}>{k}</th>)}</tr></thead>
-    <tbody>{d.rows.map(r=><tr key={r.id}><td><button onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{r.stage}</td><td>{r.seats}</td><td>{r.position}</td><td>{num(r.net)}</td><td>{num(r.ev)}</td><td>{num(r.bb)}</td><td>{r.ev_status}</td></tr>)}</tbody></table></>;
+  if(!d) return <p className="empty" role="status">{result?.error??'Loading hands…'}</p>;
+  return <div className="archive-history">
+    <div className="analysis-toolbar">
+      <strong>Hands · {num(d.count)}</strong><span>{d.count?offset+1:0}–{offset+d.rows.length}</span>
+      <button className="btn" disabled={!offset} onClick={()=>{show("");move(offset-100)}}>Previous</button>
+      <button className="btn" disabled={offset+100>=d.count} onClick={()=>{show("");move(offset+100)}}>Next</button>
+    </div>
+    {raw&&<div className="raw-history"><button className="btn" onClick={()=>show('')}>Close {raw}</button><Raw id={raw}/></div>}
+    <div className="table-scroll"><table className="compact-grid"><thead><tr>{['Hand','Tournament','Played','Stage','Seats','Position','Net','EV','BB','Coverage'].map(k=><th key={k} scope="col">{k}</th>)}{openReplay && <th scope="col">Replay</th>}</tr></thead>
+    <tbody>{d.rows.map(r=><tr key={r.id}><td><button className="history-link" onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{r.stage}</td><td>{r.seats}</td><td>{r.position}</td>
+      <ResultCell field="chips" value={r.net}/><ResultCell field="ev" value={r.ev}/><td>{num(r.bb)}</td><td>{r.ev_status}</td>
+      {openReplay && <td><button className="history-link replay-shortcut" aria-label={"Replay "+r.id} title={"Replay "+r.id}
+        onClick={()=>openReplay(r.id,r.stage)}><SquarePlay size={15}/></button></td>}</tr>)}</tbody></table>
+      {!d.rows.length && <p className="analysis-note">No recorded hands match this selection.</p>}
+    </div>
+  </div>;
 }
 const base:Record<string,string>={n:'Hands',chips:'Net Chips',ev:'All-in EV Chips',rate:'BB/100',adjusted:'EV BB/100',unresolved:'Partial / unresolved'};
 function value(r:Row,k:string){return k in base?r[k as Exclude<keyof Row,'facts'|'counts'|'position'>]:r.facts[k]}
@@ -111,8 +123,46 @@ function Facts({stats,select}:{stats:Snapshot['stats'];select:(v:Drill)=>void}) 
       </div></div>}
   </>;
 }
-export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
-  const [profile,setProfile]=useState(false);
+export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
+  const [drill, select] = useState<Drill>();
+  const [seats, setSeats] = useState('');
+  const [position, setPosition] = useState('');
+  const query = {...filters,stage,seats,date_from:filters.date_from.replace(/-/g,'/'),date_to:filters.date_to.replace(/-/g,'/')};
+  const chosen = position ? [position] : [];
+  const response = useQuery<Snapshot>({...query,chosen});
+  const data = response?.value;
+  useEffect(()=>select(undefined),[filters,stage,seats,position]);
+  useEffect(()=>{
+    if(drill) document.getElementById('profile-hands')?.scrollIntoView({block:'nearest'});
+  },[drill]);
+  const history = {...query,chosen,...drill};
+  return <section className="pp-profile">
+    <div className="panel analysis-toolbar">
+      <strong>Hero</strong>
+      <label>Seats <select className="btn" aria-label="Profile seats" value={seats}
+        onChange={event=>{setSeats(event.target.value);setPosition('')}}>
+        <option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
+      </select></label>
+      <label>Breakdown <select className="btn" aria-label="Profile position" value={position} onChange={event=>setPosition(event.target.value)}>
+        <option value="">All positions</option>
+        {[...new Set([...(data?.positions.map(row=>row.position)??[]),...(position?[position]:[])])].filter(Boolean).map(pos=><option key={pos}>{pos}</option>)}
+      </select></label>
+      {data && <Facts stats={data.stats} select={select}/>}
+    </div>
+    {!data ? <p className="empty panel" role="status">{response?.error??'Loading player profile…'}</p> : <>
+      <PlayerProfile data={data} stage={stage} chosen={chosen} definitions={definitions} select={select}/>
+      {drill && <section id="profile-hands" className="panel tracker-hands">
+        <div className="analysis-toolbar">
+          <button className="btn" onClick={()=>select({...drill,hits:!drill.hits})}>{drill.stat} · {drill.chosen?.join()||'Total'} · {drill.hits?'Events':'Opportunities'} ⇄</button>
+          <button className="btn" onClick={()=>select(undefined)}>Close drill</button>
+        </div>
+        <History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>
+      </section>}
+    </>}
+  </section>;
+}
+
+export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
   const [drill,select]=useState<Drill>();
   const [chosen,pick]=useState<string[]>([]), [chips,unit]=useState(false), [seats,limit]=useState('');
   const [cols,setCols]=useState([...Object.keys(base),'VPIP','PFR','3bet']);
@@ -122,80 +172,71 @@ export function Explorer({stage,filters}:{stage:string;filters:Filters}) {
   const d=response?.value;
   const options=Array.from(new Set([...Object.keys(base),...(d?.positions??[]).flatMap(r=>Object.keys(r.facts))]));
   const toggle=(list:string[],s:string)=>list.includes(s)?list.filter(x=>x!==s):[...list,s];
-  // Retain the local tab, seats and visible selection, never the previous drill.
   useEffect(()=>select(undefined),[filters]);
-  useEffect(()=>{
-    if(profile && drill) document.getElementById('profile-hands')?.scrollIntoView({block:'start'});
-  },[profile,drill]);
   const history={...query,...drill};
-  const [showFlow,toggleFlow]=useState(false);
   return <>
-    <div className="pp-tabs">
-      {['Position Explorer','Player Profile'].map((label,i)=><button key={label} className={'btn'+(profile===!!i?' selected':'')} aria-pressed={profile===!!i} onClick={()=>{setProfile(!!i);select(undefined)}}>{label}</button>)}
-      {profile&&<><strong>Hero · {stage}</strong><label>Seats <select className="btn" value={seats} onChange={e=>{limit(e.target.value);pick([]);select(undefined)}}><option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}</select></label>
-      {chosen.length>0&&<button className="btn" onClick={()=>{pick([]);select(undefined)}}>{chosen.join(', ')} ×</button>}</>}
-    </div>
-    {profile ? (!d?<p>{response?.error??'Loading…'}</p>:<>
-      <PlayerProfile data={d} stage={stage} chosen={chosen} definitions={definitions} select={select}/>
-      {drill&&<section id="profile-hands" className="panel" style={{padding:12,maxHeight:"55vh",overflow:'auto'}}>
-        <button className="btn" onClick={()=>select({...drill,hits:!drill.hits})}>{drill.stat} · {drill.chosen?.join()||'Total'} · {drill.hits?'Events':'Opportunities'} ⇄</button>
-        <button className="btn" onClick={()=>select(undefined)}>Close</button>
-        <History key={JSON.stringify(history)} query={history}/>
-      </section>}
-    </>):<>
-    {d && d.graph.length > 0 && <>
-      <Metrics stage={stage} data={{summary:d.summary, volume:d.volume,
-        graph:d.trend ?? d.graph}}/>
-      <div className="coverage">Chips {num(d.summary.chips)} · EV chips {num(d.summary.ev)} · Partial or unresolved: {d.summary.unresolved} / {d.n}</div>
-    </>}
-    <section className="panel" style={{padding:16,overflowX:'auto'}}>
-    {stage==='final'&&<><button className="btn" onClick={()=>toggleFlow(!showFlow)}>Rush → Final {showFlow?'−':'+'}</button>
-      {showFlow&&<Flow query={{transitions:true,date_from:query.date_from,date_to:query.date_to,buyin:query.buyin}}/>}</>}
-    <h2>Position Explorer · {stage} · active filters</h2>
-    Seats <select className="btn" value={seats} onChange={e=>{limit(e.target.value);pick([]);select(undefined)}}><option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}</select> <button className="btn" onClick={()=>{pick([]);select(undefined)}}>All positions</button> <button className="btn" onClick={()=>unit(!chips)}>{chips?'Chips':'BB'} ⇄</button>
-    {!d?<p>{response?.error??'Loading…'}</p>:<>
-    <details><summary>Columns</summary>{options.map(k=><label key={k}><input type="checkbox" checked={cols.includes(k)} onChange={()=>setCols(toggle(cols,k))}/> {base[k]??k}　</label>)}</details>
-    <table style={{width:'100%',textAlign:'right',lineHeight:2,whiteSpace:'nowrap'}}><thead><tr><th>Position</th>{cols.map(k=><th key={k}><button onClick={()=>{order(k);flip(sort===k?-direction:-1)}}>{base[k]??k+' %'} {sort===k?(direction>0?'↑':'↓'):''}</button></th>)}</tr></thead>
-    <tbody>{[...d.positions].sort((a,b)=>{const x=value(a,sort),y=value(b,sort);return x==null?Number(y!=null):y==null?-1:direction*(x-y)}).map(r=><tr key={r.position}><th><label><input type="checkbox" checked={chosen.includes(r.position)} onChange={()=>{pick(toggle(chosen,r.position));select(undefined)}}/> {r.position}</label></th>{cols.map(k=><td key={k}>{num(value(r,k))}</td>)}</tr>)}</tbody></table>
-    <p>Selected: {chosen.join(', ')||'All'} · {d.n} hands · cumulative {chips?'Chips':'BB'} · known-card EV</p>
-    <Lines d={d}/>
-    <Facts stats={d.stats} select={select}/>
-    {drill&&<button className="btn" onClick={()=>select(undefined)}>Hand list only: {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
-    <div style={{maxHeight:"55vh",overflow:"auto"}}><History key={JSON.stringify(history)} query={history}/></div></>}
-  </section></>} </>;
+    <section className="panel position-view">
+      <div className="analysis-toolbar">
+        <label>Seats <select className="btn" aria-label="Position table seats" value={seats}
+          onChange={e=>{limit(e.target.value);pick([]);select(undefined)}}>
+          <option value="">All</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
+        </select></label>
+        <button className="btn" disabled={!chosen.length} onClick={()=>{pick([]);select(undefined)}}>All positions</button>
+        {d && <><Facts stats={d.stats} select={select}/>
+          <details className="analysis-columns"><summary>Columns</summary><div className="panel">
+            {options.map(k=><label key={k}><input type="checkbox" checked={cols.includes(k)}
+              onChange={()=>setCols(toggle(cols,k))}/> {base[k]??k}</label>)}
+          </div></details></>}
+        <span className="muted">{chosen.length ? chosen.join(', ') : 'All positions'} · {num(d?.n)} hands</span>
+      </div>
+      {!d ? <p className="empty" role="status">{response?.error??'Loading positions…'}</p> : <>
+        <div className="table-scroll">
+          <table className="position-grid compact-grid">
+            <thead><tr><th scope="col">Position</th>{cols.map(k=><th key={k} scope="col"
+              aria-sort={sort!==k?'none':direction>0?'ascending':'descending'}>
+              <button onClick={()=>{order(k);flip(sort===k?-direction:-1)}}>{base[k]??k+' %'} {sort===k?(direction>0?'↑':'↓'):''}</button>
+            </th>)}</tr></thead>
+            <tbody>{[...d.positions].sort((a,b)=>{const x=value(a,sort),y=value(b,sort);return x==null?Number(y!=null):y==null?-1:direction*(x-y)}).map(r=>
+              <tr key={r.position}>
+                <th scope="row"><label><input type="checkbox" checked={chosen.includes(r.position)}
+                  onChange={()=>{pick(toggle(chosen,r.position));select(undefined)}}/> {r.position || '—'}</label></th>
+                {cols.map(k=><ResultCell key={k} field={k} value={value(r,k)} />)}
+              </tr>)}
+              {!d.positions.length && <tr><td colSpan={cols.length+1}>No hands match the current filters.</td></tr>}
+            </tbody>
+            <tfoot><tr><th scope="row">{chosen.length?'Selected total':'Total'}</th>{cols.map(k=>
+              <ResultCell key={k} field={k} value={total(d,k)} />)}</tr></tfoot>
+          </table>
+        </div>
+        <p className="analysis-note">Known-card all-in EV. Missing values are shown as —. Totals reflect selected positions, or all positions if none are selected.</p>
+        <details className="analysis-extra">
+          <summary>Position lines · {chips?'Chips':'BB'}</summary>
+          <div className="analysis-toolbar"><button className="btn" onClick={()=>unit(!chips)}>{chips?'Show BB':'Show chips'}</button></div>
+          <Lines d={d}/>
+        </details>
+      </>}
+    </section>
+    {d && <section className="panel tracker-hands">
+      {drill&&<button className="btn" onClick={()=>select(undefined)}>Hand list only: {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
+      <History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>
+    </section>}
+  </>;
 }
 
-type Tournament={history:string;observedStack?:number;id:string;day:string;buyin:string;status:string;outcome:string|null;reason:string;first?:string;chips?:number;bb?:number;rank?:number;share?:number;rush:number;bucket?:number};
-type Metrics=Record<string,number|null>;
-type TransitionData={metrics:Metrics;days:Record<string,Metrics>;items:Tournament[];bins:number[]};
-const metricNames:Record<string,string>={observed:'Tournaments',known:'Known results',coverage:'Result coverage %',finals:'Final',rate:'Final / known %',probable:'Probable starts',stackCoverage:'Starts / Final %',terminal:'Continuous to bust',incomplete:'Unverified prefix',rushN:'Rush sample',rush:'Mean Rush hands',chips:'Mean chips',median_chips:'Median chips',bb:'Mean BB',median_bb:'Median BB',share:'Mean share %',rank:'Mean rank'};
-function Flow({query}:{query:object}) {
-  const result=useQuery<TransitionData>(query);
-  const [day,setDay]=useState(''),[bucket,setBucket]=useState(-1),[offset,page]=useState(0),[id,select]=useState('');
-  const [status,filter]=useState('');
-  const d=result?.value;
-  if(!d) return <p>{result?.error??'Loading tournaments…'}</p>;
-  function reset(){page(0);select('')}
-  const items=d.items.filter(i=>(!day||i.day===day)&&(bucket<0||i.bucket===bucket)&&(!status||i.status===status||i.outcome===status));
-  const summary=(m:Metrics)=>Object.keys(metricNames).map(k=><td key={k} style={{paddingRight:14}}>{num(m[k])}</td>);
-  return <div style={{lineHeight:2}}>
-    <h2>Rush → Final · period and buy-in only</h2>
-    <p>Observed Final or Rush bust confirms an outcome, not a complete history. First Final hand cannot be independently verified. Stack metrics use probable starts only. First seen stack is before forced bets. Only nine occupied seats with positive stacks with a continuous Rush prefix qualify. A continuous record to bust does not prove a complete history. List filters do not change totals.</p>
-    <div style={{maxHeight:230,overflow:'auto'}}><table style={{whiteSpace:'nowrap',textAlign:'right'}}>
-      <thead><tr><th>First seen</th>{Object.entries(metricNames).map(([k,label])=><th key={k} style={{paddingRight:14}}>{label}</th>)}</tr></thead>
-      <tbody><tr><th><button onClick={()=>{reset();setDay('')}}>All days</button></th>{summary(d.metrics)}</tr>
-      {Object.entries(d.days).map(([k,m])=><tr key={k}><td><button onClick={()=>{reset();setDay(k)}}>{k}</button></td>{summary(m)}</tr>)}</tbody>
-    </table></div>
-    <p>Probable starts · BB · full period</p>
-    {['<5','5–10','10–15','15–20','20–30','30+'].map((label,i)=><button className="btn" key={i} onClick={()=>{reset();setBucket(i)}}>{i===bucket?'✓ ':''}{label}: {d.bins[i]}</button>)}
-    <button className="btn" onClick={()=>{reset();setDay('');setBucket(-1);filter('')}}>Reset list</button>
-    <select className="btn" value={status} onChange={e=>{reset();filter(e.target.value)}}>{['','Final','Bust','Probable start','Confirmed bust','Incomplete'].map(s=><option key={s} value={s}>{s||'All results'}</option>)}</select>
-    <h2>{day||'All days'} · {items.length} tournaments</h2>
-    <button className="btn" disabled={!offset} onClick={()=>{select("");page(offset-50)}}>Previous</button> {items.length?offset+1:0}–{Math.min(items.length,offset+50)} <button className="btn" disabled={offset+50>=items.length} onClick={()=>{select("");page(offset+50)}}>Next</button>
-    <div style={{maxHeight:265,overflow:'auto'}}><table style={{width:'100%',textAlign:'right',whiteSpace:'nowrap'}}>
-      <thead><tr>{['Tournament','Day','Buy-in','Result','Prefix','History','Rush seen','First seen stack','First candidate','Chips','BB','Share %','Rank'].map(k=><th key={k}>{k}</th>)}</tr></thead>
-      <tbody>{items.slice(offset,offset+50).map(i=><tr key={i.id}><td><button onClick={()=>select(i.id)}>{i.id}</button></td><td>{i.day}</td><td>{i.buyin}</td><td>{i.outcome??'—'}</td><td title={i.reason}>{i.status}</td><td>{i.history}</td><td>{i.rush}</td><td>{num(i.observedStack)}</td><td>{i.first??'—'}</td><td>{num(i.chips)}</td><td>{num(i.bb)}</td><td>{num(i.share)}</td><td>{num(i.rank)}</td></tr>)}</tbody>
-    </table></div>
-    {id&&<><button className="btn" onClick={()=>select('')}>Tournament {id} ×</button><div style={{maxHeight:"48vh",overflow:"auto"}}><History key={id} query={{tournament:id}}/></div></>}
-  </div>;
+const performanceFields = new Set(['chips','ev','rate','adjusted']);
+function ResultCell({field,value}: {field:string;value:number|null|undefined}) {
+  const performance = performanceFields.has(field);
+  const tone = performance && value != null ? value>0?'positive':value<0?'negative':'' : '';
+  return <td className={tone}>{performance && value != null ? fmt(value, Number.isInteger(value)?0:2, true) : num(value)}</td>;
+}
+function total(d:Snapshot,key:string) {
+  if(key==='n') return d.n;
+  if(performanceFields.has(key) || key==='unresolved') {
+    // When the graph is unavailable, the endpoint doesn't supply a reliable aggregate.
+    if(!d.graph.length) return null;
+    const s = d.summary;
+    return {chips:s.chips,ev:s.ev,rate:s.bb100,adjusted:s.evbb100,unresolved:s.unresolved}[key];
+  }
+  const pair=d.stats[key];
+  return pair?.[1] ? 100*pair[0]/pair[1] : null;
 }

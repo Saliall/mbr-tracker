@@ -131,7 +131,10 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
     </div>
   );
 }
-export function Chart({ data }: { data: Report }) {
+export function Chart({ data, units = "BB" }: {
+  data: Pick<Report, "graph" | "summary">;
+  units?: "BB" | "chips";
+}) {
   const [full, expand] = useState(false),
     [limit, setLimit] = useState(0),
     [hover, setHover] = useState<number | null>(null),
@@ -154,7 +157,7 @@ export function Chart({ data }: { data: Report }) {
   const pts = data.graph.filter(
       (p) => p[0] >= data.summary.n - limit || !limit,
     ),
-    start = pts[0][0],
+    start = pts[0]?.[0] ?? 0,
     span = data.summary.n - start || 1;
   const vals = pts.flatMap((p) => [net ? p[1] : p[2], ev ? p[2] : p[1]]);
   const low = Math.min(0, ...vals),
@@ -213,7 +216,7 @@ export function Chart({ data }: { data: Report }) {
           }}
         >
           <i />
-          Net won (BB)
+          Net won ({units})
         </button>
         <button
           aria-pressed={ev}
@@ -223,7 +226,7 @@ export function Chart({ data }: { data: Report }) {
           }}
         >
           <i className="ev" />
-          All-in EV (BB)
+          All-in EV ({units})
         </button>
       </div>
       <div
@@ -302,9 +305,9 @@ export function Chart({ data }: { data: Report }) {
             >
               {fmt(at[0])} hands
               {net && (
-                <div className="positive">Net {fmt(at[1], 2, true)} BB</div>
+                <div className="positive">Net {fmt(at[1], 2, true)} {units}</div>
               )}
-              {ev && <div className="purple">EV {fmt(at[2], 2, true)} BB</div>}
+              {ev && <div className="purple">EV {fmt(at[2], 2, true)} {units}</div>}
             </div>
             {[1, 2].map(
               (i) =>
@@ -327,7 +330,7 @@ const names: Record<string, string> = {
   "4bet": "4-Bet",
 };
 const percent = (s: Stat) => (s.opps ? (100 * s.hits) / s.opps : 0);
-export function Stats({ data, open }: { data: Report; open: () => void }) {
+export function Stats({ data, open }: { data: Pick<Report, "stats" | "summary">; open: () => void }) {
   return (
     <section className="panel stats">
       <div className="panelhead">

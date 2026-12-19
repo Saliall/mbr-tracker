@@ -11,7 +11,7 @@ type FileInfo = {
 type Hand = { id: string; played: string; stage: string; tournament: string };
 const request = <T,>(action: string, options = {}) => call<T>('database', {action, ...options});
 
-export function DatabaseManager({ disabled }: { disabled: boolean }) {
+export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean; onActiveChange:()=>void }) {
   const [open, show] = useState(false), [busy, wait] = useState(false);
   const [files, setFiles] = useState<FileInfo[]>([]), [key, select] = useState(0);
   const [name, edit] = useState(''), [message, notify] = useState('');
@@ -35,7 +35,10 @@ export function DatabaseManager({ disabled }: { disabled: boolean }) {
         action, {key, name, ids, whole});
       if (result === 'cancelled') return;
       if (action === 'switch' || (action === 'rename' && selected?.active)) {
-        location.reload(); return;
+        reset();
+        show(false);
+        onActiveChange();
+        return;
       }
       reset();
       notify(result && typeof result === 'object' ? `Copied ${result.copied} · Duplicates ${result.duplicates}` : 'Done');

@@ -1,0 +1,44 @@
+import { useState } from "react";
+import { Chart, Metrics, Stats, fmt } from "./Analytics";
+import { useQuery, type Snapshot } from "./Explorer";
+import type { Stage } from "./App";
+import type { Filters, Report } from "./data";
+
+export function handScope(stage: Stage, filters: Filters) {
+  return {...filters, stage, date_from: filters.date_from.replace(/-/g,"/"), date_to: filters.date_to.replace(/-/g,"/")};
+}
+
+export function GraphWorkspace({stage, filters}: {stage:Stage;filters:Filters}) {
+  const [chips, setChips] = useState(false);
+  const response = useQuery<Snapshot>({...handScope(stage,filters), chips});
+  const data = response?.value;
+  return <section className="desktop-graph" aria-label="Performance graph">
+    <div className="graph-workbench">
+      <div className="workspace-stages" role="group" aria-label="Graph units">
+        <button aria-pressed={!chips} onClick={() => setChips(false)}>BB</button>
+        <button aria-pressed={chips} onClick={() => setChips(true)}>Chips</button>
+      </div>
+      {data && <span>{fmt(data.n)} hands · Known-card all-in EV</span>}
+    </div>
+    {!data ? <p className="empty panel" role="status">{response?.error ?? "Loading graph…"}</p>
+      : !data.graph.length ? <p className="empty panel">Graph unavailable for this selection: recorded results are incomplete.</p>
+      : <Chart key={chips ? "chips" : "bb"} data={data} units={chips ? "chips" : "BB"} />}
+  </section>;
+}
+
+export function StageOverview({stage,filters,openPositions}: {stage:Stage;filters:Filters;openPositions:()=>void}) {
+  const result = useQuery<Snapshot>(handScope(stage,filters));
+  const snapshot = result?.value;
+  if (!snapshot) return <p className="empty panel" role="status">{result?.error ?? "Loading overview…"}</p>;
+  if (!snapshot.graph.length) return <p className="empty panel">Cumulative results are unavailable for this selection. Open Positions for recorded rows.</p>;
+  const stats = Object.entries(snapshot.stats).map(([stat,[hits,opps]]) => ({stat,hits,opps}));
+  // Existing presentation components use this subset of the report contract.
+  const data: Pick<Report,"graph"|"summary"|"volume"|"stats"> = {
+    graph: snapshot.graph, summary: snapshot.summary, volume: snapshot.volume, stats,
+  };
+  return <>
+    <Metrics stage={stage} data={data} />
+    <div className="overview-coverage">Net {fmt(snapshot.summary.chips, 0, true)} chips · EV {fmt(snapshot.summary.ev, 2, true)} chips · Partial or unresolved: {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)}</div>
+    <div className="dashboard"><Chart data={data} /><Stats data={data} open={openPositions} /></div>
+  </>;
+}

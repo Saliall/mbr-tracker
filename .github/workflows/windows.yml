@@ -45,7 +45,8 @@ jobs:
           (Get-FileHash dist/MBRTrackerUI.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii dist/MBRTrackerUI.exe.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: MBRTrackerUI-windows
+          name: ${{ github.head_ref == 'dot/beta-consolidation' && 'MBRTrackerUI-beta-windows' || 'MBRTrackerUI-windows' }}
+          if-no-files-found: error
           path: |
             dist/MBRTrackerUI.exe
             dist/MBRTrackerUI.exe.sha256
