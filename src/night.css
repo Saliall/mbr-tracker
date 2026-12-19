@@ -13,3 +13,12 @@
 .night-matrix button[aria-pressed=true] { background: color-mix(in srgb,#0b4234 calc(35% + var(--selection) * 55%),#18262d); border-color: #52b591; }
 .night-matrix button[data-blocked=partial] { border-bottom-color: #deaa64; }
 .night-matrix button[data-blocked=full] { text-decoration: line-through; color: #a38e9b; }
+.night-detail { padding-bottom: 10px; }
+.night-detail:not(.night-pinned) { width: min(94vw,735px); max-height: 88vh; overflow-y: auto; }
+.night-detail > :is(p,.night-matrix) { margin: 8px 13px; }
+.night-detail .night-matrix { overflow: visible; }
+.night-detail button.observed { background: color-mix(in srgb,#1b9a64 calc(var(--frequency) * 1%),#293849); }
+.night-detail button.unobserved { color: #78889a; background: #101923; }
+.night-detail .night-matrix button { position: relative; }
+.night-tip { display: block; position: absolute; z-index: 3; bottom: calc(100% + 3px); left: 0; width: max-content; white-space: nowrap; padding: 4px; background: #02080c; border: 1px solid #718b9b; border-radius: 3px; color: #fff; pointer-events: none; visibility: hidden; opacity: 0; transition: visibility 0s,opacity 0s; }
+.night-detail button:is(:hover,:focus-visible) .night-tip { visibility: visible; opacity: 1; transition-delay: .3s; }

@@ -51,3 +51,10 @@ did not change formulas or reanalyze existing databases. Added auditable
 recorded postflop action counts, factor and action share in Player Profile.
 Definitions, sample units and withheld metrics are in STAT_DEFINITIONS.md.
 Steal/resteal, fold-to-4bet and later cbet contexts are not approximated.
+
+## 5 · Stat Detail
+169-class Hero matrix through Stats Explorer in Positions and Player Profile.
+Same stored hits/opportunities and filters; only cards explicitly dealt to
+Hero enter the matrix. Unknown and showdown-only cards contribute to coverage
+denominators only. A 12-entry per-view cache is reset across archive revisions;
+request-key guard, pin, Esc close, 300 ms tooltip, 0% distinct from no sample.
