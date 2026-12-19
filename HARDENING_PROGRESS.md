@@ -65,3 +65,12 @@ read effects and run the complete gate. No production data was used.
 - Next: confirm this integration candidate in Windows CI, then independently
   validate modeled monetary outcomes and Monte Carlo uncertainty. A native
   Qt end-to-end fixture is still pending; Chromium alone is not that check.
+
+## Stage 4–5 · Representative data and Graphs (independent work)
+This work started from the confirmed queue SHA
+`12e8035e409f3370f6d81283f61750b17ec0c679` while the money candidate was
+awaiting CI. Branch `dot/hardening-work/graphs`; data and exact chart
+equivalence tests checked on synthetic fixtures only. Same-environment
+A/B benchmark 10k/50k/100k; on 100k Final graph median 1.94 s to 0.71 s.
+See PERFORMANCE_COMPARISON.md for methodology and remaining measurements.
+Next: recheck on the confirmed money snapshot before integrating.
