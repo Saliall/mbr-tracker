@@ -26,7 +26,7 @@ print(json.dumps({"BR1": replay(allin()), "BR9": replay(raw)}))
       globalThis.qt = {webChannelTransport: {}};
       const rows = Object.entries(data).map(([id, hand]) => ({
         id, played: "2026/01/01 00:00:00", position: "BTN", effective_bb: 10,
-        cards: [], board: [], net: 0, ev: 0, bb: hand.bb, ev_status: "", buyin: "1", level: 1
+        cards: [], board: [], net: 0, ev: 0, bb: hand.bb, ev_status: "", buyin: "1", level: 1, tournament: "1", stage: hand.stage??"rush", seats: 5
       }));
       const report = {
         totals: {rush: rows.length, final: 0}, choices: ["1"], database: "Synthetic fixture",
@@ -46,7 +46,7 @@ print(json.dumps({"BR1": replay(allin()), "BR9": replay(raw)}))
             send: async request => {
               const [id, type, payload] = JSON.parse(request);
               if (type === "replay") await globalThis.recordReplayRequest(payload);
-              onResult(JSON.stringify([id, type === "replay" ? data[payload] : type === "explore" ? explorer : report, ""]));
+              onResult(JSON.stringify([id, type === "replay" ? data[payload] : type === "explore" ? (payload?.page ? {rows,count:rows.length} : explorer) : report, ""]));
             },
           }}});
         };

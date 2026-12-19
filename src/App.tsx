@@ -240,9 +240,11 @@ export default function App() {
           <TournamentWorkspace key={JSON.stringify([page,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
             mode={page === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">Tournament reports require the desktop app.</p>)}
-        {page === "Hands" && (stage === "rush" ? <div className="tracker-hands">{history(true)}</div> : desktop ?
-          <section className="panel tracker-hands"><History key={JSON.stringify([filters,refresh,data.database])} query={handScope("final",filters)} openReplay={openReplay} /></section>
-          : <p className="empty panel">Final hands require the desktop app.</p>)}
+        {page === "Hands" && (desktop ?
+          <section className="panel tracker-hands"><History key={JSON.stringify([stage,filters,refresh,data.database])}
+            query={handScope(stage,filters)} openReplay={openReplay}/></section> :
+          stage==="rush"?<div className="tracker-hands">{history(true)}</div>:<p className="empty panel">Final hands require the desktop app.</p>)}
+
         {page === "Replayer" && (
           <Replay key={JSON.stringify([replay?.id,stage,refresh,data.database])} hand={replay} moment={selected?.moment}
             backLabel={selected?.from ?? "Hands"} back={() => navigate(selected?.from ?? "Hands")}

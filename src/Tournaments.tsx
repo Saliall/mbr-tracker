@@ -12,6 +12,37 @@ const metricNames:Record<string,string> = {
   rushN:"Rush sample",rush:"Mean Rush hands",chips:"Mean chips",median_chips:"Median chips",bb:"Mean BB",
   median_bb:"Median BB",share:"Mean share %",rank:"Mean rank",
 };
+const notes:Record<string,string>={
+  observed:"Турниры, в которых сохранилась хотя бы одна раздача за выбранный период.",
+  finals:"Турниры, где сохранилась хотя бы одна подтверждённая раздача Final.",
+  terminal:"Вылет подтверждён: стек Hero стал нулевым ещё на Rush.",
+  rate:"Выходы в Final / турниры с известным исходом. Неизвестный исход не считается вылетом и не входит в знаменатель.",
+  known:"Турниры с подтверждённым вылетом на Rush или наблюдаемым Final.",
+  probable:"Начало Final вероятно, когда виден полный состав и непрерывный переход; архив не гарантирует, что это первая сыгранная раздача.",
+  incomplete:"Архив не позволяет подтвердить переход или вылет. Это не значит, что игрок вылетел.",
+  coverage:"Доля наблюдаемых турниров, для которых удалось установить исход Rush.",
+  stackCoverage:"Доля наблюдаемых Final, где стартовый стек можно оценить по вероятному началу.",
+  bb:"Среднее число больших блайндов на вероятном входе в Final.",
+  median_bb:"Половина наблюдаемых стартовых стеков не больше этого числа, половина не меньше.",
+  share:"Доля фишек Hero от суммарного стека за наблюдаемым столом.",
+  rank:"Место по размеру стека, а не позиция за столом. Первый — самый крупный стек."
+};
+const columns:[keyof Tournament,string][]=[["id","Tournament"],["day","First seen"],["buyin","Buy-in"],
+  ["outcome","Result"],["rush","Rush hands"],["bb","Final stack BB"],["share","Share %"],["rank","Stack rank"]];
+const technical:[keyof Tournament,string][]=[["status","Evidence status"],["history","History"],
+  ["observedStack","First seen stack"],["first","First candidate"],["chips","Chips"]];
+const numericKeys=new Set(["buyin","rush","bb","share","rank","observedStack","chips"]);
+function DailyFinal({days}:{days:Record<string,Metrics>}) {
+  const values=Object.entries(days).filter(([,v])=>v.rate!=null).reverse();
+  if(values.length<2)return null;
+  const points=values.map(([k,v],i)=>({k,rate:v.rate!,x:6+228*i/(values.length-1),y:58-.5*v.rate!}));
+  return <section className="daily-final"><strong>Final rate by day</strong>
+    <svg viewBox="0 0 240 65" role="img" aria-label="Daily Final rate for known outcomes">
+      <polyline fill="none" stroke="#61c9f3" strokeWidth="1.5" points={points.map(p=>p.x+","+p.y).join(" ")}/>
+      {points.map(p=><circle key={p.k} cx={p.x} cy={p.y} r="2" fill="#61c9f3" tabIndex={0}><title>{p.k}: {num(p.rate)}%</title></circle>)}
+    </svg>
+  </section>;
+}
 const bins = ["<5","5–10","10–15","15–20","20–30","30+"];
 const num = (x?:number|null) => x == null ? "—" : fmt(x, Number.isInteger(x)?0:2);
 
@@ -26,32 +57,46 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
   const [search,setSearch] = useState("");
   const [page,setPage] = useState(0);
   const [selected,select] = useState("");
+  const [sort,setSort]=useState<keyof Tournament>("day"),[descending,setDescending]=useState(true);
+  const [showTech,setTech]=useState(false);
   const reset = () => {setPage(0);select("");};
   const flow = mode==="flow";
   if(!d) return <p className="empty panel" role="status">{response?.error??"Loading tournament archive…"}</p>;
   const listed = d.items.filter(i=>(!day||i.day===day)&&(bucket<0||i.bucket===bucket)
     &&(!outcome||i.status===outcome||i.outcome===outcome||(outcome==="Unknown"&&!i.outcome))
-    &&(!search.trim()||i.id.includes(search.trim())));
+    &&(!search.trim()||i.id.includes(search.trim()))).sort((a,b)=>{
+    const x=a[sort],y=b[sort], tie=a.id.localeCompare(b.id,undefined,{numeric:true});
+    if(x==null||y==null) return x==null?(y==null?tie:1):-1;
+    const cmp=numericKeys.has(sort)?Number(x)-Number(y):String(x).localeCompare(String(y),undefined,{numeric:true});
+    return (descending?-cmp:cmp)||tie;
+  });
   const activePage = Math.min(page, Math.max(0, Math.ceil(listed.length/50)-1));
   const offset = activePage*50;
   const shown = listed.slice(offset,offset+50);
-  const cards = flow ? ["observed","known","finals","rate","probable","stackCoverage","bb","median_bb"]
-    : ["observed","known","coverage","finals","terminal","incomplete"];
+  const groups=flow?[["Rush results",["observed","finals","terminal","rate"]],
+                        ["Final stack",["bb","median_bb","share","rank"]],
+                        ["Data coverage",["known","probable","incomplete","coverage"]]] as const
+                  :[["Tournament results",["observed","known","coverage","finals","terminal","incomplete"]]] as const;
+  const visible=showTech?[...columns,...technical]:columns;
   return <div className={flow?"flow-analysis":"tournament-index"}>
     <section className="panel tournament-summary">
       <p className="analysis-note">Cross-stage archive · Period and buy-in apply; hand-level filters do not.</p>
-      <dl className="archive-metrics">{cards.map(key=><div key={key}><dt>{metricNames[key]}</dt><dd>{num(d.metrics[key])}{d.metrics[key]!=null && ['rate','coverage','stackCoverage'].includes(key) ? "%" : ""}</dd></div>)}</dl>
+      {groups.map(([group,keys])=><section className="flow-metric-group" key={group}><h3>{group}</h3>
+        <dl className="archive-metrics">{keys.map(key=><div key={key}><dt tabIndex={0} title={notes[key]}>{metricNames[key]}</dt>
+          <dd>{num(d.metrics[key])}{d.metrics[key]!=null && ["rate","coverage","stackCoverage","share"].includes(key)?"%":""}</dd></div>)}</dl>
+      </section>)}
     </section>
     {flow && <section className="panel">
       <div className="flow-histogram">
         <h2>Probable starting stack</h2><p>Big blinds · full filtered period · select a bin to filter the list</p>
         <div className="histogram-grid">
           {bins.map((label,i)=><button key={label} aria-pressed={i===bucket} onClick={()=>{reset();setBucket(i===bucket?-1:i)}}>
-            <b>{num(d.bins[i])}</b><span aria-hidden="true" style={{height:(4+42*d.bins[i]/Math.max(1,...d.bins))+"px"}}/>{label}
+            <b title={d.metrics.probable?num(100*d.bins[i]/d.metrics.probable)+"%":"—"}>{num(d.bins[i])} · {d.metrics.probable?num(100*d.bins[i]/d.metrics.probable)+"%":"—"}</b><span aria-hidden="true" style={{height:(4+42*d.bins[i]/Math.max(1,...d.bins))+"px"}}/>{label}
           </button>)}
         </div>
       </div>
       <p className="analysis-note">Final rate uses known outcomes. Starting-stack figures use probable starts only; the first observed hand is not independently verified as the first dealt hand.</p>
+      <DailyFinal days={d.days}/>
       <details className="analysis-extra">
         <summary>Daily detail and coverage</summary>
         <div className="table-scroll daily-detail"><table className="compact-grid">
@@ -74,6 +119,7 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
         </select></label>
         {day && <button className="btn" onClick={()=>{reset();setDay("")}}>{day} ×</button>}
         {bucket>=0 && <button className="btn" onClick={()=>{reset();setBucket(-1)}}>{bins[bucket]} BB ×</button>}
+        <button className="btn" aria-pressed={showTech} onClick={()=>setTech(!showTech)}>Technical columns</button>
         <button className="btn" onClick={()=>{reset();setDay("");setBucket(-1);setSearch("");setOutcome("")}}>Reset list</button>
         <span className="grow" />
         <button className="btn" disabled={activePage===0} onClick={()=>{select("");setPage(activePage-1)}}>Previous</button>
@@ -81,13 +127,18 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
         <button className="btn" disabled={offset+50>=listed.length} onClick={()=>{select("");setPage(activePage+1)}}>Next</button>
       </div>
       <div className="table-scroll"><table className="compact-grid">
-        <thead><tr>{["Tournament","First seen","Buy-in","Result","Prefix","History","Rush hands","First seen stack","First candidate","Chips","BB","Share %","Rank"].map(k=><th key={k} scope="col">{k}</th>)}</tr></thead>
-        <tbody>{shown.map(i=><tr key={i.id}>
-          <td><button className="history-link" aria-pressed={i.id===selected} onClick={()=>select(i.id===selected?"":i.id)}>{i.id}</button></td>
-          <td>{i.day}</td><td>{i.buyin}</td><td>{i.outcome??"—"}</td><td title={i.reason}>{i.status}</td><td>{i.history}</td>
-          <td>{i.rush}</td><td>{num(i.observedStack)}</td><td>{i.first ? <button className="history-link replay-shortcut"
-            aria-label={"Replay first Final hand "+i.first} onClick={()=>openReplay(i.first!,"final")}>{i.first}</button> : "—"}</td><td>{num(i.chips)}</td><td>{num(i.bb)}</td><td>{num(i.share)}</td><td>{num(i.rank)}</td>
-        </tr>)}</tbody>
+        <thead><tr>{visible.map(([key,label])=><th key={key} scope="col"
+          aria-sort={sort===key?(descending?"descending":"ascending"):undefined}>
+          <button onClick={()=>{setDescending(sort===key?!descending:true);setSort(key);reset()}}>
+            {label} {sort===key?(descending?"↓":"↑"):""}
+          </button>
+        </th>)}</tr></thead>
+        <tbody>{shown.map(i=><tr key={i.id}>{visible.map(([key])=><td key={key} title={key==="outcome"||key==="status"?i.reason:undefined}>
+          {key==="id"?<button className="history-link" aria-pressed={i.id===selected} onClick={()=>select(i.id===selected?"":i.id)}>{i.id}</button>
+           :key==="first"&&i.first?<button className="history-link replay-shortcut" aria-label={"Replay first Final hand "+i.first}
+            onClick={()=>openReplay(i.first!,"final")}>{i.first}</button>
+           :typeof i[key]==="number"?num(i[key] as number):i[key]??"—"}
+          </td>)}</tr>)}</tbody>
       </table></div>
       {!shown.length && <p className="analysis-note">No tournaments match this selection.</p>}
     </section>
