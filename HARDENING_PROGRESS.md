@@ -1,3 +1,15 @@
+# Engineering Hardening Completion · alpha.3
+
+## Authoritative checkpoint
+- Confirmed SHA: `dcf006098312256fa228ad427cb18e4ef0d1ac83` (alpha.2).
+- [Green CI](https://github.com/Saliall/mbr-tracker/actions/runs/50514545473) · [Windows artifact](https://github.com/Saliall/mbr-tracker/actions/runs/50514545473/artifacts/17321050298).
+- Candidate: HEAD of `dot/engineering-hardening-completion`, if newer than the confirmed SHA. A journal-only commit does not claim to validate itself.
+- Active branch: `dot/hardening-completion-work/baseline`. Baseline being reproduced. PR #7 head and artifact match this SHA.
+- Restoration: fetch both refs; before working, inspect the candidate's Actions run and compare its exact head SHA and both job results. If absent or failed, start a new worktree at the confirmed SHA. Use `python tools/hardening_verify.py full` with the documented dev dependencies. Never rewrite a ref.
+- Next: verify safe recovery from the retained hardlink without touching the old entry, then run native Qt soak, revisit measured report costs, and implement or isolate resumable Review. All data are synthetic.
+
+---
+
 # Engineering hardening · 0.3.0-alpha.2
 Starting SHA: `7b21304aa9b43accb8ab4ccda7cdee86c1da8f54` (PR #6).
 Last confirmed runnable checkpoint: that same SHA, [Windows CI](https://github.com/Saliall/mbr-tracker/actions/runs/50508715161).
