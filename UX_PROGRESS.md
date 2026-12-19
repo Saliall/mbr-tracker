@@ -11,3 +11,9 @@ order, detached recovery, zero duplicates and accounting. See DATA_INTEGRITY_ALP
 for evidence and conservative limits; the historic user's raw hand is not
 present as a test fixture. Next: verify the data checkpoint in Windows,
 then finish the Russian UI without weakening the analytical limits.
+
+## Integrated alpha.4
+- The data stage passed [Windows CI](https://github.com/Saliall/mbr-tracker/actions/runs/50522712107) at `a0a73cfc6e2b7c496596879599ec4322a4527bd8`; [intermediate artifact](https://github.com/Saliall/mbr-tracker/actions/runs/50522712107/artifacts/17323422814). The forward-only confirmation ref is authoritative for newer verified builds.
+- Integrated RU/EN, reporting and graph changes, tables, contextual analysis and archive review, based on the verified data stage. Local full checks: 245 pytest, 6 adapter tests, Ruff, TypeScript, Vite, English Chromium workflows at both desktop sizes, separate Russian Chromium workflows and persisted language, replayer smoke, real Qt/WebChannel on Linux with synthetic DB import/replay/recovery/database switch/cancellation.
+- Candidate: head of `dot/ux-localization` when it differs from the confirmed ref. Check the CI linked to that exact commit, not a workflow with a similar version name.
+- Resume with `tools/hardening_verify.py full` and `python desktop.py --qt-smoke PATH.json SYNTHETIC.txt`; see UX_STATUS.md. Do not copy production histories into Git.

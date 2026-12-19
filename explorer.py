@@ -27,12 +27,37 @@ def page(c, q, args, f):
         q += (" AND EXISTS (SELECT 1 FROM stats x WHERE x.hand_id=h.id AND x.name='Hero'"
               f' AND x.stat=? AND x.{col}>0)')
         args.append(f['stat'])
+    if search := f.get('search'):
+        if not isinstance(search,str) or len(search)>80:
+            raise ValueError('Invalid hand search')
+        q += " AND (instr(lower(h.id),?) OR instr(lower(p.cards),?) OR instr(lower(p.position),?))"
+        args.extend([search.strip().lower()]*3)
     count = c.execute('SELECT count(*)' + q, args).fetchone()[0]
-    sql = '''SELECT h.id,h.played,h.stage,h.tournament,p.position,h.net,h.ev,h.bb,h.ev_status,
-             (SELECT count(*) FROM players WHERE hand_id=h.id) seats'''
-    off = max(0, int(f.get('offset', 0)))
-    rows = c.execute(sql + q + ' ORDER BY h.played DESC,h.id DESC LIMIT 100 OFFSET ?', [*args, off])
-    return dict(count=count, rows=list(map(dict, rows)))
+    sql = """SELECT h.id,h.played,h.stage,h.tournament,p.position,h.net,h.ev,h.bb,h.ev_status,
+             p.effective_bb,p.cards,h.board,(SELECT count(*) FROM players WHERE hand_id=h.id) seats"""
+    unit='' if f.get('chips', True) is True else '*1.0/NULLIF(h.bb,0)'
+    ordering={'played':'h.played','net':'h.net'+unit,'ev':'h.ev'+unit,
+              'effective':'p.effective_bb',
+              'position':"""CASE p.position WHEN 'UTG' THEN 1 WHEN 'UTG+1' THEN 2
+               WHEN 'MP' THEN 3 WHEN 'MP+1' THEN 4 WHEN 'HJ' THEN 5 WHEN 'CO' THEN 6
+               WHEN 'BTN' THEN 7 WHEN 'BTN/SB' THEN 8 WHEN 'SB' THEN 9 WHEN 'BB' THEN 10 END"""}
+    sort=f.get('sort','played')
+    off=f.get('offset',0)
+    if not isinstance(sort,str) or sort not in ordering:
+        raise ValueError('Invalid hand sort field')
+    if type(off) is not int or not 0<=off<=10000000:
+        raise ValueError('Invalid hand page')
+    column=ordering[sort]
+    direction='DESC' if f.get('descending',True) is True else 'ASC'
+    rows = c.execute(sql + q + f' ORDER BY {column} {direction} NULLS LAST, h.id LIMIT 100 OFFSET ?', [*args, off])
+    import json
+    decoded=[]
+    for row in rows:
+        item=dict(row)
+        for key in ('cards','board'):
+            item[key]=json.loads(item[key] or '[]')
+        decoded.append(item)
+    return dict(count=count, rows=decoded)
 
 
 def profile_projection(positions, stats, chosen):

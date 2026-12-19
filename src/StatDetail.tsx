@@ -1,3 +1,4 @@
+import {t} from "./i18n";
 import {useEffect,useRef,useState} from "react";
 import {call} from "./data";
 import {handClasses} from "./RangeEditor";
@@ -35,12 +36,12 @@ export function StatDetail({stat,query,close}:{stat:string;query:object;close:()
   const r=snapshot?.key===key?snapshot:undefined;
   const data=r?.data;
   const selection=cell?data?.classes[cell]:undefined;
-  const body=<section className={"panel night-detail"+(pinned?" night-pinned":" modal")} role={pinned?"region":"dialog"} aria-label="Stat Detail">
-    <div className="panelhead"><h2>Stat Detail · {stat}</h2><button className="btn ml-auto" onClick={()=>pin(!pinned)}>{pinned?"Unpin":"Pin detail"}</button><button className="btn" onClick={close}>Close detail</button></div>
+  const body=<section className={"panel night-detail"+(pinned?" night-pinned":" modal")} role={pinned?"region":"dialog"} aria-label={t("Stat Detail")}>
+    <div className="panelhead"><h2>{t("Stat Detail ·")} {stat}</h2><button className="btn ml-auto" onClick={()=>pin(!pinned)}>{pinned?"Unpin":"Pin detail"}</button><button className="btn" onClick={close}>{t("Close detail")}</button></div>
     {!data?<p role={r?.error?"alert":"status"}>{r?.error??"Loading opportunities…"}</p>:<>
-      <p>{data.hits}/{data.opportunities} hits · {data.seen} hands · known dealt-to-Hero hands {data.known_hands}/{data.seen} · covered opportunities {data.known_opps}/{data.opportunities}</p>
-      <p>Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.</p>
-      <div className="night-matrix" aria-label="Stat matrix">
+      <p>{data.hits}/{data.opportunities} {t("hits ·")} {data.seen} {t("hands · known dealt-to-Hero hands")} {data.known_hands}/{data.seen} {t("· covered opportunities")} {data.known_opps}/{data.opportunities}</p>
+      <p>{t("Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.")}</p>
+      <div className="night-matrix" aria-label={t("Stat matrix")}>
         {handClasses.map(key=>{
           const x=data.classes[key];
           const n=x?100*x.hits/x.opportunities:null;

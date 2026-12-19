@@ -28,6 +28,13 @@ def route(c, kind, payload, *, database_id):
     if kind == "night_context":
         row = archived(c, payload.get("hand"))
         return dict(decisions=decision_labels(row["raw"]), tournament=row["tournament"], database_id=database_id)
+    if kind == "night_table":
+        s = load_prefix(c, payload, database_id=database_id)
+        return dict(bb=s["bb"],pot=s["pot"],call=s["call"],board=s["board"],hole=s["hole"],street=s["street"],
+                    players=[dict(name=n,seat=p["seat"],position=p["position"],stack=p["stack"],
+                                  paid=p["paid"],folded=p["folded"]) for n,p in s["players"].items()],
+                    actions=[dict(street=a["street"],player=a["player"],kind=a["kind"],delta=a["delta"])
+                             for a in s["actions"] if a["kind"] not in ("collect","rake")])
     if kind == "night_model":
         s = load_prefix(c, payload, database_id=database_id)
         return describe(s, payload.get("profile") or {}, payload.get("complete"))

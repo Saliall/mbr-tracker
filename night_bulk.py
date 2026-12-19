@@ -12,7 +12,7 @@ from night_review import review
 from night_stats import selection
 import store
 
-FORMAT = 1
+FORMAT = 2
 BATCH = 32
 PAGE = 50
 SCHEMA = """
@@ -110,6 +110,14 @@ def new_page(c, config, cursor, archive_id):
     return dict(database_id=archive_id,rows=list(map(dict,rows)))
 
 
+def total_hands(c,config):
+    filters=dict(config["filters"],stage="final")
+    filters.pop("min_bb",None)
+    filters.pop("max_bb",None)
+    sql,args=selection(filters)
+    return c.execute("SELECT COUNT(*)"+sql,args).fetchone()[0]
+
+
 def projected(result):
     score=result["analysis"]
     if score is None:
@@ -140,6 +148,8 @@ def scan(payload, *, cancelled, report):
         primary.execute("BEGIN")
         db.inspect_db(primary)
         rev=revision(primary,cancelled)
+        total=total_hands(primary,config)
+        report(dict(bulk_scanned=0,bulk_total=total,bulk_candidates=0,bulk_scored=0))
         job=digest([FORMAT,MODEL,db_key,rev,config])
         with saved:
             saved.execute("INSERT OR IGNORE INTO jobs(job,db_key,revision,config) VALUES(?,?,?,?)",(job,db_key,rev,canonical(config)))
@@ -169,8 +179,8 @@ def scan(payload, *, cancelled, report):
                     job,r["id"],r["index"],int(r["loss_usd"] is not None),r["loss_usd"],canonical(projected(r)))
                     for r in output["items"]))
             state=saved.execute("SELECT * FROM jobs WHERE job=?",(job,)).fetchone()
-            report(dict(bulk_scanned=state["scanned"],bulk_candidates=state["candidates"],bulk_scored=state["scored"]))
-        result=metadata(state)
+            report(dict(bulk_scanned=state["scanned"],bulk_total=total,bulk_candidates=state["candidates"],bulk_scored=state["scored"]))
+        result=dict(metadata(state),total=total)
     now_id,now_path=scope()
     now_stamp=file_state(now_path)
     if (archive_id,path)!=(now_id,now_path) or begin!=now_stamp:

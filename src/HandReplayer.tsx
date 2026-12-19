@@ -1,3 +1,4 @@
+import {t} from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, SkipBack, SkipForward } from "lucide-react";
 import "./hand-replayer.css";
@@ -65,7 +66,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
       list.current.scrollTop = current.current.offsetTop - list.current.clientHeight / 2 + current.current.offsetHeight / 2;
     }
   }, [index]);
-  if (!frame) return <p className="empty">No recorded events.</p>;
+  if (!frame) return <p className="empty">{t("No recorded events.")}</p>;
 
   const canUseBB = Number.isFinite(data.bb) && data.bb > 0;
   const amount = (n: number) => {
@@ -79,21 +80,21 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
   return (
     <div className="hand-replayer">
       <div className="hr-toolbar">
-        <div className="hr-kicker">Archived hand <span>·</span> {count} players</div>
-        {onAnalyze && <button className="btn" onClick={()=>onAnalyze(frame.action_count)}>Analyze Final decision</button>}
-        <div className="hr-units" role="group" aria-label="Amount units">
-          <button aria-pressed={!useBB || !canUseBB} onClick={() => setBB(false)}>Chips</button>
+        <div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>
+        {onAnalyze && <button className="btn" onClick={()=>onAnalyze(frame.action_count)}>{t("Analyze Final decision")}</button>}
+        <div className="hr-units" role="group" aria-label={t("Amount units")}>
+          <button aria-pressed={!useBB || !canUseBB} onClick={() => setBB(false)}>{t("Chips")}</button>
           <button aria-pressed={useBB && canUseBB} disabled={!canUseBB} onClick={() => setBB(true)}>BB</button>
         </div>
       </div>
 
       <div className="hr-layout">
-        <div className="hr-arena" aria-label="Poker table">
+        <div className="hr-arena" aria-label={t("Poker table")}>
           <div className="hr-felt" aria-hidden="true" />
           <div className="hr-center">
             <div className="hr-street">{streetNames[frame.street]}</div>
-            <div className="hr-board" role="group" aria-label="Board"><Cards list={frame.board} /></div>
-            <div className="hr-pot"><span>Pot</span> <strong aria-label="Current pot">{amount(frame.pot)}</strong></div>
+            <div className="hr-board" role="group" aria-label={t("Board")}><Cards list={frame.board} /></div>
+            <div className="hr-pot"><span>{t("Pot")}</span> <strong aria-label={t("Current pot")}>{amount(frame.pot)}</strong></div>
           </div>
           {data.seats.map(({name, position, seat}, i) => {
             const p = frame.players[name];
@@ -115,9 +116,9 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
                 <div className="hr-seat-name" title={name}><span>{position || "—"}</span><strong>{name}</strong></div>
                 <div className="hr-stack" title={amount(p.stack)}>{amount(p.stack)}</div>
                 <div className="hr-seat-note">
-                  {p.folded ? <span>Fold</span>
-                    : p.all_in ? <span className="hr-all-in">All-in</span>
-                    : p.bet > 0 ? <span title={"Street bet: " + amount(p.bet)}>Bet {amount(p.bet)}</span> : null}
+                  {p.folded ? <span>{t("Fold")}</span>
+                    : p.all_in ? <span className="hr-all-in">{t("All-in")}</span>
+                    : p.bet > 0 ? <span title={"Street bet: " + amount(p.bet)}>{t("Bet")} {amount(p.bet)}</span> : null}
                 </div>
               </div>
             );
@@ -129,20 +130,20 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
             {frame.event.player && <strong>{frame.event.player} · </strong>}{label}
             {frame.event.amount !== null && " · " + amount(frame.event.amount)}
           </div>
-          <div className="hr-controls" role="group" aria-label="Playback controls">
-            <button className="icon" aria-label="First step" title="First step" disabled={index === 0} onClick={() => setStep(0)}><SkipBack /></button>
-            <button className="icon" aria-label="Previous" title="Previous" disabled={index === 0} onClick={() => setStep(index - 1)}><ChevronLeft /></button>
+          <div className="hr-controls" role="group" aria-label={t("Playback controls")}>
+            <button className="icon" aria-label={t("First step")} title={t("First step")} disabled={index === 0} onClick={() => setStep(0)}><SkipBack /></button>
+            <button className="icon" aria-label={t("Previous")} title={t("Previous")} disabled={index === 0} onClick={() => setStep(index - 1)}><ChevronLeft /></button>
             <input type="range" min={0} max={last} value={index} disabled={!last}
-              aria-label="Step" aria-valuetext={`Step ${index + 1} of ${last + 1}`}
+              aria-label={t("Step")} aria-valuetext={`Step ${index + 1} of ${last + 1}`}
               onChange={event => setStep(Number(event.target.value))} />
-            <button className="icon" aria-label="Next" title="Next" disabled={index === last} onClick={() => setStep(index + 1)}><ChevronRight /></button>
-            <button className="icon" aria-label="Last step" title="Last step" disabled={index === last} onClick={() => setStep(last)}><SkipForward /></button>
+            <button className="icon" aria-label={t("Next")} title={t("Next")} disabled={index === last} onClick={() => setStep(index + 1)}><ChevronRight /></button>
+            <button className="icon" aria-label={t("Last step")} title={t("Last step")} disabled={index === last} onClick={() => setStep(last)}><SkipForward /></button>
             <output>{index + 1} / {last + 1}</output>
           </div>
         </div>
         <div className="hr-log">
-          <h3>Action log</h3>
-          <div className="hr-events" ref={list} aria-label="Replay steps">
+          <h3>{t("Action log")}</h3>
+          <div className="hr-events" ref={list} aria-label={t("Replay steps")}>
             {data.frames.map((f, i) => {
               const {kind, player, amount: delta} = f.event;
               const selected = i === index;
@@ -159,7 +160,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
           </div>
         </div>
       </div>
-      {data.decision_state === "recorded_only" && <p className="hr-note">Recorded actions only. Decision snapshots are unavailable for this hand.</p>}
+      {data.decision_state === "recorded_only" && <p className="hr-note">{t("Recorded actions only. Decision snapshots are unavailable for this hand.")}</p>}
     </div>
   );
 }

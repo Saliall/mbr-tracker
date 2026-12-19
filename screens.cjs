@@ -37,7 +37,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
       });
       backend.stdin.write(JSON.stringify([key,type,payload]) + "\n");
     }));
-    await page.addInitScript(() => {
+    await page.addInitScript((russian) => {
+      try { if(!russian && !localStorage.getItem("mbr-language")) localStorage.setItem("mbr-language", "en"); } catch {}
       globalThis.qt = {webChannelTransport:{}};
       const append = HTMLHeadElement.prototype.append;
       HTMLHeadElement.prototype.append = function(...children) {
@@ -52,10 +53,63 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
         };
         queueMicrotask(() => script.onload());
       };
-    });
+    }, !!process.env.SMOKE_RUSSIAN);
     await page.goto(pathToFileURL("dist/index.html").href + "#desktop");
     const button = name => page.getByRole("button",{name,exact:true});
     const nav = name => page.getByRole("navigation",{name:"Workspace"}).getByRole("button",{name,exact:true});
+    if (process.env.SMOKE_RUSSIAN) {
+      const catalogue = require("./src/catalogue.json");
+      const ru = value => catalogue[value] || value;
+      const navBtn = name => page.locator(`nav button[data-workspace="${name}"]`);
+      const directory = process.env.UI_SCREENSHOTS || "screens";
+      mkdirSync(directory,{recursive:true});
+      await navBtn("Settings").click();
+      const language = page.getByLabel(ru("Language"),{exact:true});
+      assert.equal(await language.inputValue(),"ru","fresh profile must default to Russian");
+      await language.selectOption("en");
+      await page.reload();
+      assert.equal(await navBtn("Overview").innerText(),"Overview");
+      await navBtn("Settings").click();
+      await page.getByLabel("Language",{exact:true}).selectOption("ru");
+      await page.reload();
+      assert.equal(await navBtn("Overview").innerText(),ru("Overview"));
+      for(const [width,height] of [[1366,768],[1920,1080]]) {
+        await page.setViewportSize({width,height});
+        for(const [section,selector,path] of [
+          ["Overview",".metric","overview"],["Graphs",".desktop-graph .plotSvg","graphs"],
+          ["Positions",".archive-history tbody tr","positions"],["Player Profile",".pp-summary","profile"],
+          ["Tournaments",".tournament-index tbody tr","tournaments"],["Rush → Final",".flow-analysis","transition"],
+          ["Hands",".tracker-hands tbody tr","hands"],["Replayer",".replay .hr-felt","replay"],
+          ["Decision Review",".decision-review","decision-review"],["Settings",".settings","settings"],
+        ]) {
+          await button("Rush").click();
+          await navBtn(section).click();
+          await page.locator(selector).first().waitFor();
+          assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width, section+" RU overflow");
+          if(section==="Decision Review") {
+            await button(ru("Scan full archive")).click();
+            await page.getByRole("button",{name:/BR9900/}).first().waitFor();
+          }
+          if(section==="Graphs") {
+            await button(ru("Showdown")).click();
+            await button(ru("Showdown")).click();
+          }
+          await page.screenshot({path:`${directory}/${width}x${height}-ru-${path}.png`});
+        }
+        await button("Final").click();
+        await navBtn("Hands").click();
+        await page.locator(".tracker-hands tbody tr").filter({hasText:"BR9900"}).getByRole("button",{name:/BR9900/}).last().click();
+        await button(ru("Analyze Final decision")).click();
+        const choice=page.getByLabel(ru("Hero decision"),{exact:true});
+        await choice.selectOption("3");
+        await page.locator(".decision-felt").waitFor();
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,"Decision Analysis RU overflow");
+        await page.screenshot({path:`${directory}/${width}x${height}-ru-decision.png`,fullPage:true});
+      }
+      assert.deepEqual(errors,[]);
+      console.log("RU default, EN/RU persistence, and Russian desktop workflows at 1366×768 / 1920×1080 passed.");
+      return;
+    }
     await nav("Overview").waitFor();
     assert.equal(await page.locator("aside").count(), 0);
     await page.getByLabel("Buy-in",{exact:true}).selectOption("1");
@@ -208,8 +262,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
       await button("Rush").click();
       await nav("Graphs").click();
       await page.locator(".desktop-graph .plotSvg").waitFor();
-      await button("Showdown").click();
       assert.equal(await button("Showdown").getAttribute("aria-pressed"),"true");
+      assert.equal(await button("Non-showdown").getAttribute("aria-pressed"),"true");
+      await button("Showdown").click();
+      assert.equal(await button("Showdown").getAttribute("aria-pressed"),"false");
+      await button("Showdown").click();
       await page.getByLabel("Graph range").selectOption("-50");
       await nav("Positions").click();
       await button("Stats Explorer").click();
@@ -230,6 +287,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
       await page.getByLabel("Opponent range text").fill("KsKd");
       await page.getByLabel("Rules profile").selectOption("custom");
       const profile='{"room":"Synthetic","payouts":[4,3,2],"outcomes":[[0.5,0.75],[2.5,0.25]]}';
+      await page.getByText("Import advanced rules",{exact:true}).click();
       await page.getByLabel("Custom rules JSON").fill(profile);
       await page.getByLabel("I confirm the archive includes every remaining player").check();
       await page.getByLabel("Assume one bounty per KO",{exact:false}).check();
@@ -241,6 +299,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
       assert.match(await page.locator(".night-results").innerText(),/Pot odds 45\.00%/);
       await page.screenshot({path:directory+"/"+width+"x"+height+"-modeled-decision.png",fullPage:true});
       await nav("Decision Review").click();
+      await page.getByText("Advanced batch preview",{exact:true}).click();
       await button("Scan archive batch").click();
       await page.locator(".decision-review").getByRole("button",{name:"Replay BR9900",exact:true}).waitFor();
       assert.match(await page.locator(".decision-review").innerText(),/0 scored/);

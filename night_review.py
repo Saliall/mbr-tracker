@@ -59,7 +59,7 @@ def review(page, payload, *, cancelled=lambda:False, report=lambda event:None, s
             if not lo<=bb<hi or (target and observed!=target):
                 continue
             result=dict(database_id=page["database_id"],id=rec["id"],tournament=rec["tournament"],buyin=rec["buyin"],
-                        played=rec["played"],index=s["index"],action_index=s["action_index"],street=s["street"],
+                        played=rec["played"],hero=s["hole"] or [],index=s["index"],action_index=s["action_index"],street=s["street"],
                         position=s["players"]["Hero"]["position"],effective_bb=bb,action=observed, alternatives=["fold","call"],
                         loss_usd=None,analysis=None,coverage="Prefix validated; roster and assumptions not confirmed")
             if modeled and (score_limit is None or scored<score_limit):
