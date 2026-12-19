@@ -1,5 +1,6 @@
 """Local database catalogue. No UI, parser or valuation policy here."""
 import os
+import re
 import sqlite3
 import time
 import uuid
@@ -251,6 +252,44 @@ class Manager:
             self.removed.pop(0)
             sync_directory(path.parent)
 
+    def _recovery_source(self, token):
+        if not isinstance(token, str) or not re.fullmatch(r"\.mbr-retained-[0-9a-f]{32}\.sqlite3", token):
+            raise ValueError("Invalid safety copy identifier")
+        folder = self.root / 'databases'
+        source = folder / token
+        if folder.is_symlink() or getattr(folder, "is_junction", lambda: False)() or source.is_symlink() or not source.is_file():
+            raise ValueError("Safety copy is missing or not a managed file")
+        if any(Path(str(source) + suffix).exists() for suffix in ('-wal', '-shm', '-journal')):
+            raise ValueError("Safety copy has SQLite sidecars; do not open it automatically")
+        original = folder / token.removeprefix('.mbr-retained-')
+        if original.exists() and original.samefile(source):
+            raise ValueError("Original archive already exists; no recovery copy is needed")
+        return source, original
+
+    def recovery_list(self):
+        names = {path: name for path, name in self.db.execute('SELECT path,name FROM files WHERE owned=1')}
+        return [
+            dict(token=source.name, name=names.get(str(original), "Unregistered safety copy"),
+                 catalogued=str(original) in names)
+            for source, original in self._recoveries()
+        ]
+
+    def _recoveries(self):
+        folder = self.root / 'databases'
+        if folder.is_symlink() or getattr(folder, "is_junction", lambda: False)():
+            return
+        for candidate in sorted(folder.glob('.mbr-retained-*.sqlite3')):
+            try:
+                yield self._recovery_source(candidate.name)
+            except (OSError, ValueError):
+                continue
+
+    def recover_copy(self, token, name):
+        source, _ = self._recovery_source(token)
+        # Reuse the standalone SQLite snapshot with integrity/foreign-key validation
+        # and a unique target. Never mutate the retained bytes or switch archives.
+        return self.create(name, source)
+
     def backup(self, key, path):
         snapshot(self.get(key)['path'], Path(path))
 
@@ -358,6 +397,10 @@ def command(request, report=lambda event: None):
     with session() as manager:
         if action == 'list':
             return list(manager.listing())
+        if action == 'recovery_list':
+            return manager.recovery_list()
+        if action == 'recover_copy':
+            return manager.recover_copy(request.get('token'), name)
         if action == 'page':
             return manager.page(request.get('after', ''), request.get('query', ''))
         if action == 'copy':
