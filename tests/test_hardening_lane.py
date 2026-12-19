@@ -121,3 +121,38 @@ def test_running_sqlite_read_is_interrupted_and_connection_is_usable():
     finally:
         lane.close()
     assert replies == ["Cancelled"]
+
+
+def test_lane_cancels_monte_carlo_on_next_chunk_and_reuses_worker():
+    from night_ranges import equity
+
+    lane = Lane(2)
+    first, release, reused = Event(), Event(), Event()
+    replies = []
+    calls = []
+
+    def operation(cancelled):
+        def probe():
+            calls.append(1)
+            if len(calls) == 1:
+                first.set()
+                if not release.wait(5):
+                    raise RuntimeError("Harness release timed out")
+                return False
+            return cancelled()
+
+        return equity(["Ah", "Kd"], [], ["AA,JJ,AKs,QJs"],
+                      seed=787, samples=50000, cancelled=probe)
+
+    try:
+        lane.submit(1, operation, lambda _value, error, *_: replies.append(error), tag="compute")
+        assert first.wait(5)
+        assert lane.cancel(tag="compute")
+        lane.submit(2, lambda _: 1, lambda result, *_: reused.set() if result == 1 else None)
+        release.set()
+        assert reused.wait(5)
+    finally:
+        release.set()
+        lane.close()
+    assert len(calls) == 2
+    assert replies == ["Cancelled"]

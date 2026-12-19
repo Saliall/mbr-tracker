@@ -119,3 +119,8 @@ per-database identity/version and safe invalidation design.
 - Windows frozen GUI smoke is an explicit new CI gate, distinct from the
   existing DLL/rule package check and from Chromium. If it fails, do not
   present this candidate as the last confirmed build.
+- Final additional soak: 10,068 archive-service operations including
+  repeated backup/restore, duplicate import, same ID in two databases,
+  range/review/stat queries and stale decision rejection, with intact
+  final counts, integrity and foreign keys. Monte Carlo now has a
+  dedicated in-flight worker cancellation regression.

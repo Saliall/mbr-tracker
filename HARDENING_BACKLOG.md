@@ -10,8 +10,9 @@ Priorities apply to evidence, not estimates of severity. No untested fix enters 
 - P0: ZIP isolation, write-stop and managed-remove crash test implemented.
   Real disk exhaustion/power loss not tested; injected faults are evidence
   for app recovery only. No user database or migration scheme was changed.
-- P1: ordinary worker queue/cancellation tested; longer whole-app soak with
-  simultaneous archive mutations and repeated switch/cancel still open.
+- P1: ordinary worker queue/cancellation tested; 10k archive-service stress and
+  real cancellation passed. Longer live Qt/WebEngine stress with concurrent
+  archive mutations remains open.
 - P2: chart query improvement measured; profile and main report are next
   largest observed reads on mixed archives. 500k/1M mixed benchmarks and
   true frontend tracing remain. Keep scoped results independent of DB ID.
