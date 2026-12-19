@@ -33,3 +33,7 @@ TXT, injected SQLITE_FULL, child exits during SQLite transaction, and catalog
 rollback after managed removal. No real archives used. Next: isolate archive
 members, stop writes on fatal storage failure, and retain a recovery hardlink
 until the catalog commits. Do not integrate this red-test checkpoint.
+- WIP: ZIP member errors now stay local, unsupported-only text is reported,
+  and fatal SQLite errors stop the batch at the last committed hand. Targeted
+  import/crash tests passed; the catalogue-removal rollback test is still red
+  on this branch. Next: implement recoverable managed removal.
