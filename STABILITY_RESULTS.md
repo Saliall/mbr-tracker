@@ -40,3 +40,23 @@ and descriptor counts restored at exit. End RSS was ~23 MiB vs ~20 MiB
 before setup; the harness retains timing samples, so this is not evidence
 of leak freedom. Workload is deliberately capped synthetic SQLite reads,
 not GUI, import, native package or measured real archive latency.
+
+## Archive service soak
+`python -m tools.hardening_archive_soak --rounds 675` ran 10,068 operations
+after shorter 29/155/1,496-operation checkpoints. It uses the real desktop
+backend with two disposable SQLite archives holding different Hero cards
+under the same BR ID. Every pass validates active replay and raw data,
+rejects decision data from the old active database, checks graph filters,
+player action stats, detailed opportunities, review, seeded range handling
+and integrity. Every tenth pass additionally re-imports, checks duplicate
+counts, backs up/restores/removes a synthetic archive, and cancels Review.
+Final counts and foreign keys stayed valid. Qualified Linux measurements:
+replay median/p95 1.04/1.38 ms *on tiny synthetic archives*, one thread
+and four descriptors at start and finish, RSS ~30.5→32.1 MB. This harness
+runs backend requests serially and stores timing samples; it is not a
+claim of no leaks nor a measurement of live Qt/WebEngine memory.
+
+An additional scheduler regression cancels a real in-progress, seeded
+50,000-deal Monte Carlo task at its next cancellation checkpoint and then
+runs a follow-up job on the same worker. The 10k worker burst test separately
+covers backpressure, pending requests and drain of writes.

@@ -10,7 +10,7 @@ export function handScope(stage: Stage, filters: Filters) {
 
 export function GraphWorkspace({stage, filters}: {stage:Stage;filters:Filters}) {
   const [chips, setChips] = useState(false);
-  const response = useQuery<Snapshot>({...handScope(stage,filters), chips, breakdown:true});
+  const response = useQuery<Snapshot>({...handScope(stage,filters), chips, breakdown:true, graph_only:true});
   const data = response?.value;
   const parts=data?.breakdown;
   const extra=parts?[{name:"Showdown",color:"#79bbff",points:parts.showdown},

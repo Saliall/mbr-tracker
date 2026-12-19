@@ -45,6 +45,8 @@ def main():
         run(py, "-m", "pytest", "--benchmark-only")
         if (ROOT / "tools/hardening_soak.py").exists():
             run(py, "-m", "tools.hardening_soak", "--operations", "1000")
+        if (ROOT / "tools/hardening_archive_soak.py").exists():
+            run(py, "-m", "tools.hardening_archive_soak", "--rounds", "100")
 
 
 if __name__ == "__main__":
