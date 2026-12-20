@@ -367,7 +367,7 @@ class Layout:
             def visual(selector):
                 return expression("return !!document.querySelector("+json.dumps(selector)+")&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};")
             for st in ("Rush","Final"):
-                js(stage(st));js(nav("Overview"));shot("overview-"+st,visual(".metrics .value"))
+                js(stage(st));js(nav("Overview"));shot("overview-"+st,expression("return !!document.querySelector('.metrics .value')&&[...document.querySelectorAll('.stat-summary-grid h3')].length===3&&[...document.querySelectorAll('.stat-summary-grid h3')].every(e=>e.offsetHeight>0)&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
                 js(nav("Positions"));shot("positions-"+st,visual(".position-grid tbody td"))
                 js(nav("Player Profile"));shot("profile-"+st,visual(".pro-profile .pro-layout"))
                 for family in ("opening","cbet","results"):
@@ -384,12 +384,12 @@ class Layout:
             steps.clear()
             resize(*sizes[0][1:])
             js(nav("Rush → Final"))
-            shot("rush-final-en",expression("return !!document.querySelector('.flow-metric-group dd')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
+            shot("rush-final-en",expression("return !!document.querySelector('.flow-metric-group dd')&&[...document.querySelectorAll('.flow-metric-group h3')].length===3&&[...document.querySelectorAll('.flow-metric-group h3')].every(e=>e.offsetHeight>0)&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
             js(nav("Settings"))
             js(expression("""const el=document.querySelector('[aria-label="Language"]');if(!el)return false;
                 Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'ru');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
             js(nav("Rush → Final"))
-            shot("rush-final-ru",expression("return document.documentElement.lang==='ru'&&!!document.querySelector('.flow-metric-group dd')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
+            shot("rush-final-ru",expression("return document.documentElement.lang==='ru'&&!!document.querySelector('.flow-metric-group dd')&&[...document.querySelectorAll('.flow-metric-group h3')].length===3&&[...document.querySelectorAll('.flow-metric-group h3')].every(e=>e.offsetHeight>0)&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
         if os.environ.get("MBR_LAYOUT_CBET"):
             steps.clear()
             def open_family(family):

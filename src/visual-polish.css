@@ -138,3 +138,7 @@
 
 .desktop-workspace:not(.is-replayer) .position-view>.analysis-toolbar:first-child {border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0}
 .desktop-workspace:not(.is-replayer) :is(.position-view,.pp-profile,.tactical-popup) :is(.analysis-toolbar,.popup-tools,.cbet-controls) select:has(option[value=""]):has(option:checked:not([value=""])) {border-color:#467978;background:var(--selected);color:#b4f4e7}
+
+/* Old sidebar-width media query hides every h3 at 901–1100px. Restore
+   analytical section headings at that width, without changing layout. */
+.desktop-workspace:not(.is-replayer) :is(.stat-summary-grid,.popup-content,.popup-inspect,.cbet-block,.flow-analysis .flow-metric-group) h3 {display:block}

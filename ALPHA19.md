@@ -11,3 +11,5 @@ A narrowly scoped presentation layer defines the requested palette for analytica
 
 ## Verification scope
 Same five-hand synthetic fixture and a five-hand short-Final fixture captured before/after using actual local Qt/WebEngine at a 1366-class logical size. Focused visual inspection covers both stages, overview, positions, profile, three popup groups, active filter, Rush → Final and both localizations on Flow. Existing Windows CI runs unchanged standard checks and a small actual packaged visual pass at 100% and 150%. The alpha.18-only large import, updater, paired benchmarks and extensive layout checks are not enabled for alpha.19. No real archives used, no additional mathematical fingerprints, load benchmarks, upgrade or recovery campaigns. Published artifact must come directly from the green alpha.19 CI (no rebuilding or overwriting).
+
+Visual QA on the first packaged candidate revealed a legacy 901–1100px sidebar rule hiding all h3 headings, including analytical group titles. Narrow scoped display override restores only the targeted headings; the focused visual checks assert they remain visible. Release only the reverified candidate.
