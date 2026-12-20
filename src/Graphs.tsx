@@ -1,7 +1,8 @@
 import {t} from "./i18n";
 import { useState } from "react";
 import { Chart, Metrics, Stats, fmt, seriesColors } from "./Analytics";
-import { useQuery, type Snapshot } from "./Explorer";
+import { SelectionGraph, useQuery, type Snapshot } from "./Explorer";
+import {loadStackSpec, bandLabel, stackBasisLabel} from "./StackWorkspace";
 import type { Stage } from "./App";
 import type { Filters, Report } from "./data";
 
@@ -37,7 +38,7 @@ function ArchiveChart({stage,filters,full}:{stage:Stage;filters:Filters;full?:Sn
 }
 
 export function GraphWorkspace({stage, filters}: {stage:Stage;filters:Filters}) {
-  return <section className="desktop-graph" aria-label={t("Performance graph")}><ArchiveChart stage={stage} filters={filters}/></section>;
+  const spec=loadStackSpec(stage);return <section className="desktop-graph" aria-label={t("Performance graph")}><SelectionGraph query={handScope(stage,filters)} stackSpec={spec} bandLabel={id=>bandLabel(id,spec.edges)} stackLabel={stackBasisLabel(spec)} initialAxis="position"/></section>;
 }
 
 function FinalRoster({filters}:{filters:Filters}) {

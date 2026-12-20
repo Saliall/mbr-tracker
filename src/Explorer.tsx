@@ -4,13 +4,13 @@ import {Cards} from "./HandReplayer";
 import {PlayerProfile,statName} from './PlayerProfile';
 import {useEffect, useState} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
-import {fmt,seriesColors} from './Analytics';
+import {Chart,fmt,seriesColors} from './Analytics';
 import {SquarePlay} from "lucide-react";
 import {StatDetail} from "./StatDetail";
 
 export type GraphBreakdown={showdown:number[];non_showdown:number[];unknown:number[];counts:Record<string,number>};
 type Row = {counts:Record<string,[number,number]>; position:string; facts:Record<string,number>; n:number; chips:number|null; ev:number|null; rate:number|null; adjusted:number|null; unresolved:number};
-export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; rates_ready?:boolean; graph:Point[]; lines:Record<string,number[]>;breakdown?:GraphBreakdown|null};
+export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; rates_ready?:boolean; graph:Point[]; lines:Record<string,number[]>;breakdown?:GraphBreakdown|null;line_counts?:Record<string,number>};
 type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number; effective_bb:number|null; cards:string[]; board:string[]}[]};
 const num = (x:number|null|undefined) => x == null ? '—' : fmt(x, Number.isInteger(x)?0:2);
 export function useQuery<T>(request:object|null) {
@@ -106,16 +106,30 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
 
 const base:Record<string,string>={n:'Hands',chips:'Net Chips',ev:'All-in EV Chips',rate:'BB/100',adjusted:'EV BB/100',unresolved:'Partial / unresolved'};
 function value(r:Row,k:string){return k in base?r[k as Exclude<keyof Row,'facts'|'counts'|'position'>]:r.facts[k]}
-function Lines({d}:{d:Snapshot}) {
-  if(!d.n||!d.graph.length) return <p>{t("Graph unavailable")}</p>;
-  const curves:[string,number[]][]=[['Net',d.graph.map(p=>p[1])],['EV',d.graph.map(p=>p[2])],...Object.entries(d.lines)];
-  const all=curves.flatMap(c=>c[1]), lo=Math.min(...all), hi=Math.max(...all);
-  const y=(v:number)=>148-144*(v-lo)/(hi-lo||1);
-  const color=(i:number)=>i===0?seriesColors.net:i===1?seriesColors.ev:`hsl(${i*137%360},65%,60%)`;
-  return <><svg viewBox="0 0 900 155" width="100%" height="155" preserveAspectRatio="none">
-    <line x2="900" y1={y(0)} y2={y(0)} stroke="currentColor" opacity=".3"/>
-    {curves.map(([k,vs],i)=><polyline key={k} fill="none" stroke={color(i)} strokeWidth={i<2?2:1.3} points={vs.map((v,j)=>`${900*d.graph[j][0]/d.n},${y(v)}`).join(' ')}/>)}</svg>
-    <p>0–{d.n} {t("hands ·")} {curves.map(([k,v],i)=><span key={k} style={{color:color(i)}}>{k} {num(v[v.length-1])}　</span>)}</p></>;
+const comparisonColor=(i:number)=>`hsl(${(i*137+199)%360},70%,64%)`;
+export function SelectionGraph({query,stackSpec,bandLabel,initialAxis,stackLabel}:{query:object;stackSpec?:object;bandLabel?:(id:number)=>string;initialAxis?:"position"|"stack";stackLabel?:string}) {
+  const [mode,setMode]=useState<"results"|"compare">("results"),[chips,setChips]=useState(false),[range,setRange]=useState(0);
+  const [axis,setAxis]=useState<"position"|"stack">(initialAxis??(stackSpec?"stack":"position"));
+  const compare=mode==="compare";
+  const response=useQuery<Snapshot>({...query,chips,graph_range:range,graph_only:true,breakdown:!compare,
+    ...(compare?{compare_lines:true,...(axis==="stack"&&stackSpec?{stack_compare:stackSpec}:{})}:{})});
+  const d=response?.value;
+  const extra=compare?Object.entries(d?.lines??{}).filter(([id])=>!d?.line_counts||!!d.line_counts[id]).map(([id,points],i)=>({id:`compare-${axis}-${id}`,name:axis==="stack"&&bandLabel?bandLabel(+id):id||t("Unknown"),color:comparisonColor(i),points})):
+    d?.breakdown?[{id:"showdown",name:"Showdown",color:seriesColors.showdown,points:d.breakdown.showdown},
+      {id:"non-showdown",name:"Non-showdown",color:seriesColors.nonShowdown,points:d.breakdown.non_showdown},
+      ...(d.breakdown.counts.unknown?[{id:"unclassified",name:"Unclassified",color:"#ffcc73",points:d.breakdown.unknown}]:[])]:[];
+  const empty={graph:[],summary:{n:0,chips:0,ev:0,bb100:0,evbb100:0,unresolved:0}};
+  return <div className="selection-graph">
+    <div className="analysis-toolbar graph-workbench"><div className="workspace-stages" aria-label={t("Graph mode")}>
+      <button aria-pressed={!compare} onClick={()=>setMode("results")}>{t("Results")}</button>
+      <button aria-pressed={compare} onClick={()=>setMode("compare")}>{t("Comparison")}</button></div>
+      {compare&&stackSpec&&<select className="btn" aria-label={t("Comparison axis")} value={axis} onChange={e=>setAxis(e.target.value as "position"|"stack")}><option value="position">{t("Positions")}</option><option value="stack">{t("Stack bands")}</option></select>}
+      <div className="workspace-stages" aria-label={t("Graph units")}><button aria-pressed={!chips} onClick={()=>setChips(false)}>BB</button><button aria-pressed={chips} onClick={()=>setChips(true)}>{t("Chips")}</button></div>
+      <span>{num(d?.n)} {t("hands · Known-card all-in EV")}</span>{compare&&axis==="stack"&&stackLabel&&<span className="muted">{stackLabel}</span>}
+    </div>{response?.error&&<p role="alert">{response.error}</p>}
+    <Chart key={mode} data={d??empty} units={chips?"chips":"BB"} extra={extra} range={range} onRange={setRange} comparison={compare} pending={!d&&!response?.error}/>
+    {d?.breakdown?.counts.unknown? <p className="analysis-note">{t("Unclassified")}: {num(d.breakdown.counts.unknown)} {t("hands")}</p>:null}
+  </div>;
 }
 const definitions:Record<string,string>={
   VPIP:'Called or raised / hands with a recorded preflop decision',
@@ -243,7 +257,7 @@ function ActivityBreakdown({query}:{query:object}) {
 export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
   const [drill,select]=useState<Drill>();
   const [detail,setDetail]=useState("");
-  const [chosen,pick]=useState<string[]>([]), [chips,unit]=useState(false), [seats,limit]=useState('');
+  const [chosen,pick]=useState<string[]>([]), [graphOpen,setGraphOpen]=useState(false), [seats,limit]=useState('');
   const defaults=['n','rate','adjusted','VPIP','PFR','RFI','3bet','Fold vs 3bet','4bet','Flop cbet','Fold vs flop cbet','WTSD','W$SD','WWSF'];
   const [cols,setCols]=useState<string[]>(()=>{
     try{const saved=JSON.parse(localStorage.getItem("mbr-position-columns")??"null");return Array.isArray(saved)?saved.filter(x=>typeof x==="string"):defaults;}catch{return defaults;}
@@ -251,7 +265,9 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
   const positionOrder=['UTG','UTG+1','MP','MP+1','HJ','CO','BTN','BTN/SB','SB','BB'];
   const [sort,order]=useState('position'), [direction,flip]=useState(1);
   const query={...filters,stage,seats,chosen,date_from:filters.date_from.replace(/-/g,'/'),date_to:filters.date_to.replace(/-/g,'/')};
-  const response=useQuery<Snapshot>({...query,chips});
+  // Position table aggregates do not need the chronological graph scan. The
+  // separate graph panel fetches it lazily when the user expands it.
+  const response=useQuery<Snapshot>({...query,profile_only:true});
   const d=response?.value;
   const options=Array.from(new Set([...Object.keys(base),...(d?.positions??[]).flatMap(r=>Object.keys(r.facts))]));
   const toggle=(list:string[],s:string)=>list.includes(s)?list.filter(x=>x!==s):[...list,s];
@@ -294,10 +310,9 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
           </table>
         </div>
         <p className="analysis-note">{t("Known-card all-in EV. Missing values are shown as —. Totals reflect selected positions, or all positions if none are selected.")}</p>
-        <details className="analysis-extra">
-          <summary>{t("Position lines ·")} {chips?'Chips':'BB'}</summary>
-          <div className="analysis-toolbar"><button className="btn" onClick={()=>unit(!chips)}>{t(chips?'Show BB':'Show chips')}</button></div>
-          <Lines d={d}/>
+        <details className="analysis-extra" onToggle={e=>setGraphOpen(e.currentTarget.open)}>
+          <summary>{t("Results and comparison graphs")}</summary>
+          {graphOpen&&<SelectionGraph query={query}/>}
         </details>
       </>}
     </section>
@@ -323,8 +338,9 @@ function ResultCell({field,value,drill}: {field:string;value:number|null|undefin
 function total(d:Snapshot,key:string) {
   if(key==='n') return d.n;
   if(performanceFields.has(key) || key==='unresolved') {
-    // When the graph is unavailable, the endpoint doesn't supply a reliable aggregate.
-    if(!d.graph.length) return null;
+    // The profile projection supplies the same weighted position aggregates.
+    // No observations is not a zero win rate.
+    if(!d.n) return null;
     const s = d.summary;
     return {chips:s.chips,ev:s.ev,rate:s.bb100,adjusted:s.evbb100,unresolved:s.unresolved}[key];
   }
