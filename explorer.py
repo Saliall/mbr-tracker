@@ -1,14 +1,19 @@
 """Read-only desktop analytics. Caller owns the SQLite snapshot."""
 from math import ceil
-from research_filters import match
+import sqlite3
+from performance_indexes import hero_ledger
+from research_filters import ACTIONS, match, raises_if_action
 from popup_stats import contextual, frequencies, results, result_case, with_wtsd
 
 
-def scope(f):
+STAGE_SCOPE = " FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.stage=?"
+
+
+def scope(f, *, batch_actions=False):
     stage = f['stage']
     if stage not in ('rush', 'final'):
         raise ValueError('Invalid stage')
-    q = " FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.stage=?"
+    q = STAGE_SCOPE
     args = [stage]
     for key, expr in [('buyin', 'h.buyin='), ('level', 'h.level='),
                       ('min_bb', 'p.effective_bb>='), ('max_bb', 'p.effective_bb<'),
@@ -28,7 +33,7 @@ def scope(f):
             if value is not None:
                 q+=" AND p.effective_bb"+op+"?"
                 args.append(value)
-    q,args=match(q,args,f.get("research"))
+    q,args=match(q,args,f.get("research"),batch_actions=batch_actions)
     return contextual(q,args,f.get("popup_scope"))
 
 
@@ -164,7 +169,7 @@ def combined_profile(c,q,args,chosen):
       FROM picked GROUP BY pos
       UNION ALL
       SELECT 1,x.pos,s.stat,sum(s.hits),sum(s.opps),NULL,NULL,NULL
-      FROM picked x CROSS JOIN stats s ON s.hand_id=x.id AND s.name='Hero'
+      FROM picked x CROSS JOIN stats s{hero_ledger(c)} ON s.hand_id=x.id AND s.name='Hero'
       GROUP BY x.pos,s.stat HAVING sum(s.opps)>0""",args)
     for row in rows:
         kind,pos,a,b,d,e,f,g=tuple(row)
@@ -221,7 +226,16 @@ def explore(c, f):
             params.append(int(f['seats']))
         query,params=match(query,params,f.get("research"))
         return page(c, query, params, f)
-    q, args = scope(f)
+    research = f.get('research')
+    batch_actions = (f.get('graph_only') is True and isinstance(research, dict)
+                     and bool(research.get('pots')) and research.get('post_action') in ACTIONS)
+    if batch_actions:
+        try:
+            c.create_function('mbr_raises_if_action', 3, raises_if_action)
+        except sqlite3.OperationalError:
+            # SQLite cannot replace a function with another cursor active.
+            batch_actions = False
+    q, args = scope(f, batch_actions=batch_actions)
     if f.get('roster_breakdown') is True:
         if f['stage']!='final':
             raise ValueError('Final only')
@@ -258,7 +272,7 @@ def explore(c, f):
     stats = {}
     if f.get('graph_only') is not True:
         query = ('SELECT p.position,s.stat,sum(s.hits),sum(s.opps)' + q.replace(
-            ' WHERE h.stage', " CROSS JOIN stats s ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage")
+            ' WHERE h.stage', f" CROSS JOIN stats s{hero_ledger(c)} ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage")
             + ' GROUP BY p.position,s.stat HAVING sum(s.opps)>0 ORDER BY s.stat')
         for pos, key, hits, opps in c.execute(query, args):
             positions[pos]['counts'][key] = [hits, opps]

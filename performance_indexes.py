@@ -39,3 +39,15 @@ def ensure(c, *, minimum=0):
             return False
         raise
     return True
+
+
+def hero_ledger(c):
+    """SQLite may prefer stats_filter(name,...) and read every Hero row.
+
+    Only hint the optional partial index inside queries with s.name='Hero'.
+    Check the current database, not a process-wide flag: rollback, low disk
+    space and switching archives can all mean the index is absent.
+    """
+    row = c.execute("SELECT sql FROM sqlite_master WHERE type='index' AND name='perf_hero_ledger'").fetchone()
+    expected = INDEXES['perf_hero_ledger'].replace(' IF NOT EXISTS', '')
+    return ' INDEXED BY perf_hero_ledger' if row and row[0] == expected else ''
