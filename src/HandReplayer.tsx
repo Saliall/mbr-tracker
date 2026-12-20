@@ -106,7 +106,8 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
   const decision = frame.decision;
   const reason = decision?.reason ?? (!decision ? "Choose a Hero decision on the timeline." : null);
   const jumps = data.frames.flatMap((f,i)=>f.event.kind==="street"?[{i,street:f.street}]:[]);
-  const latestDecision = data.frames.findIndex(f=>f.decision?.reason===null);
+  const preferredDecision = data.frames.findIndex(f=>f.decision?.money_reason===null);
+  const latestDecision = preferredDecision>=0 ? preferredDecision : data.frames.map(f=>f.decision?.reason===null).lastIndexOf(true);
   const retrospection = index===last && data.result;
   const effective = decision?.effective;
   const liveSeats=data.seats.filter(s=>!frame.players[s.name]?.folded);

@@ -154,3 +154,17 @@ def test_exact_known_equity_is_only_visible_after_recorded_showdown():
     assert frames[-1]["shown_cards"]["V"] == ["7d", "8d"]
     assert frames[-1]["known_equity"]["board"] == ["2c", "3s", "4d", "5c"]
     assert 0 < frames[-1]["known_equity"]["value"] < 1
+
+
+def test_multiway_layers_and_split_archive_stay_consistent():
+    stacks = {"Hero": 200, "S": 200, "B": 200, "A": 30, "C": 60, "D": 120}
+    play = f"A: raises 10 to 30 and is all-in\nC: raises 30 to 60 and is all-in\nD: raises 60 to 120 and is all-in\nHero: calls 120\nS: folds\nB: folds\n{RUN}"
+    raw = archive(stacks, play, 360).replace("Hero collected 360 from pot",
+                                             "Hero collected 180 from pot\nD collected 180 from pot")
+    frames = replay(raw)["frames"]
+    awards = [f for f in frames if f["event"]["kind"] == "collect"]
+    assert [f["event"]["amount"] for f in awards] == [180, 180]
+    assert [f["settled_layers"] for f in awards] == [[150, 90, 120]] * 2
+    assert [f["pot"] for f in awards] == [180, 0]
+    assert [awards[-1]["players"][n]["stack"] for n in ("Hero", "D")] == [260, 180]
+    assert all(f["pot"]+sum(p["stack"] for p in f["players"].values()) == sum(stacks.values()) for f in frames)

@@ -188,7 +188,9 @@
 .hr-events { height:clamp(330px,49vh,540px); }
 .hr-street { max-width: 32vw; white-space: normal; }
 @media (min-width:1041px) and (max-height:820px) {
-  .desktop-workspace .hr-arena { min-height: 370px; }
+  .desktop-workspace .hr-arena { min-height: 326px; }
+  .desktop-workspace .hr-streets .btn { min-height:26px; padding:3px 10px; }
+  .desktop-workspace .hr-layout { row-gap:6px; }
 }
 @media (max-width:480px) {
   .hr-seat { width: min(86px, 22%); padding-inline: 3px; }
