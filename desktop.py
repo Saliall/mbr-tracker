@@ -651,6 +651,13 @@ def cli():
         return helper_main(sys.argv[1]=='--ui-update-recover')
     if len(sys.argv)==3 and sys.argv[1]=='--ui-update-health':
         return main(update_token=sys.argv[2])
+    if len(sys.argv)==4 and sys.argv[1]=='--qt-import-smoke':
+        from import_qt_smoke import exercise
+        result=str(Path(sys.argv[2]).resolve())
+        fixture=str(Path(sys.argv[3]).resolve())
+        with TemporaryDirectory(prefix='mbr-import-isolated-',ignore_cleanup_errors=True) as isolated:
+            os.environ['LOCALAPPDATA']=isolated
+            return main(integration=exercise(result,fixture))
     if len(sys.argv) == 3 and sys.argv[1] == "--package-smoke":
         package_smoke(sys.argv[2])
     elif len(sys.argv) == 4 and sys.argv[1] == '--qt-smoke':
