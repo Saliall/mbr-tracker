@@ -6,9 +6,11 @@ import json
 from pathlib import Path
 import platform
 import sqlite3
+from statistics import median
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
+from archive_cache import ArchiveCache
 from explorer import explore
 from night_stats import detail
 from performance_indexes import ensure
@@ -42,8 +44,23 @@ def generate(path, size):
         c.execute('PRAGMA wal_checkpoint(TRUNCATE)')
 
 
+def cached(path, name, filters, result):
+    def unexpected_miss():
+        raise AssertionError('unexpected cache miss')
+    timings = []
+    with closing(ArchiveCache()) as cache:
+        cache.get(path, name, filters, lambda: result, lambda: False)
+        for _ in range(21):
+            start = perf_counter()
+            hit = cache.get(path, name, filters, unexpected_miss, lambda: False)
+            timings.append(perf_counter()-start)
+            assert hit == result
+        assert cache.hits == len(timings)
+    print('  cache median ms', round(median(timings)*1000, 4))
+
+
 def run(path):
-    with closing(store.connect(path,migrate=False)) as c:
+    with closing(store.connect(path.as_uri()+'?mode=ro',migrate=False)) as c:
         print(platform.python_version(),sqlite3.sqlite_version,dict(c.execute('SELECT stage,count(*) FROM hands GROUP BY stage')))
         for name,(fn,f) in CASES.items():
             sql=[]
@@ -54,6 +71,7 @@ def run(path):
             c.set_trace_callback(None)
             digest=hashlib.sha256(json.dumps(result,sort_keys=True,allow_nan=False).encode()).hexdigest()
             print(name,round(elapsed,4),digest,result.get('seen',result.get('n',result.get('count',''))),flush=True)
+            cached(path, name, f, result)
             for statement in sql:
                 print('  ',*[r[3] for r in c.execute('EXPLAIN QUERY PLAN '+statement)],sep=' | ')
 
@@ -66,4 +84,4 @@ if __name__=='__main__':
     if args.generate:
         args.path.touch(exist_ok=False)
         generate(args.path,args.generate)
-    run(args.path.resolve(strict=True).as_uri()+'?mode=ro')
+    run(args.path.resolve(strict=True))

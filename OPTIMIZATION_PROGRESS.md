@@ -22,3 +22,6 @@ ALPHA10_PERFORMANCE.md: уже материализованы выборки г�
 
 ## Сложный график
 Только graph_only + pots + обычное post_action: SQLite вызывает один json.loads и линейный обход. Если массив неканонический, COALESCE оставляет исходный JSON1. Нет изменения правил банка или улицы, порядка графика и выбранных рук. На 100k 0.9007 с при фоновом импорте, исходный SHA-256. 16 passed (test_alpha11_cold, test_research_filters, test_*graph*), в том числе 40 сравнений с обычным путём по Rush/Final. Осталось: полная регрессия, парные замеры и Windows.
+
+## Регрессия и защита
+`python -m pytest --benchmark-disable -q`: 309 passed in 29.59s на 7bea50d. При открытом курсоре повторный create_function даёт sqlite3.OperationalError: оставлен исходный SQL при невозможности регистрации. `tests/test_alpha11_cold.py`: 3 passed после исправления. Оба ruff check (включая --select E9,F tests tools) прошли. Шесть SHA-256 100k совпали, итог при фоновом импорте 0.1932/0.1441/0.9415/0.9333/0.3628/0.0619 с. Скрипт дополнен 21 попаданием ArchiveCache с контролем равенства и запретом пересчёта; это отдельно от прямых вызовов. Для PR база dot/alpha10 на de6395c, не main. Windows alpha workflow по pull_request; не запускался.

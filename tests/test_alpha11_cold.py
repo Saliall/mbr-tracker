@@ -48,3 +48,18 @@ def test_graph_action_batch_matches_json1(tmp_path):
                     graph = explore(c, dict(query, graph_only=True))
                     for key in ('n', 'graph', 'breakdown', 'summary', 'volume', 'lines'):
                         assert graph[key] == reference[key]
+
+
+def test_graph_reused_connection_with_live_cursor(tmp_path):
+    from explorer import explore
+    from tools.representative import synthetic
+    source = tmp_path/'mixed.txt'
+    source.write_text(synthetic(2), encoding='utf8')
+    with closing(connect(':memory:')) as c:
+        assert not import_paths(c, [source])[1]
+        query = dict(stage='rush', graph_only=True, research=dict(pots='single', post_action='bets'))
+        expected = explore(c, query)
+        assert expected['n'] == 1
+        with closing(c.execute('SELECT 1 UNION ALL SELECT 2')) as cursor:
+            assert explore(c, query) == expected
+            assert [row[0] for row in cursor] == [1, 2]

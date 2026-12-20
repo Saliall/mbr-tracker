@@ -1,5 +1,6 @@
 """Read-only desktop analytics. Caller owns the SQLite snapshot."""
 from math import ceil
+import sqlite3
 from performance_indexes import hero_ledger
 from research_filters import ACTIONS, match, raises_if_action
 from popup_stats import contextual, frequencies, results, result_case, with_wtsd
@@ -229,7 +230,11 @@ def explore(c, f):
     batch_actions = (f.get('graph_only') is True and isinstance(research, dict)
                      and bool(research.get('pots')) and research.get('post_action') in ACTIONS)
     if batch_actions:
-        c.create_function('mbr_raises_if_action', 3, raises_if_action)
+        try:
+            c.create_function('mbr_raises_if_action', 3, raises_if_action)
+        except sqlite3.OperationalError:
+            # SQLite cannot replace a function with another cursor active.
+            batch_actions = False
     q, args = scope(f, batch_actions=batch_actions)
     if f.get('roster_breakdown') is True:
         if f['stage']!='final':
