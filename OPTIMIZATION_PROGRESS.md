@@ -25,3 +25,6 @@ ALPHA10_PERFORMANCE.md: уже материализованы выборки г�
 
 ## Регрессия и защита
 `python -m pytest --benchmark-disable -q`: 309 passed in 29.59s на 7bea50d. При открытом курсоре повторный create_function даёт sqlite3.OperationalError: оставлен исходный SQL при невозможности регистрации. `tests/test_alpha11_cold.py`: 3 passed после исправления. Оба ruff check (включая --select E9,F tests tools) прошли. Шесть SHA-256 100k совпали, итог при фоновом импорте 0.1932/0.1441/0.9415/0.9333/0.3628/0.0619 с. Скрипт дополнен 21 попаданием ArchiveCache с контролем равенства и запретом пересчёта; это отдельно от прямых вызовов. Для PR база dot/alpha10 на de6395c, не main. Windows alpha workflow по pull_request; не запускался.
+
+## Метаданные alpha.11
+Только константы desktop.py, src/data.ts и npm version --no-git-tag-version. Без изменения UI и updater. Linux `npm ci && npx tsc --noEmit && npm run build` прошли; `python -m unittest -q test_adapter` 6 OK. 500k: генератор достиг 300k, продолжает. Оставшиеся действия: из /tmp/alpha10 и рабочего дерева выполнить `python -m tools.cold_queries /tmp/scale/scale.sqlite3` после окончания индексации, сопоставить хэши, отчёт и архив. Push без авторизации по-прежнему невозможен.
