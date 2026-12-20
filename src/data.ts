@@ -60,7 +60,7 @@ export const initial = {
 };
 export type Filters = typeof initial;
 export const desktop = location.hash === "#desktop" || "qt" in window;
-export type Progress = { reanalyzed?: number; total?: number; imported?: number };
+export type Progress = { reanalyzed?: number; total?: number; imported?: number; import_phase?: string; processed?: number; duplicates?: number; errors?: number; elapsed?: number };
 interface Bridge {
   send: (message: string) => void;
   result: { connect: (fn: (msg: string) => void) => void };
@@ -123,7 +123,7 @@ export function onProgress(fn: (event: Progress) => void) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
-export const engine = { ui: "0.3.0-alpha.12", core: "0.1.0-alpha.2.1" };
+export const engine = { ui: "0.3.0-alpha.13", core: "0.1.0-alpha.2.1" };
 export function status(signal?: AbortSignal) {
   return desktop
     ? call<Report>("status", null, signal)

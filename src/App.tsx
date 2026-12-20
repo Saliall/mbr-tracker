@@ -82,6 +82,9 @@ export default function App() {
   const [selected, choose] = useState<{id:string; from:Page; selection?:ReplaySelection; moment?:{action:number;street:string}}>();
   const [analysisFromReplay,setAnalysisFromReplay] = useState(false);
   const [task, setTask] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState<Progress>();
+  const [cancelling,setCancelling]=useState(false);
   const [message, notify] = useState("");
   const [refresh, reload] = useState(0);
   const [compact, density] = useState(localStorage.getItem("dense") === "1");
@@ -96,7 +99,8 @@ export default function App() {
 
   useEffect(() => {
     const stop = onProgress(event => {
-      track("reanalyzed" in event && event.reanalyzed !== event.total ? event : undefined);
+      if(event.import_phase){setImportProgress(event);return;}
+      if("reanalyzed" in event)track(event.reanalyzed !== event.total ? event : undefined);
       if ("reanalyzed" in event && event.reanalyzed === event.total) describe(undefined);
     });
     return () => { stop(); };
@@ -153,7 +157,7 @@ export default function App() {
     update(next);
   }
   async function exportDiagnostics() {
-    if (task || !desktop) return;
+    if (task || importing || !desktop) return;
     setTask(t("Exporting local diagnostics…"));
     try {
       if (await call<boolean|"cancelled">("diagnostics") === true)
@@ -162,17 +166,14 @@ export default function App() {
     finally { setTask(""); }
   }
   async function execute(action: "import" | "check") {
-    if (task) return;
+    if (task || importing) return;
     if (!desktop) {
       open("import");
       return;
     }
     open("");
-    setTask(
-      action === "import"
-        ? t("Importing PokerCraft…")
-        : t("Checking upstream releases…"),
-    );
+    if(action==="import"){setImporting(true);setImportProgress(undefined);setCancelling(false);}
+    else setTask(t("Checking upstream releases…"));
     try {
       if (action === "check") {
         const version = await call<{ tag: string } | null>("check");
@@ -203,7 +204,7 @@ export default function App() {
     } catch (err) {
       notify(localError(err));
     } finally {
-      setTask("");
+      setTask("");setImporting(false);setCancelling(false);
     }
   }
   const close = () => open("");
@@ -211,7 +212,7 @@ export default function App() {
   const researchFilters=researchCount(filters.research);
   const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
   const replay = selected ?? (stage === "rush" && !researchFilters ? data?.rows[0] : undefined);
-  const importer = <button className="btn primary" disabled={!!task} onClick={() => execute("import")}><Upload /> {t("Import hands")}</button>;
+  const importer = <button className="btn primary" disabled={!!task||importing} onClick={() => execute("import")}><Upload /> {t("Import hands")}</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
@@ -230,7 +231,7 @@ export default function App() {
             data-workspace={tab} title={t(tab)} onClick={() => navigate(tab)}>{t(tab)}</button>)}
         </nav>
         <div className="workspace-actions">
-          {desktop ? <DatabaseManager disabled={!!task} onActiveChange={refreshArchive} /> : <button className="badge" onClick={() => open("demo")}>{t("Demo data")}</button>}
+          {desktop ? <DatabaseManager disabled={!!task||importing} onActiveChange={refreshArchive} /> : <button className="badge" onClick={() => open("demo")}>{t("Demo data")}</button>}
           {importer}
         </div>
       </div>
@@ -246,6 +247,17 @@ export default function App() {
         {appliedFilters.length+researchFilters > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length+researchFilters} {t("active filters")}</span>}
         {(task || loading) && <span className="workspace-busy" role="status">{task || t("Loading report…")}</span>}
       </div>
+      {importing && <div className="import-strip" role="status" data-importing="true">
+        <RefreshCw size={17} className="spin"/>
+        <div className="import-info">
+          <strong>{lang==="ru"?"Импорт PokerCraft":"PokerCraft import"} · {cancelling?(lang==="ru"?"Завершаю безопасный пакет…":"Finishing safe batch…"):
+            importProgress?.import_phase==="classification"?(lang==="ru"?"Классификация":"Classification"):
+            importProgress?.import_phase==="reading"||!importProgress?(lang==="ru"?"Подготовка архива":"Preparing archive"):(lang==="ru"?"Обработка раздач":"Processing hands")}</strong>
+          <span>{lang==="ru"?"Обработано":"Processed"} {fmt(importProgress?.processed??0)} · {lang==="ru"?"Сохранено":"Saved"} {fmt(importProgress?.imported??0)} · {lang==="ru"?"Дубликаты":"Duplicates"} {fmt(importProgress?.duplicates??0)} · {lang==="ru"?"Ошибки":"Errors"} {fmt(importProgress?.errors??0)}</span>
+          <span>{(importProgress?.elapsed??0).toFixed(1)} {lang==="ru"?"с":"s"} · {fmt((importProgress?.processed??0)/Math.max(.01,importProgress?.elapsed??0))} {lang==="ru"?"разд./с":"hands/s"} · {lang==="ru"?"Объём заранее неизвестен. Отчёты могут отставать до обновления.":"Total unknown. Reports may lag until refreshed."}</span>
+        </div>
+        <button className="btn ml-auto" disabled={cancelling} onClick={()=>{setCancelling(true);void call("import_cancel").catch(()=>setCancelling(false));}}>{lang==="ru"?"Отменить":"Cancel"}</button>
+      </div>}
       {meta?.needs && !progress && <div className="migration">{t("Stored hands need recalculation to schema v")}{meta.analysis}.</div>}
       {progress && <div className="migration"><RefreshCw className="spin" size={16}/> {t("Recalculating stored hands:")} {fmt(progress.reanalyzed ?? 0)} / {fmt(progress.total ?? 0)}.</div>}
       {data ? <div className="stack workspace-page" data-page={page}>

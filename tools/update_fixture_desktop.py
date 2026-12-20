@@ -1,4 +1,8 @@
 """CI-only packaged predecessor. Production packaging never imports this file."""
+if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()
+
 from dataclasses import replace
 import json
 import os
@@ -12,7 +16,7 @@ import ui_updates as u
 payload=Path(os.environ["MBR_TEST_UPDATE_EXE"])
 advertised=os.environ.get("MBR_TEST_UPDATE_VERSION","0.3.0-alpha.12")
 verdict=os.environ.get("MBR_TEST_UPDATE_MODE","normal")
-desktop.UI_VERSION="0.3.0-alpha.13" if verdict=="manual-rollback" else "0.3.0-alpha.11"
+desktop.UI_VERSION=os.environ.get("MBR_TEST_FUTURE_VERSION","0.3.0-alpha.14") if verdict=="manual-rollback" else os.environ.get("MBR_TEST_BASE_VERSION","0.3.0-alpha.12")
 
 def fixture_check(_):
     if verdict=="offline":

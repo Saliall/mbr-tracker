@@ -16,7 +16,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.12'
+UI_VERSION = '0.3.0-alpha.13'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
@@ -76,7 +76,7 @@ def mutates(kind, payload):
     return kind == 'import' or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
 
 
-def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, audit_import=False, archive_cache=None):
+def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, audit_import=False, archive_cache=None, import_context=None, import_cancel=lambda:False):
     """Execute one command on the worker thread. Qt is imported only by main()."""
     if kind not in COMMANDS:
         raise ValueError('Unknown command')
@@ -132,7 +132,12 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
         if kind == 'import':
             databases.summary.cache_clear()
             # store.import_paths recalculates first and reports isolated per-file errors.
-            return store.import_paths(c, payload, progress=report, detailed=audit_import)
+            if import_context is not None:
+                db=manager.get()
+                import_context.update(path=db['path'],name=db['name'])
+            substantial=import_context is not None and sum(Path(p).stat().st_size for p in payload if Path(p).is_file())>=256*1024
+            return store.import_paths(c,payload,progress=report,detailed=audit_import,
+                                      batch_size=64,workers=3 if substantial else 1,cancelled=import_cancel)
         if kind == 'replay':
             from hand_replay import load_replay
             cancellable_query(c, cancelled)
@@ -167,6 +172,35 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
             return archive_cache.get(manager.get()['path'],kind,payload,read,cancelled)
         return read()
 
+
+
+PREVIEW_COMMANDS={'status','report','explore','replay','night_stat_detail','night_activity'}
+
+def read_import_snapshot(context,kind,payload,cancelled=lambda:False):
+    """Pinned active database; SQLite read transaction sees committed batches only."""
+    import sqlite3
+    if kind not in PREVIEW_COMMANDS or not context.get('path'):
+        raise RuntimeError("Import is preparing the archive")
+    with closing(sqlite3.connect(databases.uri(context['path']),uri=True,timeout=.3)) as c:
+        c.row_factory=sqlite3.Row
+        c.execute('PRAGMA query_only=ON')
+        cancellable_query(c,cancelled)
+        c.execute('BEGIN')
+        if store.needs_reanalysis(c) and kind!='status':
+            raise RuntimeError("Import is rebuilding analysis")
+        if kind=='status':return dict(overview(c),database=context['name'])
+        if kind=='report':
+            filters={k:v for k,v in payload.items() if k not in ('ui_shell','shell_lite')}
+            return dict(snapshot(c,filters,ui_shell=payload.get('ui_shell') is True,
+                                 shell_lite=payload.get('shell_lite') is True),database=context['name'])
+        if kind=='explore':
+            from explorer import explore
+            return explore(c,payload)
+        if kind=='replay':
+            from hand_replay import load_replay
+            return load_replay(c,payload)
+        from night_stats import detail,activity
+        return (detail if kind=='night_stat_detail' else activity)(c,payload)
 
 
 def asset():
@@ -264,6 +298,10 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     archive_cache=ArchiveCache()
     normal = Lane(12, "mbr-database")
     analysis = Lane(2, "mbr-analysis")
+    preview = Lane(4, "mbr-import-read")
+    import_context={}
+    deferred_preview={}
+    import_cancel=threading.Event()
 
     class Window(QWebEngineView):
         def closeEvent(self, event):
@@ -290,6 +328,8 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
         progress = Signal(str)
         update_finished = Signal(bool)
         healthy = Signal()
+        import_finished = Signal(int,object,object)
+        importing = False
         installing = False
         restart_requested = False
         language = 'ru'
@@ -318,12 +358,16 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                     return
                 if kind == 'cancel_request':
                     target = payload.get("request")
-                    found = type(target) is int and (normal.cancel(key=target) or analysis.cancel(key=target))
+                    found = type(target) is int and (deferred_preview.pop(target,None) is not None or normal.cancel(key=target) or analysis.cancel(key=target) or preview.cancel(key=target))
                     self.reply(key, found)
                     return
                 if kind == 'night_cancel':
                     token = payload.get("token")
                     self.reply(key, isinstance(token, str) and analysis.cancel(tag=token))
+                    return
+                if kind=='import_cancel':
+                    if self.importing:import_cancel.set()
+                    self.reply(key,self.importing)
                     return
                 if kind == 'ui_update':
                     self.update(key, payload.get("action"))
@@ -338,6 +382,22 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                     return
                 if kind not in COMMANDS and kind != 'diagnostics':
                     raise ValueError("Unknown command")
+                if self.importing:
+                    if kind not in PREVIEW_COMMANDS:
+                        raise Rejected(self.text("Unavailable during import.","Недоступно во время импорта."))
+                    if not import_context.get('path'):
+                        if len(deferred_preview)>=12:
+                            raise Rejected(self.text("Import is preparing the archive.","Импорт подготавливает архив."))
+                        deferred_preview[key]=message
+                        def retry():
+                            pending=deferred_preview.pop(key,None)
+                            if pending is not None:self.send(pending)
+                        QTimer.singleShot(100,retry)
+                        return
+                    context=dict(import_context)
+                    preview.submit(key, lambda cancelled:read_import_snapshot(context,kind,payload,cancelled),
+                                   lambda value,error,*_:self.reply(key,value,error))
+                    return
                 self.admit(key, kind, payload)
             except (ValueError, TypeError, Rejected) as exc:
                 if type(key) is int:
@@ -356,7 +416,8 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 elif action == 'download':
                     updater_ui.download()
                 elif action in ('install','rollback'):
-                    assert_idle(normal.metrics(),analysis.metrics())
+                    if self.importing:raise UpdateError('busy')
+                    assert_idle(normal.metrics(),analysis.metrics(),preview.metrics())
                     state=updater_ui.snapshot()
                     version=state['rollback'] if action=='rollback' else state['available']
                     if not version or (action=='install' and state['state']!='ready'):
@@ -368,7 +429,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                     if QMessageBox.question(window,"MBR Tracker",prompt,box.Yes|box.No,box.No)!=box.Yes:
                         self.reply(key,updater_ui.snapshot())
                         return
-                    assert_idle(normal.metrics(),analysis.metrics())
+                    assert_idle(normal.metrics(),analysis.metrics(),preview.metrics())
                     self.installing=True
                     try:
                         updater_ui.install(action=='rollback',self.update_finished.emit)
@@ -402,6 +463,13 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 soak.serialize((perf_counter()-began)*1000, len(envelope.encode()))
                 envelope = envelope[:-1]+","+str(time_ns()//1000000)+"]"
             self.result.emit(envelope)
+
+        @Slot(int,object,object)
+        def finish_import(self,key,result,error):
+            preview.cancel(all_reads=True)
+            self.importing=False
+            import_context.clear()
+            self.reply(key,result,error)
 
         def admit(self, key, kind, payload):
             tag = None
@@ -473,19 +541,33 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                                    queued=queued, backend=elapsed, result=result)
                 if soak:
                     soak.response(kind, error, queued, elapsed)
-                self.reply(key, result, error)
+                if kind=='import':
+                    self.import_finished.emit(key,result,error)
+                else:self.reply(key, result, error)
 
-            (analysis if tag is not None else normal).submit(
+            if kind=='import':
+                self.importing=True
+                import_context.clear()
+                import_cancel.clear()
+                analysis.cancel(all_reads=True)
+            try:
+                (analysis if tag is not None else normal).submit(
                 key, lambda cancelled: diagnostics.export(path) if kind == 'diagnostics'
                 else run(kind, payload, emit, cancelled, audit_import=kind=='import',
-                         archive_cache=archive_cache if tag is None else None), finished,
+                         archive_cache=archive_cache if tag is None else None,
+                         import_context=import_context if kind=='import' else None,
+                         import_cancel=import_cancel.is_set), finished,
                 mutates=kind == 'diagnostics' or mutates(kind, payload), tag=tag)
+            except Rejected:
+                if kind=='import':self.importing=False
+                raise
 
 
     page = Page(web_profile,window)
     window.setPage(page)
     bridge = Bridge()
     bridge.update_finished.connect(bridge.finish_update)
+    bridge.import_finished.connect(bridge.finish_import)
     if probation:
         def mark_ready():
             if not bridge.installing:
@@ -530,6 +612,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     finally:
         smoke_trace("event loop finished")
         updater_ui.close()
+        preview.close()
         analysis.close()
         normal.close()
         archive_cache.close()
@@ -572,6 +655,13 @@ def cli():
         return helper_main(sys.argv[1]=='--ui-update-recover')
     if len(sys.argv)==3 and sys.argv[1]=='--ui-update-health':
         return main(update_token=sys.argv[2])
+    if len(sys.argv)==4 and sys.argv[1]=='--qt-import-smoke':
+        from import_qt_smoke import exercise
+        result=str(Path(sys.argv[2]).resolve())
+        fixture=str(Path(sys.argv[3]).resolve(strict=True))
+        with TemporaryDirectory(prefix='mbr-import-isolated-',ignore_cleanup_errors=True) as isolated:
+            os.environ['LOCALAPPDATA']=isolated
+            return main(integration=exercise(result,fixture))
     if len(sys.argv) == 3 and sys.argv[1] == "--package-smoke":
         package_smoke(sys.argv[2])
     elif len(sys.argv) == 4 and sys.argv[1] == '--qt-smoke':
