@@ -9,3 +9,5 @@ Base: alpha.11 PR #16, 101803ee2f65f7b13951bfd0b8677da8249e82b7. Keep main, alph
 - Phase 1: Release discovery, size/digest checks and staged download verified (4 cases). Repository is public; no client credentials.
 
 - Phase 2: atomic binary replacement, interrupted journal recovery, retained backup, and worker gating verified (7 cases total).
+
+- Phase 3: integrated nonblocking Qt bridge, explicit confirmation, restart readiness and stable storage. Linux Qt real smoke, TypeScript and Vite passed.

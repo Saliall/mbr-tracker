@@ -1,8 +1,7 @@
 """PySide6 host for the analysis UI. Local only: no HTTP server, no remote data.
 
-The original Tk client (app.py) stays the packaged release target. This host is a
-second, optional entry point that reuses the unchanged parser, storage, native
-equity library and release manifest lookup.
+The Qt application has its own Alpha update channel. The original Tk client
+(app.py), its updater, and the mathematical and storage layers remain separate.
 """
 import json
 import sys
@@ -17,7 +16,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.11'
+UI_VERSION = '0.3.0-alpha.12'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
@@ -176,22 +175,50 @@ def asset():
         'index.html' if packaged else 'dist/index.html')
 
 
-def main(smoke=None, soak=None):
-    from PySide6.QtCore import QObject, Signal, Slot, QUrl
+def main(smoke=None, soak=None, update_token=None, integration=None):
+    from PySide6.QtCore import QObject, Signal, Slot, QUrl, QTimer
     from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
     from PySide6.QtWebEngineWidgets import QWebEngineView
-    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
+    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript, QWebEngineProfile
     from PySide6.QtWebChannel import QWebChannel
 
     source = asset()
     if not source.exists():
         raise SystemExit('UI build not found: run "npm ci && npm run build" first')
     app = QApplication(sys.argv)
+    from ui_install import area_for, assert_idle, copy_atomic, pending_launch, write_json
+    from ui_updates import UpdateError
+    from update_controller import Controller
+    executable = Path(sys.executable).absolute() if os.name == 'nt' and getattr(sys, 'frozen', False) and not (smoke or soak) else None
+    probation = None
+    if executable:
+        try:
+            probation = pending_launch(executable, update_token)
+        except UpdateError as exc:
+            if str(exc) != 'busy':
+                QMessageBox.warning(None, 'MBR Tracker', 'Не удалось восстановить обновление. Используйте предыдущую сборку. / Update recovery failed. Use the previous build.')
+            return 2
+        if probation == 'recovering':
+            return 0
+        if probation is not None and probation['new'] != UI_VERSION:
+            return 3
+    elif update_token:
+        return 3
+    updater_ui = Controller(UI_VERSION, executable)
     try:
         lock = databases.instance_lock()
     except RuntimeError as error:
         QMessageBox.warning(None, 'MBR Tracker', str(error))
         return
+    # Stable path and a disk-backed profile keep existing Qt UI preferences
+    # across different PyInstaller extraction directories and EXE rollbacks.
+    profile_root=store.db_path().parent/'qt-ui'
+    profile_root.mkdir(exist_ok=True)
+    shell=profile_root/'index.html'
+    copy_atomic(source,shell)
+    web_profile=QWebEngineProfile('MBRTrackerUI',app)
+    web_profile.setPersistentStoragePath(str(profile_root/'storage'))
+    web_profile.setCachePath(str(profile_root/'cache'))
     if smoke:
         from qt_smoke import exercise, seed_recovery
         try:
@@ -222,7 +249,9 @@ def main(smoke=None, soak=None):
 
     class Window(QWebEngineView):
         def closeEvent(self, event):
-            if normal.metrics()["writes"]:
+            if bridge.installing and not bridge.restart_requested:
+                event.ignore()
+            elif normal.metrics()["writes"]:
                 event.ignore()
                 QMessageBox.information(self, "MBR Tracker", bridge.text(
                     "A database operation is still running. Close again once it has finished.",
@@ -231,7 +260,7 @@ def main(smoke=None, soak=None):
                 super().closeEvent(event)
 
     window = Window()
-    url = QUrl.fromLocalFile(str(source))
+    url = QUrl.fromLocalFile(str(shell))
     url.setFragment('desktop')
 
     class Page(QWebEnginePage):
@@ -241,6 +270,10 @@ def main(smoke=None, soak=None):
     class Bridge(QObject):
         result = Signal(str)
         progress = Signal(str)
+        update_finished = Signal(bool)
+        healthy = Signal()
+        installing = False
+        restart_requested = False
         language = 'ru'
 
         def text(self, english, russian):
@@ -274,12 +307,70 @@ def main(smoke=None, soak=None):
                     token = payload.get("token")
                     self.reply(key, isinstance(token, str) and analysis.cancel(tag=token))
                     return
+                if kind == 'ui_update':
+                    self.update(key, payload.get("action"))
+                    return
+                # A child which has not passed startup must not write user data.
+                if self.installing:
+                    raise Rejected(self.text("An update is being installed.", "Сейчас устанавливается обновление."))
+                if probation and kind!='status' and (area_for(executable)/'pending.json').exists():
+                    if mutates(kind,payload) or kind=='night_bulk':
+                        raise Rejected(self.text("An update is being installed.", "Сейчас устанавливается обновление."))
+                    QTimer.singleShot(180,lambda: self.send(message))
+                    return
                 if kind not in COMMANDS and kind != 'diagnostics':
                     raise ValueError("Unknown command")
                 self.admit(key, kind, payload)
             except (ValueError, TypeError, Rejected) as exc:
                 if type(key) is int:
                     self.reply(key, error=str(exc))
+
+        def update(self, key, action):
+            if action == 'status':
+                self.reply(key, updater_ui.snapshot())
+                return
+            if probation and (area_for(executable)/'pending.json').exists():
+                self.reply(key, {"error":"busy"})
+                return
+            try:
+                if action == 'check':
+                    updater_ui.check()
+                elif action == 'download':
+                    updater_ui.download()
+                elif action in ('install','rollback'):
+                    assert_idle(normal.metrics(),analysis.metrics())
+                    state=updater_ui.snapshot()
+                    version=state['rollback'] if action=='rollback' else state['available']
+                    if not version or (action=='install' and state['state']!='ready'):
+                        raise UpdateError("not_ready")
+                    prompt=self.text(
+                        f"Install {version} and restart? Databases and settings will be kept.",
+                        f"Установить {version} и перезапустить приложение? Базы и настройки сохранятся.")
+                    box=QMessageBox.StandardButton
+                    if QMessageBox.question(window,"MBR Tracker",prompt,box.Yes|box.No,box.No)!=box.Yes:
+                        self.reply(key,updater_ui.snapshot())
+                        return
+                    assert_idle(normal.metrics(),analysis.metrics())
+                    self.installing=True
+                    try:
+                        updater_ui.install(action=='rollback',self.update_finished.emit)
+                    except UpdateError:
+                        self.installing=False
+                        raise
+                else:
+                    raise UpdateError("metadata")
+            except UpdateError as exc:
+                self.reply(key,{"error":str(exc)})
+                return
+            self.reply(key,updater_ui.snapshot())
+
+        @Slot(bool)
+        def finish_update(self,ready):
+            if ready:
+                self.restart_requested=True
+                QTimer.singleShot(100,app.quit)
+            else:
+                self.installing=False
 
         def reply(self, key, value=None, error=None):
             if soak:
@@ -357,6 +448,9 @@ def main(smoke=None, soak=None):
                 self.progress.emit(json.dumps(event, allow_nan=False, default=str))
 
             def finished(result, error, queued, elapsed):
+                if probation and kind=='status' and error is None:
+                    # Signals from the worker enter Qt in the main thread.
+                    self.healthy.emit()
                 diagnostics.record(command=kind, request=key, error=error,
                                    queued=queued, backend=elapsed, result=result)
                 if soak:
@@ -370,9 +464,19 @@ def main(smoke=None, soak=None):
                 mutates=kind == 'diagnostics' or mutates(kind, payload), tag=tag)
 
 
-    page = Page(window)
+    page = Page(web_profile,window)
     window.setPage(page)
     bridge = Bridge()
+    bridge.update_finished.connect(bridge.finish_update)
+    if probation:
+        def mark_ready():
+            if not bridge.installing:
+                # The renderer called the real backend and received valid local
+                # metadata. This cannot be emitted by a failed WebEngine start.
+                work=area_for(executable)
+                write_json(work/f"ready-{update_token}.json",{"version":UI_VERSION,"token":update_token})
+        bridge.healthy.connect(mark_ready)
+
     channel = QWebChannel(page)
     channel.registerObject('tracker', bridge)
     page.setWebChannel(channel)
@@ -389,18 +493,33 @@ def main(smoke=None, soak=None):
     window.setMinimumSize(900, 620)
     window.load(url)
     window.show()
+    if executable and not probation:
+        def auto_check():
+            try:
+                updater_ui.check()
+            except UpdateError:
+                pass
+        QTimer.singleShot(1500,auto_check)
     if smoke:
         exercise(app, window, page, smoke[0], UI_VERSION, retained)
     if soak:
         soak.start(app, window, page, bridge, normal, analysis)
+    if integration:
+        integration(app, page, bridge, normal)
     try:
         return app.exec()
     finally:
+        updater_ui.close()
         analysis.close()
         normal.close()
         archive_cache.close()
         sys.excepthook, threading.excepthook = old_hook, old_thread_hook
         diagnostics.close()
+        # Explicit destruction flushes Qt's persistent localStorage before the
+        # next process opens the same profile.
+        from shiboken6 import delete
+        delete(window)
+        delete(web_profile)
         lock.close()
 
 
@@ -425,7 +544,12 @@ def package_smoke(destination):
                                  encoding="utf-8")
 
 
-if __name__ == '__main__':
+def cli():
+    if len(sys.argv)==2 and sys.argv[1] in ('--ui-update-helper','--ui-update-recover'):
+        from ui_install import helper_main
+        return helper_main(sys.argv[1]=='--ui-update-recover')
+    if len(sys.argv)==3 and sys.argv[1]=='--ui-update-health':
+        return main(update_token=sys.argv[2])
     if len(sys.argv) == 3 and sys.argv[1] == "--package-smoke":
         package_smoke(sys.argv[2])
     elif len(sys.argv) == 4 and sys.argv[1] == '--qt-smoke':
@@ -433,4 +557,8 @@ if __name__ == '__main__':
             os.environ['LOCALAPPDATA'] = isolated
             sys.exit(main((str(Path(sys.argv[2]).resolve()), str(Path(sys.argv[3]).resolve()))))
     else:
-        sys.exit(main())
+        return main()
+
+
+if __name__ == '__main__':
+    sys.exit(cli())
