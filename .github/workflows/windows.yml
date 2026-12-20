@@ -216,7 +216,7 @@ jobs:
             $archive=Join-Path $env:RUNNER_TEMP "mixed-$n.zip"
             python -m tools.import_bench $archive --generate $n
             Push-Location $previous
-            python -m tools.import_bench $archive --db (Join-Path $env:RUNNER_TEMP "base-$n.sqlite") > "$env:GITHUB_WORKSPACE/import-evidence/base-$n.json"
+            python -m tools.import_bench $archive --db (Join-Path $env:RUNNER_TEMP "base-$n.sqlite") --fast > "$env:GITHUB_WORKSPACE/import-evidence/base-$n.json"
             Pop-Location
             python -m tools.import_bench $archive --db (Join-Path $env:RUNNER_TEMP "fast-$n.sqlite") --fast > "import-evidence/fast-$n.json"
             $base=Get-Content "import-evidence/base-$n.json" -Raw | ConvertFrom-Json
