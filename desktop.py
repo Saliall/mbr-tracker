@@ -304,6 +304,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     analysis = Lane(2, "mbr-analysis")
     preview = Lane(4, "mbr-import-read")
     import_context={}
+    deferred_preview={}
     import_cancel=threading.Event()
 
     class Window(QWebEngineView):
@@ -361,7 +362,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                     return
                 if kind == 'cancel_request':
                     target = payload.get("request")
-                    found = type(target) is int and (normal.cancel(key=target) or analysis.cancel(key=target) or preview.cancel(key=target))
+                    found = type(target) is int and (deferred_preview.pop(target,None) is not None or normal.cancel(key=target) or analysis.cancel(key=target) or preview.cancel(key=target))
                     self.reply(key, found)
                     return
                 if kind == 'night_cancel':
@@ -389,7 +390,14 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                     if kind not in PREVIEW_COMMANDS:
                         raise Rejected(self.text("Unavailable during import.","Недоступно во время импорта."))
                     if not import_context.get('path'):
-                        raise Rejected(self.text("Import is preparing the archive.","Импорт подготавливает архив."))
+                        if len(deferred_preview)>=12:
+                            raise Rejected(self.text("Import is preparing the archive.","Импорт подготавливает архив."))
+                        deferred_preview[key]=message
+                        def retry():
+                            pending=deferred_preview.pop(key,None)
+                            if pending is not None:self.send(pending)
+                        QTimer.singleShot(100,retry)
+                        return
                     context=dict(import_context)
                     preview.submit(key, lambda cancelled:read_import_snapshot(context,kind,payload,cancelled),
                                    lambda value,error,*_:self.reply(key,value,error))
