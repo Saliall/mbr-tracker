@@ -30,8 +30,24 @@ def build_flow(path):
     Path(path).write_text("\n".join([first,second,bust]),encoding="utf-8")
 
 
+def build_finance(path):
+    import tempfile
+    import zipfile
+    from tests.test_financial import summary
+    with tempfile.TemporaryDirectory() as td:
+        hands=Path(td)/"hands.txt"
+        build(hands)
+        with zipfile.ZipFile(path,"w",compression=zipfile.ZIP_DEFLATED) as z:
+            z.write(hands,"hands.txt")
+            z.writestr("a.txt",summary(1001,payout="$2.75"))
+            z.writestr("b.txt",summary(1002,payout="$0"))
+            z.writestr("c.txt",summary(1003,nominal="5",cost="$2+$0.25+$2.75",payout="$7.50",date="2026/01/02 00:00:00"))
+
+
 if __name__ == "__main__":
-    if "--flow" in sys.argv[2:]:
+    if "--finance" in sys.argv[2:]:
+        build_finance(sys.argv[1])
+    elif "--flow" in sys.argv[2:]:
         build_flow(sys.argv[1])
     else:
         build(sys.argv[1], loss="--loss" in sys.argv[2:])

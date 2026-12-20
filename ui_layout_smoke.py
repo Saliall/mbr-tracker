@@ -290,7 +290,7 @@ class Layout:
                 if lang=="ru": expected=[v.replace(".",",") for v in expected]
                 return expression("""
                   const rows=[...document.querySelectorAll('.stat-summary-grid>section:first-child .stat-summary-row')];
-                  const cards=[...document.querySelectorAll('.metrics .value')];
+                  const cards=[...document.querySelectorAll('.metrics .metric:not(.finance-roi) .value')];
                   const expected="""+json.dumps(expected)+""";
                   if(rows.length!==8||cards.length!==6)return false;
                   if(rows.slice(0,3).map(r=>r.querySelector('button').textContent).join(',')!=='VPIP,PFR,RFI')return false;
@@ -336,7 +336,7 @@ class Layout:
             steps.clear()
             resize(*sizes[0][1:])
             js(stage("Rush"));js(nav("Overview"))
-            shot("acceptance-mixed-signs",expression("""const cards=[...document.querySelectorAll('.metrics .value')];
+            shot("acceptance-mixed-signs",expression("""const cards=[...document.querySelectorAll('.metrics .metric:not(.finance-roi) .value')];
               if(cards.length!==6)return false;
               const expected=['','negative','positive','negative','positive','positive'];
               if(cards.some((v,i)=>expected[i]?!v.classList.contains(expected[i]):v.matches('.positive,.negative')))return false;
@@ -428,6 +428,28 @@ class Layout:
                 close_family();open_family("delay");js(cell("third",2,"1"));cshot(name+"-missed-oop")
                 close_family();js(stage("Rush"))
             js(nav("Settings"));select_val("Language","ru");js(nav("Player Profile"));open_family("cbet");js(cell("quarter",2,"2"));cshot("ru-cbet-sizing")
+        if os.environ.get("MBR_LAYOUT_FINANCIAL"):
+            steps.clear()
+            resize(*sizes[0][1:])
+            def ready(selector, condition="true"):
+                return expression(f"const e=document.querySelector({json.dumps(selector)});if(!e||!({condition}))return false;return {{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,text:e.textContent}};")
+            js(nav("Overview"))
+            shot("financial-overview-rush",ready('[data-metric="roi"] .value',"e.textContent==='+46.43%'&&e.classList.contains('positive')"))
+            js(expression("const e=document.querySelector('.financial-results');if(!e||e.querySelectorAll('tbody tr').length!==2)return false;e.scrollIntoView({block:'center'});return true;"))
+            shot("financial-table",ready(".financial-results","e.querySelectorAll('tbody tr').length===2&&e.querySelector('tfoot').textContent.includes('+3.25')"))
+            js(stage("Final"));js(nav("Overview"))
+            shot("financial-final",ready('[data-metric="roi"] .value',"e.textContent==='+46.43%'"))
+            js(nav("Graphs"))
+            js(expression("const b=[...document.querySelectorAll('.graph-workbench button')].find(e=>e.textContent==='USD');if(!b)return false;b.click();return true;"))
+            shot("financial-usd-graph",ready(".financial-graph","e.querySelector('.legend')?.textContent.includes('+3.25 USD')&&!e.querySelector('.legend').textContent.includes('EV')&&!!e.querySelector('.plotSvg')"))
+            js(nav("Settings"))
+            js(expression("""const el=document.querySelector('[aria-label="Language"]');if(!el)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'ru');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            js(nav("Overview"))
+            shot("financial-ru",ready('[data-metric="roi"] .value',"document.documentElement.lang==='ru'&&e.textContent==='+46,43%'"))
+            js(nav("Graphs"))
+            js(expression("const b=[...document.querySelectorAll('.graph-workbench button')].find(e=>e.textContent==='USD');if(!b)return false;b.click();return true;"))
+            shot("financial-usd-ru",ready(".financial-graph","e.querySelector('.legend')?.textContent.includes('+3,25 USD')&&!e.querySelector('.legend').textContent.includes('EV')"))
         timer = QTimer(window)
         timer.setInterval(100)
         phase, busy, began = 0, False, monotonic()
@@ -457,8 +479,8 @@ class Layout:
                     if "popupWidth" in value and (value["popupScrollWidth"]>value["popupWidth"]+1 or value["editorScrollWidth"]>value["editorWidth"]+1 or value["right"]>value["width"]+1 or value["matrix"]!=169 or value["groups"]<1):
                         end(f"Filter layout failed {name}: {value}")
                         return
-                    if name.endswith("-overview") and name!="ru-overview" and value["cards"]!=6:
-                        end(f"Missing sixth metric {name}")
+                    if name.endswith("-overview") and name!="ru-overview" and value["cards"]!=(7 if not self.baseline else 6):
+                        end(f"Missing expected metrics {name}")
                         return
                     if "controls" in value:
                         if value["controls"]["bottom"]>value["height"]+1 or value["controls"]["top"]<0 or value["controls"]["right"]>value["width"]+1:

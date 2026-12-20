@@ -142,3 +142,16 @@
 /* Old sidebar-width media query hides every h3 at 901–1100px. Restore
    analytical section headings at that width, without changing layout. */
 .desktop-workspace:not(.is-replayer) :is(.stat-summary-grid,.popup-content,.popup-inspect,.cbet-block,.flow-analysis .flow-metric-group) h3 {display:block}
+
+/* Financial results: same table system, no changes to chip graph layout. */
+.desktop-workspace .metrics.has-roi {grid-template-columns:repeat(7,minmax(0,1fr));}
+@media(max-width:1180px){.desktop-workspace .metrics.has-roi{grid-template-columns:repeat(4,minmax(0,1fr));}}
+@media(max-width:580px){.desktop-workspace .metrics.has-roi{grid-template-columns:repeat(2,minmax(0,1fr));}}
+.financial-results header{flex-wrap:wrap;gap:4px 12px;margin-bottom:8px}
+.finance-scope,.finance-note,.finance-coverage{color:var(--muted);font-size:11px}
+.finance-table-scroll{overflow:auto}
+.financial-results .compact-grid{min-width:560px}
+.financial-results .compact-grid tfoot{background:var(--total)}
+.financial-results .compact-grid th[scope=row]{text-align:left;padding-left:9px}
+.finance-note{display:flex;flex-wrap:wrap;gap:3px 14px;padding-top:7px}
+.financial-graph .legend>span{display:inline-flex;align-items:center;gap:8px;font-size:12px}

@@ -1,0 +1,121 @@
+"""Actual USD tournament results; independent of hand-stage and equity data."""
+from decimal import Decimal, InvalidOperation
+import json
+import re
+
+SCHEMA = """CREATE TABLE IF NOT EXISTS tournament_finance(
+    tournament TEXT PRIMARY KEY, cost INTEGER, payout INTEGER, conflict INTEGER NOT NULL DEFAULT 0);
+"""
+
+_AMOUNT = r'\$([0-9]{1,9}(?:[.,][0-9]{1,2})?)'
+_COST = re.compile(r'Buy-in: ' + _AMOUNT + r'(?:\s*\+\s*' + _AMOUNT + r'){0,5}')
+_PAYOUT = re.compile(r'You received a total of ' + _AMOUNT + r'\.')
+
+
+def cents(value):
+    return int(Decimal(value.replace(',', '.')) * 100)
+
+
+def parse_money(text):
+    """Missing/ambiguous monetary fields remain NULL; zero is a valid payout."""
+    lines = [line.strip() for line in text.splitlines()]
+    costs = [line for line in lines if line.startswith('Buy-in:')]
+    payouts = [line for line in lines if line.startswith('You received a total of')]
+    cost = sum(cents(x) for x in re.findall(_AMOUNT, costs[0])) if len(costs) == 1 and _COST.fullmatch(costs[0]) else None
+    payout = cents(m[1]) if len(payouts) == 1 and (m := _PAYOUT.fullmatch(payouts[0])) else None
+    return (cost if cost and cost > 0 else None, payout, 0)
+
+
+def merge(old, new):
+    if old is None:
+        return new
+    if old[2] or new[2] or any(a is not None and b is not None and a != b for a,b in zip(old[:2],new[:2])):
+        return (None, None, 1)
+    return tuple(a if a is not None else b for a,b in zip(old[:2],new[:2])) + (0,)
+
+
+def collect(records, ident, text):
+    records[ident] = merge(records.get(ident), parse_money(text))
+
+
+def retain(c, records):
+    for ident, value in records.items():
+        row = c.execute('SELECT cost,payout,conflict FROM tournament_finance WHERE tournament=?',(ident,)).fetchone()
+        result = merge(tuple(row) if row is not None else None, value)
+        c.execute('INSERT INTO tournament_finance VALUES(?,?,?,?) ON CONFLICT(tournament) DO UPDATE SET cost=excluded.cost,payout=excluded.payout,conflict=excluded.conflict WHERE cost IS NOT excluded.cost OR payout IS NOT excluded.payout OR conflict!=excluded.conflict',
+                  (ident,*result))
+
+
+def copy_whole(c):
+    # The source and destination have been opened with the additive schema.
+    # Preserve the existing classification evidence format and collision veto.
+    c.execute("""INSERT INTO main.pokercraft_finishes SELECT s.* FROM src.pokercraft_finishes s
+                 JOIN groups_to_copy g ON g.t=s.tournament WHERE 1
+                 ON CONFLICT(tournament) DO UPDATE SET evidence=NULL WHERE evidence IS NOT excluded.evidence""")
+    records = {r[0]: tuple(r[1:]) for r in c.execute("""SELECT f.* FROM src.tournament_finance f
+               JOIN groups_to_copy g ON g.t=f.tournament""")}
+    retain(c, records)
+
+
+def nominal(value):
+    try:
+        d=Decimal(str(value).replace(',', '.'))
+        return d if d.is_finite() and d>0 else None
+    except InvalidOperation:
+        return None
+
+
+def aggregate(count, cost, payout):
+    if not count:
+        return dict(count=0,cost=None,payout=None,profit=None,roi=None,average=None)
+    profit=payout-cost
+    return dict(count=count,cost=cost,payout=payout,profit=profit,
+                roi=float(Decimal(profit)*100/Decimal(cost)),
+                average=float(Decimal(profit)/Decimal(count)))
+
+
+def report(c, filters):
+    # One row per known tournament, including summary-only tournaments.
+    # Use summary start timestamp when available, otherwise earliest recorded
+    # hand for coverage only. Dates are half-open, as in the other reports.
+    selected=nominal(filters.get('buyin'))
+    lo, hi = filters.get('date_from'), filters.get('date_to')
+    known=0
+    groups={}
+    events=[]
+    rows=c.execute("""WITH hands_by_t AS (
+        SELECT tournament,min(played) AS started,min(buyin) AS buyin,
+               max(buyin) AS max_buyin FROM hands WHERE tournament!='' GROUP BY tournament),
+        ids AS (SELECT tournament FROM hands_by_t UNION SELECT tournament FROM pokercraft_finishes)
+        SELECT ids.tournament,h.started,h.buyin,h.max_buyin,s.evidence,f.cost,f.payout,f.conflict
+        FROM ids LEFT JOIN hands_by_t h USING(tournament)
+        LEFT JOIN pokercraft_finishes s USING(tournament)
+        LEFT JOIN tournament_finance f USING(tournament)""")
+    for ident, hand_start, hand_buyin, hand_max, evidence, cost, payout, conflict in rows:
+        meta=json.loads(evidence) if evidence is not None else None
+        started=meta[1] if meta else hand_start
+        limit=nominal(meta[0] if meta else hand_buyin)
+        if ((lo and (not started or started<lo)) or (hi and (not started or started>=hi))
+                or (filters.get('buyin') and (selected is None or limit!=selected))):
+            continue
+        known+=1
+        if not meta or conflict or cost is None or cost<=0 or payout is None or payout<0 or limit is None:
+            continue
+        # A conflicting history cannot substantiate a summary for this ID.
+        if hand_start and (started>hand_start or nominal(hand_buyin)!=limit or nominal(hand_max)!=limit):
+            continue
+        # Full cost defines financial stakes, not the prize-pool contribution.
+        sums=groups.setdefault(cost,[0,0,0])
+        sums[0]+=1
+        sums[1]+=cost
+        sums[2]+=payout
+        events.append((started,ident,payout-cost))
+    total=aggregate(sum(s[0] for s in groups.values()),sum(s[1] for s in groups.values()),sum(s[2] for s in groups.values()))
+    graph=[[0,0]] if events else []
+    running=0
+    stride=max(1,(len(events)+1599)//1600)
+    for i,(_,_,profit) in enumerate(sorted(events),1):
+        running+=profit
+        if i%stride==0 or i==len(events):
+            graph.append([i,running])
+    return dict(known=known,total=total,rows=[dict(buyin=cost,**aggregate(*s)) for cost,s in sorted(groups.items())],graph=graph)

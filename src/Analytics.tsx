@@ -54,7 +54,7 @@ function Spark({ values, index }: { values: number[]; index: number }) {
     </svg>
   );
 }
-export function Metrics({ data, stage = "rush", nonShowdown }: { data: Pick<Report, "summary" | "graph" | "volume">; stage?: string; nonShowdown?: number[] }) {
+export function Metrics({ data, stage = "rush", nonShowdown, roi }: { data: Pick<Report, "summary" | "graph" | "volume">; stage?: string; nonShowdown?: number[]; roi?: number|null }) {
   const { graph, summary: s } = data;
   const end = graph[graph.length - 1];
   const signedValues = [null, end?.[1], end?.[2], s.bb100, s.evbb100,
@@ -68,7 +68,7 @@ export function Metrics({ data, stage = "rush", nonShowdown }: { data: Pick<Repo
     signedValues[5]!=null?fmt(signedValues[5],2,true):"—",
   ];
   return (
-    <div className="metrics">
+    <div className={"metrics"+(roi!==undefined?" has-roi":"")}>
       {[Layers, TrendingUp, ChartNoAxesCombined, Activity, Target, Activity].map(
         (Icon, i) => {
           const series =
@@ -132,6 +132,11 @@ export function Metrics({ data, stage = "rush", nonShowdown }: { data: Pick<Repo
           );
         },
       )}
+      {roi!==undefined&&<article className="panel metric finance-roi" data-metric="roi" title={t("Whole tournaments · database, dates and buy-in only")}>
+        <div className="flex items-center gap-2"><TrendingUp size={17}/> ROI</div>
+        <div className={"value "+resultTone(roi)}>{roi===null?"—":fmt(roi,2,true)+"%"}</div>
+        <small>{t("Whole tournaments")}</small>
+      </article>}
     </div>
   );
 }
@@ -146,7 +151,7 @@ const chartHelp:Record<string,string>={
 };
 export function Chart({ data, units = "BB", extra=[], range, onRange, pending=false, comparison=false }: {
   data: Pick<Report, "graph" | "summary">;
-  units?: "BB" | "chips";
+  units?: "BB" | "chips" | "USD";
   extra?: ExtraLine[];
   range?: number; onRange?: (range:number)=>void; pending?:boolean; comparison?:boolean;
 }) {
@@ -155,7 +160,8 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
   const [hidden,setHidden]=useState<string[]>(()=>{
     try {const v=JSON.parse(localStorage.getItem("mbr-graph-hidden-v1")??"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string"):[];} catch{return [];}
   });
-  const net=!comparison&&!hidden.includes("net"), ev=!comparison&&!hidden.includes("ev");
+  const monetary=units==="USD";
+  const net=monetary||!comparison&&!hidden.includes("net"), ev=!monetary&&!comparison&&!hidden.includes("ev");
   const legendIds=[...(comparison?[]:["net","ev"]),...extra.map(line=>line.id??line.name)];
   function toggle(id:string) {
     setHidden(previous=>{
@@ -211,7 +217,7 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
   return (
     <div className={"panel chart " + (full ? "expanded" : "")}>
       <div className="panelhead">
-        <h2>{t("Performance")}</h2>
+        <h2>{t(monetary?"Tournament profit (USD)":"Performance")}</h2>
         <div className="grow" />
         {onRange&&<label className="selectbox">
           <select
@@ -236,7 +242,7 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
         </button>
       </div>
       <div className="legend">
-        {!comparison&&<><button aria-pressed={net} title={t(chartHelp.Net)} onClick={()=>toggle("net")}>
+        {monetary?<span><i style={{background:graphColors[1]}}/> {t("Cumulative profit")} <strong>{data.graph.length?fmt(data.graph.at(-1)![1],2,true)+" USD":"—"}</strong></span>:!comparison&&<><button aria-pressed={net} title={t(chartHelp.Net)} onClick={()=>toggle("net")}>
           <i style={{background:graphColors[1]}}/> {t("Net won (")}{units}) <strong>{data.graph.length?fmt(data.graph.at(-1)![1],1,true):"—"}</strong>
         </button>
         <button aria-pressed={ev} title={t(chartHelp.EV)} onClick={()=>toggle("ev")}>
@@ -315,7 +321,7 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
           </svg>
         ) : (
           <div className="empty absolute inset-0">
-            {pending?t("Loading graph…"):t("No hands in this selection")}
+            {pending?t("Loading graph…"):t(monetary?"No confirmed financial results":"No hands in this selection")}
           </div>
         )}
         {at && pts.length > 1 && (
@@ -324,9 +330,9 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
               className="tip"
               style={x(at[0]) > 55 ? { right: 10 } : { left: 10 }}
             >
-              {fmt(at[0])} {t("hands")}
+              {fmt(at[0])} {t(monetary?"tournaments":"hands")}
               {net && (
-                <div className="positive">{t("Net")} {fmt(at[1], 2, true)} {units}</div>
+                <div className={monetary?resultTone(at[1]):"positive"}>{t(monetary?"Profit":"Net")} {fmt(at[1], 2, true)} {units}</div>
               )}
               {ev && <div style={{color:graphColors[2]}}>EV {fmt(at[2], 2, true)} {units}</div>}
               {visible.map(line=><div key={line.name} style={{color:line.color}}>{t(line.name)} {fmt(line.points[position+offset],2,true)} {units}</div>)}

@@ -237,6 +237,9 @@ def combined_graph_rows(c, scope, args, breakdown, group_expr="p.position", grou
 
 
 def explore(c, f):
+    if f.get("financial") is True:
+        from financial import report
+        return report(c,f)
     if f.get('raw'):
         return c.execute('SELECT raw FROM hands WHERE id=?', (f['raw'],)).fetchone()[0]
     if f.get('transitions'):
