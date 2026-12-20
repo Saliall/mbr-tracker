@@ -1093,3 +1093,7 @@ pre {
 .update-settings pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9rem; overflow: auto; }
 .update-settings progress { height: .55rem; width: min(28rem, 100%); accent-color: #42b6a0; }
 .update-buttons { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .5rem; }
+
+.import-strip { display:flex; align-items:center; gap:12px; padding: 8px 12px; background:#142a2a; border: 1px solid #335c57; border-radius: 6px; margin:4px 0; }
+.import-info {display:flex; flex-direction:column; gap:3px; font-size:12px;}
+.import-info span {color:var(--muted,#aec4c1);}

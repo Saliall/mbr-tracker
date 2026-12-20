@@ -1,5 +1,5 @@
 """Local SQLite storage; imports are incremental and conflict-aware."""
-import zipfile, sqlite3, json, hashlib, os
+import zipfile, sqlite3, json, os
 from pathlib import Path
 from collections import Counter
 from core import TABLE, parse, texts, hands, tournament_finish, TournamentFinish, EXTENDED_STATS
@@ -244,7 +244,14 @@ def reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishe
     return dict(counts)
 
 
-def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
+def import_paths(c,paths,progress=lambda n:None,*,detailed=False,batch_size=1,workers=1,cancelled=lambda:False):
+    from import_pipeline import parser_pool
+    with parser_pool(workers) as pool:
+        return _import_paths(c,paths,progress,detailed=detailed,batch_size=batch_size,pool=pool,cancelled=cancelled)
+
+
+def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
+    from import_pipeline import Batch, ordered
     rebuild_analysis(c,progress)
     counts=Counter(); errors=[]; reason=Counter(); found_count=hand_errors=source_errors=0
     finishes={}; summary_count=0; prior=Counter()
@@ -253,6 +260,20 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
     c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_finishes(tournament TEXT PRIMARY KEY) WITHOUT ROWID')
     c.execute('DELETE FROM temp.ux_finishes')
     c.commit()
+    batch=Batch(c,batch_size,counts,reason)
+    from time import monotonic
+    started=monotonic(); last=0
+    def publish(stage="hands",force=False):
+        nonlocal last
+        if batch_size==1:
+            if stage=="hands" and found_count%100==0:progress(dict(counts))
+            return
+        now=monotonic()
+        if force or now-last>=.25:
+            last=now
+            progress(dict(import_phase=stage,processed=found_count,imported=sum(counts[k] for k in ('rush','final','unknown')),
+                          duplicates=counts['duplicates'],errors=counts['errors'],elapsed=now-started))
+
     def fail(msg,category=None):
         nonlocal hand_errors,source_errors
         counts['errors']+=1
@@ -275,9 +296,12 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
         if prior: audit['reclassified_existing']=sum(prior.values())
         return (*result,audit)
 
+    publish("reading",True)
     for path in paths:
+        if cancelled(): counts['stopped']=1; break
         try:
             for source,txt in texts(path,lambda name,error:fail(f'{name}: {error}')):
+                if cancelled(): counts['stopped']=1; break
                 try:
                     evidence = tournament_finish(txt)
                     if evidence:
@@ -289,20 +313,24 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
                     fail(f'{source}: {e}')
                     continue
                 found=False
-                for raw in hands(txt,include_other=True):
+                for raw,ident,digest,prepared in ordered(c,hands(txt,include_other=True),pool):
+                    if cancelled(): counts['stopped']=1; break
                     found=True; found_count+=1
                     if raw[:14].lower()!='poker hand #br':
                         fail(f'{source}: no compatible PokerCraft BR hand: {raw.splitlines()[0]}','unsupported_header')
                         continue
                     try:
-                        digest=hashlib.sha256(raw.encode()).hexdigest(); ident=raw.split(':',1)[0].split('#')[-1]
                         row=c.execute('SELECT digest FROM hands WHERE id=?',(ident,)).fetchone()
                         if row:
                             if row[0]!=digest: raise ValueError('conflicting duplicate')
-                            counts['duplicates']+=1; continue
-                        h=parse(raw); actual=h.hero.won-h.hero.paid
-                        ev,status=adjusted(h) if h.stage in ('rush','final') else (None,'not analyzed')
-                        with c:
+                            batch.duplicate()
+                            publish()
+                            continue
+                        h,values,error=prepared
+                        if error is not None: raise ValueError(error)
+                        actual=h.hero.won-h.hero.paid
+                        ev,status=values
+                        with batch.hand(h.stage):
                             c.execute('INSERT INTO hands VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(h.id,h.tournament,h.stage,h.table_size,h.date,h.buyin,h.level,h.bb,h.raw,digest,json.dumps(h.board),json.dumps(h.actions),actual,ev,status))
                             top=sorted((p.stack for p in h.players.values()),reverse=True)[:2]
                             largest,runner=(top+[0,0])[:2]
@@ -311,11 +339,11 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
                                   p.paid,p.won,json.dumps(p.cards),int(p.folded)) for n,p in h.players.items()))
                             if h.stage in ('rush','final'): save_analysis(c,h)
                             else: c.execute('INSERT INTO temp.ux_unknown VALUES(?)',(h.id,))
-                        counts[h.stage]+=1
-                        if h.stage=='unknown': reason['stage_unproven']+=1
-                        if sum(counts.values())%100==0: progress(dict(counts))
+                        publish(force=batch_size>1 and not batch.pending and found_count==batch_size)
                     except (ValueError,OverflowError,KeyError,IndexError,sqlite3.Error) as e:
                         if isinstance(e,sqlite3.Error) and (getattr(e,'sqlite_errorcode',0)&0xff) in _FATAL_IMPORT_CODES:
+                            discarded=batch.abort()
+                            if discarded: reason['discarded_batch']+=discarded
                             counts['stopped']=1
                             fail(f'Import stopped; committed hands kept: {source}: {e}','sqlite_stop')
                             return done()
@@ -325,9 +353,26 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
                                   'incomplete_hand' if 'incomplete hand' in msg else
                                   'invalid_hand')
                         fail(f'{source}: {raw.splitlines()[0]}: {e}',category)
-                if not found: fail(f'{source}: no compatible PokerCraft BR hands')
+                batch.commit()
+                if not found and not cancelled(): fail(f'{source}: no compatible PokerCraft BR hands')
+                if cancelled(): counts['stopped']=1; break
+        except sqlite3.Error as e:
+            discarded=batch.abort()
+            if discarded:reason['discarded_batch']+=discarded
+            counts['stopped']=1
+            fail(f'Import stopped; committed hands kept: {e}','sqlite_stop')
+            return done()
         except (OSError,ValueError,RuntimeError,zipfile.BadZipFile) as e: fail(f'{path}: {e}')
+    try:
+        batch.commit()
+    except sqlite3.Error as e:
+        discarded=batch.abort()
+        if discarded: reason['discarded_batch']+=discarded
+        counts['stopped']=1
+        fail(f'Import stopped; committed hands kept: {e}','sqlite_stop')
+        return done()
     if counts['unknown'] or finishes:
+        publish("classification",True)
         try:
             if finishes:
                 with c:
@@ -348,6 +393,7 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
         except (sqlite3.Error,ValueError) as e:
             prior.clear()
             fail(f'Classification stopped; imported hands kept explicitly unknown: {e}')
+    publish("done",True)
     return done()
 
 def selection(position='',min_bb=None,max_bb=None,buyin='',date_from='',date_to='',level=None):
