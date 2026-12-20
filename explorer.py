@@ -4,6 +4,7 @@ import sqlite3
 from performance_indexes import hero_ledger
 from research_filters import ACTIONS, match, raises_if_action, dealt_cards_known, showdown_bucket
 from popup_stats import contextual, frequencies, results, result_case, with_wtsd
+from stack_analytics import filter_scope as stack_filter_scope, report as stack_report, band_expr
 
 
 STAGE_SCOPE = " FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.stage=?"
@@ -34,7 +35,8 @@ def scope(f, *, batch_actions=False):
                 q+=" AND p.effective_bb"+op+"?"
                 args.append(value)
     q,args=match(q,args,f.get("research"),batch_actions=batch_actions)
-    return contextual(q,args,f.get("popup_scope"))
+    q,args=contextual(q,args,f.get("popup_scope"))
+    return stack_filter_scope(q,args,f.get("stack_filter"))
 
 
 def hand_filters(q, args, f):
@@ -198,14 +200,19 @@ def combined_profile(c,q,args,chosen):
 
 
 
-def combined_graph_rows(c, scope, args, breakdown):
+def combined_graph_rows(c, scope, args, breakdown, group_expr="p.position", group_args=(), request=0):
     """Reuse an expensive eligibility scan for positions and the ordered graph."""
     from itertools import chain
 
     bucket=result_case() if breakdown else "NULL"
     q=with_wtsd(scope) if breakdown else scope
+    if request:
+        limit = "(SELECT min(count(*)," + str(request) + ") FROM frames)" if request > 0 else "(SELECT (count(*)*"+str(-request)+"+99)/100 FROM frames)"
+        ordered=f"SELECT pos,net,ev,bb,played,bucket FROM (SELECT * FROM frames ORDER BY played DESC,id DESC LIMIT {limit}) ORDER BY played,id"
+    else:
+        ordered="SELECT pos,net,ev,bb,played,bucket FROM frames ORDER BY played,id"
     cursor=c.execute(f"""WITH frames AS MATERIALIZED (
-        SELECT p.position pos,h.net,h.ev,h.bb,h.played,h.id,h.ev_status,{bucket} bucket{q})
+        SELECT {group_expr} pos,h.net,h.ev,h.bb,h.played,h.id,h.ev_status,{bucket} bucket{q})
       SELECT 0,pos,count(*),
          CASE WHEN count(net)=count(*) THEN sum(net) END,
          CASE WHEN count(ev)=count(*) THEN sum(ev) END,
@@ -215,7 +222,7 @@ def combined_graph_rows(c, scope, args, breakdown):
       FROM frames GROUP BY pos
       UNION ALL
       SELECT 1,pos,net,ev,bb,played,bucket,NULL
-      FROM (SELECT pos,net,ev,bb,played,bucket FROM frames ORDER BY played,id)""",args)
+      FROM ({ordered})""",[*group_args,*args])
     positions={}
     for row in cursor:
         if row[0]==1:
@@ -265,6 +272,8 @@ def explore(c, f):
         params.extend(chosen)
     if f.get('page'):
         return page(c, part, params, f)
+    if 'stack_report' in f:
+        return stack_report(c,part,params,f['stack_report'])
     if f.get("popup_stats"):
         return frequencies(c,part,params,f)
     if f.get("popup_results") is True:
@@ -277,9 +286,18 @@ def explore(c, f):
         CASE WHEN count(h.net)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.net/h.bb) END rate,
         CASE WHEN count(h.ev)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.ev/h.bb) END adjusted,
         sum(h.ev IS NULL OR h.ev_status IN ('partial','unresolved')) unresolved'''
+    request=f.get('graph_range',0)
+    if type(request) is not int or request not in (0,-25,-50,1000,5000,10000):
+        raise ValueError('Invalid graph range')
+    compare=f.get('stack_compare')
     fused = (f.get('graph_only') is True and f.get('graph_range',0)==0
              and not chosen and bool(f.get('research')))
-    if fused:
+    if compare is not None:
+        if f.get('graph_only') is not True:raise ValueError('Stack comparison requires a graph request')
+        expr,bind=band_expr(compare)
+        positions,frames=combined_graph_rows(c,part,params,bool(f.get('breakdown')),expr,bind,request)
+        fused=True
+    elif fused:
         positions, frames = combined_graph_rows(c,q,args,bool(f.get('breakdown')))
     else:
         positions = {r['position']: dict(r, facts={}, counts={}) for r in c.execute(sql + q + ' GROUP BY p.position', args)}
@@ -297,11 +315,8 @@ def explore(c, f):
                 pair[1] += opps
     if f.get('profile_only') is True and not f.get('breakdown'):
         return profile_projection(positions, stats, chosen)
-    lines = {k: [0] for k in positions if not chosen or k in chosen}
+    lines = {k: [0] for k in positions if compare is not None or not chosen or k in chosen}
     n = sum(positions[k]['n'] for k in lines)
-    request=f.get('graph_range',0)
-    if type(request) is not int or request not in (0,-25,-50,1000,5000,10000):
-        raise ValueError('Invalid graph range')
     window=ceil(n*(-request)/100) if request<0 else min(n,request) if request else n
     step = max(1, ceil(window / 900))
     sums = dict.fromkeys(lines, 0)

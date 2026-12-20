@@ -108,7 +108,9 @@ def rebuild_analysis(c, progress=lambda n:None):
 def connect(path=None, *, migrate=True, progress=lambda n:None):
     c=sqlite3.connect(path or db_path(),timeout=30,uri=isinstance(path,str) and path.startswith("file:"))
     from line_filters import register
+    from stack_analytics import register as register_stack
     register(c)
+    register_stack(c)
     try:
         c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON'); c.execute('PRAGMA journal_mode=WAL'); c.executescript(SCHEMA)
         if migrate: rebuild_analysis(c,progress)

@@ -1,0 +1,72 @@
+from contextlib import closing
+import json
+import pytest
+from explorer import explore
+from store import connect,import_paths
+from tests.fixtures import allin,walk
+
+
+def insert(c,i,pos,stack,bb,net,ev,folded,wtsd=None,opp=None,stage='rush',actions=None,board='[]',coverage='adjusted'):
+    ident=f'BR{i}'
+    c.execute('INSERT INTO hands(id,tournament,stage,played,bb,raw,digest,board,actions,net,ev,ev_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+              (ident,'1',stage,f'2026/01/01 00:00:{i:02d}',bb,'',str(i),board,json.dumps(actions or [[0,'Hero','folds',0]]),net,ev,coverage))
+    c.execute('INSERT INTO players(hand_id,name,position,stack,effective_bb,paid,won,folded) VALUES(?,?,?,?,?,?,?,?)',(ident,'Hero',pos,stack,999,1,1,folded))
+    for name,p,s in opp or [('V','BB',200)]:
+        c.execute('INSERT INTO players(hand_id,name,position,stack,paid,won,folded) VALUES(?,?,?,?,?,?,?)',(ident,name,p,s,1,1,0))
+    if wtsd is not None:c.execute('INSERT INTO stats VALUES(?,?,?,?,?)',(ident,'Hero','WTSD',wtsd,1))
+    c.execute('INSERT INTO stats VALUES(?,?,?,?,?)',(ident,'Hero','VPIP',i%2,1))
+
+
+def config(**kw):return dict(basis='hero',edges=[5,10,15,20],**kw)
+
+def report(c,spec=None,mode='stacks',**f):return explore(c,dict(stage='rush',stack_report=dict(spec=spec or config(),mode=mode),**f))
+
+def select(c,spec,cells,**f):return explore(c,dict(stage='rush',stack_filter=dict(spec=spec,cells=cells),page=True,**f))
+
+def test_boundaries_unknown_and_weighted_totals():
+    with closing(connect(':memory:')) as c:
+        insert(c,1,'BTN',99,20,20,10,0,1);insert(c,2,'BTN',100,20,-40,-20,1,0)
+        insert(c,3,'BB',200,20,60,30,1,0);insert(c,4,'BB',300,20,0,0,0,None)
+        insert(c,5,'BTN',None,20,-20,-20,1,0);insert(c,6,'BB',400,20,80,40,0,1)
+        d=report(c);rows={r['band']:r for r in d['rows']};assert {k:v['n'] for k,v in rows.items()}=={-1:1,0:1,1:1,2:1,3:1,4:1}
+        t=d['total'];assert t['n']==6;assert t['net_bb']==5;assert t['rate']==pytest.approx(500/6)
+        assert t['ev_bb']==2;assert t['adjusted']==pytest.approx(200/6)
+        assert t['showdown_bb']==5 and t['non_showdown_bb']==0 and t['unknown_bb']==0
+        assert rows[3]['unknown_n']==1;assert sum(r['n'] for r in rows.values())==6
+        assert select(c,config(),[{'band':1}])['count']==1
+        assert select(c,config(),[{'band':-1}])['rows'][0]['id']=='BR5'
+        d=report(c,mode='cross');assert sum(r['n'] for r in d['rows'])==6
+        q=select(c,config(),[{'band':1,'position':'BTN'},{'band':2,'position':'BB'}]);assert {r['id'] for r in q['rows']}=={'BR2','BR3'}
+        q=select(c,config(),[{'band':1,'position':'BB'},{'band':2,'position':'BTN'}]);assert q['count']==0
+
+
+def test_effective_unique_role_and_same_position():
+    with closing(connect(':memory:')) as c:
+        insert(c,1,'Hero',400,20,20,20,1,0,opp=[('V','BTN',100),('W','CO',300)],actions=[[0,'V','raises',40],[0,'W','calls',40],[0,'Hero','folds',0]])
+        insert(c,2,'BB',400,20,20,20,1,0,opp=[('V','BTN',100),('W','CO',300)],actions=[[0,'Hero','raises',40],[0,'V','calls',40],[0,'W','calls',40]])
+        insert(c,3,'SB',400,20,20,20,1,0,opp=[('V','BB',200)],actions=[[0,'V','raises',40],[0,'Hero','folds',0]])
+        q=dict(basis='opponent',role='open',edges=[5,10,15,20]);assert select(c,q,[{'band':1}])['rows'][0]['id']=='BR1'
+        assert select(c,q,[{'band':2}])['rows'][0]['id']=='BR3'
+        q=dict(basis='opponent',role='call',edges=[5,10,15,20]);assert select(c,q,[{'band':-1}])['count']==2
+        q['position']='CO';assert {r['id'] for r in select(c,q,[{'band':3}])['rows']}=={'BR1','BR2'}
+        q=dict(basis='opponent',role='sole',edges=[5,10,15,20]);assert select(c,q,[{'band':2}])['rows'][0]['id']=='BR3'
+        assert select(c,q,[{'band':-1}])['count']==2
+
+
+def test_graph_scope_and_filters_consistent(tmp_path):
+    with closing(connect(':memory:')) as c:
+        source=tmp_path/'hands.txt';source.write_text(allin(1)+'\n'+walk(2));assert not import_paths(c,[source])[1]
+        spec=config();d=report(c,spec); assert sum(r['n'] for r in d['rows'])==2
+        for row in d['rows']:
+            scope=dict(spec=spec,cells=[dict(band=row['band'])]);f=dict(stage='rush',stack_filter=scope)
+            history=explore(c,dict(f,page=True));graph=explore(c,dict(f,graph_only=True,breakdown=True));assert history['count']==graph['n']==row['n']
+            assert graph['graph'][-1][1]==pytest.approx(row['net_bb']);assert graph['graph'][-1][2]==pytest.approx(row['ev_bb'])
+        all_graph=explore(c,dict(stage='rush',stack_compare=spec,graph_only=True,breakdown=False));assert all_graph['n']==2
+        assert sum(v[-1] for v in all_graph['lines'].values())==pytest.approx(all_graph['graph'][-1][1])
+
+
+def test_validation_rejects_bad_edges_and_cells():
+    with closing(connect(':memory:')) as c:
+        for edges in ([5,5],[10,5],[0,10],[float('nan')],[],[True,5]):
+            with pytest.raises(ValueError):report(c,dict(basis='hero',edges=edges))
+        with pytest.raises(ValueError):select(c,config(),[{'band':42}])
