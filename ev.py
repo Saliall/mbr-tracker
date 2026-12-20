@@ -2,6 +2,7 @@
 import ctypes, sys, os
 from pathlib import Path
 from functools import lru_cache
+import preflop_table
 
 def card_id(c): return '23456789TJQKA'.index(c[0])*4+'cdhs'.index(c[1])
 @lru_cache(maxsize=1)
@@ -14,8 +15,12 @@ def library():
 def payout(players,board,masks,amounts):
     if len(masks)!=len(amounts) or any(a<0 or a>2147483647 for a in amounts):
         raise ValueError('invalid native pot amounts')
+    cards=[card_id(c) for p in players for c in p.cards]
+    if len(players)==2 and not board and all(len(p.cards)==2 for p in players):
+        result=preflop_table.payout(cards,masks,amounts)
+        if result is not None: return result
     arr=lambda x:(ctypes.c_int*len(x))(*x)
-    return library().exact_payout(len(players),arr([card_id(c) for p in players for c in p.cards]),len(board),arr([card_id(c) for c in board]),len(masks),arr(masks),arr(amounts))
+    return library().exact_payout(len(players),arr(cards),len(board),arr([card_id(c) for c in board]),len(masks),arr(masks),arr(amounts))
 
 def adjusted(h):
     hero=h.hero; actual=hero.won-hero.paid

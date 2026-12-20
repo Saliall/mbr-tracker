@@ -16,7 +16,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.14'
+UI_VERSION = '0.3.0-alpha.14.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
@@ -641,6 +641,19 @@ def package_smoke(destination):
     from night_review import review as review_engine
     from night_stats import detail as matrix
 
+    from preflop_table import lookup, table, BOARDS, DIGEST
+    import ev
+    # Ensure the actual packaged resource is present and that its exact
+    # counts match the exhaustive evaluator, not merely a fallback.
+    import ctypes
+    h=(48,49,44,45)
+    counts=lookup(h)
+    if table() is None or counts is None:
+        raise RuntimeError("Bundled preflop table missing or invalid")
+    expected=ev.library().exact_payout(2,(ctypes.c_int*4)(*h),0,(ctypes.c_int*0)(),
+                                     1,(ctypes.c_int*1)(3),(ctypes.c_int*1)(2))
+    if (2*counts[0]+counts[1])/BOARDS != expected:
+        raise RuntimeError("Bundled preflop counts differ from native enumeration")
     rule = profile("1", {"official": "gg-eu-mbr-2026-12-19"})
     money = icm((100, 100), 1, rule["payouts"]).usd
     result = equity(["2c", "3d"], ["As", "Ks", "Qs", "Js", "Ts"], ["4c5d"])
@@ -648,7 +661,7 @@ def package_smoke(destination):
             or not all(callable(f) for f in (analyzer, review_engine, matrix))):
         raise RuntimeError("Bundled math, native evaluator or rules failed the package smoke")
     Path(destination).write_text(json.dumps(dict(version=UI_VERSION, model=MODEL,
-                                               native_equity=result["equity"], icm=money,
+                                               native_equity=result["equity"], preflop_digest=DIGEST, preflop_counts=counts, icm=money,
                                                rules=rule["id"], bundled=bool(getattr(sys,"frozen",False)))),
                                  encoding="utf-8")
 

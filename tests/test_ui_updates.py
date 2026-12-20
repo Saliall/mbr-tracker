@@ -138,3 +138,12 @@ def test_http_truncation_does_not_leave_partial_asset(tmp_path):
     with pytest.raises(u.UpdateError,match="download"):
         u.download(r,tmp_path,opener=lambda _:Cut())
     assert not list(tmp_path.iterdir())
+
+
+def test_patch_alpha_order_is_numeric_without_cross_channel():
+    assert u.key("0.3.0-alpha.14") < u.key("0.3.0-alpha.14.1") < u.key("0.3.0-alpha.15")
+    assert u.key("0.3.0-alpha.14.2") < u.key("0.3.0-alpha.14.10")
+    assert u.key("0.3.0-alpha.14.0") is None
+    assert u.key("0.3.0-alpha.14.01") is None
+    assert u.key("0.3.0-beta.14.1") is None
+    assert u.select_release([release("0.3.0-alpha.14.1")],"0.3.0-alpha.14").version=="0.3.0-alpha.14.1"
