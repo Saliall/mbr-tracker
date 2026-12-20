@@ -1,6 +1,7 @@
 """Read-only desktop analytics. Caller owns the SQLite snapshot."""
 from math import ceil
 from research_filters import match
+from popup_stats import contextual, frequencies, results, result_case, with_wtsd
 
 
 def scope(f):
@@ -27,7 +28,8 @@ def scope(f):
             if value is not None:
                 q+=" AND p.effective_bb"+op+"?"
                 args.append(value)
-    return match(q,args,f.get("research"))
+    q,args=match(q,args,f.get("research"))
+    return contextual(q,args,f.get("popup_scope"))
 
 
 def hand_filters(q, args, f):
@@ -175,6 +177,10 @@ def explore(c, f):
         params.extend(chosen)
     if f.get('page'):
         return page(c, part, params, f)
+    if f.get("popup_stats"):
+        return frequencies(c,part,params,f)
+    if f.get("popup_results") is True:
+        return results(c,part,params,f)
     sql = '''SELECT p.position,count(*) AS n,
         CASE WHEN count(h.net)=count(*) THEN sum(h.net) END chips,
         CASE WHEN count(h.ev)=count(*) THEN sum(h.ev) END ev,
@@ -216,14 +222,8 @@ def explore(c, f):
         split = {k:[0] for k in buckets}
         split["counts"] = dict.fromkeys(buckets,0)
         totals = dict.fromkeys(buckets,0.)
-        extra = """, CASE
-            WHEN w.opps=1 AND w.hits=1 AND p.folded=0 THEN 'showdown'
-            WHEN w.opps=1 AND w.hits=0 THEN 'non_showdown'
-            WHEN w.opps IS NULL AND (p.folded=1 OR (p.folded=0 AND h.board='[]'
-                AND NOT EXISTS (SELECT 1 FROM players other WHERE other.hand_id=h.id
-                                AND other.name!='Hero' AND other.folded=0))) THEN 'non_showdown'
-            ELSE 'unknown' END"""
-        source = part.replace(" WHERE h.stage"," LEFT JOIN stats w ON w.hand_id=h.id AND w.name='Hero' AND w.stat='WTSD' WHERE h.stage",1)
+        extra = ", "+result_case()
+        source = with_wtsd(part)
     else:
         extra, source = "", part
     sql = 'SELECT p.position,h.net,h.ev,h.bb,h.played' + extra + ',h.id AS graph_id' + source

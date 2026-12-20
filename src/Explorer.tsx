@@ -181,7 +181,6 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
   </>;
 }
 export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
-  const [drill, select] = useState<Drill>();
   const [seats, setSeats] = useState('');
   const [position, setPosition] = useState('');
   const [depth,setDepth]=useState('');
@@ -189,14 +188,9 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   const chosen = position ? [position] : [];
   const response = useQuery<Snapshot>({...query,chosen,profile_only:true});
   const data = response?.value;
-  useEffect(()=>{select(undefined);setDetail(undefined);},[filters,stage,seats,position,depth]);
-  useEffect(()=>{
-    if(drill) document.getElementById('profile-hands')?.scrollIntoView({block:'nearest'});
-  },[drill]);
   const [activityOpen,setActivityOpen]=useState(false);
-  const [detail,setDetail]=useState<{stat:string;chosen:string[]}>();
   const [profileHands,setProfileHands]=useState(false);
-  const history = {...query,chosen,...drill};
+  const history = {...query,chosen};
   return <section className="pp-profile">
     <div className="panel analysis-toolbar">
       <strong>Hero</strong>
@@ -212,25 +206,16 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
         <option value="">{t("All")}</option><option value="under10">&lt;10 BB</option><option value="mid10">10–&lt;20 BB</option>
         <option value="mid20">20–&lt;40 BB</option><option value="over40">40+ BB</option>
       </select></label>
-      {data && <Facts stats={data.stats} select={select} detail={stat=>setDetail({stat,chosen})}/>}
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
-      <StatDetail stat={detail?.stat??""} query={{...query,chosen:detail?.chosen??chosen}} close={()=>setDetail(undefined)}/>
-      <PlayerProfile data={data} stage={stage} chosen={chosen} select={select} openDetail={(stat,selected)=>setDetail({stat,chosen:selected})}/>
+      <PlayerProfile key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay}/>
       <details className="panel analysis-extra" onToggle={e=>setActivityOpen(e.currentTarget.open)}>
         <summary>{t("Recorded postflop aggression and definitions")}</summary>
         {activityOpen&&<ActivityBreakdown query={{...query,chosen}}/>}
       </details>
-      <details id="profile-hands" className="panel tracker-hands integrated-history" open={Boolean(drill)||profileHands} onToggle={e=>setProfileHands(e.currentTarget.open)}>
+      <details id="profile-hands" className="panel tracker-hands integrated-history" open={profileHands} onToggle={e=>setProfileHands(e.currentTarget.open)}>
         <summary>{t("Hands in this selection")}</summary>
-        {drill&&
-        <div className="analysis-toolbar">
-          <strong>{statName(drill.stat)}</strong>
-          <button className="btn" aria-pressed={drill.hits} onClick={()=>select({...drill,hits:true})}>{t("Events")}</button>
-          <button className="btn" aria-pressed={!drill.hits} onClick={()=>select({...drill,hits:false})}>{t("Opportunities")}</button>
-          <button className="btn" onClick={()=>select(undefined)}>{t("Close drill")}</button>
-        </div>}
-        {(drill||profileHands)&&<History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>}
+        {profileHands&&<History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>}
       </details>
     </>}
   </section>;

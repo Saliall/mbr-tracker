@@ -1,0 +1,930 @@
+{
+  "schemaVersion": 1,
+  "stages": {
+    "rush": [
+      {
+        "id": "opening",
+        "title": "RFI and open shove",
+        "focus": "RFI",
+        "axes": [
+          "position",
+          "depth"
+        ],
+        "controls": [],
+        "note": "Opening and shove rates each use their recorded opportunity. Responses require a later 3-Bet; they are not fractions of all opens.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Initiative",
+            "stats": [
+              "RFI",
+              "Open push",
+              "Steal",
+              "Limp"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Response after opening",
+            "stats": [
+              "Fold vs 3bet",
+              "Call vs 3bet"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "General entry",
+            "stats": [
+              "VPIP",
+              "PFR"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "blind",
+        "title": "Blind defense",
+        "focus": "Fold vs open",
+        "axes": [
+          "opener",
+          "position",
+          "depth"
+        ],
+        "controls": [
+          "opponent",
+          "sizing"
+        ],
+        "note": "Only first-in openers with no intervening call or raise before the blind acts. Fold and call need chips to call; 3-Bet and rejam need a legal raise. Rejam excludes openers already all-in.",
+        "baseScope": {
+          "opener": "any",
+          "direct": true,
+          "blind": true
+        },
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Facing a direct first-in open",
+            "stats": [
+              "Fold vs open",
+              "Call vs open"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "When a re-raise is legal",
+            "stats": [
+              "3bet",
+              "Rejam"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "steal",
+        "title": "Steal and resteal",
+        "focus": "Steal",
+        "axes": [
+          "position",
+          "depth"
+        ],
+        "controls": [],
+        "note": "Resteal here is the recorded blind 3-Bet against a late-position steal. It is not necessarily a shove.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Opening late",
+            "stats": [
+              "Steal",
+              "RFI",
+              "Open push"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Responding from blinds",
+            "stats": [
+              "Fold vs Steal",
+              "Call vs Steal",
+              "3Bet vs Steal"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cold",
+        "title": "Cold call",
+        "focus": "Cold call",
+        "axes": [
+          "position",
+          "opener",
+          "depth"
+        ],
+        "controls": [
+          "opponent",
+          "sizing"
+        ],
+        "note": "Cold calls exclude previous voluntary Hero entry. A call may be available where a raise is not.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Facing an opener",
+            "stats": [
+              "Cold call",
+              "Fold vs open"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Alternatives",
+            "stats": [
+              "3bet",
+              "Rejam"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "three",
+        "title": "3-Bet and squeeze",
+        "focus": "3bet",
+        "axes": [
+          "position",
+          "opener",
+          "depth"
+        ],
+        "controls": [
+          "opponent",
+          "sizing"
+        ],
+        "note": "Squeeze requires an intervening call; do not compare it as if it used all 3-Bet opportunities.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Re-raising first",
+            "stats": [
+              "3bet",
+              "Squeeze",
+              "Rejam"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Facing the next raise",
+            "stats": [
+              "4bet",
+              "Fold vs 4bet",
+              "Call vs 4bet"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "responses",
+        "title": "Facing 3-Bet and 4-Bet",
+        "focus": "Fold vs 3bet",
+        "axes": [
+          "position",
+          "depth"
+        ],
+        "controls": [],
+        "note": "The 3-Bet and 4-Bet response rows use distinct decision populations.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "After opening",
+            "stats": [
+              "Fold vs 3bet",
+              "Call vs 3bet",
+              "4bet"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "After 3-Betting",
+            "stats": [
+              "Fold vs 4bet",
+              "Call vs 4bet"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "limp",
+        "title": "Limp and isolation",
+        "focus": "Limp",
+        "axes": [
+          "position",
+          "depth"
+        ],
+        "controls": [],
+        "note": "A limp is a recorded call before any raise. Isolation needs a legal raise facing a limper.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Unraised pots",
+            "stats": [
+              "Limp",
+              "Iso"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "After an open",
+            "stats": [
+              "Cold call",
+              "Squeeze"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "push",
+        "title": "Push / fold",
+        "focus": "Call direct push",
+        "axes": [
+          "position",
+          "depth",
+          "seats"
+        ],
+        "controls": [],
+        "note": "Coverage compares the two live players’ starting stacks when facing a direct shove. It does not award a bounty or measure ICM.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Applying pressure",
+            "stats": [
+              "Open push",
+              "Rejam"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Facing a direct shove",
+            "stats": [
+              "Call direct push",
+              "Fold direct push"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Stack coverage",
+            "stats": [
+              "Call direct push · Cover",
+              "Call direct push · Covered",
+              "Call direct push · Equal"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cbet",
+        "title": "Continuation bets",
+        "focus": "Flop cbet",
+        "axes": [
+          "total",
+          "position",
+          "depth"
+        ],
+        "controls": [
+          "pot",
+          "relative"
+        ],
+        "note": "Barrel denominators are street-specific. IP/OOP describes the chosen street and does not infer a multiway position.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Barrels by street",
+            "stats": [
+              "Flop cbet",
+              "Turn cbet",
+              "River cbet"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Related flop lines",
+            "stats": [
+              "Missed Flop cbet",
+              "Flop donk"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "vscbet",
+        "title": "Facing a continuation bet",
+        "focus": "Fold vs flop cbet",
+        "axes": [
+          "total",
+          "position",
+          "depth"
+        ],
+        "controls": [
+          "pot",
+          "relative"
+        ],
+        "note": "Only recorded direct folds versus the c-bettor. Call and raise response rates are not inferred from the complement.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Responses by street",
+            "stats": [
+              "Fold vs flop cbet",
+              "Fold vs Turn cbet",
+              "Fold vs River cbet"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "delay",
+        "title": "Missed C-Bet, delay and probe",
+        "focus": "Missed Flop cbet",
+        "axes": [
+          "total",
+          "position",
+          "depth"
+        ],
+        "controls": [
+          "pot",
+          "relative"
+        ],
+        "note": "Delayed c-bets and probes require a checked-through flop with two live, non-all-in players.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Flop decision",
+            "stats": [
+              "Flop cbet",
+              "Missed Flop cbet"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Turn after checks",
+            "stats": [
+              "Delayed Turn cbet",
+              "Turn probe",
+              "Turn cbet"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "checkraise",
+        "title": "Check-raise by street",
+        "focus": "Flop check-raise",
+        "axes": [
+          "total",
+          "position",
+          "depth"
+        ],
+        "controls": [
+          "pot",
+          "relative"
+        ],
+        "note": "The first eligible response after checking on the same street is counted.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Street breakdown",
+            "stats": [
+              "Flop check-raise",
+              "Turn check-raise",
+              "River check-raise",
+              "Check raise"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "showdown",
+        "title": "Showdown and non-showdown",
+        "focus": "WTSD",
+        "axes": [
+          "total",
+          "position",
+          "depth"
+        ],
+        "controls": [
+          "pot"
+        ],
+        "note": "Showdown and non-showdown results are classified separately; ambiguous hands remain unclassified.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Observed showdown rates",
+            "stats": [
+              "WTSD",
+              "WTSD postflop",
+              "W$SD",
+              "WWSF"
+            ]
+          },
+          {
+            "kind": "results"
+          }
+        ]
+      },
+      {
+        "id": "results",
+        "title": "Performance in chips",
+        "focus": "@sample",
+        "axes": [
+          "position",
+          "depth",
+          "total"
+        ],
+        "controls": [],
+        "note": "Net and adjusted EV are chip outcomes. Partial EV is not presented as a complete rate or a monetary result.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "results"
+          }
+        ]
+      }
+    ],
+    "final": [
+      {
+        "id": "push",
+        "title": "Push / fold",
+        "focus": "Call direct push",
+        "axes": [
+          "seats",
+          "position",
+          "depth"
+        ],
+        "controls": [],
+        "note": "Coverage compares the two live players’ starting stacks when facing a direct shove. It does not award a bounty or measure ICM.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Applying pressure",
+            "stats": [
+              "Open push",
+              "Rejam"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Facing a direct shove",
+            "stats": [
+              "Call direct push",
+              "Fold direct push"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Stack coverage",
+            "stats": [
+              "Call direct push · Cover",
+              "Call direct push · Covered",
+              "Call direct push · Equal"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "opening",
+        "title": "RFI and open shove",
+        "focus": "RFI",
+        "axes": [
+          "position",
+          "depth",
+          "seats"
+        ],
+        "controls": [],
+        "note": "Opening and shove rates each use their recorded opportunity. Responses require a later 3-Bet; they are not fractions of all opens.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Initiative",
+            "stats": [
+              "RFI",
+              "Open push",
+              "Limp"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Response after opening",
+            "stats": [
+              "Fold vs 3bet",
+              "Call vs 3bet",
+              "Rejam"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "General entry",
+            "stats": [
+              "VPIP",
+              "PFR"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "blind",
+        "title": "Blind defense",
+        "focus": "Fold vs open",
+        "axes": [
+          "opener",
+          "position",
+          "depth",
+          "seats"
+        ],
+        "controls": [
+          "opponent",
+          "sizing"
+        ],
+        "note": "Only first-in openers with no intervening call or raise before the blind acts. Fold and call need chips to call; 3-Bet and rejam need a legal raise. Rejam excludes openers already all-in.",
+        "baseScope": {
+          "opener": "any",
+          "direct": true,
+          "blind": true
+        },
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Facing a direct first-in open",
+            "stats": [
+              "Fold vs open",
+              "Call vs open"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "When a re-raise is legal",
+            "stats": [
+              "3bet",
+              "Rejam"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "responses",
+        "title": "Facing 3-Bet and 4-Bet",
+        "focus": "Fold vs 3bet",
+        "axes": [
+          "position",
+          "depth",
+          "seats"
+        ],
+        "controls": [],
+        "note": "The 3-Bet and 4-Bet response rows use distinct decision populations.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "After opening",
+            "stats": [
+              "Fold vs 3bet",
+              "Call vs 3bet",
+              "4bet"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "After 3-Betting",
+            "stats": [
+              "Fold vs 4bet",
+              "Call vs 4bet"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "three",
+        "title": "3-Bet and squeeze",
+        "focus": "3bet",
+        "axes": [
+          "position",
+          "opener",
+          "depth",
+          "seats"
+        ],
+        "controls": [
+          "opponent",
+          "sizing"
+        ],
+        "note": "Squeeze requires an intervening call; do not compare it as if it used all 3-Bet opportunities.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Re-raising first",
+            "stats": [
+              "3bet",
+              "Squeeze",
+              "Rejam"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Facing the next raise",
+            "stats": [
+              "4bet",
+              "Fold vs 4bet",
+              "Call vs 4bet"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cold",
+        "title": "Cold call",
+        "focus": "Cold call",
+        "axes": [
+          "position",
+          "opener",
+          "depth",
+          "seats"
+        ],
+        "controls": [
+          "opponent",
+          "sizing"
+        ],
+        "note": "Cold calls exclude previous voluntary Hero entry. A call may be available where a raise is not.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Facing an opener",
+            "stats": [
+              "Cold call",
+              "Fold vs open"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Alternatives",
+            "stats": [
+              "3bet",
+              "Rejam"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "steal",
+        "title": "Steal and resteal",
+        "focus": "Steal",
+        "axes": [
+          "position",
+          "depth",
+          "seats"
+        ],
+        "controls": [],
+        "note": "Resteal here is the recorded blind 3-Bet against a late-position steal. It is not necessarily a shove.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Opening late",
+            "stats": [
+              "Steal",
+              "RFI",
+              "Open push"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Responding from blinds",
+            "stats": [
+              "Fold vs Steal",
+              "Call vs Steal",
+              "3Bet vs Steal"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "limp",
+        "title": "Limp and isolation",
+        "focus": "Limp",
+        "axes": [
+          "position",
+          "depth",
+          "seats"
+        ],
+        "controls": [],
+        "note": "A limp is a recorded call before any raise. Isolation needs a legal raise facing a limper.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Unraised pots",
+            "stats": [
+              "Limp",
+              "Iso"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "After an open",
+            "stats": [
+              "Cold call",
+              "Squeeze"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cbet",
+        "title": "Continuation bets",
+        "focus": "Flop cbet",
+        "axes": [
+          "total",
+          "position",
+          "depth",
+          "seats"
+        ],
+        "controls": [
+          "pot",
+          "relative"
+        ],
+        "note": "Barrel denominators are street-specific. IP/OOP describes the chosen street and does not infer a multiway position.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Barrels by street",
+            "stats": [
+              "Flop cbet",
+              "Turn cbet",
+              "River cbet"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Related flop lines",
+            "stats": [
+              "Missed Flop cbet",
+              "Flop donk"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "vscbet",
+        "title": "Facing a continuation bet",
+        "focus": "Fold vs flop cbet",
+        "axes": [
+          "total",
+          "position",
+          "depth",
+          "seats"
+        ],
+        "controls": [
+          "pot",
+          "relative"
+        ],
+        "note": "Only recorded direct folds versus the c-bettor. Call and raise response rates are not inferred from the complement.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Responses by street",
+            "stats": [
+              "Fold vs flop cbet",
+              "Fold vs Turn cbet",
+              "Fold vs River cbet"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "delay",
+        "title": "Missed C-Bet, delay and probe",
+        "focus": "Missed Flop cbet",
+        "axes": [
+          "total",
+          "position",
+          "depth",
+          "seats"
+        ],
+        "controls": [
+          "pot",
+          "relative"
+        ],
+        "note": "Delayed c-bets and probes require a checked-through flop with two live, non-all-in players.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Flop decision",
+            "stats": [
+              "Flop cbet",
+              "Missed Flop cbet"
+            ]
+          },
+          {
+            "kind": "rates",
+            "title": "Turn after checks",
+            "stats": [
+              "Delayed Turn cbet",
+              "Turn probe",
+              "Turn cbet"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "checkraise",
+        "title": "Check-raise by street",
+        "focus": "Flop check-raise",
+        "axes": [
+          "total",
+          "position",
+          "depth",
+          "seats"
+        ],
+        "controls": [
+          "pot",
+          "relative"
+        ],
+        "note": "The first eligible response after checking on the same street is counted.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Street breakdown",
+            "stats": [
+              "Flop check-raise",
+              "Turn check-raise",
+              "River check-raise",
+              "Check raise"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "showdown",
+        "title": "Showdown and non-showdown",
+        "focus": "WTSD",
+        "axes": [
+          "seats",
+          "total",
+          "position",
+          "depth"
+        ],
+        "controls": [
+          "pot"
+        ],
+        "note": "Showdown and non-showdown results are classified separately; ambiguous hands remain unclassified.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "rates",
+            "title": "Observed showdown rates",
+            "stats": [
+              "WTSD",
+              "WTSD postflop",
+              "W$SD",
+              "WWSF"
+            ]
+          },
+          {
+            "kind": "results"
+          }
+        ]
+      },
+      {
+        "id": "results",
+        "title": "Performance in chips",
+        "focus": "@sample",
+        "axes": [
+          "seats",
+          "position",
+          "depth",
+          "total"
+        ],
+        "controls": [],
+        "note": "Net and adjusted EV are chip outcomes. Partial EV is not presented as a complete rate or a monetary result.",
+        "baseScope": {},
+        "blocks": [
+          {
+            "kind": "results"
+          }
+        ]
+      }
+    ]
+  }
+}

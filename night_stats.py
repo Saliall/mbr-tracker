@@ -41,8 +41,11 @@ def detail(c, filters):
         raise ValueError("Invalid statistic")
     pattern=compile(r"^Dealt to Hero \[([2-9TJQKA][cdhs])[ \t]+([2-9TJQKA][cdhs])\][ \t]*\r?$",MULTILINE)
     query,args=selection(filters)
-    query=query.replace(" WHERE h.stage"," JOIN stats s ON s.hand_id=h.id AND s.name=p.name WHERE h.stage",1)
-    rows=c.execute("SELECT h.raw,s.hits,s.opps"+query+" AND s.stat=? AND s.opps>0", [*args,name])
+    if name=="@sample":
+        rows=c.execute("SELECT h.raw,1,1"+query,args)
+    else:
+        query=query.replace(" WHERE h.stage"," JOIN stats s ON s.hand_id=h.id AND s.name=p.name WHERE h.stage",1)
+        rows=c.execute("SELECT h.raw,s.hits,s.opps"+query+" AND s.stat=? AND s.opps>0", [*args,name])
     seen=hits=opps=known_hands=known_opps=known_hits=0
     classes={}
     for raw,h,o in rows:

@@ -215,3 +215,12 @@ Completion adds real SQLITE_FULL page quota, four-seat odd-chip payout
 oracles, Qt catalogue-lock reproductions, and full-archive Review checkpoint
 recovery. Retained archives, native and Chromium runs use synthetic hands
 only. See COMPLETION_STATUS.md for the entire evidence and exception grid.
+
+## Alpha.9: тематические попапы
+
+Сводка решений, ограничения знаменателей и сценарий ручной приёмки
+задокументированы в [ALPHA9_POPUPS.md](ALPHA9_POPUPS.md). Новый срез профиля,
+матрица и список получают один и тот же контекст; формулы ledger из alpha.8
+не изменены. В тестах есть точное восстановление опена малого блайнда без
+анте, исключение промежуточного колла, пересечение глобальной и локальной
+глубины и согласование результата с классификацией графика.
