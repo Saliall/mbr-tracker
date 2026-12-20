@@ -9,7 +9,7 @@ import "./PlayerProfile.css";
 
 type StatGroup = [string,string[]];
 const order=["UTG","UTG+1","MP","MP+1","HJ","CO","BTN","BTN/SB","SB","BB"];
-const initiative:StatGroup=["First in",["RFI","Open push","Limp","Iso"]];
+const initiative:StatGroup=["Entering pot & isolation",["RFI","Open push","Limp","Iso"]];
 const response:StatGroup=["Against a raise",["Cold call","Fold vs open","Call vs 3bet","Fold vs 3bet","Call vs 4bet","Fold vs 4bet"]];
 const repeat:StatGroup=["Re-raising",["3bet","4bet","Squeeze","Rejam"]];
 const defense:StatGroup=["Steal & Blind Defense",["Steal","Fold vs Steal","Call vs Steal","3Bet vs Steal"]];

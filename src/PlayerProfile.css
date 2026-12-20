@@ -171,8 +171,9 @@
 
 /* Keep postflop alongside preflop on real desktop clients. */
 .pro-layout {grid-template-columns:minmax(0,1.18fr) minmax(0,1fr); gap:8px;}
-.pro-preflop .pro-group table :is(th,td) {height:29px; padding-inline:4px;}
-.pro-preflop .pro-group table thead th {height:26px;}
+.pro-preflop .pro-group table :is(th,td) {height:26px; padding-inline:4px;}
+.pro-preflop .pro-group tbody tr:not(:has(.pro-value small)) :is(th,td) {height:22px;}
+.pro-preflop .pro-group table thead th {height:24px;}
 .pro-preflop .pro-group table th:first-child {min-width:90px; padding-left:8px;}
 .pro-preflop .pro-value {min-width:32px;}
 .pro-profile .pro-value strong {font-size:13px;}
