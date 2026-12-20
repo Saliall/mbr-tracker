@@ -1,14 +1,13 @@
 name: Windows alpha
 on:
   push:
-    branches: [main]
+    branches: [main, release/mbr-ui-alpha]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  # Additive UI target. It does not publish releases or touch MBRTracker.exe,
-  # the update manifest or the updater asset names.
+  # The Qt product never touches the legacy Tk assets or updater manifest.
   ui:
     runs-on: windows-latest
     permissions:
@@ -95,6 +94,21 @@ jobs:
             $env:TEMP = $originalTemp
             $env:TMP = $originalTmp
           }
+      - name: Exercise packaged updater with an isolated predecessor
+        if: startsWith(github.head_ref, 'dot/alpha12') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        timeout-minutes: 12
+        run: |
+          python -m pip install websocket-client==1.9.0
+          python -m PyInstaller --noconfirm --clean --workpath build-update-test --onefile --windowed --name MBRUpdateFixture --paths . --add-binary "equity.dll;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" tools/update_fixture_desktop.py
+          python -m tools.windows_update_smoke dist/MBRTrackerUI.exe dist/MBRUpdateFixture.exe update-evidence
+      - uses: actions/upload-artifact@v4
+        if: always() && (startsWith(github.head_ref, 'dot/alpha12') || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        with:
+          name: MBRTrackerUI-update-evidence
+          if-no-files-found: warn
+          path: |
+            update-evidence/*.json
+            update-evidence/*.png
       - name: Read packaged UI version
         id: ui-version
         run: |
@@ -158,3 +172,46 @@ jobs:
           if ($LASTEXITCODE -eq 0) { Write-Host "Release already exists; skipping"; exit 0 }
           gh release create $tag dist/MBRTracker.exe dist/MBRTracker.exe.sha256 --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title "MBR Rush Tracker $version" --notes "Development alpha. Offline Rush analysis. Independent audit input checks, exact preflop suit symmetry and static update manifest. EV lock semantics unchanged; H2N3 comparison remains open."
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  release-ui-alpha:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/mbr-ui-alpha' && github.repository == 'Saliall/mbr-tracker'
+    needs: [build, ui]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: mbr-ui-alpha-publication
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: version
+        shell: bash
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[1-9][0-9]*$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: MBRTrackerUI-${{ steps.version.outputs.version }}-windows
+          path: release
+      - name: Verify and publish the Alpha prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(tr -d '[:space:]' < release/MBRTrackerUI.exe.sha256)
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          echo "$expected  release/MBRTrackerUI.exe" | sha256sum --check
+          tag="mbr-ui-v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to replace assets or move its tag"
+            exit 0
+          fi
+          python3 -c 'import json,os; print(json.dumps({"version":os.environ["VERSION"],"channel":"alpha","source":os.environ["GITHUB_SHA"]},indent=2))' > release/metadata.json
+          test -s RELEASE_ALPHA.md
+          gh release create "$tag" release/MBRTrackerUI.exe release/MBRTrackerUI.exe.sha256 release/metadata.json             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "MBR Tracker $VERSION (Windows Alpha)" --notes-file RELEASE_ALPHA.md
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
