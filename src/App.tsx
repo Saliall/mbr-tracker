@@ -254,7 +254,7 @@ export default function App() {
             importProgress?.import_phase==="classification"?(lang==="ru"?"Классификация":"Classification"):
             importProgress?.import_phase==="reading"||!importProgress?(lang==="ru"?"Подготовка архива":"Preparing archive"):(lang==="ru"?"Обработка раздач":"Processing hands")}</strong>
           <span>{lang==="ru"?"Обработано":"Processed"} {fmt(importProgress?.processed??0)} · {lang==="ru"?"Сохранено":"Saved"} {fmt(importProgress?.imported??0)} · {lang==="ru"?"Дубликаты":"Duplicates"} {fmt(importProgress?.duplicates??0)} · {lang==="ru"?"Ошибки":"Errors"} {fmt(importProgress?.errors??0)}</span>
-          <span>{Math.floor(importProgress?.elapsed??0)} {lang==="ru"?"с":"s"} · {fmt((importProgress?.processed??0)/Math.max(1,importProgress?.elapsed??0))} {lang==="ru"?"разд./с":"hands/s"} · {lang==="ru"?"Объём заранее неизвестен. Отчёты показывают сохранённые пакеты.":"Total unknown. Reports show committed batches."}</span>
+          <span>{(importProgress?.elapsed??0).toFixed(1)} {lang==="ru"?"с":"s"} · {fmt((importProgress?.processed??0)/Math.max(.01,importProgress?.elapsed??0))} {lang==="ru"?"разд./с":"hands/s"} · {lang==="ru"?"Объём заранее неизвестен. Отчёты могут отставать до обновления.":"Total unknown. Reports may lag until refreshed."}</span>
         </div>
         <button className="btn ml-auto" disabled={cancelling} onClick={()=>{setCancelling(true);void call("import_cancel").catch(()=>setCancelling(false));}}>{lang==="ru"?"Отменить":"Cancel"}</button>
       </div>}

@@ -1,10 +1,8 @@
-"""Bounded parser workers. Only the calling process writes SQLite."""
-from concurrent.futures import ProcessPoolExecutor
-from concurrent.futures.process import BrokenProcessPool
+"""Bounded parser/native-EV workers. Only the calling thread writes SQLite."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from itertools import islice
 import hashlib
-import multiprocessing
 import sqlite3
 
 def prepare(raw):
@@ -21,7 +19,7 @@ def parser_pool(workers):
     if workers<2:
         yield None
     else:
-        with ProcessPoolExecutor(max_workers=workers,mp_context=multiprocessing.get_context('spawn')) as pool:
+        with ThreadPoolExecutor(max_workers=workers,thread_name_prefix='mbr-parse') as pool:
             yield pool
 
 def ordered(c,raws,pool,chunk=96):
@@ -31,8 +29,7 @@ def ordered(c,raws,pool,chunk=96):
         existing=dict(c.execute("SELECT id,digest FROM hands WHERE id IN ("+",".join('?' for _ in keys)+")",keys))
         jobs=[raw for raw,ident in zip(group,keys) if ident not in existing and raw[:14].lower()=='poker hand #br']
         if pool and jobs:
-            try: prepared=iter(list(pool.map(prepare,jobs,chunksize=8)))
-            except BrokenProcessPool: prepared=iter(map(prepare,jobs))
+            prepared=iter(list(pool.map(prepare,jobs)))
         else:
             prepared=iter(map(prepare,jobs))
         for raw,ident in zip(group,keys):

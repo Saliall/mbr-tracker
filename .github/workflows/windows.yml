@@ -105,10 +105,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force update-evidence | Out-Null
           $archive=Join-Path $env:RUNNER_TEMP 'mbr-import-20000.zip'
+          python -m pip install pytest==9.2.0
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture dependencies failed' }
           python -m tools.import_bench $archive --generate 20000
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $archive)) { throw 'Fixture generation failed' }
           $result=Join-Path $env:GITHUB_WORKSPACE 'update-evidence/packaged-import.json'
           $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-import-smoke', ('"{0}"' -f $result), ('"{0}"' -f $archive)) -PassThru
-          if (-not $proc.WaitForExit(300000)) { $proc.Kill(); throw 'Packaged import timeout' }
+          if (-not $proc.WaitForExit(300000)) { if (Test-Path $result) { Get-Content $result }; $proc.Kill(); throw 'Packaged import timeout' }
           if (Test-Path $result) { Get-Content $result }
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $result)) { throw 'Packaged import failed' }
       - name: Exercise packaged updater with an isolated predecessor

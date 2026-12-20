@@ -3,10 +3,6 @@
 The Qt application has its own Alpha update channel. The original Tk client
 (app.py), its updater, and the mathematical and storage layers remain separate.
 """
-if __name__ == '__main__':
-    import multiprocessing
-    multiprocessing.freeze_support()
-
 import json
 import sys
 import os
@@ -662,7 +658,7 @@ def cli():
     if len(sys.argv)==4 and sys.argv[1]=='--qt-import-smoke':
         from import_qt_smoke import exercise
         result=str(Path(sys.argv[2]).resolve())
-        fixture=str(Path(sys.argv[3]).resolve())
+        fixture=str(Path(sys.argv[3]).resolve(strict=True))
         with TemporaryDirectory(prefix='mbr-import-isolated-',ignore_cleanup_errors=True) as isolated:
             os.environ['LOCALAPPDATA']=isolated
             return main(integration=exercise(result,fixture))
