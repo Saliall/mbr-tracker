@@ -53,6 +53,13 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
     </details>;
   }
   const rates=d.rates_ready??false;
+  // Group existing templates visually without changing their order or IDs.
+  const popupTemplates=templatesFor(stage);
+  const popupSections=[
+    {label:"Preflop",items:popupTemplates.filter(f=>!["cbet","vscbet","delay","checkraise","showdown","results"].includes(f.id))},
+    {label:"Postflop",items:popupTemplates.filter(f=>["cbet","vscbet","delay","checkraise"].includes(f.id))},
+    {label:"Results",items:popupTemplates.filter(f=>["showdown","results"].includes(f.id))},
+  ];
   return <div className="pp pro-profile" aria-label={t(final?"Final statistics":"Rush statistics")}>
     <h2>{t(final?"Final statistics":"Rush statistics")}</h2>
     <div className="panel pp-summary">
@@ -65,7 +72,10 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
     {!!d.summary.unresolved&&<p>{t("Partial or unresolved EV:")} {fmt(d.summary.unresolved)} / {fmt(d.n)}</p>}
     {!d.n&&<p>{t("No hands match the current filters.")}</p>}
     <nav className="panel popup-launcher" aria-label={t("Statistics popups")}><strong>{t("Statistics popups")}</strong>
-      {templatesFor(stage).map(f=><button type="button" className="btn" key={f.id} data-popup-open={f.id} onClick={()=>setSpot({family:f.id})}>{t(f.title)}</button>)}
+      {popupSections.map(group=><div className="popup-launch-group" key={group.label} role="group" aria-label={t(group.label)}>
+        <span className="popup-launch-label">{t(group.label)}</span>
+        {group.items.map(f=><button type="button" className="btn" key={f.id} data-popup-open={f.id} onClick={()=>setSpot({family:f.id})}>{t(f.title)}</button>)}
+      </div>)}
     </nav>
     {spot&&<StatisticsPopup key={JSON.stringify(spot)} start={spot} stage={stage} data={d} query={query} openReplay={openReplay} close={close}/>}
     <div className="pro-layout">

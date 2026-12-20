@@ -43,7 +43,7 @@ export function FilterBar({stage,changeStage,draft, applied, choices, positionCh
       const options = key==="buyin" ? choices : key==="position" ? positionChoices : undefined;
       const visible = options && [...new Set([...options,...(draft[key]?[draft[key]]:[])])];
       const change = (value: string) => setDraft({...draft,[key]:value});
-      return <label className={"filter-field filter-" + key} key={key}>
+      return <label className={"filter-field filter-" + key} data-applied={!!applied[key]} data-pending={applied[key]!==draft[key]} key={key}>
         <span>{t(label)}</span>
         {visible ? <select aria-label={t(label)} value={draft[key]} onChange={e=>change(e.target.value)}>
           <option value="">{t("All")}</option>{visible.map(option=><option key={option} value={option}>{key==="buyin"?"$":""}{option}</option>)}

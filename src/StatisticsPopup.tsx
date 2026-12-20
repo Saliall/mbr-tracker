@@ -196,7 +196,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
                 <h3>{t(block.title)}</h3>
                 <div className="popup-table"><table><thead><tr><th scope="col">{t(axes[axis])}</th><th scope="col">{t("Hands")}</th>
                   {block.stats.filter(stat=>keys.includes(stat)).map(id=><th key={id} scope="col">{statTitle(id)}</th>)}</tr></thead>
-                <tbody>{groups.map(group=><tr key={group}><th scope="row">{rowLabel(group)}</th><td>{fmt(freq[group].hands)}</td>
+                <tbody>{groups.map(group=><tr key={group} data-total={group==="total"}><th scope="row">{rowLabel(group)}</th><td>{fmt(freq[group].hands)}</td>
                   {block.stats.filter(stat=>keys.includes(stat)).map(stat=>{
                     const [h,o]=freq[group].stats[stat]??[0,0];
                     return <td key={stat}><button type="button" aria-pressed={focusStat===stat&&pick.group===group}
@@ -211,7 +211,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
                !resultEntries.length?<p>{t("No hands match the current filters.")}</p>:
                 <div className="popup-table"><table><thead><tr><th scope="col">{t(axes[resultAxis])}</th><th scope="col">{t("Hands")}</th>
                 {resultCols.map(([key,label])=><th key={key} scope="col">{t(label)}</th>)}</tr></thead>
-                <tbody>{resultEntries.map(([group,row])=><tr key={group}><th scope="row">{rowLabel(group)}</th>
+                <tbody>{resultEntries.map(([group,row])=><tr key={group} data-total={group==="total"}><th scope="row">{rowLabel(group)}</th>
                   <td><button className="btn" aria-pressed={focusIsResult&&pick.group===group&&metric==="hands"} onClick={()=>focused("@sample",group)}>{fmt(row.hands)}</button></td>
                   {resultCols.map(([key])=>{
                     const split=key==="showdown"||key==="non_showdown"||key==="unknown";
