@@ -183,7 +183,9 @@ def read_import_snapshot(context,kind,payload,cancelled=lambda:False):
         raise RuntimeError("Import is preparing the archive")
     with closing(sqlite3.connect(databases.uri(context['path']),uri=True,timeout=.3)) as c:
         from line_filters import register
+        from stack_analytics import register as register_stack
         register(c)
+        register_stack(c)
         c.row_factory=sqlite3.Row
         c.execute('PRAGMA query_only=ON')
         cancellable_query(c,cancelled)

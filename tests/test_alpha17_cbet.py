@@ -90,3 +90,17 @@ def test_saved_hero_and_unique_role_stack_scope(tmp_path):
         wrong=dict(spec=role["spec"],cells=[dict(band=2)])
         assert explore(c,dict(a,stack_filter=wrong))["rows"]["total"]["bets"]==0
         assert explore(c,dict(stage="final",stack_filter=role,cbet_filter=dict(mode="hero",street=1,reaction="bet"),page=True))["count"]==1
+
+
+def test_committed_import_preview_reuses_saved_stack_and_cbet_filter(tmp_path):
+    from desktop import read_import_snapshot
+    a=hand(601,f"V: calls 10\nHero: raises 20 to 40\nV: calls 20\n{FLOP}\nHero: bets 20\nV: folds\nUncalled bet (20) returned to Hero",80,stacks={"V":200,"Hero":300})
+    f=tmp_path/"hands.txt";f.write_text(a,encoding="utf-8")
+    db=tmp_path/"db.sqlite"
+    with closing(connect(db)) as c:
+        assert import_paths(c,[f])==({"final":1},[])
+    ctx=dict(path=str(db),name="QA")
+    scope=dict(stage="final",stack_filter=dict(spec=dict(basis="opponent",role="sole",edges=[10,15,20]),cells=[dict(band=1)]))
+    row=read_import_snapshot(ctx,"explore",dict(scope,cbet_analysis=dict(mode="hero",street=1)))["rows"]["total"]
+    assert row["bets"]==1
+    assert read_import_snapshot(ctx,"explore",dict(scope,cbet_filter=dict(mode="hero",street=1,reaction="bet"),page=True))["count"]==1
