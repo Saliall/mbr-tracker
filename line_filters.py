@@ -122,10 +122,8 @@ def compile_tree(tree, args):
             expr=(" "+k+" ").join("("+sql+")" for sql,_,_ in compiled)
             return ("NOT " if k=="not" else "")+expr
         if k == "showdown":
-            from popup_stats import result_case
-
-            return f"""(SELECT CASE ({result_case("lf")}) WHEN 'showdown' THEN 1 WHEN 'non_showdown' THEN 0 END
-              FROM (SELECT 1) LEFT JOIN stats lf ON lf.hand_id=h.id AND lf.name='Hero' AND lf.stat='WTSD')"""
+            from research_filters import showdown_bucket
+            return f"(CASE {showdown_bucket()} WHEN 'showdown' THEN 1 WHEN 'non_showdown' THEN 0 END)"
         if k in FLAGS:
             return "CASE WHEN h.ev_status IN ('actual','river','adjusted','partial','unresolved') THEN "+FLAGS[k]+" END"
         if k in RANGES:

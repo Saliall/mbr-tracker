@@ -41,8 +41,8 @@ export function validResearch(value:unknown):value is Research {
     if(v===undefined)return true;
     if(k==="tree")return validTree(v as Rule);
     if(k==="holding")return Array.isArray(v)&&v.length<=169&&v.every(h=>typeof h==="string"&&handClasses.includes(h));
-    if(k in allowed)return typeof v==="string"&&(v===""||allowed[k].some(([x])=>x===v));
-    if(numeric.some(([key])=>k===key))return typeof v==="string"&&(v===""||Number.isFinite(Number(v)));
+    if(Object.prototype.hasOwnProperty.call(allowed,k))return typeof v==="string"&&(v===""||allowed[k].some(([x])=>x===v));
+    if(numeric.some(([key])=>k===key))return typeof v==="string"&&(v===""||(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v)&&Number.isFinite(Number(v))));
     return false;
   })&&(!value.relative||!!value.post_street);
 }
@@ -61,7 +61,7 @@ function validBasics(obj:unknown,complete=false):obj is Partial<Basic>{
 function clean(obj:unknown):Research {
   if(typeof obj!=="object"||!obj||Array.isArray(obj))return {};
   const next=Object.fromEntries(Object.entries(obj).filter(([k,v])=>typeof v==="string"&&v!==""&&
-    (allowed[k]?.some(([value])=>v===value)||numeric.some(([key])=>k===key)&&Number.isFinite(Number(v))))) as Research;
+    ((Object.prototype.hasOwnProperty.call(allowed,k)&&allowed[k].some(([value])=>v===value))||numeric.some(([key])=>k===key)&&Number.isFinite(Number(v))))) as Research;
   const tree=(obj as Research).tree;
   if(tree&&validTree(tree))next.tree=tree;
   const holding=(obj as Research).holding;
@@ -120,7 +120,7 @@ export function ResearchFilters({stage,draft,basics,setDraft,applied,apply,loadP
     try {
       const current=localStorage.getItem("mbr-research-presets-v1");
       // Preserve a malformed entire store locally rather than overwriting the only copy.
-      if(current){try{if(!isRecord(JSON.parse(current)))throw Error()}catch{if(!localStorage.getItem("mbr-research-presets-corrupt-v1"))localStorage.setItem("mbr-research-presets-corrupt-v1",current)}}
+      if(current){try{if(!isRecord(JSON.parse(current)))throw Error()}catch{localStorage.setItem("mbr-research-presets-corrupt-v1-"+Date.now(),current)}}
       const saved=Object.fromEntries(Object.entries(next).map(([key,v])=>[key,v.invalid?v.raw:v]));
       localStorage.setItem("mbr-research-presets-v1",JSON.stringify(saved));setPresets(next);setSaveError(false);
     }
@@ -160,6 +160,7 @@ export function ResearchFilters({stage,draft,basics,setDraft,applied,apply,loadP
         </fieldset>
         <div className="research-options">
           <button type="submit" className="btn primary" disabled={!validResearch(draft)} onClick={()=>{if(panel.current&&validResearch(draft))panel.current.open=false;}}>{t("Apply hand filters")}</button>
+          {applied.tree&&<details className="lf-applied"><summary>{ru?"Применённые условия":"Applied conditions"}</summary><p>{describeRule(applied.tree,ru)}</p><button type="button" className="btn" onClick={()=>remove("tree")}>{ru?"Сбросить дерево условий":"Clear condition tree"}</button></details>}
           <LineBuilder ru={ru} tree={draft.tree} change={tree=>setDraft(prev=>({...prev,tree}))}/>
           {groups.map(([group,items])=><fieldset key={group}><legend>{t(group)}</legend><div className="research-fields">
             {items.map(([key,label,options])=><label key={key}>{t(label)}<select aria-label={t(label)} value={draftValues[key]??""}

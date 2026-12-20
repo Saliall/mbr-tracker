@@ -61,6 +61,12 @@ def known_holding(args, labels):
     return holding_code()+" IN ("+",".join("?" for _ in labels)+") AND "+dealt_cards_known()
 
 
+def showdown_bucket():
+    from popup_stats import result_case
+    return f"""(SELECT {result_case("lf")}
+              FROM (SELECT 1) LEFT JOIN stats lf ON lf.hand_id=h.id AND lf.name='Hero' AND lf.stat='WTSD')"""
+
+
 def raises_if_action(raw, street, kind):
     """One pass over canonical actions. NULL delegates unusual data to JSON1."""
     if not isinstance(raw, str):
@@ -189,10 +195,7 @@ def match(q, base_args, f, *, batch_actions=False):
     if showdown:
         if showdown not in ("yes","no"):
             raise ValueError("Invalid showdown filter")
-        seen="EXISTS (SELECT 1 FROM stats sw WHERE sw.hand_id=h.id AND sw.name='Hero' AND sw.stat='WTSD' AND sw.opps=1 AND sw.hits="
-        parts.append(seen+"1) AND p.folded=0" if showdown=="yes" else
-            "(p.folded=1 OR "+seen+"0) OR (h.board='[]' AND NOT EXISTS (SELECT 1 FROM players v "
-            "WHERE v.hand_id=h.id AND v.name<>'Hero' AND v.folded=0)))")
+        parts.append(showdown_bucket()+"='"+("showdown" if showdown=="yes" else "non_showdown")+"'")
     for key,column in NUMERIC.items():
         v=f.get(key)
         if v not in (None,""):

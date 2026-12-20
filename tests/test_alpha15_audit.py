@@ -145,3 +145,29 @@ def test_group_fuses_roster_scan_without_changing_logic(tmp_path):
         # Contradictory position makes one predicate unknown, not false.
         c.execute("UPDATE players SET position='' WHERE name='UTG'")
         assert ids(c,dict(v=1,kind="not",items=[tree]),"rush")==["BR2"]
+
+
+def test_pagination_complex_scope_equivalent_and_empty_offset(tmp_path):
+    with closing(connect(":memory:")) as c:
+        load(c,tmp_path/"hands.txt",allin(1)+"\n"+walk(2))
+        tree=dict(v=1,kind="net",min=1)
+        for sort in ("net","ev","played","position","effective"):
+            for descending in (False,True):
+                f=dict(stage="rush",page=True,sort=sort,descending=descending)
+                a=explore(c,dict(f,research=dict(net_min="1")))
+                b=explore(c,dict(f,research=dict(tree=tree)))
+                assert a==b
+        assert explore(c,dict(stage="rush",page=True,research=dict(tree=tree),offset=500))==dict(count=2,rows=[])
+
+
+def test_local_card_and_showdown_match_global_definition(tmp_path):
+    later=allin(2).replace("Dealt to Hero [As Ad]","Dealt to Hero")
+    with closing(connect(":memory:")) as c:
+        load(c,tmp_path/"cards.txt",allin(1)+"\n"+later+"\n"+walk(3))
+        global_card=ids(c,dict(v=1,kind="card",value="As"),"rush")
+        local=explore(c,dict(stage="rush",page=True,hero_card="As"))
+        assert global_card==[r["id"] for r in local["rows"]]==["BR1","BR3"]
+        for flag,tree in (("yes",dict(v=1,kind="showdown")),("no",dict(v=1,kind="not",items=[dict(kind="showdown")]))):
+            actual=ids(c,tree,"rush")
+            assert actual==[r["id"] for r in explore(c,dict(stage="rush",page=True,showdown=flag))["rows"]]
+            assert actual==[r["id"] for r in explore(c,dict(stage="rush",page=True,research=dict(showdown=flag)))["rows"]]

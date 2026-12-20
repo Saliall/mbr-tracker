@@ -2,7 +2,7 @@
 from math import ceil
 import sqlite3
 from performance_indexes import hero_ledger
-from research_filters import ACTIONS, match, raises_if_action
+from research_filters import ACTIONS, match, raises_if_action, dealt_cards_known, showdown_bucket
 from popup_stats import contextual, frequencies, results, result_case, with_wtsd
 
 
@@ -45,7 +45,7 @@ def hand_filters(q, args, f):
         if card:
             if not isinstance(card,str) or not re.fullmatch(r'[2-9TJQKA][cdhs]',card,re.I):
                 raise ValueError('Enter an exact Hero card such as As or 9h')
-            q+=" AND EXISTS (SELECT 1 FROM json_each(p.cards) WHERE lower(value)=?)"
+            q+=" AND "+dealt_cards_known()+" AND EXISTS (SELECT 1 FROM json_each(p.cards) WHERE lower(value)=?)"
             args.append(card.lower())
     if f.get('hero_card') and f.get('hero_card2') and f['hero_card'].lower()==f['hero_card2'].lower():
         q+=' AND 0'
@@ -74,10 +74,8 @@ def hand_filters(q, args, f):
         if field=='allin':
             pred="EXISTS (SELECT 1 FROM players ap WHERE ap.hand_id=h.id AND ap.folded=0 AND ap.stack>0 AND ap.paid=ap.stack)"
             q+=" AND "+('NOT ' if value=='no' else '')+pred
-        elif value=='yes':
-            q+=" AND EXISTS (SELECT 1 FROM stats sw WHERE sw.hand_id=h.id AND sw.name='Hero' AND sw.stat='WTSD' AND sw.opps=1 AND sw.hits=1) AND p.folded=0"
         else:
-            q+=" AND (p.folded=1 OR EXISTS (SELECT 1 FROM stats sw WHERE sw.hand_id=h.id AND sw.name='Hero' AND sw.stat='WTSD' AND sw.opps=1 AND sw.hits=0) OR (h.board='[]' AND NOT EXISTS (SELECT 1 FROM players other WHERE other.hand_id=h.id AND other.name!='Hero' AND other.folded=0)))"
+            q+=" AND "+showdown_bucket()+"='"+("showdown" if value=="yes" else "non_showdown")+"'"
     outcome=f.get('outcome')
     if outcome:
         cond={'won':'h.net>0','lost':'h.net<0','flat':'h.net=0'}.get(outcome)
@@ -106,7 +104,6 @@ def page(c, q, args, f):
         q += " AND (instr(lower(h.id),?) OR instr(lower(p.cards),?) OR instr(lower(p.position),?))"
         args.extend([search.strip().lower()]*3)
     q,args=hand_filters(q,args,f)
-    count = c.execute('SELECT count(*)' + q, args).fetchone()[0]
     sql = """SELECT h.id,h.played,h.stage,h.tournament,p.position,h.net,h.ev,h.bb,h.ev_status,
              p.effective_bb,p.cards,h.board,(SELECT count(*) FROM players WHERE hand_id=h.id) seats"""
     unit='' if f.get('chips', True) is True else '*1.0/NULLIF(h.bb,0)'
@@ -126,11 +123,28 @@ def page(c, q, args, f):
     # Pin the chronological page to the chronological index; the exact count
     # above retains its own plan. Tournament LEFT JOINs remain untouched.
     order_scope = q.replace(" JOIN players p ", " CROSS JOIN players p ",1) if sort=='played' and ' WHERE h.stage' in q else q
-    rows = c.execute(sql + order_scope + f' ORDER BY {column} {direction} NULLS LAST, h.id LIMIT 100 OFFSET ?', [*args, off])
+    if isinstance(f.get('research'),dict) and f['research'].get('tree'):
+        # The exact count already has to evaluate every matching hand. For
+        # complex trees reuse that eligibility and sort key in the same SQL
+        # snapshot, and fetch full hand/roster data only for the visible page.
+        query=(f"WITH picked AS MATERIALIZED (SELECT h.id, {column} sortvalue"+q+
+               f"), visible AS (SELECT id,sortvalue FROM picked ORDER BY sortvalue {direction} NULLS LAST,id LIMIT 100 OFFSET ?),"
+               " totals AS (SELECT count(*) total_count FROM picked) "+
+               sql+", totals.total_count FROM totals LEFT JOIN visible v ON 1 LEFT JOIN hands h ON h.id=v.id "
+               "LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero' "+
+               f"ORDER BY v.sortvalue {direction} NULLS LAST,v.id")
+        rows=c.execute(query,[*args,off]).fetchall()
+        count=rows[0]['total_count']
+    else:
+        count = c.execute('SELECT count(*)' + q, args).fetchone()[0]
+        rows = c.execute(sql + order_scope + f' ORDER BY {column} {direction} NULLS LAST, h.id LIMIT 100 OFFSET ?', [*args, off])
     import json
     decoded=[]
     for row in rows:
         item=dict(row)
+        item.pop('total_count',None)
+        if item['id'] is None:
+            continue
         for key in ('cards','board'):
             item[key]=json.loads(item[key] or '[]')
         decoded.append(item)

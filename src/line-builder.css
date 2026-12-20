@@ -75,3 +75,8 @@
 .research-options .lf-editor .lf-rule {
   margin-right: 3px;
 }
+
+.lf-applied { min-width:0; max-width:100%; margin:0 0 6px; color:#bbcadd; }
+.lf-applied summary { cursor:pointer; color:#63d8bc; }
+.lf-applied p { overflow-wrap:anywhere; white-space:normal; margin:4px 0; }
+.research-options { min-width:0; }

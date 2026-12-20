@@ -139,12 +139,65 @@ class Layout:
             js(expression("return document.querySelector('[data-metric=non-showdown] .value')?.textContent === '+130.00';"))
             js(expression("const b=document.querySelector('.filter-actions button[type=button]');if(!b)return false;b.click();return true;"))
             js(expression("return document.querySelector('[data-metric=non-showdown] .value')?.textContent === '+65.00';"))
+        if not self.baseline:
+            # Exercise the actual alpha.15 editor and all three snapshots, not
+            # just a backend predicate or an Arena demo.
+            js(stage("Rush"))
+            js(nav("Hands"))
+            js(expression("""return document.querySelectorAll('.archive-history tbody tr').length===2;"""))
+            js(expression("""const d=document.querySelector('.research-panel');if(!d)return false;if(!d.open)d.querySelector('summary').click();return d.open;"""))
+            js(expression("""const b=[...document.querySelectorAll('.lf-editor button')].find(x=>x.textContent.includes('Conditions & lines'));if(!b)return false;b.click();return true;"""))
+            js(expression("""const b=[...document.querySelectorAll('.lf-group>.lf-row button')].find(x=>x.textContent==='+ Condition');if(!b)return false;b.click();return true;"""))
+            js(expression("""const e=document.querySelector('.lf-rule select[aria-label="Position"]');if(!e)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,'UTG');e.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            js(expression("""const b=[...document.querySelectorAll('.lf-group>.lf-row button')].find(x=>x.textContent==='+ Group');if(!b)return false;b.click();return true;"""))
+            js(expression("""const e=[...document.querySelectorAll('.lf-group select[aria-label="Logic"]')].at(-1);if(!e)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,'or');e.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            js(expression("""const b=[...document.querySelectorAll('.lf-group>.lf-row button')].filter(x=>x.textContent==='+ Condition').at(-1);if(!b)return false;b.click();return true;"""))
+            for name,w,h in sizes:
+                resize(w,h)
+                shot(name+"-alpha15-filters",expression("""const p=document.querySelector('.research-popup'),e=document.querySelector('.lf-editor');if(!p||!e)return false;
+                    const r=p.getBoundingClientRect();return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,
+                    popupWidth:p.clientWidth,popupScrollWidth:p.scrollWidth,editorWidth:e.clientWidth,editorScrollWidth:e.scrollWidth,right:r.right,
+                    matrix:document.querySelectorAll('.research-matrix button').length,groups:document.querySelectorAll('.lf-group').length};"""))
+            js(expression("""const e=document.querySelector('[aria-label="Filter preset name"]');if(!e)return false;
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'QA15');e.dispatchEvent(new Event('input',{bubbles:true}));return true;"""))
+            js(expression("""const b=[...document.querySelectorAll('.research-presets button')].find(x=>x.textContent==='Save filter preset');if(!b||b.disabled)return false;b.click();return true;"""))
+            js(expression("""const p=JSON.parse(localStorage.getItem('mbr-research-presets-v1')||'{}').QA15;
+              return p?.version===1&&p.stage==='rush'&&p.research.tree.items.length===3;"""))
+            js(expression("""const b=[...document.querySelectorAll('.research-options button')].find(x=>x.textContent==='Apply hand filters');if(!b||b.disabled)return false;b.click();return true;"""))
+            only=expression("""return [...document.querySelectorAll('.archive-history tbody tr')].map(r=>r.querySelector('td')?.textContent).join(',')==='BR1';""")
+            js(only)
+            shot("alpha15-filtered-history",expression("""return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"""))
+            js(expression("""const b=document.querySelector('[aria-label="Replay BR1"]');if(!b)return false;b.click();return true;"""))
+            js(expression("""return document.querySelector('.replay .panelhead h2')?.textContent==='BR1'&&!!document.querySelector('.hr-arena');"""))
+            js(expression("""const b=document.querySelector('[aria-label="Back to Hands"]');if(!b)return false;b.click();return true;"""))
+            js(only)
+            js(expression("""const b=document.querySelector('.filter-actions button[type=button]');if(!b)return false;b.click();return true;"""))
+            js(expression("""return document.querySelectorAll('.archive-history tbody tr').length===2;"""))
+            js(stage("Final"))
+            js(expression("""const d=document.querySelector('.research-panel');if(!d)return false;if(!d.open)d.querySelector('summary').click();return d.open;"""))
+            js(expression("""const el=document.querySelector('[aria-label="Load filter preset"]');if(!el)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'QA15');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            js(only)
+            js(expression("""return [...document.querySelectorAll('.workspace-stages button')].some(b=>b.textContent==='Rush'&&b.classList.contains('active'))||document.querySelector('.research-active .badge')!=null;"""))
+            js(expression("""const d=document.querySelector('.research-panel');if(d?.open)d.querySelector('summary').click();return true;"""))
+            js(expression("""const b=document.querySelector('.filter-actions button[type=button]');if(!b)return false;b.click();return true;"""))
+            js(expression("""return document.querySelectorAll('.archive-history tbody tr').length===2;"""))
         js(nav("Settings"))
         js(expression("""const el=document.querySelector('[aria-label="Language"]');if(!el)return false;
             Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'ru');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
         resize(*(sizes[0][1:] if scale else (1256,656)))
         js(nav("Overview"))
         shot("ru-overview",expression("return document.documentElement.lang==='ru'&&!!document.querySelector('.metrics')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
+        if not self.baseline:
+            js(expression("""const d=document.querySelector('.research-panel');if(!d)return false;if(!d.open)d.querySelector('summary').click();return d.open;"""))
+            js(expression("""const b=[...document.querySelectorAll('.lf-editor button')].find(x=>x.textContent.includes('Конструктор условий'));if(!b)return false;b.click();return true;"""))
+            shot("ru-alpha15-filters",expression("""const p=document.querySelector('.research-popup'),e=document.querySelector('.lf-editor');if(!p||!e)return false;
+                return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,popupWidth:p.clientWidth,popupScrollWidth:p.scrollWidth,editorWidth:e.clientWidth,editorScrollWidth:e.scrollWidth,right:p.getBoundingClientRect().right,matrix:document.querySelectorAll('.research-matrix button').length,groups:document.querySelectorAll('.lf-group').length};"""))
+            js(expression("""const d=document.querySelector('.research-panel');if(d?.open)d.querySelector('summary').click();return true;"""))
+            js(expression("""const b=document.querySelector('.filter-actions button[type=button]');if(!b)return false;b.click();return true;"""))
+
         js(nav("Player Profile"))
         shot("ru-profile",expression("return !!document.querySelector('.pro-layout')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
         js(nav("Replayer"))
@@ -177,6 +230,9 @@ class Layout:
                 if not self.baseline:
                     if value["documentWidth"]>value["width"]+1:
                         end(f"Horizontal overflow {name}: {value}")
+                        return
+                    if "popupWidth" in value and (value["popupScrollWidth"]>value["popupWidth"]+1 or value["editorScrollWidth"]>value["editorWidth"]+1 or value["right"]>value["width"]+1 or value["matrix"]!=169 or value["groups"]<1):
+                        end(f"Filter layout failed {name}: {value}")
                         return
                     if name.endswith("-overview") and name!="ru-overview" and value["cards"]!=6:
                         end(f"Missing sixth metric {name}")

@@ -54,7 +54,7 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
   const [chips,setChips]=useState(()=>localStorage.getItem("mbr-history-units")!=="BB");
   const [advanced,setAdvanced]=useState<Record<string,string>>({});
   const scopedSeats=(query as {seats?:string}).seats;
-  const request={...query,...advanced,action:advanced.street?advanced.action:"",page:true,offset,sort,descending,chips,search};
+  const request={...query,...advanced,seats:scopedSeats||advanced.seats,action:advanced.street?advanced.action:"",page:true,offset,sort,descending,chips,search};
   const result=useQuery<Page>(request);
   const d=result?.value;
   const reset=(n=0)=>{show("");move(n);};
