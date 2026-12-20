@@ -10,6 +10,7 @@ import { Hands, Replay } from "./Hands";
 import { DecisionWorkbench } from "./DecisionWorkbench";
 import { DecisionReview } from "./DecisionReview";
 import { FilterBar } from "./FilterBar";
+import { researchCount } from "./ResearchFilters";
 import { GraphWorkspace, handScope, StageOverview } from "./Graphs";
 import { TournamentOverview, TournamentWorkspace } from "./Tournaments";
 import "./desktop-workspace.css";
@@ -85,7 +86,8 @@ export default function App() {
   const [compact, density] = useState(localStorage.getItem("dense") === "1");
   const [progress, track] = useState<Progress>();
   const [metadata, describe] = useState<{revision:number; data:Report}>();
-  const reportKey = JSON.stringify([refresh,filters]);
+  const {research: _research,...baseFilters}=filters;
+  const reportKey = JSON.stringify([refresh,baseFilters]);
   const current = response?.key === reportKey ? response : undefined;
   const data = current?.data;
   const loading = !current;
@@ -112,7 +114,7 @@ export default function App() {
       error => { if (active) load({key:reportKey,error:String(error)}); },
     );
     return () => { active = false; controller.abort(); };
-  }, [filters,reportKey]);
+  }, [reportKey]);
 
   function navigate(next: Page) {
     go(next);
@@ -129,6 +131,8 @@ export default function App() {
     window.scrollTo(0,0);
   }
   const source=(page==="Replayer" || (page==="Decision Analysis"&&analysisFromReplay))?selected?.from:undefined;
+  const [inspectOverview,setInspectOverview]=useState(false);
+  const [inspectGraph,setInspectGraph]=useState(false);
   const showSource=(p:Page)=>page===p||source===p;
   const finalOnly=page==="Decision Analysis"||page==="Decision Review";
   function changeStage(next:Stage) {
@@ -202,9 +206,10 @@ export default function App() {
     }
   }
   const close = () => open("");
-  const appliedFilters = Object.entries(filters).filter(([,value])=>value);
+  const appliedFilters = Object.entries(baseFilters).filter(([,value])=>value);
+  const researchFilters=researchCount(filters.research);
   const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
-  const replay = selected ?? (stage === "rush" ? data?.rows[0] : undefined);
+  const replay = selected ?? (stage === "rush" && !researchFilters ? data?.rows[0] : undefined);
   const importer = <button className="btn primary" disabled={!!task} onClick={() => execute("import")}><Upload /> {t("Import hands")}</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
@@ -237,7 +242,7 @@ export default function App() {
         <h1>{t(page)}</h1>
         <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? t("Both stages") : (page === "Decision Analysis" || page === "Decision Review") ? "Final" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? t("Local database") : t("Browser preview")}</span>
-        {appliedFilters.length > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length} {t("active filters")}</span>}
+        {appliedFilters.length+researchFilters > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length+researchFilters} {t("active filters")}</span>}
         {(task || loading) && <span className="workspace-busy" role="status">{task || t("Loading report…")}</span>}
       </div>
       {meta?.needs && !progress && <div className="migration">{t("Stored hands need recalculation to schema v")}{meta.analysis}.</div>}
@@ -246,17 +251,26 @@ export default function App() {
         {page === "Overview" && (desktop ? <>
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={() => navigate("Positions")} />
-          <TournamentOverview stage={stage} filters={filters} openArchive={()=>navigate("Tournaments")}/>
-          {stage === "rush" && history()}
+          {!researchFilters ? <TournamentOverview stage={stage} filters={filters} openArchive={()=>navigate("Tournaments")}/> :
+            <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
+
         </> : stage === "rush" && "summary" in data ? <>
           <Metrics data={data} />
           <div className="dashboard"><Chart data={data} /><Stats data={data} open={() => navigate("Positions")} /></div>
           {history()}
         </> : <p className="empty panel">{t("Final reports require the desktop app.")}</p>)}
+        {desktop&&showSource("Overview")&&<details className="panel tracker-hands integrated-history" hidden={page!=="Overview"} open={inspectOverview} onToggle={e=>setInspectOverview(e.currentTarget.open)}>
+          <summary>{t("Hands in this selection")}</summary>
+          {inspectOverview&&<History key={JSON.stringify([stage,filters,refresh])} query={handScope(stage,filters)} openReplay={openReplay}/>}
+        </details>}
         {page === "Graphs" && (desktop ?
           <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
           : stage === "rush" && "summary" in data ? <div className="desktop-graph"><Chart data={data} /></div>
           : <p className="empty panel">{t("Final graphs require the desktop app.")}</p>)}
+        {desktop&&showSource("Graphs")&&<details className="panel tracker-hands integrated-history" hidden={page!=="Graphs"} open={inspectGraph} onToggle={e=>setInspectGraph(e.currentTarget.open)}>
+          <summary>{t("Hands in this selection")}</summary>
+          {inspectGraph&&<History key={JSON.stringify([stage,filters,refresh])} query={handScope(stage,filters)} openReplay={openReplay}/>}
+        </details>}
         {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
         {showSource("Player Profile") && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}

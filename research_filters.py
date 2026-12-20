@@ -1,0 +1,161 @@
+"""One archive scope for analysis and history; no writes or parsing at query time."""
+from itertools import combinations
+from math import isfinite
+
+RANKS = "AKQJT98765432"
+HOLDINGS = frozenset([x+x for x in RANKS] + [a+b+s for a,b in combinations(RANKS,2) for s in "so"])
+POSITION = frozenset(("UTG","UTG+1","MP","MP+1","HJ","CO","BTN","BTN/SB","SB","BB"))
+PREFLOP = dict(limp="Limp", open="RFI", call_open="Call vs open", threebet="3bet",
+               fourbet="4bet", squeeze="Squeeze", fold_threebet="Fold vs 3bet", call_push="Call push")
+STREETS = {"flop": 1, "turn": 2, "river": 3}
+ACTIONS = ("bets", "checks", "calls", "raises", "folds")
+STREET_EVENTS = {
+    "cbet": ["Flop cbet", "Turn cbet", "River cbet"],
+    "fold_cbet": ["Fold vs flop cbet", "Fold vs Turn cbet", "Fold vs River cbet"],
+}
+NUMERIC = {"net_min": "h.net", "net_max": "h.net",
+           "delta_min": "(h.net-h.ev)", "delta_max": "(h.net-h.ev)"}
+FROM_ACTIONS = "json_each(h.actions)"
+
+
+def act(alias, n):
+    return f"json_extract({alias}.value,'$[{n}]')"
+
+
+def marker(stat_names, args):
+    args.extend(stat_names)
+    return ("EXISTS (SELECT 1 FROM stats z WHERE z.hand_id=h.id AND z.name='Hero' "
+            "AND z.hits>0 AND z.stat IN (" + ",".join("?" for _ in stat_names) + "))")
+
+
+def known_holding(args, labels):
+    # Stored cards supply rank and suit; the explicit deal line rules out
+    # Hero cards known only later. Do not equate stored known with dealt.
+    a,b = "json_extract(p.cards,'$[0]')", "json_extract(p.cards,'$[1]')"
+    ra,rb = f"substr({a},1,1)",f"substr({b},1,1)"
+    sa,sb = f"substr({a},2,1)",f"substr({b},2,1)"
+    ordered = f"CASE WHEN instr('{RANKS}',{ra})<instr('{RANKS}',{rb}) THEN {ra}||{rb} ELSE {rb}||{ra} END"
+    prefix = "char(10)||'Dealt to Hero ['"
+    start = f"instr(h.raw,{prefix})"
+    tail = f"substr(h.raw,{start}+length({prefix}),48)"
+    explicit = (f"({start}>0 AND substr(replace(replace({tail},' ',''),char(9),''),1,5)"
+                f"={a}||{b}||']')")
+    code = f"(CASE WHEN {ra}={rb} THEN {ra}||{rb} ELSE ({ordered})||CASE WHEN {sa}={sb} THEN 's' ELSE 'o' END END)"
+    args.extend(labels)
+    standard = f"instr(h.raw,{prefix}||{a}||' '||{b}||']')>0"
+    return code+" IN ("+",".join("?" for _ in labels)+") AND ("+standard+" OR "+explicit+")"
+
+
+def match(q, base_args, f):
+    if not f:
+        return q,base_args
+    if not isinstance(f,dict):
+        raise ValueError("Invalid research filters")
+    args=list(base_args)
+    parts=[]
+    cards=f.get("holding")
+    if cards:
+        if not isinstance(cards,list) or len(cards)>169 or not all(isinstance(v,str) and v in HOLDINGS for v in cards):
+            raise ValueError("Invalid starting-hand selection")
+        parts.append(known_holding(args, sorted(set(cards))))
+    size=f.get("table_players")
+    if size not in ("",None):
+        if type(size) not in (str,int) or str(size) not in tuple(map(str,range(2,10))):
+            raise ValueError("Invalid table size filter")
+        parts.append("(SELECT count(*) FROM players tr WHERE tr.hand_id=h.id)=?")
+        args.append(int(size))
+    if pre:=f.get("pre_event"):
+        if pre == "push":
+            # Use prefix contributions, before any uncalled chips are returned.
+            payments = "'the ante','small blind','big blind','calls','bets','raises'"
+            used = (f"(SELECT sum(CASE WHEN {act('pm',2)} IN ({payments}) THEN {act('pm',3)}"
+                    f" WHEN {act('pm',2)}='return' THEN -{act('pm',3)} ELSE 0 END)"
+                    f" FROM {FROM_ACTIONS} pm WHERE pm.key<=ap.key AND {act('pm',1)}='Hero')")
+            parts.append(f"EXISTS (SELECT 1 FROM {FROM_ACTIONS} ap WHERE {act('ap',0)}=0 AND {act('ap',1)}='Hero'"
+                         f" AND {act('ap',2)} IN ('calls','raises') AND {used}=p.stack)")
+        elif isinstance(pre,str) and pre in PREFLOP:
+            parts.append(marker([PREFLOP[pre]],args))
+        else:
+            raise ValueError("Invalid preflop event")
+    if pot:=f.get("pots"):
+        comparisons={"unraised":"=0","single":"=1","threebet":"=2","fourbet":"=3","reraised":">=2"}
+        if not isinstance(pot,str) or pot not in comparisons:
+            raise ValueError("Invalid pot type")
+        parts.append(f"(SELECT count(*) FROM {FROM_ACTIONS} pr WHERE {act('pr',0)}=0 "
+                     f"AND {act('pr',2)}='raises')"+comparisons[pot])
+
+    street=f.get("post_street")
+    if street and (not isinstance(street,str) or street not in STREETS):
+        raise ValueError("Invalid postflop street")
+    st=STREETS.get(street or "")
+    post=f.get("post_action")
+    # Any explicitly matched Hero action already proves the street was
+    # reached. Avoid a second JSON pass for prior folds on those queries.
+    if st and not post:
+        parts.append(f"json_array_length(h.board)>={st+2} AND NOT EXISTS (SELECT 1 FROM {FROM_ACTIONS} sf "
+                     f"WHERE {act('sf',0)}<{st} AND {act('sf',1)}='Hero' AND {act('sf',2)}='folds')")
+    if post:
+        if not isinstance(post,str) or post not in (*ACTIONS,*STREET_EVENTS,"check_raise"):
+            raise ValueError("Invalid postflop action")
+        if post in STREET_EVENTS:
+            options=STREET_EVENTS[post]
+            parts.append(marker([options[st-1]] if st else options,args))
+        else:
+            sa=act("pa",0)
+            event="raises" if post=="check_raise" else post
+            extra=(f" AND EXISTS (SELECT 1 FROM {FROM_ACTIONS} ck WHERE {act('ck',0)}={sa} "
+                   f"AND {act('ck',1)}='Hero' AND {act('ck',2)}='checks' AND ck.key<pa.key)") if post=="check_raise" else ""
+            parts.append(f"EXISTS (SELECT 1 FROM {FROM_ACTIONS} pa WHERE {sa}"+(f"={st}" if st else ">0")+
+                         f" AND {act('pa',1)}='Hero' AND {act('pa',2)}=?"+extra+")")
+            args.append(event)
+
+    # Count distinct live opponents at street start, not the table header.
+    # Position is inferred only when exactly two live players both acted on
+    # that street, so an all-in runout alone never produces IP/OOP.
+    live="op.hand_id=h.id AND op.name<>'Hero'"
+    if st:
+        live+=(f" AND NOT EXISTS (SELECT 1 FROM {FROM_ACTIONS} ofl WHERE {act('ofl',0)}<{st}"
+               f" AND {act('ofl',1)}=op.name AND {act('ofl',2)}='folds')")
+    op=f.get("opponent")
+    relative=f.get("relative")
+    if op or relative:
+        parts.append(f"(SELECT count(*) FROM players op WHERE {live})=1")
+    if op:
+        if not isinstance(op,str) or op not in POSITION:
+            raise ValueError("Invalid opponent position")
+        parts.append(f"EXISTS (SELECT 1 FROM players op WHERE {live} AND op.position=?)")
+        args.append(op)
+    if relative:
+        if relative not in ("ip","oop") or not st:
+            raise ValueError("Choose a postflop street for relative position")
+        def first(actor):
+            return (f"(SELECT min(ax.key) FROM {FROM_ACTIONS} ax WHERE {act('ax',0)}={st} "
+                    f"AND {act('ax',2)} IN ('bets','checks','calls','raises','folds') AND {act('ax',1)}{actor})")
+        parts.append(first("='Hero'")+(">" if relative=="ip" else "<")+first("<>'Hero'"))
+
+    if outcome:=f.get("outcome"):
+        if outcome not in ("won","lost","flat"):
+            raise ValueError("Invalid net result filter")
+        parts.append({"won":"h.net>0","lost":"h.net<0","flat":"h.net=0"}[outcome])
+    showdown=f.get("showdown")
+    if showdown:
+        if showdown not in ("yes","no"):
+            raise ValueError("Invalid showdown filter")
+        seen="EXISTS (SELECT 1 FROM stats sw WHERE sw.hand_id=h.id AND sw.name='Hero' AND sw.stat='WTSD' AND sw.opps=1 AND sw.hits="
+        parts.append(seen+"1) AND p.folded=0" if showdown=="yes" else
+            "(p.folded=1 OR "+seen+"0) OR (h.board='[]' AND NOT EXISTS (SELECT 1 FROM players v "
+            "WHERE v.hand_id=h.id AND v.name<>'Hero' AND v.folded=0)))")
+    for key,column in NUMERIC.items():
+        v=f.get(key)
+        if v not in (None,""):
+            try:
+                number=float(v)
+            except (TypeError,ValueError):
+                raise ValueError("Invalid numeric result filter") from None
+            if not isfinite(number):
+                raise ValueError("Invalid numeric result filter")
+            if key.startswith("delta_"):
+                parts.append("h.ev_status IN ('adjusted','river','actual')")
+            parts.append(column+(">=" if key.endswith("_min") else "<=")+"?")
+            args.append(number)
+    return (q+" AND "+" AND ".join("("+p+")" for p in parts) if parts else q),args

@@ -132,3 +132,28 @@
 .hand-number { width:80px; }
 .tournament-overview { padding:12px; }
 .tournament-overview header { display:flex; justify-content:space-between; align-items:center; }
+
+.research-control { display:flex; flex-wrap:wrap; align-items:center; gap:4px; max-width:100%; min-width:0; }
+.research-panel { position:relative; }
+.research-panel>summary { border:1px solid #344256; background:#141d29; border-radius:6px; cursor:pointer; padding:5px 8px; white-space:nowrap; }
+.research-panel>summary b {color:#58d4b8;}
+.research-popup { position:fixed; z-index:20; inset:110px auto auto 15px; width:min(940px,calc(100vw - 30px)); max-height:calc(100vh - 130px); overflow:auto;
+  display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:12px; padding:14px; background:#141b25; border:1px solid #3b4e5e; border-radius:12px; box-shadow:0 12px 40px #000b; font-size:12px; }
+.research-popup fieldset { border:1px solid #3b4e5e; border-radius:7px; padding:8px; margin:0 0 7px; min-width:0; }
+.research-popup legend { padding-inline:5px; font-size:12px; color:#cfdfed; font-weight:700; }
+.research-popup .btn { padding:3px 7px; min-height:25px; }
+.research-matrix { display:grid; grid-template-columns:repeat(13,minmax(0,1fr)); gap:2px; margin-top:7px; }
+.research-matrix button { min-width:0; aspect-ratio:1; border-radius:3px; border:1px solid #3a4860; background:#172131; font-size:clamp(7px,.9vw,12px); padding:0; }
+.research-matrix .pair {background:#302638;}
+.research-matrix .suited {background:#142c34;}
+.research-matrix [aria-pressed=true] { color:#fff; background:#23635d; border:2px solid #7ae9c8; font-weight:700; }
+.research-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 8px; }
+.research-fields label,.research-presets label { display:grid; gap:3px; }
+.research-fields :is(input,select),.research-presets :is(input,select) { width:100%; min-width:0; border:1px solid #465468; background:#101721; border-radius:5px; padding:4px; }
+.research-presets, .research-quick, .research-active { display:flex; flex-wrap:wrap; gap:4px; align-items:end; }
+.research-presets { margin:6px 0; }
+.research-active .badge { max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.integrated-history>summary { cursor:pointer; padding:8px 12px; }
+@media(max-width:700px){.research-popup{grid-template-columns:1fr;}.research-matrix button{aspect-ratio:auto;min-height:20px;}}
+.research-options>.btn.primary { margin:0 0 7px; }
+.workspace-filters .research-popup .btn { min-height:26px; padding:3px 7px; }
