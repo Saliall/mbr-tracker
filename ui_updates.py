@@ -1,6 +1,7 @@
 """Public GitHub Alpha feed, scoped to the Qt/Windows product."""
 from dataclasses import dataclass
 import hashlib
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ PREFIX = "mbr-ui-v"
 FEED = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 MAX_ASSET = 600 * 1024**2
 HOSTS = {"api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
-CHANNELS = {"alpha": re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-alpha\.([1-9]\d*)")}
+CHANNELS = {"alpha": re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)")}
 
 
 class UpdateError(RuntimeError):
@@ -73,8 +74,11 @@ def select_release(data, current, channel="alpha"):
 
 
 def trusted_url(url, hosts):
-    p=urlsplit(url)
-    return p.scheme=="https" and p.hostname in hosts and p.username is None and p.password is None and p.port in (None,443)
+    try:
+        p=urlsplit(url)
+        return p.scheme=="https" and p.hostname in hosts and p.username is None and p.password is None and p.port in (None,443)
+    except ValueError:
+        return False
 
 
 class StrictRedirect(HTTPRedirectHandler):
@@ -104,7 +108,7 @@ def check(current, *, opener=open_https):
         if len(data)>1024**2:
             raise UpdateError("metadata")
         return select_release(json.loads(data),current)
-    except OSError as exc:
+    except (OSError,HTTPException) as exc:
         # Even a public API can be offline, rate-limited, or become private.
         raise UpdateError("network") from exc
     except (ValueError, RecursionError) as exc:
@@ -156,9 +160,9 @@ def download(release, directory, emit=lambda event:None, *, opener=open_https, c
             os.fsync(output.fileno())
         os.replace(temporary,final)
         return final
-    except OSError as exc:
+    except (OSError,HTTPException) as exc:
         import errno
-        raise UpdateError("space" if exc.errno==errno.ENOSPC else "download") from exc
+        raise UpdateError("space" if getattr(exc,"errno",None)==errno.ENOSPC else "download") from exc
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)

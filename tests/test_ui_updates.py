@@ -127,3 +127,14 @@ def test_scoped_cleanup_preserves_backups_and_live_transactions(tmp_path):
     journal.unlink()
     prune(tmp_path)
     assert not stale.exists() and unrelated.exists() and backup.exists()
+
+
+def test_http_truncation_does_not_leave_partial_asset(tmp_path):
+    from http.client import IncompleteRead
+    class Cut(BytesIO):
+        def read(self,*args):
+            raise IncompleteRead(b"MZ",4)
+    r=u.select_release([release()],"0.3.0-alpha.12")
+    with pytest.raises(u.UpdateError,match="download"):
+        u.download(r,tmp_path,opener=lambda _:Cut())
+    assert not list(tmp_path.iterdir())
