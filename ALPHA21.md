@@ -52,3 +52,12 @@ undated separation, no duration and no hourly rates. Reused the three
 alpha.20 financial tests because its row reader was shared. Standard CI
 and focused packaged Windows session navigation/graph/replay visual check;
 no large synthetic archives, original reimports, estimator or updater runs.
+
+## Visual acceptance correction
+The first packaged Windows UI check passed functional assertions but manual
+inspection found the inherited global navigation `aside` styling constrained
+the session list to 70px on 1028px clients. Replaced that semantic element
+with a scoped analytical panel, retained sticky/grid behaviour, and added
+explicit width/overflow/visible-row assertions. Also grouped the key stats
+into three columns on the available mid-width client and labelled Final
+entry stacks in chips. Only the new Sessions workspace presentation changed.

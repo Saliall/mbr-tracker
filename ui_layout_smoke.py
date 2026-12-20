@@ -456,7 +456,7 @@ class Layout:
             def ready(selector, condition="true"):
                 return expression(f"const e=document.querySelector({json.dumps(selector)});if(!e||!({condition}))return false;return {{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,text:e.textContent}};")
             js(nav("Sessions"))
-            shot("sessions-latest",ready('[data-session="3"]',"""document.querySelectorAll('.session-item').length===2&&e.querySelector('[data-session-metric="Profit"] dd')?.textContent==='+2.00 $'&&e.querySelector('[data-session-metric="Session duration"] dd')?.textContent==='0:24:59'"""))
+            shot("sessions-latest",ready('[data-session="3"]',"""document.querySelectorAll('.session-item').length===2&&document.querySelector('.session-sidebar').getBoundingClientRect().width>=190&&document.querySelector('.session-sidebar').scrollWidth<=document.querySelector('.session-sidebar').clientWidth+1&&getComputedStyle(document.querySelector('.session-row')).display!=='none'&&e.querySelector('[data-session-metric="Profit"] dd')?.textContent==='+2.00 $'&&e.querySelector('[data-session-metric="Session duration"] dd')?.textContent==='0:24:59'"""))
             js(expression("""const e=document.querySelector('.session-calendar input');if(!e)return false;
                 Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'2026-01-01');e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
             shot("sessions-midnight",ready('[data-session="1"]',"""e.querySelector('[data-session-metric="Profit"] dd')?.textContent==='+1.00 $'&&e.querySelector('[data-session-metric="Session duration"] dd')?.textContent==='1:30:00'"""))

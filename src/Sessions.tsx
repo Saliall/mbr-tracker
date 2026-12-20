@@ -59,7 +59,7 @@ function SessionDetail({selected,gap,stage,openReplay}:{selected:Session;gap:num
         ["Session duration",duration(s.duration)],["Tournaments / hour",number(data?.tournaments_hour,1)],
       ]} footer={t("Volume includes both stages and unclassified hands.")}/>
       <MetricsPanel title="Tournament results" metrics={[
-        ["Final / known %",percent(m?.rate)],["Mean Final starting stack",number(m?.chips,1)],
+        ["Final / known %",percent(m?.rate)],["Mean Final starting stack (chips)",number(m?.chips,1)],
         ["Mean finishing place",number(m?.mean_place,2)],["Top three %",percent(m?.top3_rate)],["First place %",percent(m?.wins_rate)],
       ]} footer={<>{t("Known Rush outcomes")}: {number(m?.known)}/{fmt(s.tournaments)} · {t("Known finishing places")}: {number(m?.placements_n)}/{fmt(s.tournaments)} · {t("Probable starts")}: {number(m?.probable)}</>}/>
     </div>
@@ -89,7 +89,7 @@ export function SessionsWorkspace({stage,openReplay}:{stage:Stage;openReplay:Ope
   const valid=Number.isInteger(Number(draft))&&Number(draft)>=1&&Number(draft)<=1440;
   let previous="";
   return <div className="sessions-layout">
-    <aside className="panel session-sidebar">
+    <section className="panel session-sidebar" role="complementary" aria-label={t("Sessions")}>
       <h2>{t("Sessions")}</h2>
       <p className="session-note">{t("Sessions use the full archive, independent of global hand filters.")}</p>
       <form className="session-settings" onSubmit={e=>{e.preventDefault();if(!valid)return;
@@ -111,7 +111,7 @@ export function SessionsWorkspace({stage,openReplay}:{stage:Stage;openReplay:Ope
           </button>
         </div>})}
       </div>}
-    </aside>
+    </section>
     {active?<SessionDetail key={gap+":"+active.id} selected={active} gap={gap} stage={stage} openReplay={openReplay}/>:
       <section className="panel empty">{r?.value?t("No dated sessions"):t("Loading sessions…")}</section>}
   </div>;

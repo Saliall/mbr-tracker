@@ -1,5 +1,5 @@
 .desktop-workspace .sessions-layout{display:grid;grid-template-columns: minmax(210px,250px) minmax(0,1fr);gap:10px;align-items:start;min-width:0}
-.sessions-layout .session-sidebar{padding:10px;min-width:0;position:sticky;top:8px;display:grid;gap:8px}
+.sessions-layout .session-sidebar{padding:10px;min-width:0;position:sticky;top:8px;display:grid;gap:8px;width:100%;overflow:visible;align-self:start}
 .sessions-layout h2{font-size:14px;line-height:1.3;margin:0;font-weight:650}
 .session-note,.session-sidebar small,.session-heading span{color:var(--muted);font-size:11px;line-height:1.35}
 .session-settings{display:flex;gap:6px;align-items:end}
@@ -35,3 +35,11 @@
 .session-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:730px){.desktop-workspace .sessions-layout{grid-template-columns:1fr}
 .sessions-layout .session-sidebar{position:static}.session-list{max-height:230px}.session-summary-pair{grid-template-columns:1fr}}
+
+/* The old navigation rules target every <aside> and hide its spans below
+   1100px. The sessions column is a normal analytical panel, not that nav. */
+@media(min-width:940px) and (max-width:1499px){
+  .desktop-workspace .session-detail .stat-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .desktop-workspace:not(.is-replayer) .session-detail .stat-summary-grid section+section{border-top:0;border-left:1px solid var(--line);padding:0 0 0 7px}
+  .desktop-workspace .session-detail .stat-summary-row{grid-template-columns:minmax(0,1fr) 46px 45px;gap:4px}
+}
