@@ -19,3 +19,5 @@ Base: alpha.11 PR #16, 101803ee2f65f7b13951bfd0b8677da8249e82b7. Keep main, alph
 - Phase 6: a real HTTP truncated-response exception now lands in the retryable download-error state. 10 updater tests passed locally.
 
 - Phase 7: legacy wide Windows Qt smoke timed out before producing diagnostics. Restore its isolated ephemeral profile, record native milestones, and keep the real persistent profile under the separate updater E2E test.
+
+- Phase 8: Windows packaged replacement and restart reached the data check. The test originally compared the Windows CRLF-imported fixture with its LF Python literal. It now compares the database raw bytes and schema before and after, and exercises the manual rollback button separately.

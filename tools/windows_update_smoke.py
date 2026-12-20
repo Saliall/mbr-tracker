@@ -15,8 +15,13 @@ from websocket import WebSocketException, create_connection
 
 import store
 from tests.fixtures import walk
-from ui_install import area_for
+from ui_install import area_for, write_json
 from ui_updates import file_digest
+
+
+def db_snapshot(conn):
+    rows=[tuple(row) for row in conn.execute("SELECT id,CAST(raw AS BLOB) FROM hands ORDER BY id")]
+    return rows,conn.execute("PRAGMA user_version").fetchone()[0]
 
 
 def wait(fn,seconds=75):
@@ -101,9 +106,16 @@ def install_fixture(root,mode,production,predecessor,version="0.3.0-alpha.12"):
         fixture.write_text(walk(871),encoding="utf-8")
         assert not store.import_paths(conn,[fixture])[1]
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        database_snapshot=db_snapshot(conn)
+        assert len(database_snapshot[0])==1 and database_snapshot[0][0][0]=="BR871"
+    if mode=="manual-rollback":
+        backup=area_for(target)
+        backup.mkdir()
+        copy2(production,backup/"previous.exe")
+        write_json(backup/"previous.json",{"version":"0.3.0-alpha.12","sha":file_digest(production)})
     app=subprocess.Popen([str(target)],env=env,cwd=folder)
     try:
-        yield target,user,port,app
+        yield target,user,port,app,database_snapshot
     finally:
         try:
             js(port,"window.close()")
@@ -137,7 +149,7 @@ def main(production,predecessor,output):
     results={}
     for mode,expected in [("offline","error"),("current","current"),("busy","available"),
                           ("interrupted","available"),("corrupt","available")]:
-        with install_fixture(output,mode,production,predecessor) as (exe,user,port,app):
+        with install_fixture(output,mode,production,predecessor) as (exe,user,port,app,snapshot):
             settings(port)
             state(port,expected)
             if mode=="busy":
@@ -149,23 +161,30 @@ def main(production,predecessor,output):
                 assert not list(area_for(exe).glob("*.part"))
                 assert file_digest(exe)==file_digest(predecessor)
             results[mode]=True
-    for mode,version in [("normal","0.3.0-alpha.12"),("failed","0.3.0-alpha.13")]:
-        with install_fixture(output,mode,production,predecessor,version) as (exe,user,port,app):
+            print("MBR_UI_UPDATE_CASE",mode,"passed",flush=True)
+    for mode,version in [("normal","0.3.0-alpha.12"),("failed","0.3.0-alpha.13"),("manual-rollback","0.3.0-alpha.12")]:
+        with install_fixture(output,mode,production,predecessor,version) as (exe,user,port,app,snapshot):
             settings(port)
-            state(port,"available")
+            state(port,"current" if mode=="manual-rollback" else "available")
             if mode=="normal":
                 assert js(port,"localStorage.setItem('dense','1'); localStorage.setItem('mbr-research-presets-v1','[{\"name\":\"update-check\",\"filters\":{}}]'); true")
                 screenshot(port,output/"update-settings.png")
-            click(port,"Скачать")
-            state(port,"ready")
-            click(port,"Установить и перезапустить")
+            if mode=="manual-rollback":
+                click(port,"Откатиться на")
+            else:
+                click(port,"Скачать")
+                state(port,"ready")
+                click(port,"Установить и перезапустить")
             app.wait(timeout=90)
-            o=outcome(exe,"installed" if mode=="normal" else "restored")
+            o=outcome(exe,"restored" if mode=="failed" else "installed")
             settings(port)
-            assert file_digest(exe)==file_digest(production if mode=="normal" else predecessor)
-            assert o["version"]==("0.3.0-alpha.12" if mode=="normal" else "0.3.0-alpha.11")
+            assert file_digest(exe)==file_digest(predecessor if mode=="failed" else production)
+            assert o["version"]==("0.3.0-alpha.11" if mode=="failed" else "0.3.0-alpha.12")
             with closing(sqlite3.connect(user/"MBRTracker"/"tracker.sqlite3")) as conn:
-                assert conn.execute("SELECT id,raw FROM hands").fetchone()==("BR871",walk(871).strip())
+                # Compare the bytes read from the database, not the pre-import
+                # fixture string: Windows writes CRLF in the synthetic TXT.
+                actual=db_snapshot(conn)
+                assert actual==snapshot, "Raw database contents or schema changed after replacement"
                 assert conn.execute("PRAGMA quick_check").fetchone()[0]=="ok"
             if mode=="normal":
                 assert js(port,"localStorage.getItem('dense')")=="1"
@@ -178,6 +197,7 @@ def main(production,predecessor,output):
             with closing(create_connection(ws,suppress_origin=True,timeout=3)) as c:
                 c.send(json.dumps(dict(id=1,method="Browser.close")))
             results[mode]=True
+            print("MBR_UI_UPDATE_CASE",mode,"passed",flush=True)
     (output/"update-smoke.json").write_text(json.dumps(results),encoding="utf-8")
     print("MBR_UI_UPDATE_SMOKE",json.dumps(results),flush=True)
 

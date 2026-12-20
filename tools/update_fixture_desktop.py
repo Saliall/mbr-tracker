@@ -9,15 +9,15 @@ import time
 import desktop
 import ui_updates as u
 
-desktop.UI_VERSION="0.3.0-alpha.11"
 payload=Path(os.environ["MBR_TEST_UPDATE_EXE"])
 advertised=os.environ.get("MBR_TEST_UPDATE_VERSION","0.3.0-alpha.12")
 verdict=os.environ.get("MBR_TEST_UPDATE_MODE","normal")
+desktop.UI_VERSION="0.3.0-alpha.13" if verdict=="manual-rollback" else "0.3.0-alpha.11"
 
 def fixture_check(_):
     if verdict=="offline":
         raise u.UpdateError("network")
-    if verdict=="current":
+    if verdict in ("current","manual-rollback"):
         return None
     return u.Release(advertised,"Packaged Windows update fixture",payload.stat().st_size,
                      u.file_digest(payload),f"https://github.com/{u.REPO}/releases/download/{u.PREFIX}{advertised}/{u.EXE}")
