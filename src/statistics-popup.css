@@ -51,3 +51,23 @@
 .popup-inspect-actions .btn:disabled {background:#232d3a;color:#a6b0bd;border-color:#344051;opacity:.65;}
 .popup-content {padding:0;margin:0;}
 .popup-table tbody td {overflow-wrap:normal;}
+
+.cbet-block {padding:10px 14px;display:grid;gap:7px;min-width:0;border-bottom:1px solid var(--line);}
+.cbet-block h3 {margin:0;color:#d9e7fc;font-size:14px;}
+.cbet-controls,.cbet-summary {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;}
+.cbet-controls label {display:flex;align-items:center;gap:5px;color:var(--muted);}
+.cbet-controls select,.cbet-summary .btn {height:28px;min-height:28px;font-size:11px;padding:2px 6px;}
+.cbet-summary b {color:var(--text);font-size:15px;}
+.cbet-table th,.cbet-table td {white-space:nowrap;min-width:52px;}
+.cbet-table td button:disabled {opacity:.65;cursor:default;}
+.cbet-table tr:first-child {background:#263449;}
+.cbet-drill {min-width:0;display:grid;gap:7px;}
+/* On a low logical viewport (Windows scaling), let navigation and filters
+   scroll away instead of leaving only one table row in a nested viewport. */
+@media(max-height:600px){
+  .tactical-popup{display:block;overflow-y:auto;overscroll-behavior:contain}
+  .tactical-popup .popup-scroll{overflow:visible;min-height:0}
+  .tactical-popup .popup-head{position:sticky;top:0;z-index:3;background:#141a24}
+  .tactical-popup .popup-inspect{position:static}
+  .tactical-popup .popup-tools{padding-block:5px}
+}

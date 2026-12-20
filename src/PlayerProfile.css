@@ -179,3 +179,8 @@
 .pro-profile .pro-value strong {font-size:13px;}
 .pro-disclosure>summary {padding:8px;}
 @container(max-width:780px) {.pro-layout{grid-template-columns:minmax(0,1fr);}}
+.pro-preflop .pro-group table :is(th,td) {height:23px;padding-inline:3px;}
+.pro-preflop .pro-group table thead th {height:24px;}
+.pro-postflop .pro-group table :is(th,td) {height:29px;padding-inline:6px;}
+.pro-cbet-launch {display:flex;flex-wrap:wrap;gap:5px;padding:8px;align-items:center;}
+.pro-cbet-launch .btn {height:auto;min-height:26px;padding:3px 7px;font-size:11px;text-align:left;}

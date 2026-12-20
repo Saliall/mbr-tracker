@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
-import {t,localError} from "./i18n";
-import {call} from "./data";
+import {t} from "./i18n";
+import {usePopupQuery} from "./popupQuery";
+import {CBetAnalytics} from "./CBetAnalytics";
 import {fmt} from "./Analytics";
 import {frequencyHelp} from "./StatInfo";
 import {History,type OpenReplay,type Snapshot} from "./Explorer";
@@ -37,24 +38,6 @@ function mergeResults(rows:Result[]):Result {
   return {hands,net:full("net"),bb100:full("bb100",true),evbb100:full("evbb100",true),
     showdown:sum("showdown"),non_showdown:sum("non_showdown"),unknown:sum("unknown"),
     showdown_hands:count("showdown_hands"),non_showdown_hands:count("non_showdown_hands"),unknown_hands:count("unknown_hands")};
-}
-function usePopupQuery<T>(command:string,request:object|null,cache:Map<string,unknown>) {
-  const key=request?command+JSON.stringify(request):"";
-  const [response,set]=useState<{key:string;value?:T;error?:string}>();
-  useEffect(()=>{
-    if(!key)return;
-    const cached=cache.get(key);
-    if(cached!==undefined){set({key,value:cached as T});return;}
-    let active=true;
-    const stop=new AbortController();
-    const timer=setTimeout(()=>call<T>(command,JSON.parse(key.slice(command.length)),stop.signal).then(value=>{
-      if(!active)return;
-      if(cache.size>=20){const first=cache.keys().next().value;if(first)cache.delete(first);}
-      cache.set(key,value);set({key,value});
-    },error=>{if(active)set({key,error:localError(error)});}),85);
-    return ()=>{active=false;clearTimeout(timer);stop.abort();};
-  },[key,command,cache]);
-  return key&&key===response?.key?response:undefined;
 }
 
 export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start:PopupStart;stage:string;data:Snapshot;query:Record<string,unknown>;openReplay:OpenReplay;close:()=>void}) {
@@ -203,6 +186,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
         <span>{focusLabel} · {rowLabel(pick.group)}</span>
       </div>
       <div className="popup-scroll">
+        {pane==="tables"&&spec.blocks.map(b=>b.kind==="cbet"?<CBetAnalytics key={b.mode} mode={b.mode} query={{...query,popup_scope:scope}} cache={cache} openReplay={openReplay}/>:null)}
         {pane==="tables"&&<div className="popup-grid">
           <div className="popup-content">
             {!keys.length&&!resultOn&&<p>{t("No metrics in this family for the selected street.")}</p>}
