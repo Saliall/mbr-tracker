@@ -958,5 +958,6 @@
   "Invalid popup street": "Недопустимая улица",
   "Invalid popup breakdown": "Недопустимый разрез попапа",
   "Invalid popup statistics": "Недопустимый показатель попапа",
-  "General entry": "Общая активность"
+  "General entry": "Общая активность",
+  "Selected statistic": "Выбранный показатель"
 }

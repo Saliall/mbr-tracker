@@ -76,15 +76,31 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   const panel=useRef<HTMLElement>(null);
 
   useEffect(()=>{
-    panel.current?.focus();
-    const escape=(event:KeyboardEvent)=>{
-      if(event.key!=="Escape"||!panel.current?.getClientRects().length)return;
-      if(pane!=="tables"){setPane("tables");return;}
-      close();
+    const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    panel.current?.focus({preventScroll:true});
+    return ()=>{if(previous?.isConnected&&previous.getClientRects().length)previous.focus({preventScroll:true});};
+  },[]);
+  useEffect(()=>{
+    const keydown=(event:KeyboardEvent)=>{
+      const element=panel.current;
+      if(!element?.getClientRects().length)return;
+      if(event.key==="Escape"){
+        event.preventDefault();
+        if(pane!=="tables"){setPane("tables");return;}
+        close();return;
+      }
+      if(pin||event.key!=="Tab")return;
+      const focusables=Array.from(element.querySelectorAll<HTMLElement>("button:not(:disabled), select:not(:disabled), input:not(:disabled), summary, a[href]"))
+        .filter(node=>node.getClientRects().length);
+      const first=focusables[0],last=focusables.at(-1),active=document.activeElement;
+      if(!first||!last)return;
+      if(!focusables.some(n=>n===active)||(event.shiftKey&&active===first)||(!event.shiftKey&&active===last)){
+        event.preventDefault();(event.shiftKey?last:first).focus();
+      }
     };
-    window.addEventListener("keydown",escape);
-    return ()=>window.removeEventListener("keydown",escape);
-  },[close,pane]);
+    window.addEventListener("keydown",keydown);
+    return ()=>window.removeEventListener("keydown",keydown);
+  },[close,pane,pin]);
 
   const scope={...spec.baseScope,...local};
   if(axis==="opener"&&!scope.opener)scope.opener="any";
@@ -223,7 +239,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
                   })}</tr>)}</tbody></table></div>}
             </section>}
           </div>
-          <aside className="popup-inspect">
+          <section className="popup-inspect" aria-label={t("Selected statistic")}>
             <h3>{focusLabel} <span>· {rowLabel(pick.group)}</span></h3>
             {focusIsResult?<p>{t("This cell shows a result for a set of hands, not a decision frequency.")}</p>:<>
               <div className="popup-metrics">
@@ -241,7 +257,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
               <button className="btn" disabled={!canDrill} onClick={()=>setPane("matrix")}>{t("Matrix")}</button>
             </div>
             <p className="popup-note">{t("∅ No eligible opportunities · — No sample · ◦ Fewer than 30 opportunities")}</p>
-          </aside>
+          </section>
         </div>}
         {pane==="history"&&<section className="popup-history">
           <div className="analysis-toolbar">
