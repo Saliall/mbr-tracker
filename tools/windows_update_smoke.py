@@ -23,7 +23,7 @@ from desktop import UI_VERSION
 PREFIX="0.3.0-alpha"
 PREVIOUS="0.3.0-alpha.17"
 FUTURE="0.3.0-alpha.19"
-assert UI_VERSION=="0.3.0-alpha.18"
+assert UI_VERSION=="0.3.0-alpha.18.1"
 
 
 def db_snapshot(conn):

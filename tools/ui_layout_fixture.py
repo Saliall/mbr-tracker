@@ -21,5 +21,17 @@ def build(path, loss=False):
     Path(path).write_text("\n".join([first, walk(2), side, post, nine]), encoding="utf-8")
 
 
+def build_flow(path):
+    from tests.test_alpha18_final_start import archive as entry_archive
+    first,_=entry_archive(6)
+    second,_=entry_archive(8)
+    second=second.replace("#BR1:", "#BR3:").replace("#BR2:", "#BR4:").replace("Tournament #1,", "Tournament #2,")
+    bust=allin(5).replace("Tournament #1,", "Tournament #3,").replace("9h","Kh").replace("Hero collected 242","UTG collected 242")
+    Path(path).write_text("\n".join([first,second,bust]),encoding="utf-8")
+
+
 if __name__ == "__main__":
-    build(sys.argv[1], loss="--loss" in sys.argv[2:])
+    if "--flow" in sys.argv[2:]:
+        build_flow(sys.argv[1])
+    else:
+        build(sys.argv[1], loss="--loss" in sys.argv[2:])

@@ -192,6 +192,24 @@ jobs:
           if (Test-Path $report) { Get-Content $report }
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Loss sign regression' }
           Remove-Item Env:MBR_LAYOUT_ACCEPTANCE_LOSS,Env:QT_SCALE_FACTOR,Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
+      - name: Verify short Final entry carry and stack metrics in packaged app
+        if: startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        timeout-minutes: 3
+        run: |
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-short-final-starts.txt'
+          python -m tools.ui_layout_fixture $fixture --flow
+          if ($LASTEXITCODE -ne 0) { throw 'Short Final fixture failed' }
+          $env:MBR_LAYOUT_FINAL_STARTS='1'
+          $env:QT_SCALE_FACTOR='1'
+          $env:MBR_LAYOUT_SCALE='1'
+          $output=Join-Path $env:GITHUB_WORKSPACE 'update-evidence/layout-short-final'
+          New-Item -ItemType Directory -Force $output | Out-Null
+          $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $output), ('"{0}"' -f $fixture)) -PassThru
+          if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw 'Short Final layout timeout' }
+          $report=Join-Path $output 'layout.json'
+          if (Test-Path $report) { Get-Content $report }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Short Final regression' }
+          Remove-Item Env:MBR_LAYOUT_FINAL_STARTS,Env:QT_SCALE_FACTOR,Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
       - name: Verify the actual released alpha.17 predecessor
         if: startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 5
@@ -217,9 +235,9 @@ jobs:
           git fetch origin db9800adf8b50e1e77eca99369740668cde9383e
           git worktree add --detach $previous db9800adf8b50e1e77eca99369740668cde9383e
           Copy-Item equity.dll $previous
-          # Verify the exact released alpha.17 parser accepts alpha.18 and future alpha.19.
+          # Verify the exact released alpha.17 parser accepts alpha.18.1 and future alpha.19.
           Push-Location $previous
-          python -c "from ui_updates import key,select_release; from tests.test_ui_updates import release; assert key('0.3.0-alpha.17') < key('0.3.0-alpha.18') < key('0.3.0-alpha.19'); assert select_release([release('0.3.0-alpha.18')],'0.3.0-alpha.17').version=='0.3.0-alpha.18'; print('ORIGINAL_ALPHA17_SELECTS_ALPHA18')"
+          python -c "from ui_updates import key,select_release; from tests.test_ui_updates import release; assert key('0.3.0-alpha.17') < key('0.3.0-alpha.18') < key('0.3.0-alpha.18.1') < key('0.3.0-alpha.19'); assert select_release([release('0.3.0-alpha.18.1')],'0.3.0-alpha.17').version=='0.3.0-alpha.18.1'; assert select_release([release('0.3.0-alpha.18.1')],'0.3.0-alpha.18').version=='0.3.0-alpha.18.1'; print('ORIGINAL_ALPHA17_AND_18_SELECT_PATCH')"
           if ($LASTEXITCODE -ne 0) { throw 'Predecessor version behavior failed' }
           Pop-Location
           # Local feed and confirmation fixture only; preserve predecessor updater source.

@@ -434,6 +434,11 @@ def observation(c, rows):
            for a, b in zip(prefix, prefix[1:])):
         item['reason'] = 'Stack gap or tied timestamps'
         return item
+    # A backwards blind level is conflicting evidence, independent of seat count.
+    if final and any(a['level'] and b['level'] and a['level'] > b['level']
+                     for a, b in zip(prefix, prefix[1:])):
+        item['reason'] = 'Conflicting blind levels'
+        return item
     # A consistent prefix does not establish that the tournament ended.
     if all(r['stack'] and r['stack'] > 0 and r['net'] is not None for r in rows):
         continuous = all(a['played'] < b['played'] and a['stack'] + a['net'] == b['stack']
@@ -463,12 +468,38 @@ def observation(c, rows):
     if any(not seat or seat < 1 or seat > 9 for seat, _ in seats) or len({r[0] for r in seats}) != len(seats):
         item['reason'] = 'Invalid seats'
         return item
-    if len(stacks) != 9 or any(not s or s < 0 for s in stacks):
-        item['reason'] = 'No full starting table observed'
+    if not 2 <= len(stacks) <= 9 or any(not s or s < 0 for s in stacks):
+        item['reason'] = 'Invalid Final roster'
+        return item
+    # PokerCraft uses the nine-seat table format even for valid shorter
+    # Final starts. Cross-check occupied seats against the independently
+    # retained parsed participant count; a missing player row is not a
+    # legitimately short table. For a legacy short row lacking its context,
+    # use the *same* original hand, never a later observation.
+    roster = c.execute('SELECT participants FROM final_context WHERE hand_id=?',
+                       (last['id'],)).fetchone()
+    if roster is not None and roster[0] != len(stacks):
+        item['reason'] = 'Final roster mismatch'
+        return item
+    if roster is None and len(stacks) < 9:
+        from core import parse
+        try:
+            raw = c.execute('SELECT raw FROM hands WHERE id=?', (last['id'],)).fetchone()
+            hand = parse(raw[0])
+            if hand.id != last['id'] or hand.stage != 'final' or sorted(
+                    (p.seat, p.stack) for p in hand.players.values()) != sorted((seat, stack) for seat, stack in seats):
+                raise ValueError('roster mismatch')
+        except (ValueError, TypeError, KeyError, AttributeError, IndexError):
+            item['reason'] = 'Unverified Final roster'
+            return item
+    # An independently matched finishing place cannot be worse than the
+    # observed number of survivors without a contradiction in the evidence.
+    if item.get('place', 0) > len(stacks):
+        item['reason'] = 'Final roster conflicts with finish'
         return item
     chips = last['stack']
     bb = chips / last['bb']
-    item.update(status='Probable start', reason='Nine seats and consistent observed prefix',
+    item.update(status='Probable start', reason='Valid Final roster and consistent observed prefix',
                 chips=chips, bb=bb, share=100*chips/sum(stacks), rank=1+sum(s > chips for s in stacks),
                 bucket=bisect_right([5, 10, 15, 20, 30], bb), first=last['id'])
     return item
@@ -530,7 +561,7 @@ def transitions(c, f):
     from collections import defaultdict
     from itertools import groupby
 
-    sql = '''SELECT h.tournament,h.id,h.stage,h.played,h.buyin,h.bb,h.net,p.stack
+    sql = '''SELECT h.tournament,h.id,h.stage,h.played,h.buyin,h.bb,h.net,p.stack,h.level
              FROM hands h LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero'
              ORDER BY h.tournament,h.played,h.id'''
     summary_only=f.get("transitions_summary") is True

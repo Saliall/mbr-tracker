@@ -342,6 +342,24 @@ class Layout:
               if(cards.some((v,i)=>expected[i]?!v.classList.contains(expected[i]):v.matches('.positive,.negative')))return false;
               return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,
                 metrics:cards.map(e=>[e.textContent,getComputedStyle(e).color])};"""))
+        if os.environ.get("MBR_LAYOUT_FINAL_STARTS"):
+            steps.clear()
+            resize(*sizes[0][1:])
+            def flow_check(lang):
+                return expression("""const rows=[...document.querySelectorAll('.flow-metric-group dd')];
+                   const v=rows.map(e=>Number(e.textContent.trim().replace(/[%\\s]/g,'').replace("""+
+                   ("/,/g,'.'" if lang=="ru" else "/,/g,''")+""")));
+                   const expected=[3,2,1,66.67,684,3,1026,1026,5.70,7,3,2,0,100];
+                   const bins=[...document.querySelectorAll('.histogram-grid button b')].map(e=>Number(e.textContent.split('·')[0]));
+                   return v.length===expected.length&&v.every((x,i)=>Math.abs(x-expected[i])<0.000001)&&bins.join(',')==='0,0,2,0,0,0'&&
+                     {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,metrics:v,bins};""")
+            js(nav("Rush → Final"))
+            shot("short-final-starts-en",flow_check("en"))
+            js(nav("Settings"))
+            js(expression("""const el=document.querySelector('[aria-label="Language"]');if(!el)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'ru');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            js(nav("Rush → Final"))
+            shot("short-final-starts-ru",flow_check("ru"))
         if os.environ.get("MBR_LAYOUT_CBET"):
             steps.clear()
             def open_family(family):
