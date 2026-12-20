@@ -11,12 +11,16 @@ from stack_analytics import filter_scope as stack_filter_scope, report as stack_
 STAGE_SCOPE = " FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.stage=?"
 
 
-def scope(f, *, batch_actions=False):
+def scope(f, *, batch_actions=False, session_ids=None):
     stage = f['stage']
     if stage not in ('rush', 'final'):
         raise ValueError('Invalid stage')
     q = STAGE_SCOPE
     args = [stage]
+    if session_ids is not None:
+        import json
+        q += ' AND h.tournament IN (SELECT value FROM json_each(?))'
+        args.append(json.dumps(session_ids))
     for key, expr in [('buyin', 'h.buyin='), ('level', 'h.level='),
                       ('min_bb', 'p.effective_bb>='), ('max_bb', 'p.effective_bb<'),
                       ('date_from', 'h.played>='), ('date_to', 'h.played<'),
@@ -237,6 +241,22 @@ def combined_graph_rows(c, scope, args, breakdown, group_expr="p.position", grou
 
 
 def explore(c, f):
+    session_ids=None
+    if f.get('sessions') is True or 'session_id' in f:
+        import sessions_analytics as sessions
+        gap=f.get('session_gap',30)
+        if f.get('sessions') is True:
+            return sessions.index(c,gap)
+        group=sessions.resolve(c,f['session_id'],gap)
+        if f.get('session_detail') is True:
+            return sessions.detail(c,group)
+        if f.get('financial') is True:
+            from financial import report_rows
+            return report_rows((row[2] for row in group),{})
+        session_ids=sessions.ids(group)
+        # Session hand requests can use their history controls; dates, buy-in
+        # and the stage picker never redefine session membership.
+        f={k:v for k,v in f.items() if k not in ('tournament','transitions','raw','date_from','date_to','buyin')}
     if f.get("financial") is True:
         from financial import report
         return report(c,f)
@@ -263,7 +283,7 @@ def explore(c, f):
         except sqlite3.OperationalError:
             # SQLite cannot replace a function with another cursor active.
             batch_actions = False
-    q, args = scope(f, batch_actions=batch_actions)
+    q, args = scope(f, batch_actions=batch_actions,session_ids=session_ids)
     if f.get('roster_breakdown') is True:
         if f['stage']!='final':
             raise ValueError('Final only')

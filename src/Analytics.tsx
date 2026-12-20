@@ -358,10 +358,10 @@ const names: Record<string, string> = {
   "4bet": "4-Bet",
 };
 const percent = (s: Stat) => (s.opps ? (100 * s.hits) / s.opps : 0);
-export function Stats({ data, open, stage="rush" }: { data: Pick<Report, "stats" | "summary">; open: () => void; stage?:string }) {
+export function Stats({ data, open, stage="rush" }: { data: Pick<Report, "stats" | "summary">; open?: () => void; stage?:string }) {
   const entries = new Map(data.stats.map(x=>[x.stat,x]));
   return <section className="panel stats">
-    <div className="panelhead"><h2>{t("Key stats")}</h2><button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button></div>
+    <div className="panelhead"><h2>{t("Key stats")}</h2>{open&&<button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button>}</div>
     <div className="stat-summary-grid">
       {[["Preflop",stage==="rush"?["VPIP","PFR","RFI","Open push","3bet","Cold call","Steal","Fold vs Steal"]:["VPIP","PFR","RFI","Open push","Rejam","Call direct push","Call direct push · Cover","Call direct push · Covered"]],
         ["Postflop",stage==="final"?["Flop cbet","Turn cbet","River cbet","Check raise"]:["Flop cbet","Fold vs flop cbet","Flop donk","Check raise"]],
