@@ -1,14 +1,14 @@
 """Read-only desktop analytics. Caller owns the SQLite snapshot."""
 from math import ceil
 from performance_indexes import hero_ledger
-from research_filters import match
+from research_filters import ACTIONS, match, raises_if_action
 from popup_stats import contextual, frequencies, results, result_case, with_wtsd
 
 
 STAGE_SCOPE = " FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.stage=?"
 
 
-def scope(f):
+def scope(f, *, batch_actions=False):
     stage = f['stage']
     if stage not in ('rush', 'final'):
         raise ValueError('Invalid stage')
@@ -32,7 +32,7 @@ def scope(f):
             if value is not None:
                 q+=" AND p.effective_bb"+op+"?"
                 args.append(value)
-    q,args=match(q,args,f.get("research"))
+    q,args=match(q,args,f.get("research"),batch_actions=batch_actions)
     return contextual(q,args,f.get("popup_scope"))
 
 
@@ -225,7 +225,12 @@ def explore(c, f):
             params.append(int(f['seats']))
         query,params=match(query,params,f.get("research"))
         return page(c, query, params, f)
-    q, args = scope(f)
+    research = f.get('research')
+    batch_actions = (f.get('graph_only') is True and isinstance(research, dict)
+                     and bool(research.get('pots')) and research.get('post_action') in ACTIONS)
+    if batch_actions:
+        c.create_function('mbr_raises_if_action', 3, raises_if_action)
+    q, args = scope(f, batch_actions=batch_actions)
     if f.get('roster_breakdown') is True:
         if f['stage']!='final':
             raise ValueError('Final only')

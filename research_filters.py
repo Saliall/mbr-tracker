@@ -1,4 +1,5 @@
 """One archive scope for analysis and history; no writes or parsing at query time."""
+import json
 from itertools import combinations
 from math import isfinite
 
@@ -52,7 +53,31 @@ def known_holding(args, labels):
     return code+" IN ("+",".join("?" for _ in labels)+") AND ("+standard+" OR "+explicit+")"
 
 
-def match(q, base_args, f):
+def raises_if_action(raw, street, kind):
+    """One pass over canonical actions. NULL delegates unusual data to JSON1."""
+    if not isinstance(raw, str):
+        return None
+    try:
+        actions = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(actions, list):
+        return None
+    raises = 0
+    matched = False
+    for action in actions:
+        if not isinstance(action, list) or len(action) < 3 or type(action[0]) is not int:
+            return None
+        current = action[0]
+        if current == 0:
+            raises += action[2] == 'raises'
+        elif (current == street if street else current > 0) and action[1] == 'Hero' and action[2] == kind:
+            matched = True
+    # Every pot comparison requires a non-negative count.
+    return raises if matched else -1
+
+
+def match(q, base_args, f, *, batch_actions=False):
     if not f:
         return q,base_args
     if not isinstance(f,dict):
@@ -111,6 +136,14 @@ def match(q, base_args, f):
             sa=act("pa",0)
             parts.append(f"EXISTS (SELECT 1 FROM {FROM_ACTIONS} pa WHERE {sa}"+(f"={st}" if st else ">0")+
                          f" AND {act('pa',1)}='Hero' AND {act('pa',2)}=?)")
+            if pot and batch_actions:
+                # Only the two adjacent predicates are combined. Keep the
+                # original expressions (and binding order) for the NULL path.
+                original = parts.pop()
+                count = parts.pop()
+                parts.append(f"coalesce(mbr_raises_if_action(h.actions,?,?){comparisons[pot]},"
+                             f"({count} AND {original}))")
+                args.extend([st, post])
             args.append(post)
 
     # Count distinct live opponents at street start, not the table header.
