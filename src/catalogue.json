@@ -1033,5 +1033,7 @@
   "SD BB": "SD BB",
   "NSD BB": "NSD BB",
   "NSD BB/100": "NSD BB/100",
-  "Global effective BB limits retain the existing table-wide definition and intersect this stack basis.": "Глобальные лимиты эфф. BB используют прежнее определение по столу и пересекаются с выбранным типом стека."
+  "Global effective BB limits retain the existing table-wide definition and intersect this stack basis.": "Глобальные лимиты эфф. BB используют прежнее определение по столу и пересекаются с выбранным типом стека.",
+  "Opponent role": "Роль соперника",
+  "Unknown stack": "Неизвестный стек"
 }
