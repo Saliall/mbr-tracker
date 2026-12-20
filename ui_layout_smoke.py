@@ -163,8 +163,28 @@ class Layout:
             js(expression("""const e=document.querySelector('[aria-label="Filter preset name"]');if(!e)return false;
                 Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'QA15');e.dispatchEvent(new Event('input',{bubbles:true}));return true;"""))
             js(expression("""const b=[...document.querySelectorAll('.research-presets button')].find(x=>x.textContent==='Save filter preset');if(!b||b.disabled)return false;b.click();return true;"""))
-            js(expression("""const p=JSON.parse(localStorage.getItem('mbr-research-presets-v1')||'{}').QA15;
-              return p?.version===1&&p.stage==='rush'&&p.research.tree.items.length===3;"""))
+            js(expression("""const p=JSON.parse(localStorage.getItem('mbr-research-presets-alpha15-v1')||'{}').QA15;
+              return p?.version===1&&p.stage==='rush'&&p.research.tree.items.length===3&&localStorage.getItem('mbr-research-presets-v1')===null;"""))
+            # Extra independent preset mutation and JSON input tests (local fixture only).
+            js(expression("""const b=[...document.querySelectorAll('.research-presets button')].find(x=>x.textContent==='Duplicate');if(!b||b.disabled)return false;b.click();return true;"""))
+            js(expression("""const p=JSON.parse(localStorage.getItem('mbr-research-presets-alpha15-v1')||'{}');return p.QA15?.research.tree.items.length===3&&p['QA15 (2)']?.research.tree.items.length===3;"""))
+            js(expression("""const b=[...document.querySelectorAll('.lf-group>.lf-row button')].find(x=>x.textContent==='+ Condition');if(!b)return false;b.click();return true;"""))
+            js(expression("""const b=[...document.querySelectorAll('.research-presets button')].find(x=>x.textContent==='Save filter preset');if(!b||b.disabled)return false;b.click();return true;"""))
+            js(expression("""const p=JSON.parse(localStorage.getItem('mbr-research-presets-alpha15-v1')||'{}');return p.QA15?.research.tree.items.length===3&&p['QA15 (2)']?.research.tree.items.length===4;"""))
+            js(expression("""const d=[...document.querySelectorAll('.research-options details')].find(e=>e.querySelector('summary')?.textContent.includes('Transfer preset'));if(!d)return false;if(!d.open)d.querySelector('summary').click();return d.open;"""))
+            js(expression("""const b=[...document.querySelectorAll('.research-options button')].find(x=>x.textContent==='Export');if(!b||b.disabled)return false;b.click();return true;"""))
+            js(expression("""const v=document.querySelector('[aria-label=JSON]')?.value;if(!v)return false;const p=JSON.parse(v);return p.version===1&&p.stage==='rush'&&p.research.tree.items.length===4;"""))
+            js(expression("""const e=document.querySelector('[aria-label=JSON]');if(!e)return false;Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'{\"version\":2}');e.dispatchEvent(new Event('input',{bubbles:true}));return true;"""))
+            js(expression("""const b=[...document.querySelectorAll('.research-options button')].find(x=>x.textContent==='Import and apply');if(!b||b.disabled)return false;b.click();return true;"""))
+            js(expression("""return !!document.querySelector('.research-options [role=alert]')&&JSON.parse(localStorage.getItem('mbr-research-presets-alpha15-v1')).QA15.research.tree.items.length===3;"""))
+            js(expression("""const e=document.querySelector('[aria-label=JSON]');if(!e)return false;Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,JSON.stringify(JSON.parse(localStorage.getItem('mbr-research-presets-alpha15-v1')).QA15));e.dispatchEvent(new Event('input',{bubbles:true}));return true;"""))
+            js(expression("""const b=[...document.querySelectorAll('.research-options button')].find(x=>x.textContent==='Import and apply');if(!b||b.disabled)return false;b.click();return true;"""))
+            js(expression("""return !document.querySelector('.research-options [role=alert]')&&document.querySelectorAll('.archive-history tbody tr').length===1;"""))
+            shot("alpha15-preset-transfer",expression("""return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"""))
+            js(expression("""const b=[...document.querySelectorAll('.research-presets button')].find(x=>x.textContent==='Delete');if(!b)return false;b.click();return true;"""))
+            js(expression("""const p=JSON.parse(localStorage.getItem('mbr-research-presets-alpha15-v1'));return !!p.QA15&&!p['QA15 (2)'];"""))
+            js(expression("""localStorage.setItem('mbr-research-presets-v1',JSON.stringify({legacy:{basic:{},research:{holding:['AA']}}}));
+                return JSON.parse(localStorage.getItem('mbr-research-presets-alpha15-v1')).QA15.research.tree.items.length===3;"""))
             js(expression("""const b=[...document.querySelectorAll('.research-options button')].find(x=>x.textContent==='Apply hand filters');if(!b||b.disabled)return false;b.click();return true;"""))
             only=expression("""return [...document.querySelectorAll('.archive-history tbody tr')].map(r=>r.querySelector('td')?.textContent).join(',')==='BR1';""")
             js(only)

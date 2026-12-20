@@ -34,6 +34,11 @@ const basicKeys=["position","min_bb","max_bb","buyin","date_from","date_to","lev
 type Basic=Omit<Filters,"research">;
 type Preset = {version?:1;stage?:"rush"|"final";basic:Partial<Basic>;research:Research;invalid?:boolean;raw?:unknown};
 type Saved = Record<string,Preset>;
+// Alpha.14.1 rewrites its entire preset map when saving. Preserve the legacy
+// namespace for rollback; copy it on first alpha.15 save into a separate
+// version-specific namespace. Neither version can erase the other's presets.
+const LEGACY_PRESETS="mbr-research-presets-v1";
+const PRESETS="mbr-research-presets-alpha15-v1";
 const isRecord=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 export function validResearch(value:unknown):value is Research {
   if(!isRecord(value))return false;
@@ -77,7 +82,7 @@ export function normalizeResearch(value:Research):Research {
 }
 function getSaved():Saved {
   try {
-    const s:unknown=JSON.parse(localStorage.getItem("mbr-research-presets-v1")??"null");
+    const s:unknown=JSON.parse(localStorage.getItem(PRESETS)??localStorage.getItem(LEGACY_PRESETS)??"null");
     if(!isRecord(s))return {};
     return Object.fromEntries(Object.entries(s).map(([k,v])=>{
       const raw=v;
@@ -118,11 +123,11 @@ export function ResearchFilters({stage,draft,basics,setDraft,applied,apply,loadP
   const ru=getLanguage()==="ru";
   function persist(next:Saved){
     try {
-      const current=localStorage.getItem("mbr-research-presets-v1");
+      const current=localStorage.getItem(PRESETS);
       // Preserve a malformed entire store locally rather than overwriting the only copy.
-      if(current){try{if(!isRecord(JSON.parse(current)))throw Error()}catch{localStorage.setItem("mbr-research-presets-corrupt-v1-"+Date.now(),current)}}
+      if(current){try{if(!isRecord(JSON.parse(current)))throw Error()}catch{localStorage.setItem(PRESETS+"-corrupt-"+Date.now(),current)}}
       const saved=Object.fromEntries(Object.entries(next).map(([key,v])=>[key,v.invalid?v.raw:v]));
-      localStorage.setItem("mbr-research-presets-v1",JSON.stringify(saved));setPresets(next);setSaveError(false);
+      localStorage.setItem(PRESETS,JSON.stringify(saved));setPresets(next);setSaveError(false);
     }
     catch {setSaveError(true);}
   }
