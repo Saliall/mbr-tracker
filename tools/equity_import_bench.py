@@ -25,7 +25,9 @@ def preflop_hand(i,rng,ranker):
         return ranker((ctypes.c_int*7)(*(hand+board)))
     a,b=score(hero),score(opp)
     h=HAND.replace("#BR1:",f"#BR{i}:").replace("Tournament #1,",f"Tournament #{i//25+1},")
-    h=h.replace("[As Ad]",f"[{' '.join(CARDS[c] for c in hero)}]").replace("[Ks Kd]",f"[{' '.join(CARDS[c] for c in opp)}]")
+    hole_map={"[As Ad]":f"[{' '.join(CARDS[c] for c in hero)}]",
+              "[Ks Kd]":f"[{' '.join(CARDS[c] for c in opp)}]"}
+    h=re.sub(r"\[As Ad\]|\[Ks Kd\]",lambda m:hole_map[m[0]],h)
     # Substitute board in all four cumulative lines, without reusing replacements.
     raw=[CARDS[c] for c in board]
     mapping={"2c":raw[0],"3c":raw[1],"4d":raw[2],"7s":raw[3],"9h":raw[4]}
