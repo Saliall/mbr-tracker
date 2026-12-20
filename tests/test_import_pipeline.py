@@ -52,3 +52,24 @@ def test_read_during_writer_uncommitted_snapshot(tmp_path):
         c.rollback()
         with closing(sqlite3.connect(path)) as con:
             assert con.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+
+def test_crash_inside_batch_retains_only_durable_prefix(tmp_path):
+    import subprocess,sys
+    p=tmp_path/'hands.txt'
+    p.write_text('\n'.join(walk(n) for n in range(1,21)),encoding='utf-8')
+    db=tmp_path/'crash.sqlite'
+    child=r"""
+import os,sys,store
+c=store.connect(sys.argv[1])
+def stop(sql):
+    if sql.startswith("INSERT INTO players") and "'BR10'" in sql:os._exit(37)
+c.set_trace_callback(stop)
+store.import_paths(c,[sys.argv[2]],batch_size=8)
+"""
+    assert subprocess.run([sys.executable,'-c',child,str(db),str(p)]).returncode==37
+    with closing(store.connect(db)) as c:
+        assert c.execute('SELECT count(*) FROM hands').fetchone()[0]==8
+        assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+        assert c.execute('PRAGMA foreign_key_check').fetchone() is None
+        r=store.import_paths(c,[p],detailed=True,batch_size=8)
+        assert r[2]['duplicates']==8 and r[2]['imported']==12
