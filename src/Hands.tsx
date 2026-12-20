@@ -1,5 +1,6 @@
-import {t,formatMessage,locale} from "./i18n";
-import { useEffect, useState } from "react";
+import type {OpenReplay, ReplaySelection} from "./Explorer";
+import {t,formatMessage,localError,locale} from "./i18n";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowDown,
@@ -195,7 +196,7 @@ export function Hands({
     </section>
   );
 }
-export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment }: { hand?: Pick<Hand,"id">; back: () => void; backLabel?: string; onAnalyze?: (id:string,action:number)=>void; moment?:{action:number;street:string} }) {
+export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, selection, onNeighbor }: { hand?: Pick<Hand,"id">; back: () => void; backLabel?: string; onAnalyze?: (id:string,action:number,street:string)=>void; selection?:ReplaySelection; onNeighbor?:OpenReplay; moment?:{action:number;street:string} }) {
   const [id, select] = useState(hand?.id ?? "");
   const [query, setQuery] = useState(id);
   const [result, load] = useState<{ id: string; data?: ReplayData; error?: string }>();
@@ -212,17 +213,36 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment }: {
   }, [id]);
 
   const current = result?.id === id ? result : undefined;
+  const [neighbors,setNeighbors]=useState(false);
+  const [neighborError,setNeighborError]=useState("");
+  const life=useRef<AbortController|null>(null);
+  useEffect(()=>()=>life.current?.abort(),[]);
+  async function adjacent(delta:number) {
+    if(!selection||neighbors||!onNeighbor||hand?.id!==id)return;
+    const index=selection.index+delta;
+    if(index<0||index>=selection.count)return;
+    const abort=new AbortController();
+    life.current=abort;
+    setNeighbors(true);setNeighborError("");
+    try {
+      const offset=Math.floor(index/100)*100;
+      const result=await call<{rows:{id:string;stage:string}[];count:number}>("explore",{...selection.query,offset},abort.signal);
+      const row=result.rows[index-offset];
+      if(!abort.signal.aborted&&row)onNeighbor(row.id,row.stage,{...selection,index,count:result.count});
+    } catch (error) {if(!abort.signal.aborted)setNeighborError(localError(error));}
+    finally {if(!abort.signal.aborted)setNeighbors(false);}
+  }
   return (
     <section className="panel replay">
       <div className="panelhead">
-        <button className="link" aria-label={"Back to " + backLabel} onClick={back}>
-          <ChevronLeft size={16} /> {backLabel}
+        <button className="link" aria-label={t("Back to")+" "+t(backLabel)} onClick={back}>
+          <ChevronLeft size={16} /> {t(backLabel)}
         </button>
         <h2>{id || t("Replayer")}</h2>
-        {current?.data?.stage && <span className="replay-stage">{current.data.stage === "rush" ? "Rush" : current.data.stage === "final" ? "Final" : "Other stage"}</span>}
+        {current?.data?.stage && <span className="replay-stage">{current.data.stage === "rush" ? "Rush" : current.data.stage === "final" ? "Final" : t("Other stage")}</span>}
         {current?.data && (
           <button className="btn ml-auto" onClick={() => toggle(!raw)}>
-            <FileText size={15} /> {raw ? "Table" : "Source"}
+            <FileText size={15} /> {t(raw ? "Table" : "Source")}
           </button>
         )}
       </div>
@@ -238,17 +258,22 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment }: {
           <label htmlFor="replay-id">{t("Archived hand ID")}</label>
           <input id="replay-id" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="BR…" pattern="[Bb][Rr][0-9]+" required />
           <button type="submit" className="btn">{t("Open hand")}</button>
+          {selection&&hand?.id===id&&<>
+            <button type="button" className="btn" disabled={neighbors||selection.index===0} onClick={()=>void adjacent(-1)}>{t("Previous hand")}</button>
+            <button type="button" className="btn" disabled={neighbors||selection.index+1>=selection.count} onClick={()=>void adjacent(1)}>{t("Next hand")}</button>
+            <span>{selection.index+1} / {selection.count}</span>{neighborError&&<span role="alert">{neighborError}</span>}
+          </>}
         </form>
       )}
       {current?.data ? (
         <>
-          <div hidden={raw}><HandReplayer key={id} data={current.data} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? action=>onAnalyze(id,action) : undefined} /></div>
+          <div hidden={raw}><HandReplayer key={id} data={current.data} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
           {raw && <pre>{current.data.raw}</pre>}
         </>
       ) : (
         <div className="empty" role={current?.error ? "alert" : "status"}>
-          {!desktop ? "Recorded hand histories are available in the desktop app."
-            : current?.error || (id ? "Loading recorded hand…" : "Enter an archived hand ID.")}
+          {!desktop ? t("Recorded hand histories are available in the desktop app.")
+            : current?.error ? localError(current.error) : t(id ? "Loading recorded hand…" : "Enter an archived hand ID.")}
         </div>
       )}
     </section>

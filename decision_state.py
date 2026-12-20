@@ -508,6 +508,8 @@ def actual(raw):
         pot=h.pot,
         rake=h.rake,
         board=list(h.board),
+        lock_board=None if h.lock_board is None else list(h.lock_board),
+        folded=[n for n,p in h.players.items() if p.folded],
         actions=h.actions,
         players={
             n: dict(

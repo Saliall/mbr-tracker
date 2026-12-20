@@ -168,3 +168,31 @@
   .desktop-workspace .hr-events { height: 292px; }
   .desktop-workspace .hr-now { min-height: 25px; padding-block: 5px 2px; }
 }
+
+.hr-arena { min-height: clamp(410px, 53vh, 590px); }
+.hr-felt { inset: 12% 9%; border-width: 6px; background: radial-gradient(ellipse at 50% 36%, #1d5046, #112e29 85%); }
+.hr-seat { width: min(132px, 23%); padding: 6px; }
+.hr-seat-name { font-size: 13px; }
+.hr-seat-name span { font-size: 10px; }
+.hr-stack, .hr-seat-note { font-size: 11px; }
+.hand-replayer .hr-board .card { width: clamp(25px, 4vw, 42px); height: clamp(32px, 4.8vw, 54px); font-size: clamp(13px, 1.7vw, 19px); }
+.hand-replayer .hr-hole .card { width: 26px; height: 33px; font-size: 13px; }
+.hr-toolbar { flex-wrap:wrap; gap: 7px 12px; }
+.hr-blinds, .hr-analyze small { font-size:11px; color:#b3c2cf; }
+.hr-analyze, .hr-streets, .hr-metrics { display:flex; flex-wrap:wrap; align-items:center; gap:5px 9px; }
+.hr-streets, .hr-metrics { justify-content:center; padding-top:5px; }
+.hr-metrics span { border:1px solid var(--hr-line); border-radius:6px; font-size:11px; padding:3px 7px; color:#b3c2cf; }
+.hr-metrics b { color:#e0ede8; }
+.hr-streets [aria-pressed=true] { border-color:#69a295; color:#b7fae6; }
+.hr-controls .hr-speed { padding:2px 6px; min-height:28px; }
+.hr-events { height:clamp(330px,49vh,540px); }
+.hr-street { max-width: 32vw; white-space: normal; }
+@media (min-width:1041px) and (max-height:820px) {
+  .desktop-workspace .hr-arena { min-height: 370px; }
+}
+@media (max-width:480px) {
+  .hr-seat { width: min(86px, 22%); padding-inline: 3px; }
+  .hr-seat-name, .hr-stack, .hr-seat-note {font-size:9px;}
+  .hr-seat-name span {font-size:8px;}
+  .hand-replayer .hr-board .card { width:20px; height:28px; font-size:11px; }
+}

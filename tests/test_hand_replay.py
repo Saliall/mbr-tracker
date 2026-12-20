@@ -124,3 +124,33 @@ def test_an_archive_without_reliable_decision_snapshots_can_still_replay():
     assert result["checks"] == 0
     assert result["decision_state"] == "recorded_only"
     assert result["frames"][-1]["pot"] == 0
+
+
+def test_replay_marks_preaction_decision_and_capped_odds():
+    raw = allin()
+    state = decisions(raw)[0]
+    result = replay(raw)
+    anchors = [f for f in result["frames"] if f.get("decision")]
+    assert len(anchors) == len(decisions(raw))
+    frame = anchors[0]
+    decision = frame["decision"]
+    assert decision["call"] == state["call"]
+    assert decision["action"] == frame["action_count"] == state["action_index"]
+    assert frame["event"]["player"] != "Hero" or frame["event"]["kind"] != "calls"
+    assert frame["pot"] == state["pot"]
+    assert "decision" not in result["frames"][-1]
+    assert result["blinds"] == {"ante": 4, "sb": 10, "bb": 20}
+
+
+def test_exact_known_equity_is_only_visible_after_recorded_showdown():
+    from tests.test_decision_state import TURN, RIVER
+    raw = archive(
+        {"Hero": 70, "V": 70},
+        f"Hero: calls 10\nV: checks\n{FLOP}\nV: checks\nHero: checks\n{TURN}\nV: bets 50 and is all-in\nHero: calls 50 and is all-in\n{RIVER}\n*** SHOWDOWN ***\nV: shows [7d 8d]",
+        140, winner="V",
+    )
+    frames = replay(raw)["frames"]
+    assert all("known_equity" not in f and "shown_cards" not in f for f in frames[:-1])
+    assert frames[-1]["shown_cards"]["V"] == ["7d", "8d"]
+    assert frames[-1]["known_equity"]["board"] == ["2c", "3s", "4d", "5c"]
+    assert 0 < frames[-1]["known_equity"]["value"] < 1

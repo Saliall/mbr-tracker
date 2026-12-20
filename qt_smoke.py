@@ -128,7 +128,7 @@ def exercise(app, window, page, destination, version, retained):
             return
         timer.stop()
         result = dict(version=version, window_loaded=True, webchannel=True,
-                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, language_switched=True, scenario_seconds=round(perf_counter()-started, 3))
+                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, language_switched=True, scenario_seconds=round(perf_counter()-started, 3))
         Path(destination).write_text(json.dumps(result), encoding="utf-8")
         saved = True
         window.close()
@@ -244,6 +244,43 @@ def exercise(app, window, page, destination, version, retained):
         })()""",
         """(() => {
             if(!document.querySelector('.night-workbench')?.textContent.includes('50.00%'))return false;
+            document.querySelector('nav button[data-workspace="Decision Review"]').click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Scan full archive');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Open BR996 in replay');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('.replay button')].find(x=>x.textContent.trim()==='Analyze Final decision');
+            const board=document.querySelector('[aria-label="Board"]');
+            if(!b||b.disabled||board?.querySelectorAll('.card').length!==5)return false;
+            const first=document.querySelector('button[aria-label="First step"]');
+            first.click(); return true;
+        })()""",
+        """(() => {
+            if(document.querySelector('[aria-label="Board"]')?.querySelectorAll('.card').length!==0)return false;
+            const b=[...document.querySelectorAll('.replay button')].find(x=>x.textContent.trim()==='Jump to supported decision');
+            if(!b)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('.replay button')].find(x=>x.textContent.trim()==='Analyze Final decision');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Back to replayer');
+            if(!b||document.querySelectorAll('.decision-seat').length!==4)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            if(document.querySelector('[aria-label="Board"]')?.querySelectorAll('.card').length!==5)return false;
             document.querySelector('nav button[data-workspace="Decision Review"]').click();return true;
         })()""",
         """(() => {
