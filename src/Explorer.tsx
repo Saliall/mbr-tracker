@@ -193,6 +193,7 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   },[drill]);
   const [activityOpen,setActivityOpen]=useState(true);
   const [detail,setDetail]=useState("");
+  const [profileHands,setProfileHands]=useState(false);
   const history = {...query,chosen,...drill};
   return <section className="pp-profile">
     <div className="panel analysis-toolbar">
@@ -214,13 +215,17 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
         <summary>{t("Recorded postflop aggression and definitions")}</summary>
         {activityOpen&&<ActivityBreakdown query={{...query,chosen}}/>}
       </details>
-      {drill && <section id="profile-hands" className="panel tracker-hands">
+      <details id="profile-hands" className="panel tracker-hands integrated-history" open={Boolean(drill)||profileHands} onToggle={e=>setProfileHands(e.currentTarget.open)}>
+        <summary>{t("Hands in this selection")}</summary>
+        {drill&&
         <div className="analysis-toolbar">
-          <button className="btn" onClick={()=>select({...drill,hits:!drill.hits})}>{drill.stat} · {drill.chosen?.join()||'Total'} · {drill.hits?'Events':'Opportunities'} ⇄</button>
+          <strong>{t(drill.stat)}</strong>
+          <button className="btn" aria-pressed={drill.hits} onClick={()=>select({...drill,hits:true})}>{t("Events")}</button>
+          <button className="btn" aria-pressed={!drill.hits} onClick={()=>select({...drill,hits:false})}>{t("Opportunities")}</button>
           <button className="btn" onClick={()=>select(undefined)}>{t("Close drill")}</button>
-        </div>
-        <History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>
-      </section>}
+        </div>}
+        {(drill||profileHands)&&<History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>}
+      </details>
     </>}
   </section>;
 }
@@ -305,7 +310,10 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
     </section>
     <StatDetail stat={detail} query={query} close={()=>setDetail("")}/>
     {d && <details className="panel tracker-hands position-hands" open><summary>{t("Hands in this selection")}</summary>
-      {drill&&<button className="btn" onClick={()=>select(undefined)}>{t("Hand list only:")} {drill.stat} · {drill.hits?'events':'opportunities'} ×</button>}
+      {drill&&<div className="analysis-toolbar"><strong>{t("Hand list only:")} {t(drill.stat)}</strong>
+        <button className="btn" aria-pressed={drill.hits} onClick={()=>select({...drill,hits:true})}>{t("Events")}</button>
+        <button className="btn" aria-pressed={!drill.hits} onClick={()=>select({...drill,hits:false})}>{t("Opportunities")}</button>
+        <button className="btn" onClick={()=>select(undefined)}>{t("Close drill")}</button></div>}
       <History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>
     </details>}
   </>;

@@ -1,3 +1,4 @@
+import type {Research} from "./ResearchFilters";
 import {getLanguage,onLanguageChange} from "./i18n";
 export type Hand = {
   id: string;
@@ -55,6 +56,7 @@ export const initial = {
   date_from: "",
   date_to: "",
   level: "",
+  research: {} as Research,
 };
 export type Filters = typeof initial;
 export const desktop = location.hash === "#desktop" || "qt" in window;
@@ -170,8 +172,9 @@ export async function call<T>(type: string, payload: unknown = null, signal?: Ab
   });
 }
 export function report(filters: Filters, signal?: AbortSignal) {
+  const {research: _research,...base}=filters;
   const f = {
-    ...filters,
+    ...base,
     date_from: filters.date_from.replace(/-/g, "/"),
     date_to: filters.date_to.replace(/-/g, "/"),
   };
@@ -251,7 +254,7 @@ function demoHands() {
     };
   });
 }
-function demoReport(f: Filters): Report {
+function demoReport(f: Omit<Filters,"research">): Report {
   if (!samples.length) samples = demoHands();
   const rows = samples.filter(
     (h) =>

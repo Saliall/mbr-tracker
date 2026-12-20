@@ -1,5 +1,6 @@
 """Read-only desktop analytics. Caller owns the SQLite snapshot."""
 from math import ceil
+from research_filters import match
 
 
 def scope(f):
@@ -17,7 +18,7 @@ def scope(f):
         if v not in (None, ''):
             q += ' AND ' + expr + '?'
             args.append(int(v) if key == 'seats' else v)
-    return q, args
+    return match(q,args,f.get("research"))
 
 
 def hand_filters(q, args, f):
@@ -147,6 +148,7 @@ def explore(c, f):
         if f.get('seats') not in ('',None):
             query+=" AND (SELECT count(*) FROM players WHERE hand_id=h.id)=?"
             params.append(int(f['seats']))
+        query,params=match(query,params,f.get("research"))
         return page(c, query, params, f)
     q, args = scope(f)
     if f.get('roster_breakdown') is True:

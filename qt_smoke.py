@@ -128,7 +128,7 @@ def exercise(app, window, page, destination, version, retained):
             return
         timer.stop()
         result = dict(version=version, window_loaded=True, webchannel=True,
-                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, language_switched=True, scenario_seconds=round(perf_counter()-started, 3))
+                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, research_round_trip=True, language_switched=True, scenario_seconds=round(perf_counter()-started, 3))
         Path(destination).write_text(json.dumps(result), encoding="utf-8")
         saved = True
         window.close()
@@ -351,6 +351,75 @@ def exercise(app, window, page, destination, version, retained):
         """(() => {
             const graph=document.querySelector('.graph-workbench');
             if(!document.querySelector('.plotSvg')||!graph?.textContent.includes('1 hands'))return false;
+            document.querySelector('nav button[data-workspace="Positions"]').click();return true;
+        })()""",
+        """(() => {
+            if(!document.querySelector('.position-grid'))return false;
+            const s=document.querySelector('.research-panel>summary');
+            if(!s)return false;
+            s.click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('.research-matrix button')].find(x=>x.textContent.trim()==='AA');
+            if(!b||b.offsetParent===null)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const label=[...document.querySelectorAll('.research-options label')].find(x=>x.textContent.startsWith('Players dealt in'));
+            const s=label?.querySelector('select');
+            if(!s)return false;
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'2');
+            s.dispatchEvent(new Event('change',{bubbles:true}));return true;
+        })()""",
+        """(() => {
+            const label=[...document.querySelectorAll('.research-options label')].find(x=>x.textContent.startsWith('Street seen'));
+            const s=label?.querySelector('select');
+            if(!s)return false;
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'river');
+            s.dispatchEvent(new Event('change',{bubbles:true}));return true;
+        })()""",
+        """(() => {
+            const label=[...document.querySelectorAll('.research-options label')].find(x=>x.textContent.startsWith('Postflop action'));
+            const s=label?.querySelector('select');
+            if(!s)return false;
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'calls');
+            s.dispatchEvent(new Event('change',{bubbles:true}));return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Apply hand filters');
+            if(!b)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const rows=document.querySelectorAll('.position-hands tbody tr');
+            const total=document.querySelector('.position-grid tfoot tr td');
+            if(rows.length!==1||!rows[0].textContent.includes('BR998')||total?.textContent.trim()!=='1')return false;
+            rows[0].querySelector('[aria-label="Replay BR998"]').click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('.replay button')].find(x=>x.textContent.trim()==='Jump to supported decision');
+            if(!b)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('.replay button')].find(x=>x.textContent.trim()==='Analyze Final decision');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Back to replayer');
+            if(!b||document.querySelectorAll('.decision-seat').length!==2)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=document.querySelector('.replay [aria-label="Back to Positions"]');
+            if(!b||document.querySelectorAll('.hr-board .card').length!==5)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const rows=document.querySelectorAll('.position-hands tbody tr');
+            if(rows.length!==1||!rows[0].textContent.includes('BR998'))return false;
+            if(document.querySelectorAll('.research-active button').length!==4)return false;
             document.querySelector('nav button[data-workspace="Settings"]').click();return true;
         })()""",
         """(() => {
