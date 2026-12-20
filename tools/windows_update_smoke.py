@@ -19,8 +19,10 @@ from ui_install import area_for, write_json
 from ui_updates import file_digest
 from desktop import UI_VERSION
 
+# CI predecessor deliberately uses the candidate parser for compatibility
+# testing. The shipped alpha.14 parser cannot discover dotted patches.
 PREFIX, ALPHA = UI_VERSION.rsplit(".", 1)
-PREVIOUS = f"{PREFIX}.{int(ALPHA)-1}"
+PREVIOUS = PREFIX
 FUTURE = f"{PREFIX}.{int(ALPHA)+1}"
 
 

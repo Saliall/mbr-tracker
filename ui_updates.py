@@ -17,7 +17,7 @@ PREFIX = "mbr-ui-v"
 FEED = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 MAX_ASSET = 600 * 1024**2
 HOSTS = {"api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
-CHANNELS = {"alpha": re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)")}
+CHANNELS = {"alpha": re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)(?:\.([1-9][0-9]*))?")}
 
 
 class UpdateError(RuntimeError):
@@ -36,7 +36,7 @@ class Release:
 def key(version, channel="alpha"):
     pat = CHANNELS.get(channel)
     m = pat.fullmatch(version) if pat and isinstance(version,str) and len(version)<=64 else None
-    return tuple(map(int,m.groups())) if m else None
+    return tuple(int(x or 0) for x in m.groups()) if m else None
 
 
 def select_release(data, current, channel="alpha"):

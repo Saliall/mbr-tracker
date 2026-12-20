@@ -41,7 +41,7 @@ jobs:
         run: |
           python -m pip install PySide6==6.12.1 pyinstaller==6.11.1
           python -m pip freeze
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name MBRTrackerUI --add-binary "equity.dll;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" desktop.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name MBRTrackerUI --add-binary "equity.dll;." --add-data "preflop_equity.bin;." --add-data "tools/OMPEval-LICENSE.txt;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" desktop.py
           $checksum = (Get-FileHash dist/MBRTrackerUI.exe -Algorithm SHA256).Hash.ToLower()
           $checksum | Set-Content -Encoding ascii dist/MBRTrackerUI.exe.sha256
           Write-Host "MBR_TRACKER_UI_SHA256=$checksum"
@@ -53,7 +53,7 @@ jobs:
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $smoke)) { throw "Packaged smoke failed ($($proc.ExitCode))" }
           $result = Get-Content $smoke -Raw | ConvertFrom-Json
           $expected = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
-          if (-not $result.bundled -or $result.version -ne $expected -or $result.native_equity -ne 0.5) { throw 'Packaged resources did not verify' }
+          if (-not $result.bundled -or $result.version -ne $expected -or $result.native_equity -ne 0.5 -or $result.preflop_digest -ne "fc0cd21dae824b3374e4aade78235ab02bd5b8d7653882542cd7ee287f451cc1") { throw 'Packaged resources did not verify' }
           Get-Content $smoke
       - name: Smoke-test packaged Qt, WebChannel, import and replay
         timeout-minutes: 3
@@ -107,7 +107,7 @@ jobs:
           $archive=Join-Path $env:RUNNER_TEMP 'mbr-import-20000.zip'
           python -m pip install pytest==9.2.0
           if ($LASTEXITCODE -ne 0) { throw 'Fixture dependencies failed' }
-          python -m tools.import_bench $archive --generate 20000
+          python -m tools.equity_import_bench $archive --generate 20000 --frequency 0.1
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $archive)) { throw 'Fixture generation failed' }
           $result=Join-Path $env:GITHUB_WORKSPACE 'update-evidence/packaged-import.json'
           $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-import-smoke', ('"{0}"' -f $result), ('"{0}"' -f $archive)) -PassThru
@@ -135,15 +135,23 @@ jobs:
           }
           Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
           Remove-Item Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
-      - name: Exercise packaged updater with an isolated predecessor
+      - name: Exercise packaged updater mechanics with compatibility-patched alpha.14 fixture
         if: startsWith(github.head_ref, 'dot/alpha14') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 12
         run: |
           python -m pip install websocket-client==1.9.0
-          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha13-source'
-          git fetch origin 4296d8dcfa8b804611115492e99a5fd64f3962e0
-          git worktree add --detach $previous 4296d8dcfa8b804611115492e99a5fd64f3962e0
+          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha14-source'
+          git fetch origin 8b5654b1b89062c810d510b8dd9bfa0c288b35af
+          git worktree add --detach $previous 8b5654b1b89062c810d510b8dd9bfa0c288b35af
           Copy-Item equity.dll $previous
+          # Explicitly verify the unmodified predecessor cannot recognize this tag.
+          Push-Location $previous
+          python -c "from ui_updates import key; assert key('0.3.0-alpha.14.1') is None; print('UNMODIFIED_ALPHA14_PATCH_DISCOVERY_UNSUPPORTED')"
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected predecessor version behavior' }
+          Pop-Location
+          # Only the test fixture gets the new parser to exercise installation
+          # and rollback mechanics. This is not a successful unmodified update.
+          Copy-Item ui_updates.py $previous
           Copy-Item tools/update_fixture_desktop.py "$previous/tools/"
           Push-Location $previous
           npm ci
@@ -203,26 +211,36 @@ jobs:
           path: benchmark.json
       - name: Compare Windows import on identical synthetic archives
         if: startsWith(github.head_ref, 'dot/alpha14') || github.ref == 'refs/heads/release/mbr-ui-alpha'
-        timeout-minutes: 12
+        timeout-minutes: 25
         run: |
           python -m pip install psutil
-          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha13-bench'
-          git fetch origin 4296d8dcfa8b804611115492e99a5fd64f3962e0
-          git worktree add --detach $previous 4296d8dcfa8b804611115492e99a5fd64f3962e0
+          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha14-bench'
+          git fetch origin 8b5654b1b89062c810d510b8dd9bfa0c288b35af
+          git worktree add --detach $previous 8b5654b1b89062c810d510b8dd9bfa0c288b35af
           Copy-Item equity.dll $previous
-          Copy-Item tools/import_bench.py "$previous/tools/"
+          Copy-Item tools/equity_import_bench.py "$previous/tools/"
           New-Item -ItemType Directory -Force import-evidence | Out-Null
-          foreach ($n in @(10000,50000)) {
-            $archive=Join-Path $env:RUNNER_TEMP "mixed-$n.zip"
-            python -m tools.import_bench $archive --generate $n
+          foreach ($spec in @(@{n=10000; f="0.0"},@{n=10000; f="0.2"},@{n=50000; f="0.1"},@{n=100000; f="0.1"})) {
+            $n=$spec.n
+            $f=$spec.f
+            $label="$n-$f"
+            $archive=Join-Path $env:RUNNER_TEMP "equity-$label.zip"
+            python -m tools.equity_import_bench $archive --generate $n --frequency $f
+            if ($LASTEXITCODE -ne 0) { throw 'Generation failed' }
+            $bdb=Join-Path $env:RUNNER_TEMP "base-$label.sqlite"
+            $fdb=Join-Path $env:RUNNER_TEMP "fast-$label.sqlite"
             Push-Location $previous
-            python -m tools.import_bench $archive --db (Join-Path $env:RUNNER_TEMP "base-$n.sqlite") --fast > "$env:GITHUB_WORKSPACE/import-evidence/base-$n.json"
+            python -m tools.equity_import_bench $archive --db $bdb > "$env:GITHUB_WORKSPACE/import-evidence/base-$label.json"
+            if ($LASTEXITCODE -ne 0) { throw 'Baseline failed' }
             Pop-Location
-            python -m tools.import_bench $archive --db (Join-Path $env:RUNNER_TEMP "fast-$n.sqlite") --fast > "import-evidence/fast-$n.json"
-            $base=Get-Content "import-evidence/base-$n.json" -Raw | ConvertFrom-Json
-            $fast=Get-Content "import-evidence/fast-$n.json" -Raw | ConvertFrom-Json
-            if ($base.audit.imported -ne $n -or $fast.audit.imported -ne $n -or $base.repeat.duplicates -ne $n -or $fast.repeat.duplicates -ne $n -or ($base.fingerprints | ConvertTo-Json -Compress) -ne ($fast.fingerprints | ConvertTo-Json -Compress)) { throw "Import regression $n" }
-            Write-Host "MBR_IMPORT_COMPARISON $n $($base.seconds) $($fast.seconds) $($base.peak_tree_mib) $($fast.peak_tree_mib)"
+            Remove-Item "$bdb*" -Force
+            python -m tools.equity_import_bench $archive --db $fdb > "import-evidence/fast-$label.json"
+            if ($LASTEXITCODE -ne 0) { throw 'Candidate failed' }
+            Remove-Item "$fdb*" -Force
+            $base=Get-Content "import-evidence/base-$label.json" -Raw | ConvertFrom-Json
+            $fast=Get-Content "import-evidence/fast-$label.json" -Raw | ConvertFrom-Json
+            if ($base.audit.imported -ne $n -or $fast.audit.imported -ne $n -or $base.repeat.duplicates -ne $n -or $fast.repeat.duplicates -ne $n -or ($base.fingerprints | ConvertTo-Json -Compress) -ne ($fast.fingerprints | ConvertTo-Json -Compress) -or $base.integrity -ne "ok" -or $fast.integrity -ne "ok") { throw "Import regression $label" }
+            Write-Host "MBR_IMPORT_COMPARISON $label $($base.seconds) $($fast.seconds) $($base.peak_mib) $($fast.peak_mib)"
           }
       - uses: actions/upload-artifact@v4
         if: always() && (startsWith(github.head_ref, 'dot/alpha14') || github.ref == 'refs/heads/release/mbr-ui-alpha')
@@ -271,7 +289,7 @@ jobs:
         shell: bash
         run: |
           version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[1-9][0-9]*$ ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[1-9][0-9]*(\.[1-9][0-9]*)?$ ]]
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:

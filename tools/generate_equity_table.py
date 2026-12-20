@@ -3,6 +3,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import ctypes
 import hashlib
+import os
 from itertools import combinations
 from pathlib import Path
 import time
@@ -22,6 +23,15 @@ def keys():
     return sorted(result)
 
 
+def atomic_write(path, data):
+    temporary = path.with_suffix(path.suffix+".tmp")
+    with temporary.open("wb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+    temporary.replace(path)
+
+
 def build(oracle, checkpoint, output, workers):
     lib = ctypes.CDLL(str(oracle.resolve()))
     fn = lib.independent_counts
@@ -34,7 +44,8 @@ def build(oracle, checkpoint, output, workers):
     marker = checkpoint.with_suffix(checkpoint.suffix+'.oracle')
     if checkpoint.exists() and (not marker.exists() or marker.read_text() != identity):
         raise ValueError("checkpoint belongs to a different generator")
-    marker.write_text(identity)
+    if not marker.exists():
+        atomic_write(marker, identity.encode())
     if checkpoint.exists():
         previous = checkpoint.read_bytes()
         if len(previous) % RECORD.size:
@@ -51,15 +62,15 @@ def build(oracle, checkpoint, output, workers):
         w,t = out
         assert w+t <= BOARDS
         return RECORD.pack(k,w,t)
-    with ThreadPoolExecutor(workers) as pool, checkpoint.open("ab") as stream:
+    with ThreadPoolExecutor(workers) as pool:
         for offset in range(len(rows), len(expected), 256):
-            stream.write(b"".join(pool.map(count, expected[offset:offset+256])))
-            stream.flush()
+            previous += b"".join(pool.map(count, expected[offset:offset+256]))
+            atomic_write(checkpoint, previous)
             if offset % 4096 == 0:
                 print(offset, round(time.perf_counter()-start,2), flush=True)
     raw = HEADER.pack(MAGIC,TABLE_SIZE,BOARDS)+checkpoint.read_bytes()
     assert len(raw) == HEADER.size + TABLE_SIZE*RECORD.size
-    output.write_bytes(raw)
+    atomic_write(output, raw)
     print(f"SHA256={hashlib.sha256(raw).hexdigest()} elapsed={time.perf_counter()-start:.3f}s",flush=True)
 
 

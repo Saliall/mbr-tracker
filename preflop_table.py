@@ -45,7 +45,8 @@ def decode(key):
 
 def read_table(path):
     try:
-        raw = path.read_bytes()
+        with path.open("rb") as stream:
+            raw = stream.read(HEADER.size + RECORD.size * TABLE_SIZE + 1)
     except OSError:
         return None
     if (len(raw) != HEADER.size + RECORD.size * TABLE_SIZE
