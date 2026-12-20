@@ -45,7 +45,10 @@ def build_finance(path):
 
 
 if __name__ == "__main__":
-    if "--finance" in sys.argv[2:]:
+    if "--sessions" in sys.argv[2:]:
+        from tests.test_sessions import build_session_fixture
+        build_session_fixture(sys.argv[1])
+    elif "--finance" in sys.argv[2:]:
         build_finance(sys.argv[1])
     elif "--flow" in sys.argv[2:]:
         build_flow(sys.argv[1])

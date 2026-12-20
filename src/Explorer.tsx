@@ -117,22 +117,23 @@ export function tableColumnGroup(key:string){
 const base:Record<string,string>={n:'Hands',chips:'Net Chips',ev:'All-in EV Chips',rate:'BB/100',adjusted:'EV BB/100',unresolved:'Partial / unresolved'};
 function value(r:Row,k:string){return k in base?r[k as Exclude<keyof Row,'facts'|'counts'|'position'>]:r.facts[k]}
 const comparisonColor=(i:number)=>`hsl(${(i*137+199)%360},70%,64%)`;
-export function SelectionGraph({query,stackSpec,bandLabel,initialAxis,stackLabel,financial}:{query:object;stackSpec?:object;bandLabel?:(id:number)=>string;initialAxis?:"position"|"stack";stackLabel?:string;financial?:object}) {
+export function SelectionGraph({query,stackSpec,bandLabel,initialAxis,stackLabel,financial,resultsOnly=false,financeLabel=financeScopeLabel,financialData,full}:{query:object;stackSpec?:object;bandLabel?:(id:number)=>string;initialAxis?:"position"|"stack";stackLabel?:string;financial?:object;resultsOnly?:boolean;financeLabel?:string;financialData?:FinancialReport;full?:Snapshot}) {
   const [usdMode,setUsdMode]=useState(false);
   const [mode,setMode]=useState<"results"|"compare">("results"),[chips,setChips]=useState(false),[range,setRange]=useState(0);
   const [axis,setAxis]=useState<"position"|"stack">(initialAxis??(stackSpec?"stack":"position"));
   const compare=mode==="compare";
-  const money=useQuery<FinancialReport>(usdMode&&financial?financial:null);
-  const response=useQuery<Snapshot>(usdMode?null:{...query,chips,graph_range:range,graph_only:true,breakdown:!compare,
+  const money=useQuery<FinancialReport>(usdMode&&financial&&!financialData?financial:null);
+  const local=!chips&&!range&&!compare?full:undefined;
+  const response=useQuery<Snapshot>(usdMode||local?null:{...query,chips,graph_range:range,graph_only:true,breakdown:!compare,
     ...(compare?{compare_lines:true,...(axis==="stack"&&stackSpec?{stack_compare:stackSpec}:{})}:{})});
-  const d=response?.value;
+  const d=local??response?.value;
   const extra=compare?Object.entries(d?.lines??{}).filter(([id])=>!d?.line_counts||!!d.line_counts[id]).map(([id,points],i)=>({id:`compare-${axis}-${id}`,name:axis==="stack"&&bandLabel?bandLabel(+id):id||t("Unknown"),color:comparisonColor(i),points})):
     d?.breakdown?[{id:"showdown",name:"Showdown",color:seriesColors.showdown,points:d.breakdown.showdown},
       {id:"non-showdown",name:"Non-showdown",color:seriesColors.nonShowdown,points:d.breakdown.non_showdown},
       ...(d.breakdown.counts.unknown?[{id:"unclassified",name:"Unclassified",color:"#ffcc73",points:d.breakdown.unknown}]:[])]:[];
   const empty={graph:[],summary:{n:0,chips:0,ev:0,bb100:0,evbb100:0,unresolved:0}};
   if(usdMode) {
-    const report=money?.value;
+    const report=financialData??money?.value;
     const data={graph:(report?.graph??[]).map(([n,p]):Point=>[n,p/100,0]),
       summary:{n:report?.total.count??0,chips:0,ev:0,bb100:0,evbb100:0,unresolved:0}};
     return <div className="selection-graph financial-graph">
@@ -140,16 +141,16 @@ export function SelectionGraph({query,stackSpec,bandLabel,initialAxis,stackLabel
         <button aria-pressed={false} onClick={()=>{setUsdMode(false);setChips(false)}}>BB</button>
         <button aria-pressed={false} onClick={()=>{setUsdMode(false);setChips(true)}}>{t("Chips")}</button>
         <button aria-pressed={true}>USD</button>
-      </div><span className="finance-scope">{t(financeScopeLabel)}</span>{report&&<FinanceCoverage data={report}/>}</div>
+      </div><span className="finance-scope">{t(financeLabel)}</span>{report&&<FinanceCoverage data={report}/>}</div>
       {money?.error&&<p role="alert">{money.error}</p>}
       <Chart key="USD" data={data} units="USD" pending={!report&&!money?.error}/>
       <p className="analysis-note">{t("Completed tournaments · cumulative profit in USD")}</p>
     </div>;
   }
   return <div className="selection-graph">
-    <div className="analysis-toolbar graph-workbench"><div className="workspace-stages" aria-label={t("Graph mode")}>
+    <div className="analysis-toolbar graph-workbench">{!resultsOnly&&<div className="workspace-stages" aria-label={t("Graph mode")}>
       <button aria-pressed={!compare} onClick={()=>setMode("results")}>{t("Results")}</button>
-      <button aria-pressed={compare} onClick={()=>setMode("compare")}>{t("Comparison")}</button></div>
+      <button aria-pressed={compare} onClick={()=>setMode("compare")}>{t("Comparison")}</button></div>}
       {compare&&stackSpec&&<select className="btn" aria-label={t("Comparison axis")} value={axis} onChange={e=>setAxis(e.target.value as "position"|"stack")}><option value="position">{t("Positions")}</option><option value="stack">{t("Stack bands")}</option></select>}
       <div className="workspace-stages" aria-label={t("Graph units")}><button aria-pressed={!chips} onClick={()=>setChips(false)}>BB</button><button aria-pressed={chips} onClick={()=>setChips(true)}>{t("Chips")}</button>{financial&&<button aria-pressed={false} onClick={()=>setUsdMode(true)}>USD</button>}</div>
       <span>{num(d?.n)} {t("hands · Known-card all-in EV")}</span>{compare&&axis==="stack"&&stackLabel&&<span className="muted">{stackLabel}</span>}

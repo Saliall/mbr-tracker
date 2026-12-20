@@ -81,42 +81,65 @@ def aggregate(count, cost, payout):
                 average=float(Decimal(profit)/Decimal(count)))
 
 
+def tournament_rows(c):
+    """One row per known tournament, including summary-only tournaments."""
+    return c.execute("""WITH hands_by_t AS (
+        SELECT tournament,min(played) AS hand_start,max(played) AS hand_end,
+               min(buyin) AS hand_buyin,max(buyin) AS hand_max,
+               count(*) AS hands,count(nullif(played,'')) AS timed
+        FROM hands WHERE tournament!='' GROUP BY tournament),
+        ids AS (SELECT tournament FROM hands_by_t UNION SELECT tournament FROM pokercraft_finishes)
+        SELECT ids.tournament,h.hand_start,h.hand_end,h.hand_buyin,h.hand_max,
+               coalesce(h.hands,0) hands,coalesce(h.timed,0) timed,
+               s.evidence,f.cost,f.payout,f.conflict,
+               pt.tournament IS NOT NULL AS partial
+        FROM ids LEFT JOIN hands_by_t h USING(tournament)
+        LEFT JOIN pokercraft_finishes s USING(tournament)
+        LEFT JOIN tournament_finance f USING(tournament)
+        LEFT JOIN partial_tournaments pt USING(tournament)""")
+
+
+def metadata(row):
+    return json.loads(row['evidence']) if row['evidence'] is not None else None
+
+
+def consistent_metadata(row, meta):
+    if not meta or nominal(meta[0]) is None:
+        return False
+    return not row['hand_start'] or (
+        meta[1]<=row['hand_start'] and nominal(row['hand_buyin'])==nominal(meta[0])
+        and nominal(row['hand_max'])==nominal(meta[0]))
+
+
 def report(c, filters):
-    # One row per known tournament, including summary-only tournaments.
-    # Use summary start timestamp when available, otherwise earliest recorded
-    # hand for coverage only. Dates are half-open, as in the other reports.
+    return report_rows(tournament_rows(c), filters)
+
+
+def report_rows(rows, filters):
+    # Summary time, otherwise earliest recorded hand for coverage only.
+    # Preserve the alpha.20 scope and valuation rules.
     selected=nominal(filters.get('buyin'))
     lo, hi = filters.get('date_from'), filters.get('date_to')
     known=0
     groups={}
     events=[]
-    rows=c.execute("""WITH hands_by_t AS (
-        SELECT tournament,min(played) AS started,min(buyin) AS buyin,
-               max(buyin) AS max_buyin FROM hands WHERE tournament!='' GROUP BY tournament),
-        ids AS (SELECT tournament FROM hands_by_t UNION SELECT tournament FROM pokercraft_finishes)
-        SELECT ids.tournament,h.started,h.buyin,h.max_buyin,s.evidence,f.cost,f.payout,f.conflict
-        FROM ids LEFT JOIN hands_by_t h USING(tournament)
-        LEFT JOIN pokercraft_finishes s USING(tournament)
-        LEFT JOIN tournament_finance f USING(tournament)""")
-    for ident, hand_start, hand_buyin, hand_max, evidence, cost, payout, conflict in rows:
-        meta=json.loads(evidence) if evidence is not None else None
-        started=meta[1] if meta else hand_start
-        limit=nominal(meta[0] if meta else hand_buyin)
+    for row in rows:
+        meta=metadata(row)
+        started=meta[1] if meta else row['hand_start']
+        limit=nominal(meta[0] if meta else row['hand_buyin'])
         if ((lo and (not started or started<lo)) or (hi and (not started or started>=hi))
                 or (filters.get('buyin') and (selected is None or limit!=selected))):
             continue
         known+=1
-        if not meta or conflict or cost is None or cost<=0 or payout is None or payout<0 or limit is None:
+        cost,payout=row['cost'],row['payout']
+        if (row['conflict'] or cost is None or cost<=0 or payout is None or payout<0
+                or not consistent_metadata(row,meta)):
             continue
-        # A conflicting history cannot substantiate a summary for this ID.
-        if hand_start and (started>hand_start or nominal(hand_buyin)!=limit or nominal(hand_max)!=limit):
-            continue
-        # Full cost defines financial stakes, not the prize-pool contribution.
         sums=groups.setdefault(cost,[0,0,0])
         sums[0]+=1
         sums[1]+=cost
         sums[2]+=payout
-        events.append((started,ident,payout-cost))
+        events.append((started,row['tournament'],payout-cost))
     total=aggregate(sum(s[0] for s in groups.values()),sum(s[1] for s in groups.values()),sum(s[2] for s in groups.values()))
     graph=[[0,0]] if events else []
     running=0

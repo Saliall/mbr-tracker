@@ -14,6 +14,7 @@ import { DecisionReview } from "./DecisionReview";
 import { FilterBar } from "./FilterBar";
 import { researchCount } from "./ResearchFilters";
 import { GraphWorkspace, handScope, StageOverview } from "./Graphs";
+import {SessionsWorkspace} from "./Sessions";
 import { TournamentOverview, TournamentWorkspace } from "./Tournaments";
 import "./desktop-workspace.css";
 
@@ -31,7 +32,7 @@ const importReason:Record<string,string> = {
   sqlite_stop:"Database stopped accepting writes"
 };
 
-const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Decision Review", "Settings"] as const;
+const workspaces = ["Overview", "Graphs", "Sessions", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Decision Review", "Settings"] as const;
 type Page = (typeof workspaces)[number];
 const secondaryPages: readonly Page[] = ["Tournaments", "Decision Analysis", "Decision Review"];
 const primaryPages = workspaces.filter(page => !secondaryPages.includes(page));
@@ -249,7 +250,7 @@ export default function App() {
           {importer}
         </div>
       </div>
-      <div hidden={page==="Replayer"}><FilterBar stage={stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
+      <div hidden={page==="Replayer"||page==="Sessions"}><FilterBar stage={stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
         positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
         apply={applyFilters} clear={() => {setDraft(initial);applyFilters(initial);}} /></div>
     </div>
@@ -258,7 +259,7 @@ export default function App() {
         <h1>{t(page==="Positions"?"Positions & Stacks":page)}</h1>
         <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? t("Both stages") : (page === "Decision Analysis" || page === "Decision Review") ? "Final" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? t("Local database") : t("Browser preview")}</span>
-        {appliedFilters.length+researchFilters > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length+researchFilters} {t("active filters")}</span>}
+        {page!=="Sessions"&&appliedFilters.length+researchFilters > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length+researchFilters} {t("active filters")}</span>}
         {(task || loading) && <span className="workspace-busy" role="status">{task || t("Loading report…")}</span>}
       </div>
       {importing && <div className="import-strip" role="status" data-importing="true">
@@ -294,6 +295,8 @@ export default function App() {
           <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
           : stage === "rush" && "summary" in data ? <div className="desktop-graph"><Chart data={data} /></div>
           : <p className="empty panel">{t("Final graphs require the desktop app.")}</p>)}
+        {showSource("Sessions")&&<div hidden={page!=="Sessions"}>{desktop?<SessionsWorkspace key={JSON.stringify([refresh,data.database])} stage={stage} openReplay={openReplay}/>:
+          <p className="empty panel">{t("Session reports require the desktop app.")}</p>}</div>}
         {desktop&&showSource("Graphs")&&<details className="panel tracker-hands integrated-history" hidden={page!=="Graphs"} open={inspectGraph} onToggle={e=>setInspectGraph(e.currentTarget.open)}>
           <summary>{t("Hands in this selection")}</summary>
           {inspectGraph&&<History key={JSON.stringify([stage,filters,refresh])} query={handScope(stage,filters)} openReplay={openReplay}/>}
