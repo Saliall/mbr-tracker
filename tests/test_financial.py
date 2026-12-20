@@ -78,6 +78,9 @@ def test_copy_whole_tournament_and_backup(tmp_path, monkeypatch):
             expected = financial(c)
             ident = c.execute('SELECT id FROM hands').fetchone()[0]
         dest = manager.create('Copy')
+        equivalent = write(tmp_path,'equivalent.txt',summary(1,nominal='1.00',payout='$1.50'))
+        with closing(manager.connect(dest)) as c:
+            store.import_paths(c,[equivalent])
         manager.copy(dest,[ident],tournaments=True)
         manager.copy(dest,[ident],tournaments=True)
         with closing(manager.connect(dest)) as c:

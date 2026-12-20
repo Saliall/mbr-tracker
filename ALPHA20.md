@@ -30,16 +30,14 @@ monetary EV, showdown or non-showdown decomposition. The financial section
 ignores stage and other hand-specific filters.
 
 ## Independent original summary audit (private, local)
-136 distinct tournament summary files; each full buy-in = $1.00. All 136
-"You received a total of" values matched the Hero monetary finish row; 100
-explicit zero payouts. The files give total received, not a bounty breakdown.
-Independent raw-text Decimal total: cost $136.00, payout $151.13, profit
-+$15.13, ROI +11.125%, profit per tournament $0.11125. Tracker matches
-all aggregates, 136/136 coverage; 0 → 136 cumulative points end at +$15.13;
-re-import identical, integrity_check ok. No original files uploaded to GitHub.
+The locally retained 136-tournament summary archive was checked against an
+independent Decimal calculation, including every cumulative graph point and
+all 3,527 hand headers' date and denomination. Re-import matched; integrity
+check passed. The aggregate financial result is supplied in the private review
+package; no original archives, histories, IDs or data files enter GitHub.
 
 Targeted synthetic tests cover multi-limit weighted ROI, missing and zero
 payouts, repeated import, legacy schema enrichment and conflicting values,
-date/limit isolation, whole-copy and backup. Standard CI plus a focused packaged
+date/limit isolation, whole-copy and backup (including equivalent decimal spellings of a nominal limit). Standard CI plus a focused packaged
 Windows overview/USD chart screenshot check; no large benchmarks, additional
 equity or updater campaigns.

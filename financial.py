@@ -49,9 +49,16 @@ def retain(c, records):
 def copy_whole(c):
     # The source and destination have been opened with the additive schema.
     # Preserve the existing classification evidence format and collision veto.
-    c.execute("""INSERT INTO main.pokercraft_finishes SELECT s.* FROM src.pokercraft_finishes s
-                 JOIN groups_to_copy g ON g.t=s.tournament WHERE 1
-                 ON CONFLICT(tournament) DO UPDATE SET evidence=NULL WHERE evidence IS NOT excluded.evidence""")
+    from store import TournamentFinish, retain_finishes
+    finishes = {}
+    for ident, evidence in c.execute("""SELECT s.* FROM src.pokercraft_finishes s
+                                       JOIN groups_to_copy g ON g.t=s.tournament"""):
+        if evidence is None:
+            finishes[ident] = None
+        else:
+            buyin, started, players, place = json.loads(evidence)
+            finishes[ident] = TournamentFinish(Decimal(buyin), started, players, place)
+    retain_finishes(c, finishes)
     records = {r[0]: tuple(r[1:]) for r in c.execute("""SELECT f.* FROM src.tournament_finance f
                JOIN groups_to_copy g ON g.t=f.tournament""")}
     retain(c, records)
