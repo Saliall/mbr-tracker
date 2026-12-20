@@ -1,0 +1,53 @@
+name: Alpha13 scale validation
+on:
+  push:
+    branches: [dot/alpha13-scale]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property InstallationPath`) do set "VSROOT=%%i"
+          call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /O2 /std:c++17 /LD equity.cpp /Fe:equity.dll
+      - name: Paired 500k archive
+        run: |
+          python -m pip install pytest==9.2.0 psutil
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha12-scale'
+          git fetch origin 54ecb511f4dcaec67399d7d7e800eed6f84e3b64
+          git worktree add --detach $previous 54ecb511f4dcaec67399d7d7e800eed6f84e3b64
+          Copy-Item equity.dll $previous
+          Copy-Item tools/import_bench.py "$previous/tools/"
+          New-Item -ItemType Directory -Force scale-evidence | Out-Null
+          $archive=Join-Path $env:RUNNER_TEMP "mixed500000.zip"
+          $db=Join-Path $env:RUNNER_TEMP "base500000.sqlite"
+          python -m tools.import_bench $archive --generate 500000
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $archive)) { throw 'Fixture failed' }
+          Push-Location $previous
+          python -m tools.import_bench $archive --db $db > "$env:GITHUB_WORKSPACE/scale-evidence/base-500000.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Baseline failed' }
+          Pop-Location
+          Remove-Item $db -Force
+          $db2=Join-Path $env:RUNNER_TEMP "fast500000.sqlite"
+          python -m tools.import_bench $archive --db $db2 --fast > "scale-evidence/fast-500000.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate failed' }
+          $base=Get-Content "scale-evidence/base-500000.json" -Raw | ConvertFrom-Json
+          $fast=Get-Content "scale-evidence/fast-500000.json" -Raw | ConvertFrom-Json
+          if ($base.audit.imported -ne 500000 -or $fast.audit.imported -ne 500000 -or $base.repeat.duplicates -ne 500000 -or $fast.repeat.duplicates -ne 500000 -or ($base.fingerprints | ConvertTo-Json -Compress) -ne ($fast.fingerprints | ConvertTo-Json -Compress)) { throw 'Import parity failed' }
+          Write-Host "MBR_IMPORT_COMPARISON 500000 $($base.seconds) $($fast.seconds) $($base.peak_tree_mib) $($fast.peak_tree_mib)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MBRTrackerUI-scale-evidence
+          path: scale-evidence/*.json
+          if-no-files-found: warn
