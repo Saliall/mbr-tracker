@@ -47,7 +47,11 @@ print(json.dumps({"BR1": replay(allin()), "BR9": replay(raw)}))
             send: async request => {
               const [id, type, payload] = JSON.parse(request);
               if (type === "replay") await globalThis.recordReplayRequest(payload);
-              onResult(JSON.stringify([id, type === "replay" ? data[payload] : type === "explore" ? (payload?.page ? {rows,count:rows.length} : explorer) : report, ""]));
+              let response=report;
+              if(type==="replay")response=data[payload];
+              if(type==="explore")response=payload?.page?{rows,count:rows.length}:
+                payload?.transitions?{metrics:{},placements:{},stack_places:{rows:[],missing_start:0}}:explorer;
+              onResult(JSON.stringify([id, response, ""]));
             },
           }}});
         };
