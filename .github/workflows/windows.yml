@@ -258,6 +258,45 @@ jobs:
             update-evidence/*.png
             update-evidence/layout-*/*.json
             update-evidence/layout-*/*.png
+      - name: Capture focused alpha.19 visual acceptance
+        if: github.head_ref == 'dot/alpha19'
+        timeout-minutes: 5
+        run: |
+          python -m pip install pytest==9.2.0
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-polish.txt'
+          python -m tools.ui_layout_fixture $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture failed' }
+          $env:MBR_LAYOUT_POLISH='1'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          foreach ($scale in @('1','1.5')) {
+            $env:QT_SCALE_FACTOR=$scale
+            $env:MBR_LAYOUT_SCALE=$scale
+            $output=Join-Path $env:GITHUB_WORKSPACE "polish-evidence/layout-$scale"
+            New-Item -ItemType Directory -Force $output | Out-Null
+            $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $output), ('"{0}"' -f $fixture)) -PassThru
+            if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw "Visual timeout $scale" }
+            $report=Join-Path $output 'layout.json'
+            if (Test-Path $report) { Get-Content $report }
+            if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw "Visual error $scale" }
+          }
+          Remove-Item Env:MBR_LAYOUT_POLISH
+          $env:MBR_LAYOUT_POLISH_FLOW='1'
+          $env:QT_SCALE_FACTOR='1'
+          $env:MBR_LAYOUT_SCALE='1'
+          python -m tools.ui_layout_fixture $fixture --flow
+          if ($LASTEXITCODE -ne 0) { throw 'Flow fixture failed' }
+          $output=Join-Path $env:GITHUB_WORKSPACE 'polish-evidence/flow'
+          New-Item -ItemType Directory -Force $output | Out-Null
+          $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $output), ('"{0}"' -f $fixture)) -PassThru
+          if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw 'Flow visual timeout' }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path (Join-Path $output 'layout.json'))) { throw 'Flow visual error' }
+          Remove-Item Env:MBR_LAYOUT_POLISH_FLOW,Env:QT_SCALE_FACTOR,Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always() && github.head_ref == 'dot/alpha19'
+        with:
+          name: MBRTrackerUI-alpha19-visual-evidence
+          path: polish-evidence/**
+          if-no-files-found: warn
       - name: Read packaged UI version
         id: ui-version
         run: |

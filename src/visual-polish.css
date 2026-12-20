@@ -1,0 +1,140 @@
+/* Alpha.19 presentation layer. The approved chart series and replay/matrix
+   styling are not edited. Palette is scoped to the analytical workspace. */
+.desktop-workspace:not(.is-replayer) {
+  --bg: #0c1016;
+  --sidebar: #101923;
+  --filter-surface: #121c29;
+  --surface: #161d28;
+  --nested: #192331;
+  --table-head: #202c3c;
+  --table-row: #151c26;
+  --table-alt: #18212d;
+  --hover: #223349;
+  --total: #26364a;
+  --line: #2a3545;
+  --divider: #38485d;
+  --text: #e8edf5;
+  --secondary: #c0cbdc;
+  --muted: #9aaac0;
+  --mint: #2dd4bf;
+  --positive: #2dd89b;
+  --red: #ff6370;
+  --selected: #20423e;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+}
+.desktop-workspace:not(.is-replayer) .workspace-chrome {background:var(--sidebar);border-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) .workspace-nav button,
+.desktop-workspace:not(.is-replayer) .workspace-more summary {color:var(--secondary)}
+.desktop-workspace:not(.is-replayer) .workspace-nav button:hover,
+.desktop-workspace:not(.is-replayer) .workspace-more summary:hover {background:var(--hover);color:var(--text)}
+.desktop-workspace:not(.is-replayer) .workspace-nav [aria-current="page"],
+.desktop-workspace:not(.is-replayer) .workspace-more summary[aria-current="page"] {background:var(--total);color:var(--text);box-shadow:inset 0 -2px var(--mint)}
+.desktop-workspace:not(.is-replayer) .workspace-chrome .workspace-stages {background:var(--bg);border-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) .workspace-stages [aria-pressed="true"] {background:var(--selected);color:#b4f4e7}
+.desktop-workspace:not(.is-replayer) .workspace-filters {background:var(--filter-surface);border-color:var(--divider);padding-block:6px}
+.desktop-workspace:not(.is-replayer) .filter-field {color:var(--secondary)}
+.desktop-workspace:not(.is-replayer) .filter-field :is(input,select) {background:var(--bg);border-color:var(--divider);color:var(--text)}
+.desktop-workspace:not(.is-replayer) .filter-field[data-applied=true]:not([data-pending=true]) :is(input,select) {border-color:var(--mint);background:var(--selected)}
+.desktop-workspace:not(.is-replayer) .filter-field[data-applied=true]:not([data-pending=true])>span {color:var(--mint)}
+.desktop-workspace:not(.is-replayer) .filter-field[data-pending=true] :is(input,select) {border-color:#c3a36a}
+.desktop-workspace:not(.is-replayer) .workspace-scope,
+.desktop-workspace:not(.is-replayer) .research-active .badge {color:#b4f4e7;background:var(--selected);border:1px solid #3c7268;border-radius:4px;padding:2px 6px}
+.desktop-workspace:not(.is-replayer) .research-active .badge:hover {background:#2a554d}
+.desktop-workspace:not(.is-replayer) .research-panel>summary {background:var(--nested);border-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) .research-panel[open]>summary {border-color:var(--mint)}
+.desktop-workspace:not(.is-replayer) .research-popup {background:var(--surface);border-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) .research-popup fieldset {border-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) .research-popup legend {color:var(--text)}
+.desktop-workspace:not(.is-replayer) :is(.research-fields,.research-presets) :is(input,select) {background:var(--bg);border-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) :is(.workspace-actions,.filter-actions,.position-view,.pp-profile,.tactical-popup,.flow-analysis,.tournament-index) .btn:not(.primary) {background:var(--nested);border-color:var(--divider);color:var(--secondary)}
+.desktop-workspace:not(.is-replayer) :is(.workspace-actions,.filter-actions,.position-view,.pp-profile,.tactical-popup,.flow-analysis,.tournament-index) .btn:hover:not(:disabled):not(.primary) {background:var(--hover);color:var(--text)}
+.desktop-workspace:not(.is-replayer) :is(.analysis-toolbar,.popup-tools,.popup-nav) .btn[aria-pressed=true]:not(:disabled) {background:var(--selected);color:#b4f4e7;border-color:#3c7268}
+.desktop-workspace:not(.is-replayer) .workspace-title {min-height:39px}
+.desktop-workspace:not(.is-replayer) .workspace-title>span {color:var(--muted)}
+.desktop-workspace:not(.is-replayer) .workspace-title>.workspace-stage-tag {background:var(--selected);color:#b4f4e7}
+.desktop-workspace:not(.is-replayer) .workspace-title>.workspace-scope {color:var(--mint)}
+.desktop-workspace:not(.is-replayer) .metric>div:first-child {color:var(--secondary)}
+.desktop-workspace:not(.is-replayer) .metric small,.desktop-workspace:not(.is-replayer) .overview-coverage {color:var(--muted)}
+.desktop-workspace:not(.is-replayer) :is(.metric .value,.overview-coverage span,.position-grid td,.history-grid td,.flow-analysis .compact-grid td,.tournament-overview .compact-grid td,.pro-profile .pp-summary b,.popup-table strong).positive {color:var(--positive)}
+.desktop-workspace:not(.is-replayer) :is(.metric .value,.overview-coverage span,.position-grid td,.history-grid td,.flow-analysis .compact-grid td,.tournament-overview .compact-grid td,.pro-profile .pp-summary b,.popup-table strong).negative {color:var(--red)}
+.desktop-workspace:not(.is-replayer) .stats .panelhead {border-bottom:1px solid var(--line)}
+.desktop-workspace:not(.is-replayer) .stat-summary-grid {padding-block:8px;gap:6px}
+.desktop-workspace:not(.is-replayer) .stat-summary-grid h3 {color:var(--muted)}
+.desktop-workspace:not(.is-replayer) .stat-summary-grid section+section {border-top:1px solid var(--line);padding-top:5px}
+.desktop-workspace:not(.is-replayer) .stat-summary-row .stat-help {color:var(--secondary)}
+.desktop-workspace:not(.is-replayer) .stat-summary-row strong {color:var(--text);font-weight:650}
+.desktop-workspace:not(.is-replayer) :is(.position-view,.position-hands,.flow-analysis,.tournament-index,.pp-profile) .analysis-toolbar {background:var(--nested);border-bottom:1px solid var(--line)}
+/* Scope row styles to analytical tables, not card matrices or replay. */
+.desktop-workspace:not(.is-replayer) :is(.position-grid,.history-grid,.flow-analysis .compact-grid,.tournament-index .compact-grid,.tournament-overview .compact-grid,.pro-profile table,.popup-table table) {font-variant-numeric:tabular-nums}
+.desktop-workspace:not(.is-replayer) :is(.position-grid,.history-grid,.flow-analysis .compact-grid,.tournament-index .compact-grid,.tournament-overview .compact-grid,.pro-profile table,.popup-table table) thead th {background:var(--table-head);color:var(--secondary);font-weight:600}
+.desktop-workspace:not(.is-replayer) :is(.position-grid,.history-grid,.flow-analysis .compact-grid,.tournament-index .compact-grid,.tournament-overview .compact-grid,.pro-profile table,.popup-table table) tbody tr {background:var(--table-row)}
+.desktop-workspace:not(.is-replayer) :is(.position-grid,.history-grid,.flow-analysis .compact-grid,.tournament-index .compact-grid,.tournament-overview .compact-grid,.pro-profile table,.popup-table table) tbody tr:nth-child(even) {background:var(--table-alt)}
+.desktop-workspace:not(.is-replayer) :is(.position-grid,.history-grid,.flow-analysis .compact-grid,.tournament-index .compact-grid,.tournament-overview .compact-grid,.pro-profile table,.popup-table table) tbody tr:hover {background:var(--hover)}
+.desktop-workspace:not(.is-replayer) :is(.position-grid,.history-grid,.flow-analysis .compact-grid,.tournament-index .compact-grid,.tournament-overview .compact-grid,.pro-profile table,.popup-table table) tbody th {background:transparent;color:var(--secondary)}
+.desktop-workspace:not(.is-replayer) :is(.position-grid,.history-grid,.flow-analysis .compact-grid,.tournament-index .compact-grid,.tournament-overview .compact-grid,.pro-profile table,.popup-table table) :is(td,th) {border-color:var(--line)}
+.desktop-workspace:not(.is-replayer) :is(.position-grid,.history-grid,.flow-analysis .compact-grid,.tournament-index .compact-grid,.tournament-overview .compact-grid,.pro-profile table,.popup-table table) td:not(.positive):not(.negative) {color:var(--text)}
+.desktop-workspace:not(.is-replayer) .position-grid tfoot {background:var(--total);border-top:1px solid var(--divider)}
+.desktop-workspace:not(.is-replayer) .position-grid tfoot :is(th,td) {background:var(--total)}
+.desktop-workspace:not(.is-replayer) .position-grid tbody :is(tr.stack-selected,tr:has(input:checked)) {background:var(--selected)}
+.desktop-workspace:not(.is-replayer) .position-grid tbody :is(tr.stack-selected,tr:has(input:checked)):hover {background:#2a554d}
+.desktop-workspace:not(.is-replayer) .position-grid :is(th,td)[data-col-group] {text-align:right}
+.desktop-workspace:not(.is-replayer) .position-grid :is(th,td):not([data-col-group="sample"])+[data-col-group="sample"],
+.desktop-workspace:not(.is-replayer) .position-grid :is(th,td):not([data-col-group="result"])+[data-col-group="result"],
+.desktop-workspace:not(.is-replayer) .position-grid :is(th,td):not([data-col-group="outcome"])+[data-col-group="outcome"],
+.desktop-workspace:not(.is-replayer) .position-grid :is(th,td):not([data-col-group="coverage"])+[data-col-group="coverage"],
+.desktop-workspace:not(.is-replayer) .position-grid :is(th,td):not([data-col-group="preflop"])+[data-col-group="preflop"],
+.desktop-workspace:not(.is-replayer) .position-grid :is(th,td):not([data-col-group="postflop"])+[data-col-group="postflop"],
+.desktop-workspace:not(.is-replayer) .position-grid :is(th,td):not([data-col-group="showdown"])+[data-col-group="showdown"],
+.desktop-workspace:not(.is-replayer) .position-grid :is(th,td):not([data-col-group="other"])+[data-col-group="other"] {border-left:1px solid var(--divider)}
+.desktop-workspace:not(.is-replayer) .position-grid thead th[aria-sort]:not([aria-sort="none"]) {color:var(--mint)}
+.desktop-workspace:not(.is-replayer) .stack-grid thead {background:var(--table-head)}
+.desktop-workspace:not(.is-replayer) .pro-profile .pp-summary {background:var(--nested)}
+.desktop-workspace:not(.is-replayer) .pro-profile table thead th:first-child {color:var(--text)}
+.desktop-workspace:not(.is-replayer) .pro-profile table :is(th,td):nth-child(2) {border-left:1px solid var(--divider);border-right:1px solid var(--divider)}
+.desktop-workspace:not(.is-replayer) .pro-profile .pro-disclosure>summary {background:var(--nested)}
+.desktop-workspace:not(.is-replayer) .pro-profile .pro-disclosure[open]>summary {border-bottom:1px solid var(--line)}
+.desktop-workspace:not(.is-replayer) .popup-launcher {padding:6px 9px;gap:5px 10px;align-items:flex-start}
+.desktop-workspace:not(.is-replayer) .popup-launcher>strong {color:var(--text);line-height:26px;margin:0}
+.popup-launch-group {display:flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:100%;min-width:0;padding:2px 5px 2px 6px;border-left:1px solid var(--divider);background:var(--table-row);border-radius:4px}
+.popup-launch-label {color:var(--muted);font-size:10px;font-weight:650;text-transform:uppercase;letter-spacing:.035em;margin-right:2px}
+.desktop-workspace:not(.is-replayer) .popup-launch-group .btn {padding:2px 7px;min-height:24px}
+.desktop-workspace:not(.is-replayer) .tactical-popup {background:var(--surface);border-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) .popup-head {padding-block:8px;background:var(--surface);border-bottom-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) .popup-head small {color:var(--muted)}
+.desktop-workspace:not(.is-replayer) .popup-tools {padding-block:6px;background:var(--nested)}
+.desktop-workspace:not(.is-replayer) .popup-nav {padding-block:6px;background:var(--filter-surface)}
+.desktop-workspace:not(.is-replayer) .popup-tools label {color:var(--secondary)}
+.desktop-workspace:not(.is-replayer) .popup-grid {gap:10px;padding-block:8px}
+.desktop-workspace:not(.is-replayer) .popup-table {border-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) .popup-table tbody tr[data-total=true] {background:var(--total);font-weight:600}
+.desktop-workspace:not(.is-replayer) .popup-table tbody tr[data-total=true]:hover {background:var(--hover)}
+.desktop-workspace:not(.is-replayer) .popup-table td button:hover {background:var(--hover)}
+.desktop-workspace:not(.is-replayer) .popup-table td button[aria-pressed=true] {border-color:#467978;background:var(--selected);color:var(--text)}
+.desktop-workspace:not(.is-replayer) .popup-inspect {background:var(--nested);border-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) .popup-metrics span {background:var(--table-head);color:var(--secondary)}
+.desktop-workspace:not(.is-replayer) .popup-metrics b {color:var(--text)}
+.desktop-workspace:not(.is-replayer) .popup-note {color:var(--muted)}
+.desktop-workspace:not(.is-replayer) .popup-content h3,.desktop-workspace:not(.is-replayer) .cbet-block h3 {color:var(--text)}
+.desktop-workspace:not(.is-replayer) .cbet-table tbody tr:first-child {background:var(--total)}
+.desktop-workspace:not(.is-replayer) .cbet-table tbody tr:first-child:hover {background:var(--hover)}
+.desktop-workspace:not(.is-replayer) .flow-analysis .tournament-summary {padding:0 10px 7px}
+.desktop-workspace:not(.is-replayer) .flow-analysis .flow-metric-group {background:var(--table-row);border:1px solid var(--line);border-radius:6px;margin:5px 0}
+.desktop-workspace:not(.is-replayer) .flow-analysis .flow-metric-group h3 {margin:0;padding:5px 9px;background:var(--nested);border-bottom:1px solid var(--line);color:var(--secondary);font-weight:650}
+.desktop-workspace:not(.is-replayer) .flow-analysis .archive-metrics {grid-template-columns:repeat(4,minmax(0,1fr));padding:5px 4px;gap:0}
+.desktop-workspace:not(.is-replayer) .flow-analysis .flow-metric-group[data-flow-carry=true] .archive-metrics {grid-template-columns:repeat(6,minmax(0,1fr))}
+.desktop-workspace:not(.is-replayer) .archive-metrics>div {border-color:var(--divider)}
+.desktop-workspace:not(.is-replayer) .flow-analysis .archive-metrics>div {display:grid;grid-template-rows:1fr auto}
+.desktop-workspace:not(.is-replayer) .archive-metrics dt {color:var(--muted)}
+.desktop-workspace:not(.is-replayer) .archive-metrics dd {color:var(--text);font-variant-numeric:tabular-nums}
+@media(max-width:1050px) {
+  .desktop-workspace:not(.is-replayer) .flow-analysis .flow-metric-group[data-flow-carry=true] .archive-metrics {grid-template-columns:repeat(3,minmax(0,1fr));row-gap:5px}
+}
+@media(max-width:580px) {
+  .desktop-workspace:not(.is-replayer) .flow-analysis .archive-metrics,
+  .desktop-workspace:not(.is-replayer) .flow-analysis .flow-metric-group[data-flow-carry=true] .archive-metrics {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:5px}
+}
+
+.desktop-workspace:not(.is-replayer) .position-view>.analysis-toolbar:first-child {border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0}
+.desktop-workspace:not(.is-replayer) :is(.position-view,.pp-profile,.tactical-popup) :is(.analysis-toolbar,.popup-tools,.cbet-controls) select:has(option[value=""]):has(option:checked:not([value=""])) {border-color:#467978;background:var(--selected);color:#b4f4e7}

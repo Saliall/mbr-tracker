@@ -110,8 +110,8 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
   const activePage = Math.min(page, Math.max(0, Math.ceil(listed.length/50)-1));
   const offset = activePage*50;
   const shown = listed.slice(offset,offset+50);
-  const groups=flow?[["Rush results",["observed","finals","terminal","rate","carry","carry_n"]],
-                        ["Final stack",units==="chips"?["chips","median_chips","share","rank"]:["bb","median_bb","share","rank"]],
+  const groups=flow?[["Stage transition",["observed","finals","terminal","rate"]],
+                        ["Carry and starting stacks",units==="chips"?["carry","carry_n","chips","median_chips","share","rank"]:["carry","carry_n","bb","median_bb","share","rank"]],
                         ["Data coverage",["known","probable","incomplete","coverage"]]] as const
                   :[["Tournament results",["observed","known","coverage","finals","terminal","incomplete"]]] as const;
   const buckets=units==="chips"?d.chip_bins:d.bins;
@@ -119,7 +119,7 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
   return <div className={flow?"flow-analysis":"tournament-index"}>
     <section className="panel tournament-summary">
       <p className="analysis-note">{t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}</p>
-      {groups.map(([group,keys])=><section className="flow-metric-group" key={group}><h3>{t(group)}</h3>
+      {groups.map(([group,keys])=><section className="flow-metric-group" key={group} data-flow-carry={group==="Carry and starting stacks"}><h3>{t(group)}</h3>
         <dl className="archive-metrics">{keys.map(key=><div key={key}><dt tabIndex={0} title={t(notes[key]??"")}>{t(metricNames[key])}</dt>
           <dd>{num(d.metrics[key])}{d.metrics[key]!=null && ["rate","coverage","stackCoverage","share"].includes(key)?"%":""}</dd></div>)}</dl>
       </section>)}

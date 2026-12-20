@@ -1068,5 +1068,7 @@
   "Saved stack band": "Сохранённый диапазон стека",
   "C-Bet stack band": "Диапазон стека контбета",
   "Saved stack band intersects global filters.": "Сохранённый диапазон стека пересекается с общими фильтрами.",
-  "Unverified entry evidence; missing data do not imply a Rush bust.": "Не удалось подтвердить стартовый стек. Отсутствие данных не означает вылет на Rush."
+  "Unverified entry evidence; missing data do not imply a Rush bust.": "Не удалось подтвердить стартовый стек. Отсутствие данных не означает вылет на Rush.",
+  "Stage transition": "Переход между стадиями",
+  "Carry and starting stacks": "Пронос и стартовые стеки"
 }

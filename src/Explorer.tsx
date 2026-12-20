@@ -104,6 +104,15 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
   </div>;
 }
 
+// Presentation only: semantic column separators follow the saved visible order.
+export function tableColumnGroup(key:string){
+  if(["n","share"].includes(key))return "sample";
+  if(["chips","ev","rate","adjusted","net_bb","ev_bb"].includes(key))return "result";
+  if(["showdown_bb","non_showdown_bb","non_showdown_rate"].includes(key))return "outcome";
+  if(["unknown_bb","unresolved"].includes(key))return "coverage";
+  const group=STATS[key]?.group;
+  return group==="Preflop"?"preflop":group==="Showdown"?"showdown":group?"postflop":"other";
+}
 const base:Record<string,string>={n:'Hands',chips:'Net Chips',ev:'All-in EV Chips',rate:'BB/100',adjusted:'EV BB/100',unresolved:'Partial / unresolved'};
 function value(r:Row,k:string){return k in base?r[k as Exclude<keyof Row,'facts'|'counts'|'position'>]:r.facts[k]}
 const comparisonColor=(i:number)=>`hsl(${(i*137+199)%360},70%,64%)`;
@@ -291,7 +300,7 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
       {!d ? <p className="empty" role="status">{response?.error??t('Loading positions…')}</p> : <>
         <div className="table-scroll">
           <table className="position-grid compact-grid">
-            <thead><tr><th scope="col" aria-sort={sort==="position"?(direction>0?"ascending":"descending"):undefined}><button onClick={()=>{flip(sort==="position"?-direction:1);order("position")}}>{t("Position")} {sort==="position"?(direction>0?"↑":"↓"):""}</button></th>{cols.map(k=><th key={k} scope="col"
+            <thead><tr><th scope="col" aria-sort={sort==="position"?(direction>0?"ascending":"descending"):undefined}><button onClick={()=>{flip(sort==="position"?-direction:1);order("position")}}>{t("Position")} {sort==="position"?(direction>0?"↑":"↓"):""}</button></th>{cols.map(k=><th key={k} scope="col" data-col-group={tableColumnGroup(k)}
               aria-sort={sort!==k?'none':direction>0?'ascending':'descending'}>
               <button onClick={()=>{order(k);flip(sort===k?-direction:-1)}}>{base[k]?t(base[k]):t(k)+' %'} {sort===k?(direction>0?'↑':'↓'):''}</button>
             </th>)}</tr></thead>
@@ -332,7 +341,7 @@ function ResultCell({field,value,drill}: {field:string;value:number|null|undefin
   const performance = performanceFields.has(field);
   const tone = performance && value != null ? value>0?'positive':value<0?'negative':'' : '';
   const display=performance && value != null ? fmt(value, Number.isInteger(value)?0:2, true) : num(value);
-  return <td className={tone}>{drill?<button className="history-link" data-stat-drill={field} onClick={drill}
+  return <td className={tone} data-col-group={tableColumnGroup(field)}>{drill?<button className="history-link" data-stat-drill={field} onClick={drill}
     title={formatMessage("Explore {stat} hands",{stat:t(field)})}>{display}</button>:display}</td>;
 }
 function total(d:Snapshot,key:string) {

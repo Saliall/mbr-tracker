@@ -360,6 +360,36 @@ class Layout:
                 Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'ru');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
             js(nav("Rush → Final"))
             shot("short-final-starts-ru",flow_check("ru"))
+        if os.environ.get("MBR_LAYOUT_POLISH"):
+            # Small visual-only pass on the existing five-hand fixture.
+            steps.clear()
+            resize(*sizes[0][1:])
+            def visual(selector):
+                return expression("return !!document.querySelector("+json.dumps(selector)+")&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};")
+            for st in ("Rush","Final"):
+                js(stage(st));js(nav("Overview"));shot("overview-"+st,visual(".metrics .value"))
+                js(nav("Positions"));shot("positions-"+st,visual(".position-grid tbody td"))
+                js(nav("Player Profile"));shot("profile-"+st,visual(".pro-profile .pro-layout"))
+                for family in ("opening","cbet","results"):
+                    js(expression(f"const b=document.querySelector('[data-popup-open={family}]');if(!b)return false;b.click();return true;"))
+                    shot("popup-"+st+"-"+family,visual(".tactical-popup .popup-table tbody"))
+                    js(expression("const b=[...document.querySelectorAll('.popup-head-actions button')].at(-1);if(!b)return false;b.click();return true;"))
+            js(stage("Rush"));js(nav("Overview"))
+            js(expression("""const el=document.querySelector('.filter-position select');if(!el)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'BTN');
+                el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            js(expression("const b=document.querySelector('.filter-actions button[type=submit]');if(!b||b.disabled)return false;b.click();return true;"))
+            shot("active-global-filter",visual(".workspace-scope"))
+        if os.environ.get("MBR_LAYOUT_POLISH_FLOW"):
+            steps.clear()
+            resize(*sizes[0][1:])
+            js(nav("Rush → Final"))
+            shot("rush-final-en",expression("return !!document.querySelector('.flow-metric-group dd')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
+            js(nav("Settings"))
+            js(expression("""const el=document.querySelector('[aria-label="Language"]');if(!el)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'ru');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            js(nav("Rush → Final"))
+            shot("rush-final-ru",expression("return document.documentElement.lang==='ru'&&!!document.querySelector('.flow-metric-group dd')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
         if os.environ.get("MBR_LAYOUT_CBET"):
             steps.clear()
             def open_family(family):
