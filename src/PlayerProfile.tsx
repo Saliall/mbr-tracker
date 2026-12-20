@@ -1,7 +1,7 @@
 import {useCallback,useState} from "react";
 import {t} from "./i18n";
 import {frequencyHelp,STATS} from "./StatInfo";
-import {fmt} from "./Analytics";
+import {fmt,resultTone} from "./Analytics";
 import type {Snapshot,OpenReplay} from "./Explorer";
 import {StatisticsPopup,type PopupStart} from "./StatisticsPopup";
 import {familyOf,templatesFor} from "./popupConfig";
@@ -57,8 +57,8 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
     <h2>{t(final?"Final statistics":"Rush statistics")}</h2>
     <div className="panel pp-summary">
       <span>{t("Hands")} <b>{fmt(d.n)}</b></span>
-      <span><button aria-label={t("Performance in chips")} onClick={()=>setSpot({family:"results"})}>BB/100 <b>{rates?fmt(d.summary.bb100,2,true):"—"}</b></button></span>
-      <span title={t("All-in EV per 100 hands · preliminary")}>EV BB/100 <b>{rates?fmt(d.summary.evbb100,2,true):"—"}</b></span>
+      <span><button aria-label={t("Performance in chips")} onClick={()=>setSpot({family:"results"})}>BB/100 <b className={rates?resultTone(d.summary.bb100):""}>{rates?fmt(d.summary.bb100,2,true):"—"}</b></button></span>
+      <span title={t("All-in EV per 100 hands · preliminary")}>EV BB/100 <b className={rates?resultTone(d.summary.evbb100):""}>{rates?fmt(d.summary.evbb100,2,true):"—"}</b></span>
       {["VPIP","PFR"].map(stat=><span key={stat}>{stat} {cell(stat)}</span>)}
     </div>
     {d.n>0&&!rates&&<p>{t("Incomplete net, EV or blind data · rates unavailable.")}</p>}

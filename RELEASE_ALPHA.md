@@ -1,2 +1,2 @@
-# MBR Tracker 0.3.0-alpha.17
-Professional Statistics & Popups: preserved existing 14 families, compact first-entry and blind-defense groups, visible street-by-street profile, continuation-bet sizing in percentage of pre-bet pot, direct fold/call/raise responses, missed continuation bet OOP with street/position/player-count filters, explicit denominators and distinct-hand results. Same archive/query/role/stack scope, replay and matrices; no schema migration, importer, parser or All-in EV changes. See ALPHA17.md and independent review for verification and limits.
+# MBR Tracker 0.3.0-alpha.18
+Acceptance fixes only: VPIP and PFR restored before RFI in both stages, sign-based result numbers (green positive/red negative/neutral zero), numeric table alignment. Graph series, mathematical engine, archive import, filters, stack settings and replay unchanged. Original archive Rush → Final control diagnostics are documented in ALPHA18.md. No schema migration.
