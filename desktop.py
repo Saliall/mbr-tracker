@@ -182,10 +182,16 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript, QWebEngineProfile
     from PySide6.QtWebChannel import QWebChannel
 
+    def smoke_trace(stage):
+        if smoke:
+            with open(smoke[0]+'.trace','a',encoding='utf-8') as f:
+                print(stage,file=f)
+    smoke_trace('entry')
     source = asset()
     if not source.exists():
         raise SystemExit('UI build not found: run "npm ci && npm run build" first')
     app = QApplication(sys.argv)
+    smoke_trace("QApplication")
     from ui_install import area_for, assert_idle, copy_atomic, pending_launch, prune, write_json
     from ui_updates import UpdateError
     from update_controller import Controller
@@ -218,12 +224,19 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     # Stable path and a disk-backed profile keep existing Qt UI preferences
     # across different PyInstaller extraction directories and EXE rollbacks.
     profile_root=store.db_path().parent/'qt-ui'
-    profile_root.mkdir(exist_ok=True)
-    shell=profile_root/'index.html'
-    copy_atomic(source,shell)
-    web_profile=QWebEngineProfile('MBRTrackerUI',app)
-    web_profile.setPersistentStoragePath(str(profile_root/'storage'))
-    web_profile.setCachePath(str(profile_root/'cache'))
+    if smoke or soak:
+        # Keep the existing wide regression in an ephemeral profile. The
+        # packaged update test separately starts two normal persistent profiles.
+        shell=source
+        web_profile=QWebEngineProfile.defaultProfile()
+    else:
+        profile_root.mkdir(exist_ok=True)
+        shell=profile_root/'index.html'
+        copy_atomic(source,shell)
+        web_profile=QWebEngineProfile('MBRTrackerUI',app)
+        web_profile.setPersistentStoragePath(str(profile_root/'storage'))
+        web_profile.setCachePath(str(profile_root/'cache'))
+    smoke_trace("profile and instance lock ready")
     if smoke:
         from qt_smoke import exercise, seed_recovery
         try:
@@ -498,6 +511,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     window.setMinimumSize(900, 620)
     window.load(url)
     window.show()
+    smoke_trace("window shown")
     if executable and not probation:
         def auto_check():
             try:
@@ -514,6 +528,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     try:
         return app.exec()
     finally:
+        smoke_trace("event loop finished")
         updater_ui.close()
         analysis.close()
         normal.close()
@@ -523,9 +538,11 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
         # Explicit destruction flushes Qt's persistent localStorage before the
         # next process opens the same profile.
         from shiboken6 import delete
-        delete(window)
-        delete(web_profile)
+        if not (smoke or soak):
+            delete(window)
+            delete(web_profile)
         lock.close()
+        smoke_trace("shutdown finished")
 
 
 def package_smoke(destination):
@@ -558,9 +575,16 @@ def cli():
     if len(sys.argv) == 3 and sys.argv[1] == "--package-smoke":
         package_smoke(sys.argv[2])
     elif len(sys.argv) == 4 and sys.argv[1] == '--qt-smoke':
-        with TemporaryDirectory(prefix='mbr-qt-isolated-') as isolated:
-            os.environ['LOCALAPPDATA'] = isolated
-            sys.exit(main((str(Path(sys.argv[2]).resolve()), str(Path(sys.argv[3]).resolve()))))
+        result=str(Path(sys.argv[2]).resolve())
+        try:
+            with TemporaryDirectory(prefix='mbr-qt-isolated-',ignore_cleanup_errors=True) as isolated:
+                os.environ['LOCALAPPDATA'] = isolated
+                return main((result,str(Path(sys.argv[3]).resolve())))
+        except Exception:
+            import traceback
+            with open(result+'.trace','a',encoding='utf-8') as report:
+                traceback.print_exc(file=report)
+            return 2
     else:
         return main()
 

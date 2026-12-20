@@ -78,8 +78,13 @@ jobs:
             $clock = [Diagnostics.Stopwatch]::StartNew()
             $argsForTest = @('--qt-smoke', ('"{0}"' -f $json), ('"{0}"' -f $fixture))
             $proc = Start-Process -FilePath $exe -WorkingDirectory $env:RUNNER_TEMP -ArgumentList $argsForTest -PassThru
-            if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw 'Packaged Qt timeout' }
+            if (-not $proc.WaitForExit(90000)) {
+              if (Test-Path "$json.trace") { Get-Content "$json.trace" }
+              if (Test-Path $json) { Get-Content $json }
+              $proc.Kill(); throw 'Packaged Qt timeout'
+            }
             if ($proc.ExitCode -ne 0 -or -not (Test-Path $json)) {
+              if (Test-Path "$json.trace") { Get-Content "$json.trace" }
               if (Test-Path $json) { Get-Content $json }
               throw "Packaged Qt check failed ($($proc.ExitCode))"
             }
