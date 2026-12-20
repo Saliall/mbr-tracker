@@ -302,8 +302,11 @@ class TournamentFinish:
 
 def tournament_finish(text):
     """Recognize only PokerCraft's standalone English Mystery Battle Royale summary."""
-    lines = text.strip().splitlines()
-    if not lines or not lines[0].startswith('Tournament #') or 'Mystery Battle Royale' not in lines[0]:
+    text=text.lstrip()
+    if not text.startswith('Tournament #'):
+        return None
+    lines = text.rstrip().splitlines()
+    if 'Mystery Battle Royale' not in lines[0]:
         return None
     header = SUMMARY_HEAD.fullmatch(lines[0].strip())
     def match_one(pattern):
@@ -352,7 +355,18 @@ def texts(path, on_member_error=None):
     if p.stat().st_size>100_000_000: raise ValueError('input size limit')
     yield from walk(p.read_bytes(),p.name,0)
 
+HAND_START = re.compile(r'(?im)^[ 	]*(Poker Hand #)')
+
+
 def hands(text, *, include_other=False):
-    for block in re.split(r'(?im)(?=^[ 	]*Poker Hand #)',text):
-        if block.strip().lower().startswith('poker hand #' if include_other else 'poker hand #br'):
-            yield block.strip()
+    """Split lazily without keeping a second copy of every hand in a TXT member."""
+    start=None
+    keep=False
+    for marker in HAND_START.finditer(text):
+        end=marker.start()
+        if keep:
+            yield text[start:end].strip()
+        start=end
+        keep=include_other or text[marker.end():marker.end()+2].lower()=='br'
+    if keep:
+        yield text[start:].strip()

@@ -1,5 +1,15 @@
 """Read-only statistics on the canonical Hero/stage/filter scope."""
 from explorer import scope
+from functools import lru_cache
+from re import compile, MULTILINE
+
+DEALT=compile(r"^Dealt to Hero \[([2-9TJQKA][cdhs])[ \t]+([2-9TJQKA][cdhs])\][ \t]*\r?$",MULTILINE)
+
+
+@lru_cache(maxsize=2652)
+def dealt_label(a,b):
+    from night_ranges import IDS, label
+    return label((IDS[a],IDS[b]))
 
 
 def selection(filters):
@@ -34,17 +44,14 @@ def summarize(n):
 
 
 def detail(c, filters):
-    from re import compile, MULTILINE
-    from night_ranges import IDS, label
     name=filters.get("stat")
     if not isinstance(name,str) or not name or len(name)>80:
         raise ValueError("Invalid statistic")
-    pattern=compile(r"^Dealt to Hero \[([2-9TJQKA][cdhs])[ \t]+([2-9TJQKA][cdhs])\][ \t]*\r?$",MULTILINE)
     query,args=selection(filters)
     if name=="@sample":
         rows=c.execute("SELECT h.raw,1,1"+query,args)
     else:
-        query=query.replace(" WHERE h.stage"," JOIN stats s ON s.hand_id=h.id AND s.name=p.name WHERE h.stage",1)
+        query=query.replace(" WHERE h.stage"," JOIN stats s ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage",1)
         rows=c.execute("SELECT h.raw,s.hits,s.opps"+query+" AND s.stat=? AND s.opps>0", [*args,name])
     seen=hits=opps=known_hands=known_opps=known_hits=0
     classes={}
@@ -52,10 +59,11 @@ def detail(c, filters):
         seen+=1
         hits+=h
         opps+=o
-        m=pattern.search(raw)
+        start=raw.find("\nDealt to Hero [")+1
+        m=DEALT.match(raw,start) or DEALT.search(raw)
         if not m or m[1]==m[2]:
             continue
-        category=label((IDS[m[1]],IDS[m[2]]))
+        category=dealt_label(m[1],m[2])
         known_hands+=1
         known_opps+=o
         known_hits+=h

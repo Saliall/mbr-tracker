@@ -17,7 +17,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.9'
+UI_VERSION = '0.3.0-alpha.10'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
@@ -35,12 +35,12 @@ def overview(c):
     )
 
 
-def snapshot(c, filters, *, ui_shell=False):
+def snapshot(c, filters, *, ui_shell=False, shell_lite=False):
     query, args = store.selection(**filters)
     sql = ('SELECT h.id,h.played,h.net,h.ev,h.ev_status,h.bb,h.board,h.buyin,h.level,'
            'p.position,p.effective_bb,p.cards')
     rows = []
-    for row in c.execute(sql + query + ' ORDER BY h.played DESC,h.id DESC LIMIT 1000', args):
+    for row in c.execute(sql + query + ' ORDER BY h.played DESC,h.id DESC LIMIT ?', [*args,1 if ui_shell and shell_lite else 1000]):
         item = dict(row)
         for key in ('cards', 'board'):
             item[key] = json.loads(item[key])
@@ -77,10 +77,12 @@ def mutates(kind, payload):
     return kind == 'import' or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
 
 
-def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, audit_import=False):
+def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, audit_import=False, archive_cache=None):
     """Execute one command on the worker thread. Qt is imported only by main()."""
     if kind not in COMMANDS:
         raise ValueError('Unknown command')
+    if archive_cache is not None and mutates(kind, payload):
+        archive_cache.clear()
     if kind == 'night_range':
         from night_ranges import status
         return status(payload["range"], payload["hero"], payload["board"])
@@ -137,23 +139,35 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
             cancellable_query(c, cancelled)
             c.execute('BEGIN')
             return load_replay(c, payload)
+        if archive_cache is not None and kind in ('explore','report','night_stat_detail') and not payload.get('raw'):
+            from performance_indexes import ensure
+            ensure(c, minimum=8192)
+            if cancelled():
+                raise RuntimeError("Cancelled")
         c.execute('BEGIN')
-        if kind == 'night_stat_detail':
-            from night_stats import detail
-            return detail(c, payload)
-        if kind == 'night_activity':
-            from night_stats import activity
-            return activity(c, payload)
-        if kind in ('night_candidates', 'night_context', 'night_table', 'night_model'):
-            from night_archive import route
-            return route(c, kind, payload, database_id=manager.get()["id"])
-        if kind == 'explore':
-            from explorer import explore
-            return explore(c, payload)
-            # The desktop shell's detailed tabs load purpose-built views separately.
-        filters = {k:v for k,v in payload.items() if k != 'ui_shell'}
-        return dict(snapshot(c, filters, ui_shell=payload.get('ui_shell') is True),
-                    database=manager.get()['name'])
+        def read():
+            if kind == 'night_stat_detail':
+                from night_stats import detail
+                return detail(c, payload)
+            if kind == 'night_activity':
+                from night_stats import activity
+                return activity(c, payload)
+            if kind in ('night_candidates', 'night_context', 'night_table', 'night_model'):
+                from night_archive import route
+                return route(c, kind, payload, database_id=manager.get()["id"])
+            if kind == 'explore':
+                from explorer import explore
+                return explore(c, payload)
+            filters = {k:v for k,v in payload.items() if k not in ('ui_shell','shell_lite')}
+            return dict(snapshot(c, filters, ui_shell=payload.get('ui_shell') is True,
+                                 shell_lite=payload.get('shell_lite') is True),database=manager.get()['name'])
+
+        if archive_cache is not None and (kind in ('night_stat_detail','report') or
+                kind=='explore' and not payload.get('raw') and (not payload.get('transitions') or payload.get('transitions_summary'))):
+            # Real path plus connection-observed revision; never share snapshots across bases.
+            return archive_cache.get(manager.get()['path'],kind,payload,read,cancelled)
+        return read()
+
 
 
 def asset():
@@ -201,6 +215,8 @@ def main(smoke=None, soak=None):
         old_thread_hook(args)
 
     sys.excepthook, threading.excepthook = app_error, thread_error
+    from archive_cache import ArchiveCache
+    archive_cache=ArchiveCache()
     normal = Lane(12, "mbr-database")
     analysis = Lane(2, "mbr-analysis")
 
@@ -349,7 +365,8 @@ def main(smoke=None, soak=None):
 
             (analysis if tag is not None else normal).submit(
                 key, lambda cancelled: diagnostics.export(path) if kind == 'diagnostics'
-                else run(kind, payload, emit, cancelled, audit_import=kind=='import'), finished,
+                else run(kind, payload, emit, cancelled, audit_import=kind=='import',
+                         archive_cache=archive_cache if tag is None else None), finished,
                 mutates=kind == 'diagnostics' or mutates(kind, payload), tag=tag)
 
 
@@ -381,6 +398,7 @@ def main(smoke=None, soak=None):
     finally:
         analysis.close()
         normal.close()
+        archive_cache.close()
         sys.excepthook, threading.excepthook = old_hook, old_thread_hook
         diagnostics.close()
         lock.close()
