@@ -1,3 +1,4 @@
+import UpdateSettings from "./UpdateSettings";
 import {t,formatMessage,localError,useLanguage,setLanguage,type Language} from "./i18n";
 import { DatabaseManager } from "./DatabaseManager";
 import { Explorer, History, ProfileWorkspace, type ReplaySelection } from "./Explorer";
@@ -349,16 +350,10 @@ export default function App() {
                       {data.analysis ?? 3}
                     </h2>
                     <p>
-                      {t("UI")} {engine.ui} {t("· Release manifest lookup is informational; this build never self-updates.")}
+                      {t("UI")} {engine.ui}
                     </p>
                   </div>
-                  <button
-                    className="btn ml-auto"
-                    disabled={!desktop}
-                    onClick={() => execute("check")}
-                  >
-                    {t("Check for updates")}
-                  </button>
+
                 </div>
                 <div>
                   <div><h2>{t("Language")}</h2></div>
@@ -367,6 +362,7 @@ export default function App() {
                     <option value="ru">Русский</option><option value="en">English</option>
                   </select>
                 </div>
+                <UpdateSettings />
                 {desktop && <div>
                     <Info />
                     <div><h2>{t("Local diagnostics")}</h2><p>{t("Export bounded application timings and error categories. Nothing is sent online.")}</p></div>

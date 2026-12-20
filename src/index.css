@@ -1089,3 +1089,7 @@ pre {
 .stat-help:hover .stat-help-tip:not([hidden]),.stat-help:focus-within .stat-help-tip:not([hidden]){display:block}
 .legend strong{font-variant-numeric:tabular-nums;font-weight:600;margin-inline-start:3px}
 @media(max-width:850px){.dashboard{grid-template-columns:1fr}}
+
+.update-settings pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9rem; overflow: auto; }
+.update-settings progress { height: .55rem; width: min(28rem, 100%); accent-color: #42b6a0; }
+.update-buttons { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .5rem; }

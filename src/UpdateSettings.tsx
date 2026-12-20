@@ -1,0 +1,69 @@
+import {useEffect, useState} from "react";
+import {Download, RefreshCw} from "lucide-react";
+import {call, desktop, engine} from "./data";
+import {useLanguage} from "./i18n";
+
+type UpdateState={current:string;channel:string;enabled:boolean;available?:string;notes?:string;
+  state:string;error?:string;received:number;total:number;rollback?:string;last?:string};
+
+export default function UpdateSettings(){
+  const ru=useLanguage()==="ru";
+  const l=(en:string,rus:string)=>ru?rus:en;
+  const [value,setValue]=useState<UpdateState>();
+  const [fault,setFault]=useState("");
+  useEffect(()=>{
+    if(!desktop)return;
+    const abort=new AbortController();
+    const refresh=()=>call<UpdateState>("ui_update",{action:"status"},abort.signal).then(setValue).catch(()=>{});
+    refresh();
+    const timer=setInterval(refresh,750);
+    return ()=>{clearInterval(timer);abort.abort();};
+  },[]);
+  const errors:Record<string,string>={
+    busy:l("Wait for the current database operation to finish.","Дождитесь завершения операции с базой."),
+    network:l("The update server is unavailable. Try again later.","Сервер обновлений недоступен. Попробуйте позже."),
+    download:l("Download interrupted. Try again.","Скачивание прервалось. Попробуйте ещё раз."),
+    integrity:l("The file failed verification and was not installed.","Файл не прошёл проверку. Установка не началась."),
+    space:l("Not enough disk space for the update and backup.","Недостаточно места для обновления и резервной копии."),
+    permission:l("Cannot write beside the EXE. Move the app to a folder you can edit.","Нет доступа к папке EXE. Переместите приложение в папку, где можно записывать файлы."),
+    metadata:l("No compatible, verifiable Alpha release.","Нет совместимого релиза Alpha с контрольной суммой."),
+    not_ready:l("Download and verify the update first.","Сначала скачайте обновление и дождитесь проверки."),
+    disabled:l("Updates require the packaged Windows EXE.","Обновления доступны в собранном Windows EXE."),
+  };
+  async function act(action:string){
+    setFault("");
+    try{
+      const data=await call<UpdateState>("ui_update",{action});
+      if(!data.current)setFault(data.error??"unknown");else setValue(data);
+    }catch{setFault("unknown");}
+  }
+  const state=value?.state??"idle";
+  const busy=["checking","downloading","installing"].includes(state);
+  const status:Record<string,string>={
+    checking:l("Checking the Alpha channel…","Проверяю канал Alpha…"),
+    current:l("No newer Alpha version.","Новой версии Alpha нет."),
+    downloading:l("Downloading and verifying…","Скачиваю и проверяю…"),
+    ready:l("Verified. Ready to install.","Файл проверен. Можно установить."),
+    installing:l("Preparing restart. Keep this window open.","Готовлю перезапуск. Не закрывайте окно."),
+    error:errors[value?.error??""]??l("Update failed. The installed version was not changed.","Не удалось обновить приложение. Установленная версия не изменилась."),
+  };
+  return <div className="update-settings" data-update-state={state}>
+    <Download />
+    <div>
+      <h2>{l("Application updates","Обновления приложения")}</h2>
+      <p>{l("Current","Текущая")}: {value?.current??engine.ui} · {l("Channel","Канал")}: Alpha
+        {value?.available&&" · "+l("Available","Доступна")+": "+value.available}</p>
+      {value?.enabled===false&&<p>{errors.disabled}</p>}
+      <p role="status">{fault?(errors[fault]??l("Update command failed.","Команда обновления не выполнена.")):status[state]??(
+        value?.last==="restored"?l("The previous version was restored.","Предыдущая версия восстановлена."):"")}</p>
+      {state==="downloading"&&!!value?.total&&<progress value={value.received} max={value.total} aria-label={l("Download progress","Прогресс скачивания")}/>}
+      {value?.notes&&<details><summary>{l("What’s new","Что нового")}</summary><pre>{value.notes}</pre></details>}
+      <div className="update-buttons">
+        <button className="btn" disabled={!value?.enabled||busy} onClick={()=>act("check")}><RefreshCw />{l("Check for updates","Проверить обновления")}</button>
+        {value?.available&&state!=="ready"&&<button className="btn" disabled={busy} onClick={()=>act("download")}>{l("Download","Скачать")}</button>}
+        {state==="ready"&&<button className="btn" onClick={()=>act("install")}>{l("Install and restart","Установить и перезапустить")}</button>}
+        {value?.rollback&&<button className="btn" disabled={busy} onClick={()=>act("rollback")}>{l("Roll back to","Откатиться на")} {value.rollback}</button>}
+      </div>
+    </div>
+  </div>;
+}

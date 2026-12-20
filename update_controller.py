@@ -1,0 +1,124 @@
+"""Small thread-safe update state machine, independent of the database workers."""
+from pathlib import Path
+import threading
+import shutil
+
+import ui_install as install
+import ui_updates as updates
+
+
+class Controller:
+    def __init__(self,current,exe=None):
+        self.current=current
+        self.exe=Path(exe).absolute() if exe else None
+        self.directory=install.area_for(self.exe) if self.exe else None
+        self._lock=threading.RLock()
+        self.stopped=threading.Event()
+        self.release=None
+        self.downloaded=None
+        self.status="idle"
+        self.error=""
+        self.progress={"received":0,"total":0}
+
+    def snapshot(self):
+        with self._lock:
+            backup=install.read_json(self.directory/"previous.json") if self.directory else {}
+            result=install.read_json(self.directory/"result.json") if self.directory else {}
+            return {"current":self.current,"channel":"Alpha","enabled":self.exe is not None,
+                    "available":self.release.version if self.release else None,
+                    "notes":self.release.notes if self.release else "",
+                    "state":self.status,"error":self.error,**self.progress,
+                    "rollback":backup.get("version") if updates.key(backup.get("version")) else None,
+                    "last":result.get("state")}
+
+    def _begin(self,status,operation):
+        with self._lock:
+            if not self.exe:
+                raise updates.UpdateError("disabled")
+            if self.status in ("checking","downloading","installing"):
+                raise updates.UpdateError("busy")
+            self.status=status
+            self.error=""
+
+        def run():
+            try:
+                operation()
+            except (updates.UpdateError,OSError) as exc:
+                with self._lock:
+                    self.status="error"
+                    self.error=str(exc) if isinstance(exc,updates.UpdateError) else "permission"
+        threading.Thread(target=run,name="mbr-update",daemon=True).start()
+
+    def check(self):
+        def run():
+            try:
+                release=updates.check(self.current)
+            except Exception:
+                with self._lock:
+                    self.release=self.downloaded=None
+                raise
+            with self._lock:
+                self.downloaded=None
+                self.release=release
+                self.status="available" if release else "current"
+
+        self._begin("checking",run)
+
+    def download(self):
+        with self._lock:
+            release=self.release
+            if release is None:
+                raise updates.UpdateError("metadata")
+            self.progress={"received":0,"total":release.size}
+
+        def emit(progress):
+            with self._lock:
+                self.progress=progress
+
+        def run():
+            if shutil.disk_usage(self.exe.parent).free < release.size+2*self.exe.stat().st_size+32*1024**2:
+                raise updates.UpdateError("space")
+            downloaded=updates.download(release,self.directory,emit,cancelled=self.stopped.is_set)
+            with self._lock:
+                self.downloaded=downloaded
+                self.status="ready"
+
+        self._begin("downloading",run)
+
+    def install(self,rollback,completed):
+        """Database admission is already closed by the Qt thread."""
+        def run():
+            prepared=False
+            try:
+                if rollback:
+                    previous=install.read_json(self.directory/"previous.json")
+                    version=previous.get("version")
+                    digest=previous.get("sha")
+                    prior=self.directory/"previous.exe"
+                    if not updates.key(version) or not prior.is_file() or updates.file_digest(prior)!=digest:
+                        raise updates.UpdateError("integrity")
+                    download=self.directory/"rollback-candidate.exe"
+                    if shutil.disk_usage(self.directory).free<prior.stat().st_size+32*1024**2:
+                        raise updates.UpdateError("space")
+                    install.copy_atomic(prior,download)
+                else:
+                    with self._lock:
+                        if not self.downloaded or not self.release:
+                            raise updates.UpdateError("not_ready")
+                        version,digest,download=self.release.version,self.release.digest,self.downloaded
+                helper=install.prepare(self.exe,download,self.current,version,digest)
+                prepared=True
+                install.start(helper,"--ui-update-helper")
+            except (updates.UpdateError,OSError) as exc:
+                if prepared:
+                    try:
+                        install.recover(self.directory)
+                    except (updates.UpdateError,OSError):
+                        pass
+                completed(False)
+                raise exc
+            completed(True)
+        self._begin("installing",run)
+
+    def close(self):
+        self.stopped.set()
