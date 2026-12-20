@@ -13,3 +13,5 @@ Base: alpha.11 PR #16, 101803ee2f65f7b13951bfd0b8677da8249e82b7. Keep main, alph
 - Phase 3: integrated nonblocking Qt bridge, explicit confirmation, restart readiness and stable storage. Linux Qt real smoke, TypeScript and Vite passed.
 
 - Phase 4: CI fixture drives packaged predecessor, replacement, recovery and release branch publication gates. Windows verification must be green before publishing.
+
+- Phase 5: low-space refusal and scoped cleanup (only updater-owned files) are tested. Windows CI validates the real old/new EXEs; Linux Qt additionally checks persistent profile.

@@ -11,7 +11,7 @@ import sys
 import time
 from urllib.request import urlopen
 
-from websocket import create_connection
+from websocket import WebSocketException, create_connection
 
 import store
 from tests.fixtures import walk
@@ -56,7 +56,7 @@ def js(port,expr):
                 answer=json.loads(r.recv())
                 if answer.get("id")==1:
                     return answer.get("result",{}).get("result",{}).get("value")
-    except (OSError,ValueError):
+    except (OSError,ValueError,WebSocketException):
         return None
 
 

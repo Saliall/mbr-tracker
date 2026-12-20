@@ -265,3 +265,17 @@ def pending_launch(target, token=None):
             raise UpdateError("journal")
         start(helper,"--ui-update-recover")
     return "recovering"
+
+
+def prune(work):
+    """Remove only our obsolete temporary files, never a backup or live transaction."""
+    if not work.is_dir() or work.is_symlink() or (work/"pending.json").exists():
+        return
+    for p in work.iterdir():
+        if re.fullmatch(r"helper-[a-f0-9]{32}\.exe|ready-[a-f0-9]{32}\.json|tmp[A-Za-z0-9_]+\.(part|copy)",p.name):
+            try:
+                p.unlink()
+            except OSError:
+                # The finishing helper can still have an open image. Next
+                # startup retries without disrupting the application.
+                pass

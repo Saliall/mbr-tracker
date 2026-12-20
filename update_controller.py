@@ -1,7 +1,7 @@
 """Small thread-safe update state machine, independent of the database workers."""
-import os
 from pathlib import Path
 import threading
+import shutil
 
 import ui_install as install
 import ui_updates as updates
@@ -76,6 +76,8 @@ class Controller:
                 self.progress=progress
 
         def run():
+            if shutil.disk_usage(self.exe.parent).free < release.size+2*self.exe.stat().st_size+32*1024**2:
+                raise updates.UpdateError("space")
             downloaded=updates.download(release,self.directory,emit,cancelled=self.stopped.is_set)
             with self._lock:
                 self.downloaded=downloaded
@@ -96,7 +98,7 @@ class Controller:
                     if not updates.key(version) or not prior.is_file() or updates.file_digest(prior)!=digest:
                         raise updates.UpdateError("integrity")
                     download=self.directory/"rollback-candidate.exe"
-                    if install.shutil.disk_usage(self.directory).free<prior.stat().st_size+32*1024**2:
+                    if shutil.disk_usage(self.directory).free<prior.stat().st_size+32*1024**2:
                         raise updates.UpdateError("space")
                     install.copy_atomic(prior,download)
                 else:

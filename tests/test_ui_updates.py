@@ -103,3 +103,27 @@ def test_recover_after_interruption_only_replaces_expected_bytes(tmp_path):
     recover(work)
     assert exe.read_bytes()==b"MZold"
     assert read_json(work/"result.json")["state"]=="restored"
+
+
+def test_low_space_leaves_no_download_or_replacement(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(u.shutil,"disk_usage",lambda _:SimpleNamespace(free=0))
+    with pytest.raises(u.UpdateError,match="space"):
+        u.download(u.select_release([release()],"0.3.0-alpha.12"),tmp_path,
+                   opener=lambda _:pytest.fail("no network on known low space"))
+    assert not list(tmp_path.iterdir())
+
+
+def test_scoped_cleanup_preserves_backups_and_live_transactions(tmp_path):
+    from ui_install import prune
+    stale=tmp_path/("helper-"+"a"*32+".exe")
+    unrelated=tmp_path/"user-document.exe"
+    backup=tmp_path/"previous.exe"
+    journal=tmp_path/"pending.json"
+    for p in (stale,unrelated,backup,journal):
+        p.write_bytes(b"fixture")
+    prune(tmp_path)
+    assert stale.exists()
+    journal.unlink()
+    prune(tmp_path)
+    assert not stale.exists() and unrelated.exists() and backup.exists()

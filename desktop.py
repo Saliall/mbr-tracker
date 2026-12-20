@@ -186,7 +186,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     if not source.exists():
         raise SystemExit('UI build not found: run "npm ci && npm run build" first')
     app = QApplication(sys.argv)
-    from ui_install import area_for, assert_idle, copy_atomic, pending_launch, write_json
+    from ui_install import area_for, assert_idle, copy_atomic, pending_launch, prune, write_json
     from ui_updates import UpdateError
     from update_controller import Controller
     executable = Path(sys.executable).absolute() if os.name == 'nt' and getattr(sys, 'frozen', False) and not (smoke or soak) else None
@@ -194,7 +194,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     if executable:
         try:
             probation = pending_launch(executable, update_token)
-        except UpdateError as exc:
+        except (OSError,UpdateError) as exc:
             if str(exc) != 'busy':
                 QMessageBox.warning(None, 'MBR Tracker', 'Не удалось восстановить обновление. Используйте предыдущую сборку. / Update recovery failed. Use the previous build.')
             return 2
@@ -205,6 +205,11 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     elif update_token:
         return 3
     updater_ui = Controller(UI_VERSION, executable)
+    if executable and not probation:
+        try:
+            prune(area_for(executable))
+        except OSError:
+            pass
     try:
         lock = databases.instance_lock()
     except RuntimeError as error:
