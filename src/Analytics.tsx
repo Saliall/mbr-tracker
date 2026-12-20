@@ -21,6 +21,8 @@ export const fmt = (v: number, d = 0, sign = false) =>
     minimumFractionDigits: d,
     maximumFractionDigits: d,
   });
+export const resultTone = (value: number | null | undefined) =>
+  value == null || !Number.isFinite(value) || value === 0 ? "" : value > 0 ? "positive" : "negative";
 export const seriesColors={net:"#37d89b",ev:"#ff9c45",showdown:"#6aaaff",nonShowdown:"#ff656d"};
 const colors = ["#6aa8ff", seriesColors.net, seriesColors.ev, seriesColors.net, seriesColors.ev, seriesColors.nonShowdown];
 function Spark({ values, index }: { values: number[]; index: number }) {
@@ -55,13 +57,15 @@ function Spark({ values, index }: { values: number[]; index: number }) {
 export function Metrics({ data, stage = "rush", nonShowdown }: { data: Pick<Report, "summary" | "graph" | "volume">; stage?: string; nonShowdown?: number[] }) {
   const { graph, summary: s } = data;
   const end = graph[graph.length - 1];
+  const signedValues = [null, end?.[1], end?.[2], s.bb100, s.evbb100,
+    s.n>0&&nonShowdown?.length?100*nonShowdown[nonShowdown.length-1]/s.n:null];
   const list = [
     fmt(s.n),
     end?fmt(end[1], 1, true):"—",
     end?fmt(end[2], 1, true):"—",
     fmt(s.bb100, 2, true),
     fmt(s.evbb100, 2, true),
-    s.n>0&&nonShowdown?.length?fmt(100*nonShowdown[nonShowdown.length-1]/s.n,2,true):"—",
+    signedValues[5]!=null?fmt(signedValues[5],2,true):"—",
   ];
   return (
     <div className="metrics">
@@ -108,19 +112,13 @@ export function Metrics({ data, stage = "rush", nonShowdown }: { data: Pick<Repo
               }
             >
               <div className="flex items-center gap-2">
-                <Icon size={17} color={colors[i]} />
+                <Icon size={17} />
                 {
                   t(["Hands", "Net won (", "All-in EV", "Win rate", "EV win rate", "Non-showdown rate"][i]).replace(/ \($/,"")
                 }
               </div>
               <div
-                className="value"
-                style={{
-                  color:
-                    i === 0
-                      ? undefined
-                      : colors[i],
-                }}
+                className={`value ${s.n ? resultTone(signedValues[i]) : ""}`}
               >
                 {s.n || !i ? list[i] : "—"}
               </div>
@@ -359,7 +357,7 @@ export function Stats({ data, open, stage="rush" }: { data: Pick<Report, "stats"
   return <section className="panel stats">
     <div className="panelhead"><h2>{t("Key stats")}</h2><button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button></div>
     <div className="stat-summary-grid">
-      {[["Preflop",stage==="rush"?["RFI","Open push","3bet","Cold call","Steal","Fold vs Steal"]:["RFI","Open push","Rejam","Call direct push","Call direct push · Cover","Call direct push · Covered"]],
+      {[["Preflop",stage==="rush"?["VPIP","PFR","RFI","Open push","3bet","Cold call","Steal","Fold vs Steal"]:["VPIP","PFR","RFI","Open push","Rejam","Call direct push","Call direct push · Cover","Call direct push · Covered"]],
         ["Postflop",stage==="final"?["Flop cbet","Turn cbet","River cbet","Check raise"]:["Flop cbet","Fold vs flop cbet","Flop donk","Check raise"]],
         ["Showdown",["WTSD","W$SD","WWSF"]]].map(([group,keys])=><section key={String(group)}>
           <h3>{t(String(group))}</h3>

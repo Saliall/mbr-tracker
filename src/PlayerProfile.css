@@ -38,12 +38,8 @@
   color: var(--text);
   font-size: 16px;
 }
-.pp-summary span:nth-child(2) b {
-  color: var(--mint);
-}
-.pp-summary span:nth-child(3) b {
-  color: var(--purple);
-}
+.pp-summary b.positive { color: var(--mint); }
+.pp-summary b.negative { color: var(--red); }
 .pp table {
   font-size: 12px;
   width: 100%;
@@ -151,7 +147,7 @@
 .pro-layout .pro-group {overflow: auto;}
 .pro-profile table td, .pro-profile table th {height: 38px; padding-inline: 8px;}
 .pro-profile table tbody th {font-size: 13px; white-space: normal; min-width: 105px;}
-.pro-profile td .pro-value {width: 100%; min-width: 40px;}
+.pro-profile td .pro-value {width: 100%; min-width: 40px; padding-inline: 0;}
 .pro-profile .pro-value strong {font-variant-numeric: tabular-nums; font-size: 14px; color: var(--text);}
 .pro-profile .pro-value.quiet strong {color: var(--muted);}
 .pro-value small {display: block; color: var(--muted); line-height: 1.05; font-size: 10px;}
@@ -166,7 +162,7 @@
 .pro-metrics {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;}
 .pro-metrics span {background:#252d3b; border-radius:6px; padding:10px; color:var(--muted);}
 .pro-metrics strong {display:block; color:var(--text); font-size:22px; font-variant-numeric:tabular-nums;}
-.pro-profile .pp-summary span:nth-child(3) b {color:#ef9c54;}
+
 @container (max-width: 1050px) {.pro-layout {grid-template-columns: 100%;}}
 
 /* Keep postflop alongside preflop on real desktop clients. */

@@ -199,7 +199,7 @@
   "Enter an archived hand ID.": "Введите ID раздачи из архива.",
   "Enter an exact Hero card such as As or 9h": "Введи карту в формате As или 9h.",
   "Enter only known payouts. Probabilities must total 100%.": "Вводите только известные выплаты. Сумма вероятностей — 100%.",
-  "Entries inferred from a full table and continuous Rush-to-Final prefix.": "Начало Final восстановлено по полному столу и последовательному переходу с Rush.",
+  "Entries inferred from a valid recorded roster and continuous Rush-to-Final prefix.": "Старт Final восстановлен по зафиксированному составу стола и непрерывному переходу с Rush.",
   "Entry stacks plus zeros for confirmed Rush busts, divided by tournaments with usable carry data.": "Стартовые стеки Final и нули за подтверждённые вылеты на Rush, делённые на число турниров с такими данными.",
   "Equity needs exactly one opponent still in the pot": "Для расчёта эквити в банке должен остаться ровно один соперник.",
   "Even": "В ноль",
@@ -424,7 +424,12 @@
   "Next batch": "Следующая порция",
   "Next hand": "Следующая раздача",
   "Next result page": "Следующая страница результатов",
-  "Nine seats and consistent observed prefix": "Девять игроков и непрерывный переход на Final",
+  "Valid Final roster and consistent observed prefix": "Подтверждённый состав стола и непрерывный переход на Final",
+  "Invalid Final roster": "Некорректный состав финального стола",
+  "Final roster mismatch": "Состав финального стола не совпадает с историей",
+  "Unverified Final roster": "Не удалось подтвердить состав финального стола",
+  "Final roster conflicts with finish": "Состав стола противоречит итоговому месту",
+  "Conflicting blind levels": "Противоречие уровней блайндов",
   "No data": "Нет данных",
   "No database name": "Нет имени базы",
   "No hands in this selection": "В этой выборке нет раздач",
@@ -1062,5 +1067,6 @@
   "Total Hero sample includes checks; size rows include bets only.": "Итого для Hero включает чеки; строки сайзингов — только ставки.",
   "Saved stack band": "Сохранённый диапазон стека",
   "C-Bet stack band": "Диапазон стека контбета",
-  "Saved stack band intersects global filters.": "Сохранённый диапазон стека пересекается с общими фильтрами."
+  "Saved stack band intersects global filters.": "Сохранённый диапазон стека пересекается с общими фильтрами.",
+  "Unverified entry evidence; missing data do not imply a Rush bust.": "Не удалось подтвердить стартовый стек. Отсутствие данных не означает вылет на Rush."
 }

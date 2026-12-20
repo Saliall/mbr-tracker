@@ -281,6 +281,85 @@ class Layout:
             js(code)
         shot("ru-replayer",controls())
 
+        if os.environ.get("MBR_LAYOUT_ACCEPTANCE"):
+            steps.clear()
+            resize(*sizes[0][1:])
+            def overview_check(stage_name,lang):
+                # Exact synthetic fixture ledger; no purchase or strategy thresholds.
+                expected={"Rush":["100.0%","100.0%","—"],"Final":["66.7%","0.0%","0.0%"]}[stage_name]
+                if lang=="ru": expected=[v.replace(".",",") for v in expected]
+                return expression("""
+                  const rows=[...document.querySelectorAll('.stat-summary-grid>section:first-child .stat-summary-row')];
+                  const cards=[...document.querySelectorAll('.metrics .value')];
+                  const expected="""+json.dumps(expected)+""";
+                  if(rows.length!==8||cards.length!==6)return false;
+                  if(rows.slice(0,3).map(r=>r.querySelector('button').textContent).join(',')!=='VPIP,PFR,RFI')return false;
+                  if(rows.slice(0,3).some((r,i)=>r.querySelector('strong').textContent!==expected[i]))return false;
+                  if(!cards.slice(1).every(e=>e.classList.contains('positive'))||cards[0].matches('.positive,.negative'))return false;
+                  if(rows.some(r=>getComputedStyle(r.querySelector('strong')).textAlign!=='right'))return false;
+                  return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,
+                    cards:cards.length,stats:rows.map(r=>[r.querySelector('button').textContent,r.querySelector('strong').textContent,r.querySelector('small').textContent]),
+                    metrics:cards.map(e=>[e.textContent,getComputedStyle(e).color])};""")
+            def aligned_position():
+                return expression("""const g=document.querySelector('.position-grid');if(!g||!g.querySelector('tbody td'))return false;
+                  const values=[...g.querySelectorAll('tbody td,tfoot td')];
+                  if(values.some(e=>getComputedStyle(e).textAlign!=='right'))return false;
+                  if(values.some(e=>{if(!e.textContent.trim())return false;
+                    const b=e.querySelector('.history-link')||e;const range=document.createRange();range.selectNodeContents(b);
+                    const right=range.getBoundingClientRect().right;
+                    return Math.abs(e.getBoundingClientRect().right-parseFloat(getComputedStyle(e).paddingRight)-right)>2;
+                  }))return false;
+                  return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,
+                    numericCells:values.length,dashes:values.filter(e=>e.textContent.trim()==='—').length};""")
+            for st in ("Rush","Final"):
+                js(stage(st));js(nav("Overview"));shot(f"acceptance-en-{st}-overview",overview_check(st,"en"))
+                js(nav("Positions"));shot(f"acceptance-en-{st}-positions",aligned_position())
+                js(expression("""const b=[...document.querySelectorAll('.positions-stacks>.analysis-toolbar button')].find(x=>x.textContent==='Stacks');if(!b)return false;b.click();return true;"""))
+                shot(f"acceptance-en-{st}-stacks",aligned_position())
+                js(expression("""const b=[...document.querySelectorAll('.positions-stacks>.analysis-toolbar button')].find(x=>x.textContent==='Positions × stacks');if(!b)return false;b.click();return true;"""))
+                shot(f"acceptance-en-{st}-cross",aligned_position())
+            # Final BTN sample: zero non-showdown, with actual observations.
+            js(nav("Overview"))
+            js(expression("""const el=document.querySelector('.filter-position select');if(!el)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'BTN');
+                el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            js(expression("const b=document.querySelector('.filter-actions button[type=submit]');if(!b||b.disabled)return false;b.click();return true;"))
+            shot("acceptance-en-zero",expression("""const e=document.querySelector('[data-metric=non-showdown] .value');
+                return e?.textContent==='0.00'&&!e.matches('.positive,.negative')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,color:getComputedStyle(e).color};"""))
+            js(expression("const b=document.querySelector('.filter-actions button[type=button]');if(!b)return false;b.click();return true;"))
+            js(nav("Settings"))
+            js(expression("""const el=document.querySelector('[aria-label="Language"]');if(!el)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'ru');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            for st in ("Rush","Final"):
+                js(stage(st));js(nav("Overview"));shot(f"acceptance-ru-{st}-overview",overview_check(st,"ru"))
+        if os.environ.get("MBR_LAYOUT_ACCEPTANCE_LOSS"):
+            steps.clear()
+            resize(*sizes[0][1:])
+            js(stage("Rush"));js(nav("Overview"))
+            shot("acceptance-mixed-signs",expression("""const cards=[...document.querySelectorAll('.metrics .value')];
+              if(cards.length!==6)return false;
+              const expected=['','negative','positive','negative','positive','positive'];
+              if(cards.some((v,i)=>expected[i]?!v.classList.contains(expected[i]):v.matches('.positive,.negative')))return false;
+              return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,
+                metrics:cards.map(e=>[e.textContent,getComputedStyle(e).color])};"""))
+        if os.environ.get("MBR_LAYOUT_FINAL_STARTS"):
+            steps.clear()
+            resize(*sizes[0][1:])
+            def flow_check(lang):
+                return expression("""const rows=[...document.querySelectorAll('.flow-metric-group dd')];
+                   const v=rows.map(e=>Number(e.textContent.trim().replace(/[%\\s]/g,'').replace("""+
+                   ("/,/g,'.'" if lang=="ru" else "/,/g,''")+""")));
+                   const expected=[3,2,1,66.67,684,3,1026,1026,5.70,7,3,2,0,100];
+                   const bins=[...document.querySelectorAll('.histogram-grid button b')].map(e=>Number(e.textContent.split('·')[0]));
+                   return v.length===expected.length&&v.every((x,i)=>Math.abs(x-expected[i])<0.000001)&&bins.join(',')==='0,0,2,0,0,0'&&
+                     {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,metrics:v,bins};""")
+            js(nav("Rush → Final"))
+            shot("short-final-starts-en",flow_check("en"))
+            js(nav("Settings"))
+            js(expression("""const el=document.querySelector('[aria-label="Language"]');if(!el)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'ru');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            js(nav("Rush → Final"))
+            shot("short-final-starts-ru",flow_check("ru"))
         if os.environ.get("MBR_LAYOUT_CBET"):
             steps.clear()
             def open_family(family):

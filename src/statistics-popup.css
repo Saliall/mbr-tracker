@@ -28,7 +28,7 @@
 .popup-table th:first-child {text-align:left;padding-left:9px;}
 .popup-table thead th {position:sticky;top:0;background:#212a39;color:#b8c8dd;line-height:1.1;vertical-align:middle;min-width:54px;}
 .popup-table tbody tr:nth-child(even) {background:#151e2b;}
-.popup-table td button {display:block;width:100%;min-width:43px;text-align:right;border:1px solid transparent;border-radius:4px;padding:2px 4px;line-height:1.03;}
+.popup-table td button {display:block;width:100%;min-width:43px;text-align:right;border:1px solid transparent;border-radius:4px;padding:2px 0;line-height:1.03;}
 .popup-table td button:hover {background:#233247;}
 .popup-table td button[aria-pressed=true] {border-color:#5a9bd7;background:#24374e;color:#eef6ff;}
 .popup-table td button strong {display:block;}

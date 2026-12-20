@@ -1,6 +1,6 @@
 import {t} from "./i18n";
 import { useState } from "react";
-import { Chart, Metrics, Stats, fmt, seriesColors } from "./Analytics";
+import { Chart, Metrics, Stats, fmt, seriesColors, resultTone } from "./Analytics";
 import { SelectionGraph, useQuery, type Snapshot } from "./Explorer";
 import {loadStackSpec, bandLabel, stackBasisLabel} from "./StackWorkspace";
 import type { Stage } from "./App";
@@ -47,7 +47,7 @@ function FinalRoster({filters}:{filters:Filters}) {
   return <details className="panel tournament-overview" onToggle={e=>show(e.currentTarget.open)}>
     <summary>{t("Final results by occupied seats")}</summary><p>{t("Counts players dealt into the hand, not opponents still in the pot.")}</p>
     {expanded&&(data?.value?<table className="compact-grid"><thead><tr><th>{t("Seats")}</th><th>{t("Hands")}</th><th>{t("Net Chips")}</th><th>BB/100</th></tr></thead>
-      <tbody>{data.value.rows.map(r=><tr key={r.seats}><td>{r.seats}</td><td>{fmt(r.hands)}</td><td>{r.net===null?"—":fmt(r.net,0,true)}</td><td>{r.bb100===null?"—":fmt(r.bb100,2,true)}</td></tr>)}</tbody></table>
+      <tbody>{data.value.rows.map(r=><tr key={r.seats}><td>{r.seats}</td><td>{fmt(r.hands)}</td><td className={resultTone(r.net)}>{r.net===null?"—":fmt(r.net,0,true)}</td><td className={resultTone(r.bb100)}>{r.bb100===null?"—":fmt(r.bb100,2,true)}</td></tr>)}</tbody></table>
       :<p role="status">{data?.error??t("Loading report…")}</p>)}
   </details>;
 }
@@ -64,7 +64,7 @@ export function StageOverview({stage,filters,openPositions}: {stage:Stage;filter
   };
   return <>
     <Metrics stage={stage} data={data} nonShowdown={snapshot.breakdown?.non_showdown} />
-    <div className="overview-coverage">{t("Net")} {fmt(snapshot.summary.chips, 0, true)} {t("chips · EV")} {fmt(snapshot.summary.ev, 2, true)} {t("chips · Partial or unresolved:")} {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)}</div>
+    <div className="overview-coverage">{t("Net")} <span className={resultTone(snapshot.summary.chips)}>{fmt(snapshot.summary.chips, 0, true)}</span> {t("chips · EV")} <span className={resultTone(snapshot.summary.ev)}>{fmt(snapshot.summary.ev, 2, true)}</span> {t("chips · Partial or unresolved:")} {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)}</div>
     <div className="dashboard archive-dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} stage={stage} open={openPositions} /></div>
     {stage==="final"&&<FinalRoster filters={filters}/>}
   </>;

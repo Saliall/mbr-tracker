@@ -175,3 +175,10 @@
 @media(max-width:580px) {.desktop-workspace .metrics{grid-template-columns:repeat(2,minmax(0,1fr));}.workspace-more-menu{right:auto;left:0;}}
 .workspace-title {flex-wrap:wrap;}
 .workspace-page {min-width:0;}
+
+/* Numeric position/stack values and missing observations share one column edge. */
+.position-grid td,.position-grid thead th:not(:first-child){text-align:right}
+.position-grid tbody th,.position-grid tfoot th{text-align:left}
+.position-grid thead th:first-child,.stack-grid.cross-grid thead th:nth-child(2){text-align:left}
+.position-grid td .history-link{display:block;width:100%;padding-inline:0;color:inherit;text-align:right;font-variant-numeric:tabular-nums}
+.position-grid td .history-link:hover{color:white}
