@@ -4,6 +4,7 @@ import sqlite3
 from performance_indexes import hero_ledger
 from research_filters import ACTIONS, match, raises_if_action, dealt_cards_known, showdown_bucket
 from popup_stats import contextual, frequencies, results, result_case, with_wtsd
+from cbet_stats import filter_scope as cbet_filter_scope, report as cbet_report, register as register_cbet
 from stack_analytics import filter_scope as stack_filter_scope, report as stack_report, band_expr
 
 
@@ -36,7 +37,8 @@ def scope(f, *, batch_actions=False):
                 args.append(value)
     q,args=match(q,args,f.get("research"),batch_actions=batch_actions)
     q,args=contextual(q,args,f.get("popup_scope"))
-    return stack_filter_scope(q,args,f.get("stack_filter"))
+    q,args=stack_filter_scope(q,args,f.get("stack_filter"))
+    return cbet_filter_scope(q,args,f.get("cbet_filter"))
 
 
 def hand_filters(q, args, f):
@@ -247,6 +249,8 @@ def explore(c, f):
             params.append(int(f['seats']))
         query,params=match(query,params,f.get("research"))
         return page(c, query, params, f)
+    if f.get("cbet_filter") is not None:
+        register_cbet(c)
     research = f.get('research')
     batch_actions = (f.get('graph_only') is True and isinstance(research, dict)
                      and bool(research.get('pots')) and research.get('post_action') in ACTIONS)
@@ -272,6 +276,8 @@ def explore(c, f):
         params.extend(chosen)
     if f.get('page'):
         return page(c, part, params, f)
+    if f.get("cbet_analysis") is not None:
+        return cbet_report(c,part,params,f["cbet_analysis"])
     if 'stack_report' in f:
         return stack_report(c,part,params,f['stack_report'])
     if f.get("popup_stats"):

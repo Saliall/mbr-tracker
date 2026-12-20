@@ -48,6 +48,9 @@ def detail(c, filters):
     name=filters.get("stat")
     if not isinstance(name,str) or not name or len(name)>80:
         raise ValueError("Invalid statistic")
+    if filters.get("cbet_filter") is not None:
+        from cbet_stats import register
+        register(c)
     query,args=selection(filters)
     ledger = hero_ledger(c)
     # Broad matrices read the original deal text. Sequential access avoids
