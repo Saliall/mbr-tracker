@@ -1,6 +1,6 @@
 import {t,formatMessage,localError,useLanguage,setLanguage,type Language} from "./i18n";
 import { DatabaseManager } from "./DatabaseManager";
-import { Explorer, History, ProfileWorkspace } from "./Explorer";
+import { Explorer, History, ProfileWorkspace, type ReplaySelection } from "./Explorer";
 import { useState, useEffect, type ReactNode } from "react";
 import { Database, Download, FolderInput, Info, Layers, RefreshCw, Spade, Upload, X } from "lucide-react";
 import { report, status as overview, positions, initial, desktop, call, engine, onProgress,
@@ -77,7 +77,8 @@ export default function App() {
   const [draft, setDraft] = useState(initial);
   const [response, load] = useState<{key:string; data?:Report|DesktopWorkspace; error?:string}>();
   const [analysisTarget, setAnalysisTarget] = useState<{id:string;action?:number}>();
-  const [selected, choose] = useState<{id:string; from:Page; moment?:{action:number;street:string}}>();
+  const [selected, choose] = useState<{id:string; from:Page; selection?:ReplaySelection; moment?:{action:number;street:string}}>();
+  const [analysisFromReplay,setAnalysisFromReplay] = useState(false);
   const [task, setTask] = useState("");
   const [message, notify] = useState("");
   const [refresh, reload] = useState(0);
@@ -115,17 +116,20 @@ export default function App() {
 
   function navigate(next: Page) {
     go(next);
+    setAnalysisFromReplay(false);
     if (next !== "Replayer" || page !== "Replayer") choose(undefined);
     open("");
     window.scrollTo(0, 0);
   }
-  function openReplay(id:string, handStage:string) {
+  function openReplay(id:string, handStage:string, selection?:ReplaySelection) {
     if (handStage === "rush" || handStage === "final") setStage(handStage);
-    choose({id,from:page});
+    choose({id,from:page,selection});
     go("Replayer");
     open("");
     window.scrollTo(0,0);
   }
+  const source=(page==="Replayer" || (page==="Decision Analysis"&&analysisFromReplay))?selected?.from:undefined;
+  const showSource=(p:Page)=>page===p||source===p;
   const finalOnly=page==="Decision Analysis"||page==="Decision Review";
   function changeStage(next:Stage) {
     if(finalOnly && next==="rush")navigate("Overview");
@@ -253,25 +257,29 @@ export default function App() {
           <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
           : stage === "rush" && "summary" in data ? <div className="desktop-graph"><Chart data={data} /></div>
           : <p className="empty panel">{t("Final graphs require the desktop app.")}</p>)}
-        {page === "Positions" && (desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
-          : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>)}
-        {page === "Player Profile" && (desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
-          stage={stage} filters={filters} openReplay={openReplay} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>)}
-        {(page === "Tournaments" || page === "Rush → Final") && (desktop ?
-          <TournamentWorkspace key={JSON.stringify([page,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
-            mode={page === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />
-          : <p className="empty panel">{t("Tournament reports require the desktop app.")}</p>)}
-        {page === "Hands" && (desktop ?
+        {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
+          : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
+        {showSource("Player Profile") && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
+          stage={stage} filters={filters} openReplay={openReplay} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
+        {(showSource("Tournaments") || showSource("Rush → Final")) && <div hidden={!(page === "Tournaments" || page === "Rush → Final")}>{desktop ?
+          <TournamentWorkspace key={JSON.stringify([source??page,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
+            mode={(source??page) === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />
+          : <p className="empty panel">{t("Tournament reports require the desktop app.")}</p>}</div>}
+        {showSource("Hands") && <div hidden={page!=="Hands"}>{desktop ?
           <section className="panel tracker-hands"><History key={JSON.stringify([stage,filters,refresh,data.database])}
             query={handScope(stage,filters)} openReplay={openReplay}/></section> :
-          stage==="rush"?<div className="tracker-hands">{history(true)}</div>:<p className="empty panel">{t("Final hands require the desktop app.")}</p>)}
+          stage==="rush"?<div className="tracker-hands">{history(true)}</div>:<p className="empty panel">{t("Final hands require the desktop app.")}</p>}</div>}
 
         {page === "Replayer" && (
           <Replay key={JSON.stringify([replay?.id,stage,refresh,data.database])} hand={replay} moment={selected?.moment}
             backLabel={selected?.from ?? "Hands"} back={() => navigate(selected?.from ?? "Hands")}
-            onAnalyze={(id,action)=>{setAnalysisTarget({id,action}); navigate("Decision Analysis");}} />
+            selection={selected?.selection} onNeighbor={(id,handStage,selection)=>{if(handStage==="rush"||handStage==="final")setStage(handStage);choose({id,from:selected?.from??"Hands",selection});}}
+            onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,from:selected?.from??"Hands",moment:{action,street}});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />
         )}
-        {page === "Decision Analysis" && <DecisionWorkbench key={refresh} initial={analysisTarget} />}
+        {page === "Decision Analysis" && <>
+          {analysisFromReplay&&selected&&<button className="btn return-to-replay" onClick={()=>{go("Replayer");setAnalysisFromReplay(false);}}>{t("Back to replayer")}</button>}
+          <DecisionWorkbench key={refresh} initial={analysisTarget} />
+        </>}
         {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters} analyze={(id,action)=>{setStage("final");setAnalysisTarget({id,action});go("Decision Analysis");}}
           replay={(id,action,street)=>{setStage("final");choose({id,from:"Decision Review",moment:{action,street}});go("Replayer");}} />}
         {page === "Settings" && <section className="panel settings">

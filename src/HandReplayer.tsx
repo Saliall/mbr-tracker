@@ -1,6 +1,6 @@
-import {t,formatMessage} from "./i18n";
+import {t,formatMessage,locale} from "./i18n";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, SkipBack, SkipForward } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import "./hand-replayer.css";
 
 const streetNames = {
@@ -17,6 +17,10 @@ type Frame = {
   hero_cards: string[];
   shown_cards?: Record<string, string[]>;
   players: Record<string, Player>;
+  decision?: {action:number; call:number; odds:number|null; reason:string|null; money_reason:string|null; effective:{start:number;behind:number}|null};
+  bet_fraction?:number;
+  settled_layers?:number[];
+  known_equity?:{value:number;board:string[]};
   event: { kind: string; player: string | null; amount: number | null };
 };
 export type ReplayData = {
@@ -25,6 +29,8 @@ export type ReplayData = {
   frames: Frame[];
   raw: string;
   bb: number;
+  blinds?:{sb:number;bb:number;ante:number};
+  result?:{net:number|null;ev:number|null;ev_status:string|null};
   decision_state: "available" | "recorded_only";
 };
 
@@ -47,13 +53,11 @@ const eventNames: Record<string, string> = {
   return: "Uncalled bet returned", collect: "Collects", rake: "Recorded rake",
 };
 
-const chips = new Intl.NumberFormat("en-US");
-const bigBlinds = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const eventName = ({event, street}: Frame) => event.kind === "street"
   ? streetNames[street] : eventNames[event.kind] ?? event.kind;
 
 /** Presentation only: render snapshots without access to the DB or global navigation. */
-export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData; onAnalyze?: (action:number)=>void;initialMoment?:{action:number;street:string} }) {
+export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData; onAnalyze?: (action:number, street:string)=>void;initialMoment?:{action:number;street:string} }) {
   const [step, setStep] = useState(()=>Math.max(0,initialMoment?data.frames.findIndex(f=>f.action_count===initialMoment.action&&f.street===initialMoment.street):0));
   const [useBB, setBB] = useState(false);
   const list = useRef<HTMLDivElement>(null);
@@ -66,22 +70,59 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
       list.current.scrollTop = current.current.offsetTop - list.current.clientHeight / 2 + current.current.offsetHeight / 2;
     }
   }, [index]);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  function seek(next:number) { setPlaying(false); setStep(Math.min(last,Math.max(0,next))); }
+  useEffect(()=>{
+    if (!playing || index>=last) return;
+    const timer=window.setTimeout(()=>setStep(index+1),760/speed);
+    return ()=>window.clearTimeout(timer);
+  },[playing,index,last,speed]);
+  useEffect(()=>{
+    const key=(e:KeyboardEvent)=>{
+      const el=e.target as HTMLElement|null;
+      if(e.altKey||e.ctrlKey||e.metaKey||el?.closest("input,textarea,select,button,[contenteditable=true],[role=dialog]")||document.querySelector(".overlay"))return;
+      const next:Record<string,number>={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:last};
+      if(Object.prototype.hasOwnProperty.call(next,e.key)) { e.preventDefault();seek(next[e.key]); }
+      if(e.code==="Space") {e.preventDefault();if(index<last)setPlaying(v=>!v);}
+    };
+    window.addEventListener("keydown",key);
+    return ()=>window.removeEventListener("keydown",key);
+  },[index,last]);
   if (!frame) return <p className="empty">{t("No recorded events.")}</p>;
 
+  const chips = new Intl.NumberFormat(locale(), {maximumFractionDigits:2});
+  const bigBlinds = chips;
+  const percent=(n:number)=>new Intl.NumberFormat(locale(),{style:"percent",maximumFractionDigits:1}).format(n);
   const canUseBB = Number.isFinite(data.bb) && data.bb > 0;
   const amount = (n: number) => {
-    if (!useBB || !canUseBB) return chips.format(n) + " chips";
+    if (!useBB || !canUseBB) return chips.format(n) + " " + t("chips");
     const value = n / data.bb;
     return (value > 0 && value < 0.01 ? "<0.01" : bigBlinds.format(value)) + " BB";
   };
   const hero = data.seats.findIndex(s => s.name === "Hero");
   const count = data.seats.length;
-  const label = eventName(frame);
+  const label = t(eventName(frame));
+  const decision = frame.decision;
+  const reason = decision?.reason ?? (!decision ? "Choose a Hero decision on the timeline." : null);
+  const jumps = data.frames.flatMap((f,i)=>f.event.kind==="street"?[{i,street:f.street}]:[]);
+  const preferredDecision = data.frames.findIndex(f=>f.decision?.money_reason===null);
+  const latestDecision = preferredDecision>=0 ? preferredDecision : data.frames.map(f=>f.decision?.reason===null).lastIndexOf(true);
+  const retrospection = index===last && data.result;
+  const effective = decision?.effective;
+  const liveSeats=data.seats.filter(s=>!frame.players[s.name]?.folded);
+  const liveBehind=liveSeats.length===2&&liveSeats.some(s=>s.name==="Hero")
+    ?Math.min(...liveSeats.map(s=>frame.players[s.name].stack)):null;
   return (
     <div className="hand-replayer">
       <div className="hr-toolbar">
         <div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>
-        {onAnalyze && <button className="btn" onClick={()=>onAnalyze(frame.action_count)}>{t("Analyze Final decision")}</button>}
+        {data.blinds && <div className="hr-blinds">{t("Blinds")} <b>{amount(data.blinds.sb)} / {amount(data.blinds.bb)}</b> · {t("Ante")} <b>{amount(data.blinds.ante)}</b></div>}
+        {onAnalyze && <div className="hr-analyze">
+          <button className="btn" disabled={reason!==null} title={reason?t(reason):undefined} onClick={()=>onAnalyze(frame.action_count,frame.street)}>{t("Analyze Final decision")}</button>
+          {(reason||decision?.money_reason) && <small>{t(reason??decision!.money_reason!)}</small>}
+          {reason && latestDecision>=0 && <button className="link" onClick={()=>seek(latestDecision)}>{t("Jump to supported decision")}</button>}
+        </div>}
         <div className="hr-units" role="group" aria-label={t("Amount units")}>
           <button aria-pressed={!useBB || !canUseBB} onClick={() => setBB(false)}>{t("Chips")}</button>
           <button aria-pressed={useBB && canUseBB} disabled={!canUseBB} onClick={() => setBB(true)}>BB</button>
@@ -92,7 +133,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
         <div className="hr-arena" aria-label={t("Poker table")}>
           <div className="hr-felt" aria-hidden="true" />
           <div className="hr-center">
-            <div className="hr-street">{streetNames[frame.street]}</div>
+            <div className="hr-street">{t(streetNames[frame.street])}</div>
             <div className="hr-board" role="group" aria-label={t("Board")}><Cards list={frame.board} /></div>
             <div className="hr-pot"><span>{t("Pot")}</span> <strong aria-label={t("Current pot")}>{amount(frame.pot)}</strong></div>
           </div>
@@ -104,8 +145,8 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
             const isHero = name === "Hero";
             return (
               <div key={seat} data-replay-seat={seat} style={{
-                left: (50 - 37 * Math.sin(angle)) + "%",
-                top: (50 + 36 * Math.cos(angle)) + "%",
+                left: (50 - 39 * Math.sin(angle)) + "%",
+                top: (51 + 33 * Math.cos(angle)) + "%",
               }} className={"hr-seat" + (p.folded ? " is-folded" : "") + (active ? " is-actor" : "") + (isHero ? " is-hero" : "")}>
                 {(isHero || frame.shown_cards?.[name]?.length) ? (
                   <div className="hr-hole" role="group" aria-label={isHero ? t("Hero cards") : formatMessage("{name} shown cards",{name})}>
@@ -117,8 +158,8 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
                 <div className="hr-stack" title={amount(p.stack)}>{amount(p.stack)}</div>
                 <div className="hr-seat-note">
                   {p.folded ? <span>{t("Fold")}</span>
-                    : p.all_in ? <span className="hr-all-in">{t("All-in")}</span>
-                    : p.bet > 0 ? <span title={"Street bet: " + amount(p.bet)}>{t("Bet")} {amount(p.bet)}</span> : null}
+                    : p.all_in ? <span className="hr-all-in">{t("All-in")}{p.bet>0 ? " · "+amount(p.bet) : ""}</span>
+                    : p.bet > 0 ? <span title={t("Bet")+" "+amount(p.bet)}>{t("Bet")} {amount(p.bet)}</span> : null}
                 </div>
               </div>
             );
@@ -126,19 +167,39 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
         </div>
 
         <div className="hr-playback">
+          <div className="hr-streets" role="group" aria-label={t("Go to street")}>
+            {jumps.map(({i,street})=><button key={street} className="btn" aria-pressed={frame.street===street} onClick={()=>seek(i)}>{t(streetNames[street])}</button>)}
+          </div>
           <div className="hr-now" role="status">
             {frame.event.player && <strong>{frame.event.player} · </strong>}{label}
             {frame.event.amount !== null && " · " + amount(frame.event.amount)}
           </div>
           <div className="hr-controls" role="group" aria-label={t("Playback controls")}>
-            <button className="icon" aria-label={t("First step")} title={t("First step")} disabled={index === 0} onClick={() => setStep(0)}><SkipBack /></button>
-            <button className="icon" aria-label={t("Previous")} title={t("Previous")} disabled={index === 0} onClick={() => setStep(index - 1)}><ChevronLeft /></button>
+            <button className="icon" aria-label={t("First step")} title={t("First step")} disabled={index === 0} onClick={() => seek(0)}><SkipBack /></button>
+            <button className="icon" aria-label={t("Previous")} title={t("Previous")} disabled={index === 0} onClick={() => seek(index - 1)}><ChevronLeft /></button>
+            <button className="icon" aria-label={t(playing&&index<last?"Pause playback":"Play hand")} title={t(playing&&index<last?"Pause playback":"Play hand")} disabled={last===0} onClick={()=>{if(index===last){setStep(0);setPlaying(true);}else setPlaying(!playing);}}>
+              {playing&&index<last?<Pause/>:<Play/>}
+            </button>
             <input type="range" min={0} max={last} value={index} disabled={!last}
               aria-label={t("Step")} aria-valuetext={formatMessage("Step {current} of {total}",{current:index+1,total:last+1})}
-              onChange={event => setStep(Number(event.target.value))} />
-            <button className="icon" aria-label={t("Next")} title={t("Next")} disabled={index === last} onClick={() => setStep(index + 1)}><ChevronRight /></button>
-            <button className="icon" aria-label={t("Last step")} title={t("Last step")} disabled={index === last} onClick={() => setStep(last)}><SkipForward /></button>
+              onChange={event => seek(Number(event.target.value))} />
+            <button className="icon" aria-label={t("Next")} title={t("Next")} disabled={index === last} onClick={() => seek(index + 1)}><ChevronRight /></button>
+            <button className="icon" aria-label={t("Last step")} title={t("Last step")} disabled={index === last} onClick={() => seek(last)}><SkipForward /></button>
+            <select className="btn hr-speed" aria-label={t("Playback speed")} value={speed} onChange={e=>setSpeed(Number(e.target.value))}>
+              {[0.5,1,1.5,2].map(n=><option key={n} value={n}>{n}×</option>)}
+            </select>
             <output>{index + 1} / {last + 1}</output>
+          </div>
+          <div className="hr-metrics" aria-label={t("Table metrics")}>
+            {(effective||liveBehind!==null) && <span>{t("Effective behind")} <b>{amount(effective?.behind??liveBehind!)}</b></span>}
+            {liveBehind!==null&&liveBehind>0&&frame.pot>0&&<span title={t("Current effective stack divided by the current pot.")}>SPR <b>{chips.format(liveBehind/frame.pot)}</b></span>}
+            {frame.bet_fraction!=null&&<span>{t("Action / pot before")} <b>{percent(frame.bet_fraction)}</b></span>}
+            {decision&&decision.call>0&&<span>{t("To call")} <b>{amount(decision.call)}</b></span>}
+            {decision?.odds!=null&&<span title={t("Pot odds and break-even chip equity, not monetary EV.")}>{t("Pot odds · required equity")} <b>{percent(decision.odds)}</b></span>}
+            {(frame.settled_layers?.length??0)>1&&<span>{t("Main and side pots")} <b>{frame.settled_layers!.map(amount).join(" / ")}</b></span>}
+            {frame.known_equity&&<span title={t("Uses both shown hands at the all-in, not information available before the decision.")}>{t("Showdown equity at all-in")} <b>{percent(frame.known_equity.value)}</b></span>}
+            {retrospection&&<span>{t("Recorded net")} <b>{retrospection.net==null?"—":amount(retrospection.net)}</b></span>}
+            {retrospection&&<span title={t(retrospection.ev_status??"")}>All-in EV <b>{retrospection.ev==null||retrospection.ev_status!=="adjusted"?"—":amount(retrospection.ev)}</b></span>}
           </div>
         </div>
         <div className="hr-log">
@@ -150,9 +211,9 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
               return (
                 <button key={i} ref={selected ? current : undefined} aria-current={selected ? "step" : undefined}
                   className={kind === "street" || kind === "start" ? "hr-event hr-event-marker" : "hr-event"}
-                  onClick={() => setStep(i)}>
+                  onClick={() => seek(i)}>
                   {player && <strong title={player}>{player}</strong>}
-                  <span>{eventName(f)}</span>
+                  <span>{t(eventName(f))}</span>
                   {delta !== null && <b>{amount(delta)}</b>}
                 </button>
               );

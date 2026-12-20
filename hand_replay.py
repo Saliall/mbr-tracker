@@ -1,16 +1,19 @@
 """Read-only timeline adapter for finished, locally archived hands."""
 
 import re
+from types import SimpleNamespace
 
-from core import cards
-from decision_state import actual, decisions
+from core import HEADER, cards, integer
+from decision_state import actual, decisions, pots
+from night_analyzer import supported
+from night_archive import equity_reason
 
 STREETS = ("blinds", "preflop", "flop", "turn", "river")
 BOARD_COUNT = (0, 0, 3, 4, 5)
 PAYMENTS = {"the ante", "small blind", "big blind", "bets", "raises", "calls"}
 
 
-def build_replay(raw, seats, bb):
+def build_replay(raw, seats, bb, stage=None):
     """Project recorded movements; never derive advice, rankings or pot awards."""
     seats = sorted(seats, key=lambda seat: seat["seat"])
     names = [s["name"] for s in seats]
@@ -40,6 +43,8 @@ def build_replay(raw, seats, bb):
         s["name"]: dict(stack=s["stack"], bet=0, folded=False, all_in=False)
         for s in seats
     }
+    paid = dict.fromkeys(names, 0)
+    settled_layers = None
     frames, pot, street, action_count, checked = [], 0, -1, 0, 0
     start_total = sum(p["stack"] for p in players.values())
     rake = outcome["rake"]
@@ -67,6 +72,7 @@ def build_replay(raw, seats, bb):
     add("start")
     for action_street, name, kind, amount in outcome["actions"]:
         reveal(action_street)
+        before = pot
         if anchor := anchors.get(action_count):
             if anchor["street"] != STREETS[street + 1] or name != "Hero" or kind == "collect":
                 raise ValueError("Decision State action does not match the archive")
@@ -77,6 +83,22 @@ def build_replay(raw, seats, bb):
             ):
                 raise ValueError("Decision State snapshot disagrees with the archive")
             checked += 1
+            if stage is not None:
+                anchor["stage"] = stage
+            opponents = anchor["effective"]
+            effective = next(iter(opponents.values())) if len(opponents) == 1 else None
+            call = anchor["call"]
+            odds = None
+            if effective and call > 0:
+                contributions = paid | {"Hero": paid["Hero"] + call}
+                first, second = sorted(contributions.values(), reverse=True)[:2]
+                eligible_pot = pot + call - (first - second)
+                if eligible_pot > 0:
+                    odds = call / eligible_pot
+            frames[-1]["decision"] = dict(
+                action=action_count, call=call, odds=odds, effective=effective,
+                reason=equity_reason(anchor), money_reason=supported(anchor),
+            )
 
         p = players[name]
         if kind in PAYMENTS:
@@ -85,12 +107,16 @@ def build_replay(raw, seats, bb):
             if kind != "the ante":
                 p["bet"] += amount
             pot += amount
+            paid[name] += amount
         elif kind == "return":
             p["stack"] += amount
             p["bet"] = max(0, p["bet"] - amount)
             p["all_in"] = False
             pot -= amount
+            paid[name] -= amount
         elif kind == "collect":
+            if settled_layers is None:
+                settled_layers = [layer["amount"] for layer in pots({n: dict(p, paid=paid[n]) for n, p in players.items()})["layers"]]
             p["stack"] += amount
             pot -= amount
             for q in players.values():
@@ -104,6 +130,10 @@ def build_replay(raw, seats, bb):
             raise ValueError("Recorded action does not conserve chips")
         action_count += 1
         add(kind, name, amount if amount else None)
+        if kind in {"bets", "raises"} and before > 0:
+            frames[-1]["bet_fraction"] = amount / before
+        if kind == "collect":
+            frames[-1]["settled_layers"] = settled_layers
     if pot != rake or any(p["stack"] != outcome["players"][n]["end"] for n, p in players.items()):
         raise ValueError("Recorded settlement does not reconcile")
     if rake:
@@ -118,13 +148,29 @@ def build_replay(raw, seats, bb):
     if shown.get("Hero"):
         frames[-1]["hero_cards"] = list(dict.fromkeys(hole + shown.pop("Hero")))
     frames[-1]["shown_cards"] = shown
+    live = [n for n in names if n not in outcome["folded"]]
+    board = outcome["lock_board"]
+    if len(live) == 2 and "Hero" in live and board is not None and len(board) >= 3:
+        villain = next(n for n in live if n != "Hero")
+        public_hero = frames[-1]["hero_cards"]
+        public_villain = shown.get(villain, ())
+        if len(public_hero) == len(public_villain) == 2:
+            from ev import payout
+            try:
+                value = payout([SimpleNamespace(cards=x) for x in (public_hero, public_villain)], board, [3], [2])
+                if 0 <= value <= 2:
+                    frames[-1]["known_equity"] = dict(value=value/2, board=board)
+            except OSError:
+                pass  # Replay is still available without the optional native component.
+    sb, _, ante = map(integer, HEADER.match(raw).group(5, 6, 7))
     return dict(raw=raw, seats=seats, frames=frames, bb=bb, checks=checked,
+                blinds=dict(sb=sb, bb=bb, ante=ante),
                 decision_state=decision_state)
 
 
 def load_replay(connection, hand_id):
     """Load one hand from any stored stage without changing the catalog."""
-    row = connection.execute("SELECT raw, bb, stage FROM hands WHERE id=?", (hand_id,)).fetchone()
+    row = connection.execute("SELECT raw, bb, stage, net, ev, ev_status FROM hands WHERE id=?", (hand_id,)).fetchone()
     if row is None:
         raise ValueError("No stored hand with that ID")
     seats = [
@@ -133,4 +179,5 @@ def load_replay(connection, hand_id):
             (hand_id,),
         )
     ]
-    return dict(build_replay(row["raw"], seats, row["bb"]), stage=row["stage"])
+    return dict(build_replay(row["raw"], seats, row["bb"], row["stage"]), stage=row["stage"],
+                result=dict(net=row["net"], ev=row["ev"], ev_status=row["ev_status"]))
