@@ -6,6 +6,7 @@ import {StatMatrix,type StatData} from "./StatDetail";
 import {usePopupQuery} from "./popupQuery";
 import type {CBetMode} from "./popupConfig";
 import {continuationModes,continuationId} from "./continuationRegistry";
+import {loadStackSpec,bandLabel,stackBasisLabel} from "./StackWorkspace";
 
 const bands=[["total","Total"],["quarter","≤25%"],["third",">25–33⅓%"],["half",">33⅓–50%"],["threequarter",">50–75%"],["pot",">75–100%"],["overbet",">100%"],["unknown","Unknown"]] as const;
 const actions=["fold","call","raise"] as const;
@@ -18,17 +19,21 @@ const pct=(h:number,o:number)=>o?fmt(100*h/o,1)+"%":"∅";
 
 export function CBetAnalytics({mode,query,cache,openReplay}:{mode:CBetMode;query:Record<string,unknown>;cache:Map<string,unknown>;openReplay:OpenReplay}){
   const [street,setStreet]=useState(1),[relative,setRelative]=useState(""),[players,setPlayers]=useState("");
+  const [stackBand,setStackBand]=useState("");
+  const stackSpec=loadStackSpec(String(query.stage));
+  const ownsStack=!query.stack_filter;
+  const archiveScope={...query,...(ownsStack&&stackBand!==""?{stack_filter:{spec:stackSpec,cells:[{band:Number(stackBand)}]}}:{})};
   const [drill,setDrill]=useState<{band:string;reaction:Reaction;matrix:boolean}>();
   const [holding,setHolding]=useState("");
   const base={mode,street,relative,players};
-  const sourceKey=JSON.stringify([query,base]);
+  const sourceKey=JSON.stringify([archiveScope,base]);
   const [drillKey,setDrillKey]=useState("");
   const active=drillKey===sourceKey?drill:undefined;
-  const report=usePopupQuery<Report>("explore",{...query,cbet_analysis:base},cache);
+  const report=usePopupQuery<Report>("explore",{...archiveScope,cbet_analysis:base},cache);
   const title=continuationModes[mode].title;
   const set=(fn:()=>void)=>{fn();setDrill(undefined);setHolding("");};
   const filter={...base,band:active?.band??"total",reaction:active?.reaction??"sample"};
-  const scoped={...query,cbet_filter:filter};
+  const scoped={...archiveScope,cbet_filter:filter};
   const matrix=usePopupQuery<StatData>("night_stat_detail",active?.matrix?{...scoped,stat:"@sample"}:null,cache);
   const sample=report?.value?.rows.total;
   const selected=active&&report?.value?.rows[active.band];
@@ -40,8 +45,10 @@ export function CBetAnalytics({mode,query,cache,openReplay}:{mode:CBetMode;query
     <div className="cbet-controls">
       <label>{t("Street")} <select aria-label={t("C-Bet street")} className="btn" value={street} onChange={e=>set(()=>setStreet(Number(e.target.value)))}>{["Flop","Turn","River"].map((x,i)=><option value={i+1} key={x}>{t(x)}</option>)}</select></label>
       {mode!=="missed"&&<label>{t("Event position")} <select aria-label={t("C-Bet event position")} className="btn" value={relative} onChange={e=>set(()=>setRelative(e.target.value))}>{[["","All"],["ip","In position (IP)"],["oop","Out of position (OOP)"],["middle","Middle position"],["unknown","Unknown"]].map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}</select></label>}
+      {ownsStack&&<label title={stackBasisLabel(stackSpec)}>{t("Saved stack band")} <select aria-label={t("C-Bet stack band")} className="btn" value={stackBand} onChange={e=>set(()=>setStackBand(e.target.value))}><option value="">{t("All")}</option>{[-1,...Array.from({length:stackSpec.edges.length+1},(_,i)=>i)].map(i=><option key={i} value={i}>{bandLabel(i,stackSpec.edges)}</option>)}</select></label>}
       <label>{t("Live at street start")} <select aria-label={t("C-Bet players")} className="btn" value={players} onChange={e=>set(()=>setPlayers(e.target.value))}>{[["","All"],["hu","Heads-up"],["multi","Multiway"]].map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}</select></label>
     </div>
+    {ownsStack&&stackBand!==""&&<p className="popup-note">{stackBasisLabel(stackSpec)} · {t("Saved stack band intersects global filters.")}</p>}
     <p className="popup-note">{t(mode==="hero"?"Each opponent directly facing Hero's original C-Bet counts once. After a raise, later decisions are excluded.":"One direct Hero response to the original bet; decisions after an intervening raise are excluded.")} {t("Sizing = chips added / pot immediately before the bet, including antes. Financial results are descriptive, not causal.")}</p>
     {!sample?<p role={report?.error?"alert":"status"}>{report?.error??t("Loading opportunities…")}</p>:<>
       {mode==="hero"&&<div className="cbet-summary"><span>{t("Eligible C-Bet frequency")} <b>{pct(sample.bets,sample.opportunities)}</b> · {fmt(sample.bets)}/{fmt(sample.opportunities)}</span><button className="btn" disabled={!sample.opportunities} onClick={()=>select("total","sample")}>{t("Opportunity hands")}</button><button className="btn" disabled={!sample.bets} onClick={()=>select("total","bet")}>{t("Event hands")}</button></div>}

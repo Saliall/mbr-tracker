@@ -296,7 +296,7 @@ class Layout:
                 js(expression(f"const e=document.querySelector('[aria-label={json.dumps(label)}]');if(!e)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,{json.dumps(value)});e.dispatchEvent(new Event('change',{{bubbles:true}}));return true;"))
             for name,w,h in sizes:
                 resize(w,h);js(nav("Player Profile"));open_family("cbet")
-                js(cell("quarter",2,"2"));cshot(name+"-rush-sizing")
+                js(cell("quarter",2,"2"));select_val("C-Bet stack band","1");js(cell("total",2,"0"));select_val("C-Bet stack band","3");js(cell("quarter",2,"2"));select_val("C-Bet stack band","");js(cell("quarter",2,"2"));cshot(name+"-rush-sizing")
                 js(expression("const b=document.querySelector('[data-cbet-band=quarter] td:nth-child(6) button');if(!b||b.disabled)return false;b.click();return true;"))
                 js(expression("return document.querySelector('.cbet-drill .archive-history tbody tr td')?.textContent==='BR202';"))
                 js(expression("const b=document.querySelector('.cbet-drill [aria-label=\"Replay BR202\"]');if(!b)return false;b.click();return true;"))
@@ -306,7 +306,12 @@ class Layout:
                 js(expression("const b=[...document.querySelectorAll('.cbet-drill .analysis-toolbar button')].find(x=>x.textContent==='Matrix');if(!b)return false;b.click();return true;"))
                 js(expression("return document.querySelectorAll('.cbet-drill .night-matrix button').length===169;"))
                 cshot(name+"-matrix-context")
-                close_family();js(stage("Final"));open_family("cbet")
+                close_family();js(stage("Final"));js(nav("Positions"))
+                js(expression("const b=[...document.querySelectorAll('.positions-stacks>.analysis-toolbar button')].find(x=>x.textContent==='Stacks');if(!b)return false;b.click();return true;"))
+                select_val("Stack basis","opponent")
+                js(expression("return JSON.parse(localStorage.getItem('mbr-stack-settings-alpha16-v1')||'{}').final?.basis==='opponent';"))
+                js(nav("Player Profile"));open_family("cbet")
+                select_val("C-Bet stack band","5");js(cell("third",2,"1"));select_val("C-Bet stack band","");
                 js(cell("third",2,"1"));cshot(name+"-final-sizing")
                 select_val("C-Bet street","2");js(cell("half",2,"1"));cshot(name+"-turn-sizing")
                 select_val("C-Bet street","3");select_val("C-Bet street","1");js(cell("third",2,"1"))

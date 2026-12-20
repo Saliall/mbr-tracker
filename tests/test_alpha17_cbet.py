@@ -75,3 +75,18 @@ def test_response_sample_counts_distinct_hands(tmp_path):
         assert row["outcomes"]["fold"]["bb100"]==400
         assert explore(c,dict(stage="rush",page=True,cbet_filter=dict(mode="hero",street=1,band="quarter",reaction="fold")))["count"]==1
         assert explore(c,dict(stage="rush",page=True,research=dict(holding=["KK"]),cbet_filter=dict(mode="hero",street=1,band="quarter",reaction="fold")))["count"]==0
+
+
+def test_saved_hero_and_unique_role_stack_scope(tmp_path):
+    a=hand(501,f"V: calls 10\nHero: raises 20 to 40\nV: calls 20\n{FLOP}\nHero: bets 20\nV: folds\nUncalled bet (20) returned to Hero",80,stacks={"V":200,"Hero":300})
+    f=tmp_path/"hands.txt";f.write_text(a,encoding="utf-8")
+    with closing(connect(tmp_path/"db.sqlite")) as c:
+        assert import_paths(c,[f])==({"final":1},[])
+        a=dict(stage="final",cbet_analysis=dict(mode="hero",street=1))
+        own=dict(spec=dict(basis="hero",edges=[10,15,20]),cells=[dict(band=2)])
+        assert explore(c,dict(a,stack_filter=own))["rows"]["total"]["bets"]==1
+        role=dict(spec=dict(basis="opponent",role="sole",edges=[10,15,20]),cells=[dict(band=1)])
+        assert explore(c,dict(a,stack_filter=role))["rows"]["total"]["bets"]==1
+        wrong=dict(spec=role["spec"],cells=[dict(band=2)])
+        assert explore(c,dict(a,stack_filter=wrong))["rows"]["total"]["bets"]==0
+        assert explore(c,dict(stage="final",stack_filter=role,cbet_filter=dict(mode="hero",street=1,reaction="bet"),page=True))["count"]==1

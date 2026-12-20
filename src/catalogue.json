@@ -1059,5 +1059,8 @@
   "Unusable action records": "Непригодные записи действий",
   "Invalid continuation analysis": "Некорректные параметры анализа контбетов",
   "Hands are distinct. Opponent responses may outnumber hands in multiway pots.": "Раздачи уникальны. В мультивей ответов соперников может быть больше, чем раздач.",
-  "Total Hero sample includes checks; size rows include bets only.": "Итого для Hero включает чеки; строки сайзингов — только ставки."
+  "Total Hero sample includes checks; size rows include bets only.": "Итого для Hero включает чеки; строки сайзингов — только ставки.",
+  "Saved stack band": "Сохранённый диапазон стека",
+  "C-Bet stack band": "Диапазон стека контбета",
+  "Saved stack band intersects global filters.": "Сохранённый диапазон стека пересекается с общими фильтрами."
 }
