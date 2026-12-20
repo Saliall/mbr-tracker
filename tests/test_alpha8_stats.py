@@ -181,3 +181,12 @@ Uncalled bet (20) returned to Hero""",180)
         assert not store.import_paths(c,[path])[1]
         assert explore(c,dict(stage="final",page=True,research={"post_street":"flop","post_action":"check_raise"}))["count"]==0
         assert explore(c,dict(stage="final",page=True,stat="Flop check-raise",hits=False))["count"]==1
+
+
+def test_stat_matrix_accepts_same_card_spacing_as_archived_parser(tmp_path):
+    p=tmp_path/"t.txt"
+    p.write_text(hu(OPEN_JAM,40).replace("As Ad","As   Ad"),encoding="utf-8")
+    with closing(store.connect(tmp_path/"data.sqlite")) as c:
+        assert not store.import_paths(c,[p])[1]
+        record=detail(c,dict(stage="final",stat="Open push",research={"holding":["AA"]}))
+        assert record["known_hands"]==record["seen"]==1

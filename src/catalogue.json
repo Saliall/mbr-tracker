@@ -720,7 +720,7 @@
   "Verified place distribution": "Распределение подтверждённых мест",
   "View all": "Все показатели",
   "View all hands": "Все раздачи",
-  "WTSD postflop": "WTSD после решения",
+  "WTSD postflop": "WTSD с постфлоп-действием",
   "Wager": "Ставка",
   "Weight %": "Вес, %",
   "Win rate": "Винрейт",
@@ -871,5 +871,11 @@
   "River Check-Raise": "Чек-рейз ривера",
   "Final entry stack and finishing place": "Стартовый стек Final и итоговое место",
   "Compares probable starting stacks with verified results. This is an observed association, not causation.": "Сопоставляем вероятные стартовые стеки с подтверждёнными результатами. Связь не доказывает причину.",
-  "Finals without a usable starting stack:": "Финалы без достоверно восстановленного стартового стека:"
+  "Finals without a usable starting stack:": "Финалы без достоверно восстановленного стартового стека:",
+  "The lists show distinct hands. One hand may contain several eligible decisions.": "В списках показаны уникальные раздачи. В одной раздаче может быть несколько подходящих решений.",
+  "Iso": "Изоляция",
+  "Pin detail": "Закрепить матрицу",
+  "Unpin": "Открепить",
+  "Loading opportunities…": "Загрузка ситуаций…",
+  "No known sample": "Нет раздач с известными картами"
 }

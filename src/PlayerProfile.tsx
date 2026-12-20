@@ -102,7 +102,7 @@ export function PlayerProfile({data:d,stage,chosen,select,openDetail}:{data:Snap
             <button type="button" className="btn primary" disabled={!spot.opps} onClick={()=>open(spot,false)}>{t("Opportunity hands")}</button>
             <button type="button" className="btn" disabled={!spot.opps} onClick={()=>{openDetail(spot.stat,spot.pos?[spot.pos]:chosen);setSpot(undefined);}}>{t("Matrix")}</button>
           </div>
-          <p>{t("Select either count for distinct hands. Multiple opportunities may occur in one hand.")}</p>
+          <p>{t("The lists show distinct hands. One hand may contain several eligible decisions.")}</p>
         </div>
       </section>
     </div>}
