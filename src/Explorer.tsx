@@ -120,7 +120,7 @@ export function SelectionGraph({query,stackSpec,bandLabel,initialAxis,stackLabel
       ...(d.breakdown.counts.unknown?[{id:"unclassified",name:"Unclassified",color:"#ffcc73",points:d.breakdown.unknown}]:[])]:[];
   const empty={graph:[],summary:{n:0,chips:0,ev:0,bb100:0,evbb100:0,unresolved:0}};
   return <div className="selection-graph">
-    <div className="analysis-toolbar"><div className="workspace-stages" aria-label={t("Graph mode")}>
+    <div className="analysis-toolbar graph-workbench"><div className="workspace-stages" aria-label={t("Graph mode")}>
       <button aria-pressed={!compare} onClick={()=>setMode("results")}>{t("Results")}</button>
       <button aria-pressed={compare} onClick={()=>setMode("compare")}>{t("Comparison")}</button></div>
       {compare&&stackSpec&&<select className="btn" aria-label={t("Comparison axis")} value={axis} onChange={e=>setAxis(e.target.value as "position"|"stack")}><option value="position">{t("Positions")}</option><option value="stack">{t("Stack bands")}</option></select>}
