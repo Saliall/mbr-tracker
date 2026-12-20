@@ -168,3 +168,35 @@ def test_multiway_layers_and_split_archive_stay_consistent():
     assert [f["pot"] for f in awards] == [180, 0]
     assert [awards[-1]["players"][n]["stack"] for n in ("Hero", "D")] == [260, 180]
     assert all(f["pot"]+sum(p["stack"] for p in f["players"].values()) == sum(stacks.values()) for f in frames)
+
+
+def test_display_chips_are_disjoint_at_blinds_streets_returns_and_awards():
+    frames = replay(allin())["frames"]
+    for f in frames:
+        display = f["chip_display"]
+        assert display["bank"] >= 0
+        assert display["bank"] + sum(display["antes"].values()) + sum(p["bet"] for p in f["players"].values()) == f["pot"]
+        if f["street"] != "blinds":
+            assert not display["antes"]
+    ante = next(f for f in frames if f["event"]["kind"] == "the ante")
+    assert ante["chip_display"]["antes"] == {ante["event"]["player"]: ante["event"]["amount"]}
+    assert ante["chip_display"]["bank"] == 0
+    pre = next(f for f in frames if f["event"]["kind"] == "street")
+    assert pre["chip_display"]["bank"] == sum(f["event"]["amount"] for f in frames if f["event"]["kind"] == "the ante")
+    flop = next(f for f in frames if f["street"] == "flop")
+    assert flop["chip_display"]["bank"] == flop["pot"]
+    assert frames[-1]["chip_display"]["bank"] == 0
+
+
+def test_display_cashflows_follow_only_recorded_current_step_and_rewind():
+    raw = archive(
+        {"Hero": 200, "V": 200},
+        f"Hero: calls 10\nV: checks\n{FLOP}\nV: checks\nHero: bets 40\nV: folds\nUncalled bet (40) returned to Hero",
+        40,
+    )
+    frames = replay(raw)["frames"]
+    refund = frames[-2]
+    assert refund["chip_display"]["bank"] == 40
+    assert refund["chip_display"]["transfer"] == {"kind": "return", "player": "Hero", "amount": 40}
+    assert frames[-1]["chip_display"]["transfer"] == {"kind": "collect", "player": "Hero", "amount": 40}
+    assert frames[-3]["chip_display"]["transfer"] is None

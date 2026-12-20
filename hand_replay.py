@@ -44,13 +44,20 @@ def build_replay(raw, seats, bb, stage=None):
         for s in seats
     }
     paid = dict.fromkeys(names, 0)
+    ante_piles = {}
     settled_layers = None
     frames, pot, street, action_count, checked = [], 0, -1, 0, 0
     start_total = sum(p["stack"] for p in players.values())
     rake = outcome["rake"]
 
     def add(kind, player=None, amount=None):
+        # Presentation projection: all visible piles partition the recorded pot.
+        # Antes are separate only while posting; live bets already exclude antes.
+        antes = ante_piles.copy() if street < 0 else {}
+        bank = pot - sum(p["bet"] for p in players.values()) - sum(antes.values())
+        transfer = dict(kind=kind, player=player, amount=amount) if kind in {"return", "collect"} else None
         frames.append(dict(
+            chip_display=dict(bank=bank, antes=antes, transfer=transfer),
             event=dict(kind=kind, player=player, amount=amount),
             street=STREETS[street + 1],
             board=outcome["board"][:BOARD_COUNT[street + 1]],
@@ -104,7 +111,9 @@ def build_replay(raw, seats, bb, stage=None):
         if kind in PAYMENTS:
             p["stack"] -= amount
             p["all_in"] = p["stack"] == 0
-            if kind != "the ante":
+            if kind == "the ante":
+                ante_piles[name] = ante_piles.get(name, 0) + amount
+            else:
                 p["bet"] += amount
             pot += amount
             paid[name] += amount
@@ -117,6 +126,7 @@ def build_replay(raw, seats, bb, stage=None):
         elif kind == "collect":
             if settled_layers is None:
                 settled_layers = [layer["amount"] for layer in pots({n: dict(p, paid=paid[n]) for n, p in players.items()})["layers"]]
+                frames[-1]["settled_layers"] = settled_layers
             p["stack"] += amount
             pot -= amount
             for q in players.values():

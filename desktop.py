@@ -589,8 +589,12 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
             "try { localStorage.setItem('mbr-language', " + json.dumps(fixture_language) + "); } catch (_) {}")
         page.scripts().insert(language_script)
     window.setWindowTitle('MBR Tracker %s (engine %s)' % (UI_VERSION, ENGINE_VERSION))
-    window.resize(1440, 960)
-    window.setMinimumSize(900, 620)
+    # Qt reports logical available geometry (excludes the Windows taskbar).
+    # Leave room for non-client borders/title bar and permit scaled laptops.
+    usable = app.primaryScreen().availableGeometry()
+    width, height = max(320, usable.width() - 24), max(300, usable.height() - 56)
+    window.setMinimumSize(min(680, width), min(420, height))
+    window.resize(min(1440, width), min(960, height))
     window.load(url)
     window.show()
     smoke_trace("window shown")
@@ -655,6 +659,16 @@ def cli():
         return helper_main(sys.argv[1]=='--ui-update-recover')
     if len(sys.argv)==3 and sys.argv[1]=='--ui-update-health':
         return main(update_token=sys.argv[2])
+    if len(sys.argv)==4 and sys.argv[1]=='--qt-layout-smoke':
+        from ui_layout_smoke import Layout
+        result=str(Path(sys.argv[2]).resolve())
+        fixture=str(Path(sys.argv[3]).resolve(strict=True))
+        with TemporaryDirectory(prefix='mbr-layout-isolated-',ignore_cleanup_errors=True) as isolated:
+            os.environ['LOCALAPPDATA']=isolated
+            counts, errors = run("import", [fixture])
+            if errors or sum(counts.values()) != 5:
+                raise RuntimeError("Layout fixture import failed")
+            return main(soak=Layout(result))
     if len(sys.argv)==4 and sys.argv[1]=='--qt-import-smoke':
         from import_qt_smoke import exercise
         result=str(Path(sys.argv[2]).resolve())

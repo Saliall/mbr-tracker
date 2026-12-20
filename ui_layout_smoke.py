@@ -1,0 +1,186 @@
+"""Native Qt/React/SQLite layout test. Screenshots are from QWebEngineView."""
+import json
+from pathlib import Path
+from time import monotonic
+
+
+def expression(code):
+    return "(() => {" + code + "})()"
+
+
+class Layout:
+    language = "en"
+
+    def __init__(self, output, baseline=False):
+        self.output = Path(output)
+        self.baseline = baseline
+        self.output.mkdir(parents=True, exist_ok=True)
+        self.timings = []
+        self.sizes = []
+
+    def serialize(self, elapsed, size):
+        self.sizes.append((elapsed, size))
+
+    def response(self, kind, error, queued, elapsed):
+        self.timings.append((kind, bool(error), queued, elapsed))
+
+    def start(self, app, window, page, bridge, normal, analysis):
+        from PySide6.QtCore import QTimer
+
+        results = []
+        steps = []
+
+        def nav(target):
+            return expression(f"const b=document.querySelector('[data-workspace={json.dumps(target)}]'); if(!b)return false;b.click();return true;")
+
+        def stage(name):
+            return expression(f"const b=[...document.querySelectorAll('.workspace-stages button')].find(x=>x.textContent==={json.dumps(name)});if(!b)return false;b.click();return true;")
+
+        def select_hand(ident):
+            return expression(f"const el=document.querySelector('#replay-id');if(!el)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,{json.dumps(ident)});el.dispatchEvent(new Event('input',{{bubbles:true}}));return true;"), expression("const f=document.querySelector('.hr-lookup button[type=submit]');if(!f)return false;f.click();return true;"), expression(f"return document.querySelector('.replay .panelhead h2')?.textContent==={json.dumps(ident)} && !!document.querySelector('.hr-arena');")
+
+        def seek(kind):
+            return expression(f"const b=[...document.querySelectorAll('.hr-event')].find(x=>x.innerText.includes({json.dumps(kind)}));if(!b)return false;b.click();return true;")
+
+        def shot(name, check):
+            steps.append((name, check, None, True))
+
+        def js(code):
+            steps.append((None, code, None, False))
+
+        def resize(w, h):
+            steps.append((None, None, (w,h), False))
+
+        def controls():
+            return expression("""const p=document.querySelector('.hr-controls'),arena=document.querySelector('.hr-arena');
+              if(!p||!arena)return false;
+              const r=p.getBoundingClientRect(),a=arena.getBoundingClientRect();
+              return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,
+                controls:{top:r.top,bottom:r.bottom,left:r.left,right:r.right},
+                arena:{width:a.width,height:a.height},bank:document.querySelector('.hr-bank')?.dataset.bank,
+                visiblePiles:[...document.querySelectorAll('.hr-chip-pile')].map(e=>[e.dataset.chipKind,Number(e.dataset.chipValue)]),
+                pot:document.querySelector('[aria-label="Current pot"],[aria-label="Текущий банк"]')?.innerText??''};""")
+
+        # Fit logical clients from actual screen sizes and Windows frame/taskbar allowance.
+        # Forced sizes also exercise 125%/150% equivalent logical viewports.
+        for name,w,h in [("1280",1256,656),("1366",1342,704),("1920",1896,1016),("125pct",1050,540),("150pct",870,438)]:
+            resize(w,h)
+            js(nav("Overview"))
+            query = expression("""const e=document.querySelector('.metrics');if(!e)return false;
+                const m=e.querySelector('[data-metric="non-showdown"] .value');
+                return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,
+                cards:e.children.length,rate:m?.textContent??null};""")
+            shot(name+"-overview",query)
+            js(nav("Player Profile"))
+            shot(name+"-profile",expression("return !!document.querySelector('.pro-profile .pro-layout')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
+            if not self.baseline:
+                js(expression("const s=document.querySelector('.workspace-more summary');if(!s)return false;s.click();return true;"))
+                shot(name+"-secondary",expression("return document.querySelector('.workspace-more')?.open&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
+                js(expression("const d=document.querySelector('.workspace-more');if(d?.open)d.querySelector('summary').click();return true;"))
+            js(nav("Replayer"))
+            for code in select_hand("BR1"):
+                js(code)
+            js(seek("Posts ante"))
+            shot(name+"-ante",controls())
+            js(expression("const b=[...document.querySelectorAll('.hr-event')].find(x=>x.innerText.includes('Hero')&&x.innerText.includes('Raises'));if(!b)return false;b.click();return true;"))
+            shot(name+"-allin",controls())
+            # Known valid side pot and split at award, plus returned bet.
+            js(stage("Final"))
+            js(nav("Replayer"))
+            for code in select_hand("BR9400"):
+                js(code)
+            js(seek("Collects"))
+            shot(name+"-sidepots",controls())
+            for code in select_hand("BR9401"):
+                js(code)
+            js(seek("Bets"))
+            shot(name+"-postflop",controls())
+            js(seek("Uncalled bet returned"))
+            shot(name+"-return",controls())
+            for code in select_hand("BR9402"):
+                js(code)
+            js(seek("Posts BB"))
+            shot(name+"-nine",controls())
+            js(stage("Rush"))
+        js(nav("Settings"))
+        js(expression("""const el=document.querySelector('[aria-label="Language"]');if(!el)return false;
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'ru');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+        resize(1256,656)
+        js(nav("Overview"))
+        shot("ru-overview",expression("return document.documentElement.lang==='ru'&&!!document.querySelector('.metrics')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
+        js(nav("Player Profile"))
+        shot("ru-profile",expression("return !!document.querySelector('.pro-layout')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
+        js(nav("Replayer"))
+        for code in select_hand("BR1"):
+            js(code)
+        shot("ru-replayer",controls())
+
+        timer = QTimer(window)
+        timer.setInterval(100)
+        phase, busy, began = 0, False, monotonic()
+
+        def end(error=None):
+            timer.stop()
+            if error: window.grab().save(str(self.output/"error.png"))
+            (self.output/"layout.json").write_text(json.dumps({"baseline":self.baseline,"error":error,"screens":results,"device_pixel_ratio":window.devicePixelRatioF(),"responses":self.timings,"serialization":self.sizes},indent=2),encoding="utf-8")
+            app.exit(1 if error else 0)
+
+        def advance(value):
+            nonlocal phase, busy, began
+            busy = False
+            name, _, _, capture = steps[phase]
+            if capture and isinstance(value, str):
+                value = json.loads(value)
+            if not value:
+                if monotonic()-began>12:
+                    end(f"Timeout step {phase}: {steps[phase][0] or steps[phase][1]}")
+                return
+            if capture:
+                value["name"] = name
+                if not self.baseline:
+                    if value["documentWidth"]>value["width"]+1:
+                        end(f"Horizontal overflow {name}: {value}")
+                        return
+                    if name.endswith("-overview") and name!="ru-overview" and value["cards"]!=6:
+                        end(f"Missing sixth metric {name}")
+                        return
+                    if "controls" in value and (value["controls"]["bottom"]>value["height"]+1 or value["controls"]["top"]<0 or value["controls"]["right"]>value["width"]+1):
+                        end(f"Playback clipped {name}: {value}")
+                        return
+                results.append(value)
+                # DOM changes are synchronous, WebEngine compositing is not.
+                busy=True
+                def paint():
+                    if not window.grab().save(str(self.output/(name+".png"))):
+                        end(f"Screenshot failed {name}")
+                        return
+                    next_step()
+                QTimer.singleShot(380,paint)
+                return
+            next_step()
+
+        def next_step():
+            nonlocal phase, busy, began
+            busy=False
+            phase+=1
+            began=monotonic()
+            if phase==len(steps):
+                end()
+
+        def tick():
+            nonlocal busy
+            if busy or phase>=len(steps):
+                return
+            _, code, size, capture=steps[phase]
+            if size:
+                window.resize(*size)
+                advance(True)
+                return
+            busy=True
+            if capture:
+                QTimer.singleShot(170,lambda:page.runJavaScript("JSON.stringify("+code+")",advance))
+            else:
+                page.runJavaScript(code,advance)
+
+        timer.timeout.connect(tick)
+        timer.start()

@@ -267,7 +267,7 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
       )}
       {current?.data ? (
         <>
-          <div hidden={raw}><HandReplayer key={id} data={current.data} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
+          <div className="hr-content" hidden={raw}><HandReplayer key={id} data={current.data} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
           {raw && <pre>{current.data.raw}</pre>}
         </>
       ) : (

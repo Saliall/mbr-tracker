@@ -198,3 +198,80 @@
   .hr-seat-name span {font-size:8px;}
   .hand-replayer .hr-board .card { width:20px; height:28px; font-size:11px; }
 }
+
+/* Size from the real client, not physical monitor pixels. Keep playback above
+   independent arena/log scrolling even at 150% scaling or with import status. */
+.desktop-workspace.is-replayer {height:100dvh; display:flex; flex-direction:column; overflow:hidden;}
+.is-replayer .workspace-chrome {flex:none;}
+.is-replayer .workspace-main {flex:1; min-height:0; display:flex; flex-direction:column; padding-bottom:6px; overflow:hidden;}
+.is-replayer .workspace-title {min-height:32px; flex:none;}
+.is-replayer .workspace-page {flex:1; min-height:0; overflow:hidden; gap:0;}
+.is-replayer .replay {flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden;}
+.is-replayer .replay>.panelhead {min-height:34px; height:auto; flex:none; padding-block:4px;}
+.is-replayer .hr-lookup {padding:4px 10px; flex:none;}
+.is-replayer .hr-lookup .btn {min-height:25px;height:25px;padding:2px 8px;font-size:11px;}
+.is-replayer .hr-content:not([hidden]) {flex:1; min-height:0; display:flex;}
+.is-replayer .replay pre {flex:1; min-height:0; overflow:auto; max-height:none;}
+.is-replayer .hand-replayer {flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; padding:6px 10px;}
+.is-replayer .hr-toolbar {flex:none; gap:3px 8px; margin-bottom:5px;}
+.hr-analyze {min-width:0;}
+.hr-analyze small {max-width:350px; line-height:1.15;}
+.hr-analyze .btn{min-height:25px;padding:3px 9px;}
+.is-replayer .hr-layout {flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) clamp(155px,22%,265px); grid-template-areas:"playback playback" "table log"; grid-template-rows:auto minmax(0,1fr); gap:5px;}
+.hr-stage-scroll {grid-area:table; min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain;}
+.is-replayer .hr-arena {height:100%; min-height:285px; max-height:none; width:100%; min-width:0; background:radial-gradient(ellipse at 50% 50%,#182c31,#10171d 85%);}
+.is-replayer .hr-felt {inset:10% 8%;border-width:5px;}
+.is-replayer .hr-log {min-height:0;overflow:hidden;}
+.is-replayer .hr-events {height:auto;flex:1;min-height:0;}
+.is-replayer .hr-log h3 {padding:6px 9px;flex:none;}
+.is-replayer .hr-event {padding:4px 6px;}
+.is-replayer .hr-playback {min-width:0;display:grid;grid-template-columns: minmax(180px,1fr) minmax(250px,1.3fr);column-gap:8px;align-items:center;}
+.is-replayer .hr-streets {justify-content:flex-start;padding:0;gap:3px;}
+.is-replayer .hr-streets .btn {min-height:24px;padding:2px 7px;font-size:11px;}
+.is-replayer .hr-now {min-height:0;padding:2px 4px;grid-column:1;grid-row:2;text-align:left;}
+.is-replayer .hr-controls {grid-column:2;grid-row:1 / span 2;width:100%;max-width:none;gap:3px;margin:0;}
+.is-replayer .hr-controls button{height:30px;width:30px;}
+.is-replayer .hr-metrics {grid-column:1/-1;justify-content:flex-start;padding-top:2px;gap:3px 5px;}
+.is-replayer .hr-metrics span{padding:2px 5px;font-size:10px;}
+.is-replayer .hr-note {flex:none;margin:3px 0 0;}
+/* Position cards within the seats so the top row never clips. */
+.is-replayer .hr-seat {width:clamp(72px,13%,124px);padding:3px 4px;z-index:2;background:#142028;}
+.is-replayer .hr-seat.is-hero {background:#193938;}
+.is-replayer .hr-seat-name {font-size:12px;}
+.is-replayer .hr-stack {font-size:12px;font-weight:650;}
+.is-replayer .hr-seat-note {height:12px;font-size:10px;line-height:12px;}
+.is-replayer .hr-hole {position:static;width:auto; margin:0 auto 2px;}
+.is-replayer .hr-hole .card {width:23px;height:30px;font-size:12px;}
+.is-replayer .hr-board .card {width:30px;height:39px;font-size:15px;}
+.is-replayer .hr-center {gap:3px;z-index:1;}
+.is-replayer .hr-board {min-height:39px;}
+.hr-bank {display:flex;align-items:center;gap:4px;min-height:22px;color:#afd7c9;font-size:10px;}
+.hr-bank small {font-size:9px;color:#9ebbb4;}
+.hr-seat-piles {position:absolute;transform:translate(-50%,-50%);z-index:3;display:flex;align-items:center;justify-content:center;gap:2px;pointer-events:none;}
+.hr-chip-pile {--chip:#51b69f;--chip-edge:#204e45;display:inline-flex;align-items:center;gap:3px;color:#e3f7ef;background:#0d2525ed;border:1px solid #47766c;border-radius:4px;padding:2px 4px;white-space:nowrap;line-height:1.0;min-height:22px;box-shadow:0 2px 5px #0006;}
+.hr-chip-pile.hr-chip-ante {--chip:#d2a462;--chip-edge:#785c31;border-color:#967342;}
+.hr-chip-pile.hr-chip-bet {--chip:#8ab7e5;--chip-edge:#3c5a7b;border-color:#507ca5;}
+.hr-chip-pile.hr-chip-return,.hr-chip-pile.hr-chip-collect {--chip:#f5ce70;--chip-edge:#89632e;border-color:#d6af57;background:#3c3020;color:#ffdf9a;animation:hr-award .32s ease-out;}
+.hr-chips {display:inline-block;width:17px;height:16px;position:relative;flex:none;}
+.hr-chips i {position:absolute;left:1px;width:15px;height:7px;border-radius:50%;background:var(--chip);border:1px dashed #fff8;box-shadow:0 2px 0 var(--chip-edge);}
+.hr-chips i:nth-child(1){top:9px;}.hr-chips i:nth-child(2){top:5px;}.hr-chips i:nth-child(3){top:1px;}
+.hr-chip-amount {font-size:10px;display:grid;gap:2px;}
+.hr-chip-amount small {font-size:8px;color:inherit;}
+.hr-chip-amount strong {font-variant-numeric:tabular-nums;}
+@keyframes hr-award {from{opacity:.3;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@media (max-width:850px) {
+  .is-replayer .hr-arena {min-height:300px;}
+  .is-replayer .hr-seat {width:clamp(68px,16%,104px);}
+  .is-replayer .hr-board .card {width:25px;height:33px;font-size:13px;}
+}
+@media(max-width:680px){
+  .is-replayer .hr-layout {grid-template-columns:minmax(0,1fr);grid-template-areas:"playback" "table" "log";grid-template-rows:auto minmax(0,1fr) 98px;}
+  .is-replayer .hr-playback {display:flex;flex-direction:column;align-items:stretch;}
+  .is-replayer .hr-arena {min-height:360px;}
+  .is-replayer .hr-seat {width:min(77px,23%);}
+  .is-replayer .hr-seat-name,.is-replayer .hr-stack {font-size:10px;}
+  .is-replayer .hr-hole .card {width:20px;height:26px;}
+  .hr-seat-piles {gap:0;flex-direction:column;}
+  .hr-chip-amount {font-size:9px;}
+}
+@media(prefers-reduced-motion:reduce){.hr-chip-pile{animation:none!important;}}

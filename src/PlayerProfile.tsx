@@ -69,13 +69,13 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
     </nav>
     {spot&&<StatisticsPopup key={JSON.stringify(spot)} start={spot} stage={stage} data={d} query={query} openReplay={openReplay} close={close}/>}
     <div className="pro-layout">
-      <div className="pro-groups">
+      <div className="pro-groups pro-preflop">
         {block(initiative,true)}
         {final?block(shove,true):block(defense,true)}
         {more("Responses and re-raises",[response,repeat],true)}
         {final&&more("Blind defense detail",[defense],true)}
       </div>
-      <div className="pro-groups">
+      <div className="pro-groups pro-postflop">
         {final?block(results):block(post[0])}
         {final?more("Street-by-street detail",post):more("Turn, river and results",[...post.slice(1),results])}
         {!final&&more("Shove response detail",[shove],true)}
