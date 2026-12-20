@@ -1,5 +1,6 @@
 """Read-only statistics on the canonical Hero/stage/filter scope."""
-from explorer import scope
+from explorer import STAGE_SCOPE, scope
+from performance_indexes import hero_ledger
 from functools import lru_cache
 from re import compile, MULTILINE
 
@@ -48,10 +49,16 @@ def detail(c, filters):
     if not isinstance(name,str) or not name or len(name)>80:
         raise ValueError("Invalid statistic")
     query,args=selection(filters)
+    ledger = hero_ledger(c)
+    # Broad matrices read the original deal text. Sequential access avoids
+    # a random seek per hand in position/chronological index order.
+    if ledger and query == STAGE_SCOPE:
+        query = query.replace('hands h JOIN', 'hands h NOT INDEXED CROSS JOIN', 1)
     if name=="@sample":
         rows=c.execute("SELECT h.raw,1,1"+query,args)
     else:
-        query=query.replace(" WHERE h.stage"," JOIN stats s ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage",1)
+        join = 'CROSS JOIN' if ledger else 'JOIN'
+        query=query.replace(" WHERE h.stage",f" {join} stats s{ledger} ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage",1)
         rows=c.execute("SELECT h.raw,s.hits,s.opps"+query+" AND s.stat=? AND s.opps>0", [*args,name])
     seen=hits=opps=known_hands=known_opps=known_hits=0
     classes={}
@@ -67,7 +74,9 @@ def detail(c, filters):
         known_hands+=1
         known_opps+=o
         known_hits+=h
-        point=classes.setdefault(category,dict(hits=0,opportunities=0,hands=0))
+        point=classes.get(category)
+        if point is None:
+            point=classes[category]=dict(hits=0,opportunities=0,hands=0)
         point["hits"]+=h
         point["opportunities"]+=o
         point["hands"]+=1

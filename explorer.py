@@ -4,11 +4,14 @@ from research_filters import match
 from popup_stats import contextual, frequencies, results, result_case, with_wtsd
 
 
+STAGE_SCOPE = " FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.stage=?"
+
+
 def scope(f):
     stage = f['stage']
     if stage not in ('rush', 'final'):
         raise ValueError('Invalid stage')
-    q = " FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.stage=?"
+    q = STAGE_SCOPE
     args = [stage]
     for key, expr in [('buyin', 'h.buyin='), ('level', 'h.level='),
                       ('min_bb', 'p.effective_bb>='), ('max_bb', 'p.effective_bb<'),
