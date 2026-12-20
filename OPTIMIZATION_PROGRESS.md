@@ -28,3 +28,4 @@ ALPHA10_PERFORMANCE.md: уже материализованы выборки г�
 
 ## Метаданные alpha.11
 Только константы desktop.py, src/data.ts и npm version --no-git-tag-version. Без изменения UI и updater. Linux `npm ci && npx tsc --noEmit && npm run build` прошли; `python -m unittest -q test_adapter` 6 OK. 500k: генератор достиг 300k, продолжает. Оставшиеся действия: из /tmp/alpha10 и рабочего дерева выполнить `python -m tools.cold_queries /tmp/scale/scale.sqlite3` после окончания индексации, сопоставить хэши, отчёт и архив. Push без авторизации по-прежнему невозможен.
+Расширен тест режимов индекса: 64 отчёта, в том числе новые holding/min_bb/chosen по обеим стадиям, совпали без индекса, с исходным ledger и с посторонним индексом того же имени. `python -m pytest --benchmark-disable -q tests/test_alpha11_cold.py`: 4 passed. Выборка 500k ещё генерируется. Не запускать A/B до завершения ensure.

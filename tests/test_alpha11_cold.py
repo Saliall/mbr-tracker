@@ -63,3 +63,33 @@ def test_graph_reused_connection_with_live_cursor(tmp_path):
         with closing(c.execute('SELECT 1 UNION ALL SELECT 2')) as cursor:
             assert explore(c, query) == expected
             assert [row[0] for row in cursor] == [1, 2]
+
+
+def test_optional_ledger_preserves_filtered_reports(tmp_path):
+    from explorer import explore
+    from performance_indexes import hero_ledger
+    from tools.representative import synthetic
+    source = tmp_path/'mixed.txt'
+    source.write_text('\n'.join(synthetic(i) for i in range(1, 25)), encoding='utf8')
+    with closing(connect(tmp_path/'mixed.sqlite')) as c:
+        assert not import_paths(c, [source])[1]
+
+        def reports():
+            for stage in ('rush', 'final'):
+                for extra in ({}, {'research': {'holding': ['AA']}}, {'min_bb': 2}, {'chosen': ['BB']}):
+                    f = dict(stage=stage, **extra)
+                    for stat in ('WTSD', 'PFR', '@sample', 'missing'):
+                        yield detail(c, dict(f, stat=stat))
+                    yield explore(c, dict(f, profile_only=True))
+                    yield explore(c, dict(f, graph_only=True, breakdown=True))
+                    yield explore(c, dict(f, popup_stats=['WTSD', 'PFR'], popup_group='seats'))
+                    yield explore(c, dict(f, page=True))
+
+        assert not hero_ledger(c)
+        expected = list(reports())
+        assert ensure(c) and hero_ledger(c)
+        assert list(reports()) == expected
+        c.execute('DROP INDEX perf_hero_ledger')
+        c.execute("CREATE INDEX perf_hero_ledger ON stats(stat) WHERE name='Other'")
+        assert not hero_ledger(c)
+        assert list(reports()) == expected
