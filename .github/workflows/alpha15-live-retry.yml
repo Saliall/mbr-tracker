@@ -1,0 +1,36 @@
+name: Validate actual published Alpha.15 network update
+on:
+  push:
+    branches: [dot/alpha15-live-check]
+permissions:
+  contents: read
+jobs:
+  actual-update:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch and hash both existing published EXEs
+        run: |
+          python -m pip install websocket-client==1.9.0 pywinauto==0.6.9
+          $old=Join-Path $env:RUNNER_TEMP 'actual-alpha141.exe'
+          $new=Join-Path $env:RUNNER_TEMP 'actual-alpha15.exe'
+          Invoke-WebRequest -Uri 'https://github.com/Saliall/mbr-tracker/releases/download/mbr-ui-v0.3.0-alpha.14.1/MBRTrackerUI.exe' -OutFile $old
+          Invoke-WebRequest -Uri 'https://github.com/Saliall/mbr-tracker/releases/download/mbr-ui-v0.3.0-alpha.15/MBRTrackerUI.exe' -OutFile $new
+          if ((Get-FileHash $old -Algorithm SHA256).Hash.ToLower() -ne '19783b8ee93704b0f2b1b4605b67e85295ad9b6413e16d6f7242a182df3e7065') { throw 'Published predecessor checksum mismatch' }
+          if ((Get-FileHash $new -Algorithm SHA256).Hash.ToLower() -ne 'c1a6d641a4309062ab0aabec163758010f39675216a1e26763c69a54efac7c1b') { throw 'Published candidate checksum mismatch' }
+          $env:PYTHONPATH=$env:GITHUB_WORKSPACE
+          python tools/alpha15_live_update_retry.py $old $new publication-evidence/live
+          $code=$LASTEXITCODE
+          if (Test-Path publication-evidence/live/live-update.json) { Get-Content publication-evidence/live/live-update.json }
+          if ($code -ne 0) { throw "Actual live updater check not confirmed (exit $code)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha15-live-retry-evidence
+          path: |
+            publication-evidence/live/*.json
+            publication-evidence/live/*.png
