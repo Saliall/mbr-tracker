@@ -141,7 +141,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
             return load_replay(c, payload)
         if archive_cache is not None and kind in ('explore','report','night_stat_detail') and not payload.get('raw'):
             from performance_indexes import ensure
-            ensure(c)
+            ensure(c, minimum=8192)
             if cancelled():
                 raise RuntimeError("Cancelled")
         c.execute('BEGIN')

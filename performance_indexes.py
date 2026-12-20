@@ -10,10 +10,14 @@ INDEXES={
 SAFE_FAILURES={sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED,sqlite3.SQLITE_FULL,sqlite3.SQLITE_READONLY,sqlite3.SQLITE_INTERRUPT}
 
 
-def ensure(c):
+def ensure(c, *, minimum=0):
     exists={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE name IN ('perf_hand_order','perf_hero_ledger')")}
     if len(exists)==len(INDEXES):
         return True
+    # Do not burden an empty or small database with maintained index copies
+    # before its first substantial import. Direct benchmarks may opt in at n=0.
+    if minimum and not c.execute("SELECT 1 FROM hands LIMIT 1 OFFSET ?",(minimum-1,)).fetchone():
+        return False
     filename=c.execute("PRAGMA database_list").fetchone()[2]
     if not filename or c.in_transaction:
         return False

@@ -86,6 +86,7 @@ def test_optional_indexes_preserve_exact_snapshot_and_rollback_on_denial(tmp_pat
         assert not store.import_paths(c,[path])[1]
         q=dict(stage="rush",graph_only=True,breakdown=True,research={"holding":["AA"]})
         before=explore(c,q)
+        assert not ensure(c,minimum=8192)
         monkeypatch.setattr("performance_indexes.shutil.disk_usage",lambda _:SimpleNamespace(free=0))
         assert not ensure(c)
         assert not c.execute("SELECT 1 FROM sqlite_master WHERE name='perf_hand_order'").fetchone()
