@@ -1,6 +1,6 @@
 """Reproducible, synthetic import benchmarks; only aggregate results leave this run."""
 from contextlib import closing
-import argparse, json, hashlib, threading, time, sys
+import argparse, json, hashlib, threading, time
 from pathlib import Path
 import zipfile
 

@@ -1,5 +1,4 @@
 from contextlib import closing
-from pathlib import Path
 import store
 from tests.fixtures import walk
 
