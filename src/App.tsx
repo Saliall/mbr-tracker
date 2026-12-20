@@ -209,7 +209,7 @@ export default function App() {
   const appliedFilters = Object.entries(baseFilters).filter(([,value])=>value);
   const researchFilters=researchCount(filters.research);
   const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
-  const replay = selected ?? (stage === "rush" ? data?.rows[0] : undefined);
+  const replay = selected ?? (stage === "rush" && !researchFilters ? data?.rows[0] : undefined);
   const importer = <button className="btn primary" disabled={!!task} onClick={() => execute("import")}><Upload /> {t("Import hands")}</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;

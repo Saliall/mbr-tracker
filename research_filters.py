@@ -35,10 +35,15 @@ def known_holding(args, labels):
     ra,rb = f"substr({a},1,1)",f"substr({b},1,1)"
     sa,sb = f"substr({a},2,1)",f"substr({b},2,1)"
     ordered = f"CASE WHEN instr('{RANKS}',{ra})<instr('{RANKS}',{rb}) THEN {ra}||{rb} ELSE {rb}||{ra} END"
-    explicit = f"instr(h.raw,char(10)||'Dealt to Hero ['||{a}||' '||{b}||']')>0"
+    prefix = "char(10)||'Dealt to Hero ['"
+    start = f"instr(h.raw,{prefix})"
+    tail = f"substr(h.raw,{start}+length({prefix}),48)"
+    explicit = (f"({start}>0 AND substr(replace(replace({tail},' ',''),char(9),''),1,5)"
+                f"={a}||{b}||']')")
     code = f"(CASE WHEN {ra}={rb} THEN {ra}||{rb} ELSE ({ordered})||CASE WHEN {sa}={sb} THEN 's' ELSE 'o' END END)"
     args.extend(labels)
-    return explicit+" AND "+code+" IN ("+",".join("?" for _ in labels)+")"
+    standard = f"instr(h.raw,{prefix}||{a}||' '||{b}||']')>0"
+    return code+" IN ("+",".join("?" for _ in labels)+") AND ("+standard+" OR "+explicit+")"
 
 
 def match(q, base_args, f):
@@ -82,11 +87,14 @@ def match(q, base_args, f):
     street=f.get("post_street")
     if street and (not isinstance(street,str) or street not in STREETS):
         raise ValueError("Invalid postflop street")
-    st=STREETS.get(street)
-    if st:
+    st=STREETS.get(street or "")
+    post=f.get("post_action")
+    # Any explicitly matched Hero action already proves the street was
+    # reached. Avoid a second JSON pass for prior folds on those queries.
+    if st and not post:
         parts.append(f"json_array_length(h.board)>={st+2} AND NOT EXISTS (SELECT 1 FROM {FROM_ACTIONS} sf "
                      f"WHERE {act('sf',0)}<{st} AND {act('sf',1)}='Hero' AND {act('sf',2)}='folds')")
-    if post:=f.get("post_action"):
+    if post:
         if not isinstance(post,str) or post not in (*ACTIONS,*STREET_EVENTS,"check_raise"):
             raise ValueError("Invalid postflop action")
         if post in STREET_EVENTS:

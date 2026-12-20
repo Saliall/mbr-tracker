@@ -51,7 +51,7 @@ def test_full_stack_shove_remains_a_hit_after_uncalled_return(tmp_path):
 
 def test_suited_offsuit_known_only_later_and_global_pagination(tmp_path):
     p=tmp_path/'hands.txt'
-    a=walk(1).replace("Dealt to Hero [As Ad]","Dealt to Hero [Ks As]")
+    a=walk(1).replace("Dealt to Hero [As Ad]","Dealt to Hero [Ks   As]")
     b=walk(2).replace("Dealt to Hero [As Ad]","Dealt to Hero [As Kd]")
     # This player did not receive a recorded deal line, only a public reveal.
     hidden=walk(3).replace("Dealt to Hero [As Ad]\n","").replace("Hero collected","Hero: shows [Qc Qd]\nHero collected")
