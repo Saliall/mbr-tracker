@@ -84,6 +84,9 @@ def match(q, base_args, f, *, batch_actions=False):
         raise ValueError("Invalid research filters")
     args=list(base_args)
     parts=[]
+    if "tree" in f:
+        from line_filters import compile_tree
+        parts.append(compile_tree(f["tree"], args))
     cards=f.get("holding")
     if cards:
         if not isinstance(cards,list) or len(cards)>169 or not all(isinstance(v,str) and v in HOLDINGS for v in cards):

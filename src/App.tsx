@@ -248,7 +248,7 @@ export default function App() {
           {importer}
         </div>
       </div>
-      <div hidden={page==="Replayer"}><FilterBar draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
+      <div hidden={page==="Replayer"}><FilterBar stage={stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
         positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
         apply={applyFilters} clear={() => {setDraft(initial);applyFilters(initial);}} /></div>
     </div>

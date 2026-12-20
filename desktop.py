@@ -182,6 +182,8 @@ def read_import_snapshot(context,kind,payload,cancelled=lambda:False):
     if kind not in PREVIEW_COMMANDS or not context.get('path'):
         raise RuntimeError("Import is preparing the archive")
     with closing(sqlite3.connect(databases.uri(context['path']),uri=True,timeout=.3)) as c:
+        from line_filters import register
+        register(c)
         c.row_factory=sqlite3.Row
         c.execute('PRAGMA query_only=ON')
         cancellable_query(c,cancelled)

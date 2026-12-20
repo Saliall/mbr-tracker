@@ -9,10 +9,11 @@ const field = [
   ["min_bb","Min eff. BB"],["max_bb","Max BB (excl.)"],["level","Blind level"],
 ] as const;
 type Props = {
+  stage:"rush"|"final";changeStage:(stage:"rush"|"final")=>void;
   draft: Filters; applied: Filters; choices: string[]; positionChoices: string[];
   setDraft: (value: Filters) => void; apply: (value: Filters) => void; clear: () => void;
 };
-export function FilterBar({draft, applied, choices, positionChoices, setDraft, apply, clear}: Props) {
+export function FilterBar({stage,changeStage,draft, applied, choices, positionChoices, setDraft, apply, clear}: Props) {
   function range(value: string) {
     if (value === "custom") {
       document.getElementById("filter-date_from")?.focus();
@@ -49,7 +50,7 @@ export function FilterBar({draft, applied, choices, positionChoices, setDraft, a
           step={key==="level"?1:"any"} placeholder={t("Any")} value={draft[key]} onChange={e=>change(e.target.value)} />}
       </label>;
     })}
-    {desktop && <ResearchFilters draft={draft.research} basics={basics} loadPreset={preset=>setDraft({...draft,...preset})} applied={applied.research} setDraft={change=>setDraft({...draft,research:typeof change==="function"?change(draft.research):change})}
+    {desktop && <ResearchFilters stage={stage} changeStage={changeStage} draft={draft.research} basics={basics} loadPreset={preset=>setDraft({...draft,...preset})} applied={applied.research} setDraft={change=>setDraft({...draft,research:typeof change==="function"?change(draft.research):change})}
       apply={research=>apply({...applied,research})} />}
     <div className="filter-actions">
       <button className="btn primary" type="submit" disabled={!dirty || !!invalid}>{t("Apply")}</button>
