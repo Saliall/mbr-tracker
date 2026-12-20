@@ -1,0 +1,121 @@
+"""Post-publication Windows network smoke using the two actual published EXEs."""
+from contextlib import closing
+import json
+import os
+from pathlib import Path
+from shutil import copy2
+import sqlite3
+import subprocess
+import sys
+import time
+
+from pywinauto import Desktop
+from tools.windows_update_smoke import db_snapshot, listeners, settings, js, click, wait, screenshot, kill
+from ui_updates import file_digest
+from ui_install import area_for
+import store
+from tests.fixtures import walk
+
+
+def confirm(version):
+    def modal():
+        for w in Desktop(backend="uia").windows(title="MBR Tracker",visible_only=True):
+            try:
+                children=w.descendants();labels=[x.window_text() for x in children]
+                if not any(version in label and ("перезапустить" in label or "restart" in label.lower()) for label in labels):
+                    continue
+                for b in w.descendants(control_type="Button"):
+                    if b.window_text().replace("&","").strip() in ("Yes","Да"):
+                        try:b.invoke()
+                        except Exception:b.click_input()
+                        return True
+            except (RuntimeError, OSError):
+                pass
+        return False
+    wait(modal,30)
+
+
+def update_state(port):
+    return js(port,"document.querySelector('.update-settings')?.dataset.updateState")
+
+
+def actual_version(port,version):
+    return js(port,"document.querySelector('.update-settings h2+p')?.textContent") and version in js(port,"document.querySelector('.update-settings h2+p')?.textContent").split(' · ')[0]
+
+
+def main(old,new,out):
+    out.mkdir(parents=True,exist_ok=True)
+    exe=out/"MBR Tracker UI.exe";copy2(old,exe)
+    user=out/"User Data"; (user/"MBRTracker").mkdir(parents=True)
+    with closing(store.connect(user/"MBRTracker"/"tracker.sqlite3")) as c:
+        fixture=out/"synthetic.txt";fixture.write_text(walk(871),encoding="utf-8")
+        assert not store.import_paths(c,[fixture])[1]
+        c.execute("PRAGMA wal_checkpoint(TRUNCATE)");snap=db_snapshot(c)
+    port=listeners()
+    env=dict(os.environ,LOCALAPPDATA=str(user),QTWEBENGINE_REMOTE_DEBUGGING=f"127.0.0.1:{port}",QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu")
+    proc=subprocess.Popen([str(exe)],cwd=out,env=env)
+    report={"predecessor_sha256":file_digest(old),"candidate_sha256":file_digest(new),"network":True,"unmodified_predecessor":True}
+    def write(): (out/"live-update.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+    try:
+        settings(port);assert actual_version(port,"0.3.0-alpha.14.1")
+        # Retry once via the real check button, never substitute a test feed.
+        first=wait(lambda:update_state(port) if update_state(port) in ("available","current","error") else None,45)
+        if first!="available":
+            click(port,"Проверить обновления");time.sleep(1)
+            first=wait(lambda:update_state(port) if update_state(port) in ("available","current","error") else None,45)
+        report["discovery"]=first
+        report["feed_ui"]=js(port,"document.querySelector('.update-settings')?.innerText")
+        screenshot(port,out/"before.png");write()
+        if first!="available":
+            report["status"]="feed_reported_"+first;write();return 2
+        assert "0.3.0-alpha.15" in report["feed_ui"]
+        assert js(port,"localStorage.setItem('dense','1'); localStorage.setItem('mbr-research-presets-v1','{\"live-qa\":{\"research\":{},\"basic\":{}}}');true")
+        click(port,"Скачать");download=wait(lambda:update_state(port) if update_state(port) in ("ready","error") else None,180)
+        report["download"]=download;write();assert download=="ready"
+        click(port,"Установить и перезапустить");confirm("0.3.0-alpha.15");proc.wait(timeout=90)
+        def installed(version,digest):
+            p=area_for(exe)/"result.json"
+            if not p.exists():return False
+            o=json.loads(p.read_bytes())
+            return o.get("state")=="installed" and o.get("version")==version and file_digest(exe)==digest
+        wait(lambda:installed("0.3.0-alpha.15",report["candidate_sha256"]),120)
+        settings(port);assert actual_version(port,"0.3.0-alpha.15")
+        def preserved():
+            with closing(sqlite3.connect(user/"MBRTracker"/"tracker.sqlite3")) as c:
+                assert db_snapshot(c)==snap and c.execute("PRAGMA quick_check").fetchone()[0]=="ok"
+            assert js(port,"localStorage.getItem('dense')")=="1"
+            assert "live-qa" in js(port,"localStorage.getItem('mbr-research-presets-v1')")
+            assert js(port,"document.querySelector('[data-workspace=Hands]').click();true")
+            wait(lambda:js(port,"!!document.querySelector('.research-panel')"));js(port,"document.querySelector('.research-panel').open=true")
+            wait(lambda:js(port,"[...document.querySelectorAll('.research-presets option')].some(x=>x.textContent==='live-qa')"))
+            settings(port)
+        def save_preset(title, key):
+            assert js(port,"document.querySelector('[data-workspace=Hands]').click();true")
+            wait(lambda:js(port,"!!document.querySelector('.research-panel')"));js(port,"document.querySelector('.research-panel').open=true")
+            wait(lambda:js(port,"!!document.querySelector('.research-presets input')"))
+            assert js(port,"""(() => {const e=document.querySelector('.research-presets input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"""+json.dumps(title)+""");e.dispatchEvent(new Event('input',{bubbles:true}));return true;})()""")
+            wait(lambda:js(port,"document.querySelector('.research-presets button')&&!document.querySelector('.research-presets button').disabled"))
+            assert js(port,"document.querySelector('.research-presets button').click();true")
+            wait(lambda:js(port,"Object.prototype.hasOwnProperty.call(JSON.parse(localStorage.getItem("+json.dumps(key)+")||'{}'),"+json.dumps(title)+")"))
+            settings(port)
+        preserved();report["installed_and_preserved"]=True
+        legacy=js(port,"localStorage.getItem('mbr-research-presets-v1')")
+        save_preset("live-alpha15","mbr-research-presets-alpha15-v1")
+        modern=js(port,"localStorage.getItem('mbr-research-presets-alpha15-v1')")
+        assert "live-qa" in modern and "live-alpha15" in modern and js(port,"localStorage.getItem('mbr-research-presets-v1')")==legacy
+        report["legacy_migrated_without_overwrite"]=True;screenshot(port,out/"installed.png");write()
+        click(port,"Откатиться на");confirm("0.3.0-alpha.14.1")
+        wait(lambda:installed("0.3.0-alpha.14.1",report["predecessor_sha256"]),120)
+        settings(port);assert actual_version(port,"0.3.0-alpha.14.1");preserved()
+        save_preset("live-old-edit","mbr-research-presets-v1")
+        assert js(port,"localStorage.getItem('mbr-research-presets-alpha15-v1')")==modern
+        screenshot(port,out/"rolled-back.png");report["rollback_preserved"]=True;report["old_version_save_kept_new_presets"]=True;report["status"]="passed";write();return 0
+    except Exception as exc:
+        report["status"]="failed";report["error"]=str(exc);write();raise
+    finally:
+        try:js(port,"window.close()")
+        except Exception:pass
+        kill(proc)
+
+
+if __name__=="__main__":sys.exit(main(*(Path(x).resolve() for x in sys.argv[1:])))
