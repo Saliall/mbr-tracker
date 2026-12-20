@@ -1,0 +1,67 @@
+name: Publish verified alpha.14.1 artifact
+on:
+  push:
+    branches: [dot/alpha14.1-publish]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/dot/alpha14.1-publish'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: mbr-ui-alpha-publication
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: 80fe960556e69f8f2eb8f5bca7fe279e17706bec
+      RUN_ID: '50642549426'
+      ARTIFACT_ID: '17372577850'
+      EXE_SHA: 19783b8ee93704b0f2b1b4605b67e85295ad9b6413e16d6f7242a182df3e7065
+      EXE_SIZE: '226175952'
+      VERSION: 0.3.0-alpha.14.1
+    steps:
+      - name: Confirm exact already-green workflow and artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > run.json
+          jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .status == "completed" and .conclusion == "success"' run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > artifact.json
+          jq -e --arg sha "$SOURCE_SHA" --argjson run "$RUN_ID" '.workflow_run.head_sha == $sha and .workflow_run.id == $run and .name == "MBRTrackerUI-0.3.0-alpha.14.1-windows" and .expired == false and .digest == "sha256:253a9474d59b8ddb15728e343cd19609f7988079df5af1115714e3eb98301d17"' artifact.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: MBRTrackerUI-0.3.0-alpha.14.1-windows
+          run-id: 50642549426
+          github-token: ${{ github.token }}
+          path: release
+      - name: Reuse the verified EXE without rebuilding or rerunning benchmarks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(stat -c%s release/MBRTrackerUI.exe)" = "$EXE_SIZE"
+          test "$(tr -d '[:space:]' < release/MBRTrackerUI.exe.sha256)" = "$EXE_SHA"
+          echo "$EXE_SHA  release/MBRTrackerUI.exe" | sha256sum --check
+          tag="mbr-ui-v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2; exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing to overwrite." >&2; exit 1
+          fi
+          python3 -c 'import json,os; print(json.dumps({"version":os.environ["VERSION"],"channel":"alpha","source":os.environ["SOURCE_SHA"]},indent=2))' > release/metadata.json
+          cat > notes.md <<'EOF'
+          Exact preflop heads-up equity acceleration, preserving all-in EV and existing data.
+          47,008 complete suit/player-isomorphic matchups, 4,483 independent exact W/T/board validations. No Monte Carlo, unchanged native fallback.
+          Windows 50k synthetic hands (10% HU preflop): 180.776 -> 58.210 seconds (3.11x); 100k: 382.643 -> 116.768 seconds (3.28x). Linux 500k: 705.760 -> 195.698 seconds (3.61x).
+          Original 3,527 hands: 1.87–1.96x, all 15 fingerprints identical. 337 Linux Python tests; 336 Windows tests + one POSIX skip; actual packaged GUI, import/resume, update fixture verified.
+          Manual patch: existing alpha.14 cannot recognize dotted alpha.14.1. Close alpha.14 and manually replace the EXE once (keep the old EXE as backup). Alpha.14.1 supports numeric selection of alpha.15 and later alpha releases; later releases still need their own integration/packaging verification.
+          This release reuses the already-tested Windows artifact from CI 50642549426, with identical EXE SHA-256. No computational rerun.
+          EOF
+          gh release create "$tag" release/MBRTrackerUI.exe release/MBRTrackerUI.exe.sha256 release/metadata.json --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --draft --prerelease --title "MBR Tracker $VERSION (Windows Alpha, manual patch)" --notes-file notes.md
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > draft.json
+          jq -e --arg sha "$SOURCE_SHA" --arg digest "sha256:$EXE_SHA" --argjson bytes "$EXE_SIZE" '.target_commitish == $sha and .draft == true and .prerelease == true and ([.assets[] | select(.name == "MBRTrackerUI.exe" and .state == "uploaded" and .size == $bytes and .digest == $digest)] | length == 1)' draft.json
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > published.json
+          jq -e --arg sha "$SOURCE_SHA" --arg digest "sha256:$EXE_SHA" '.target_commitish == $sha and .draft == false and .prerelease == true and ([.assets[] | select(.name == "MBRTrackerUI.exe" and .digest == $digest)] | length == 1)' published.json
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' | grep -Fx "$SOURCE_SHA"
