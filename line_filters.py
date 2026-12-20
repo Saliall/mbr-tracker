@@ -42,6 +42,9 @@ EVENTS = (
     "limped",
 )
 MODES = ("exact", "fragment", "ordered", "hero", "villain")
+LINE_EXPR="mbr_line(?,h.actions,h.board,h.bb,(SELECT json_group_array(json_array(x.name,x.position,x.stack,x.paid,x.won,x.folded)) FROM players x WHERE x.hand_id=h.id))"
+DECISION_EXPR="mbr_decisions(?,h.actions,p.stack)"
+
 
 
 def require(test):
@@ -61,10 +64,10 @@ def bounds(node):
 
 
 def compile_tree(tree, args):
-    from research_filters import POSITION
+    from research_filters import POSITION, HOLDINGS, dealt_cards_known, holding_code
 
     require(
-        isinstance(tree, dict) and tree.get("v") == 1 and len(json.dumps(tree)) <= 24000
+        isinstance(tree, dict) and type(tree.get("v")) is int and tree.get("v") == 1 and len(json.dumps(tree)) <= 24000
     )
     count = 0
 
@@ -74,6 +77,24 @@ def compile_tree(tree, args):
         require(count <= 48 and depth <= 5 and isinstance(n, dict))
         k = n.get("kind")
         require(isinstance(k, str))
+        if "v" in n:
+            require(type(n["v"]) is int and n["v"] == 1)
+        allowed={"kind","v"}
+        if k in ("and","or","not"):
+            allowed.add("items")
+        elif k in ("card","holding","position"):
+            allowed.add("value")
+        elif k in RANGES or k in ("raises","participants"):
+            allowed.update(("street","min","max"))
+        elif k in FLAGS or k in EVENTS or k=="showdown":
+            allowed.add("street")
+        elif k in ("role","heroRole"):
+            allowed.update(("role","street","position","min","max"))
+        elif k=="line":
+            allowed.update(("mode","street","steps","position","role","roleStreet","min","max"))
+        else:
+            require(False)
+        require(not set(n)-allowed)
         if k in ("and", "or", "not"):
             children = n.get("items")
             require(
@@ -81,17 +102,32 @@ def compile_tree(tree, args):
                 and children
                 and (k != "not" or len(children) == 1)
             )
-            expr = (" " + k + " ").join(
-                "(" + visit(c, depth + 1) + ")" for c in children
-            )
-            return ("NOT " if k == "not" else "") + expr
+            # Fuse siblings with the same per-hand source. A mixed group
+            # keeps SQL-native leaves indexable. Pure action groups now read
+            # the roster / decode events once instead of once per condition.
+            compiled=[]
+            for child in children:
+                start=len(args)
+                sql=visit(child,depth+1)
+                compiled.append((sql,args[start:],child))
+                del args[start:]
+            if k in ("and","or"):
+                for predicate in (LINE_EXPR,DECISION_EXPR):
+                    matches=[i for i,(sql,_,_) in enumerate(compiled) if sql==predicate]
+                    if len(matches)>1:
+                        fused=(predicate,[json.dumps(dict(kind=k,items=[compiled[i][2] for i in matches]),sort_keys=True,separators=(",",":"))],None)
+                        compiled=[fused if i==matches[0] else item for i,item in enumerate(compiled) if i not in matches[1:]]
+            for _,params,_ in compiled:
+                args.extend(params)
+            expr=(" "+k+" ").join("("+sql+")" for sql,_,_ in compiled)
+            return ("NOT " if k=="not" else "")+expr
         if k == "showdown":
             from popup_stats import result_case
 
             return f"""(SELECT CASE ({result_case("lf")}) WHEN 'showdown' THEN 1 WHEN 'non_showdown' THEN 0 END
               FROM (SELECT 1) LEFT JOIN stats lf ON lf.hand_id=h.id AND lf.name='Hero' AND lf.stat='WTSD')"""
         if k in FLAGS:
-            return FLAGS[k]
+            return "CASE WHEN h.ev_status IN ('actual','river','adjusted','partial','unresolved') THEN "+FLAGS[k]+" END"
         if k in RANGES:
             lo, hi = bounds(n)
             terms = []
@@ -108,12 +144,20 @@ def compile_tree(tree, args):
         if k == "card":
             require(re.fullmatch("[2-9TJQKA][shdc]", str(n.get("value"))))
             args.append(n["value"])
-            return "CASE WHEN json_array_length(p.cards)=2 THEN EXISTS (SELECT 1 FROM json_each(p.cards) WHERE value=?) END"
+            return f"CASE WHEN {dealt_cards_known()} THEN EXISTS (SELECT 1 FROM json_each(p.cards) WHERE value=?) END"
+        if k == "holding":
+            require(n.get("value") in HOLDINGS)
+            args.append(n["value"])
+            return f"CASE WHEN {dealt_cards_known()} THEN {holding_code()}=? END"
         st = n.get("street", 0)
         require(type(st) is int and 0 <= st <= 3)
         if k == "line":
             require(n.get("position", "") in POSITION | {""})
-            require("position" not in n or not n["position"] or n.get("mode") != "hero")
+            require(n.get("role", "any") in ROLES)
+            role_street=n.get("roleStreet", st)
+            require(type(role_street) is int and 0 <= role_street <= 3)
+            require(n.get("role") != "aggressor" or role_street > 0)
+            bounds(n)
             require(
                 n.get("mode") in MODES
                 and isinstance(n.get("steps"), list)
@@ -121,7 +165,7 @@ def compile_tree(tree, args):
             )
             for step in n["steps"]:
                 require(
-                    isinstance(step, dict)
+                    isinstance(step, dict) and not set(step)-{"who","action","unit","min","max"}
                     and step.get("who") in ("hero", "villain", "any")
                 )
                 require(step.get("action") in (*DECISIONS, "push", "any"))
@@ -130,10 +174,15 @@ def compile_tree(tree, args):
                     in ("bb", "chips", "percent", "toBB", "toChips")
                 )
                 bounds(step)
+            if bound_line(n):
+                require(n["mode"] == "villain" or
+                        (n["mode"] != "hero" and any(step["who"] == "villain" for step in n["steps"])))
         elif k in ("role", "heroRole"):
             require(n.get("role") in ROLES and n.get("position", "") in POSITION | {""})
             require(n["role"] != "aggressor" or st > 0)
             bounds(n)
+            if k == "heroRole":
+                require(not n.get("position") and bounds(n) == (None,None))
         elif k in ("raises", "participants"):
             require(bounds(n) != (None, None))
         else:
@@ -142,7 +191,7 @@ def compile_tree(tree, args):
         # Without sizing, actor binding or a non-Hero push we need no player subquery.
         if (
             k == "line"
-            and not n.get("position")
+            and not bound_line(n)
             and all(
                 bounds(e) == (None, None)
                 and (
@@ -153,10 +202,18 @@ def compile_tree(tree, args):
                 for e in n["steps"]
             )
         ):
-            return "mbr_decisions(?,h.actions,p.stack)"
-        return """mbr_line(?,h.actions,h.board,h.bb,(SELECT json_group_array(json_array(x.name,x.position,x.stack,x.paid,x.won,x.folded)) FROM players x WHERE x.hand_id=h.id))"""
+            return DECISION_EXPR
+        return LINE_EXPR
 
     return visit(tree, 0)
+
+
+def bound_line(n):
+    return bool(n.get("position") or n.get("role") or n.get("min") is not None or n.get("max") is not None)
+
+
+def role_key(role, street):
+    return (role, street) if role in ("aggressor", "push", "reply") else role
 
 
 def between(n, x):
@@ -198,6 +255,13 @@ def decode(actions, board, bb, players):
             raise ValueError
         if kind == "collect":
             continue
+        # The parser records posts before the hole-card marker at -1.
+        # Blinds are nevertheless preflop street contributions; antes are
+        # part of the pot and total commitment but not the raise-to amount.
+        if s == -1 and kind in ("the ante", "small blind", "big blind"):
+            s=0
+        if type(s) is not int or not 0 <= s <= 3 or type(amount) is not int or amount < 0:
+            raise ValueError
         if kind == "return":
             amount = -amount
         paid[name] += amount
@@ -304,18 +368,42 @@ def line_matches(n, line, bb, opponent=None):
     return result
 
 
+def logic(n, leaf):
+    k=n["kind"]
+    if k=="not":
+        value=logic(n["items"][0],leaf)
+        return None if value is None else not value
+    if k not in ("and","or"):
+        return leaf(n)
+    unknown=False
+    for child in n["items"]:
+        value=logic(child,leaf)
+        if value is (k=="or"):
+            return value
+        unknown |= value is None
+    return None if unknown else k=="and"
+
+
 def evaluate(n, facts):
+    return logic(n,lambda leaf:evaluate_leaf(leaf,facts))
+
+
+def evaluate_leaf(n, facts):
     roster, lines, roles, raises, end, exit_st, bb = facts
     k = n["kind"]
     s = n.get("street", 0)
     if k == "line":
-        if n.get("position"):
+        if bound_line(n):
             found = False
-            for name, (position, *_) in roster.items():
-                if name == "Hero" or (position and position != n["position"]):
+            role = n.get("role","any")
+            for name in roles[role_key(role,n.get("roleStreet",s))]-{"Hero"}:
+                position, stack, *_ = roster[name]
+                if n.get("position") and position and position != n["position"]:
+                    continue
+                if not between(n,min(stack,roster["Hero"][1])/bb):
                     continue
                 match = line_matches(n, lines[s], bb, name)
-                if position and match:
+                if match is True and (not n.get("position") or position):
                     return True
                 if match is not False:
                     found = None
@@ -323,7 +411,7 @@ def evaluate(n, facts):
         return line_matches(n, lines[s], bb)
     if k in ("role", "heroRole"):
         role = n["role"]
-        key = (role, s) if role in ("aggressor", "push", "reply") else role
+        key = role_key(role, s)
         if k == "heroRole":
             return "Hero" in roles[key]
         unknown = False
@@ -354,9 +442,12 @@ def evaluate(n, facts):
         live = [row for row in roster.values() if not row[4]]
         if any(x[4] is None or x[3] is None or x[2] is None for x in roster.values()):
             return None
-        if len({row[2] for row in live}) > 1:
+        winners=sum(row[3] > 0 for row in live)
+        if winners==1:
+            return False
+        if winners==0 or len({row[2] for row in live}) > 1:
             return None
-        return sum(row[3] > 0 for row in live) > 1
+        return True
     if k == "allin":
         return bool(roles["allin"])
     if k == "limped":
@@ -383,7 +474,11 @@ def decisions(node, raw, stack):
     events = json.loads(raw)
     if not events:
         return None
-    street = node.get("street", 0)
+    return logic(node,lambda leaf:decisions_leaf(leaf,events,stack))
+
+
+def decisions_leaf(node,events,stack):
+    street=node.get("street",0)
     # Unsized ordered predicates are binary. Matching the earliest valid event
     # always leaves the longest possible suffix for the remaining steps.
     ordered = node["mode"] == "ordered"

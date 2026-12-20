@@ -35,22 +35,30 @@ def marker(stat_names, args):
             "AND z.hits>0 AND z.stat IN (" + ",".join("?" for _ in stat_names) + "))")
 
 
-def known_holding(args, labels):
-    # Stored cards supply rank and suit; the explicit deal line rules out
-    # Hero cards known only later. Do not equate stored known with dealt.
+def dealt_cards_known():
+    # Keep one definition for exact-card and class predicates. Cards revealed
+    # only at showdown are not a known *starting hand* for this query.
     a,b = "json_extract(p.cards,'$[0]')", "json_extract(p.cards,'$[1]')"
-    ra,rb = f"substr({a},1,1)",f"substr({b},1,1)"
-    sa,sb = f"substr({a},2,1)",f"substr({b},2,1)"
-    ordered = f"CASE WHEN instr('{RANKS}',{ra})<instr('{RANKS}',{rb}) THEN {ra}||{rb} ELSE {rb}||{ra} END"
     prefix = "char(10)||'Dealt to Hero ['"
     start = f"instr(h.raw,{prefix})"
     tail = f"substr(h.raw,{start}+length({prefix}),48)"
     explicit = (f"({start}>0 AND substr(replace(replace({tail},' ',''),char(9),''),1,5)"
                 f"={a}||{b}||']')")
-    code = f"(CASE WHEN {ra}={rb} THEN {ra}||{rb} ELSE ({ordered})||CASE WHEN {sa}={sb} THEN 's' ELSE 'o' END END)"
-    args.extend(labels)
     standard = f"instr(h.raw,{prefix}||{a}||' '||{b}||']')>0"
-    return code+" IN ("+",".join("?" for _ in labels)+") AND ("+standard+" OR "+explicit+")"
+    return f"(json_array_length(p.cards)=2 AND ({standard} OR {explicit}))"
+
+
+def holding_code():
+    a,b = "json_extract(p.cards,'$[0]')", "json_extract(p.cards,'$[1]')"
+    ra,rb = f"substr({a},1,1)",f"substr({b},1,1)"
+    sa,sb = f"substr({a},2,1)",f"substr({b},2,1)"
+    ordered = f"CASE WHEN instr('{RANKS}',{ra})<instr('{RANKS}',{rb}) THEN {ra}||{rb} ELSE {rb}||{ra} END"
+    return f"(CASE WHEN {ra}={rb} THEN {ra}||{rb} ELSE ({ordered})||CASE WHEN {sa}={sb} THEN 's' ELSE 'o' END END)"
+
+
+def known_holding(args, labels):
+    args.extend(labels)
+    return holding_code()+" IN ("+",".join("?" for _ in labels)+") AND "+dealt_cards_known()
 
 
 def raises_if_action(raw, street, kind):

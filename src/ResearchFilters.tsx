@@ -32,14 +32,38 @@ export type Research = {tree?:Rule;holding?:string[]} & Partial<Record<
   "net_min"|"net_max"|"delta_min"|"delta_max",string>>;
 const basicKeys=["position","min_bb","max_bb","buyin","date_from","date_to","level"] as const;
 type Basic=Omit<Filters,"research">;
-type Saved = Record<string,{stage?:"rush"|"final";basic:Partial<Basic>;research:Research}>;
+type Preset = {version?:1;stage?:"rush"|"final";basic:Partial<Basic>;research:Research;invalid?:boolean;raw?:unknown};
+type Saved = Record<string,Preset>;
+const isRecord=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
+export function validResearch(value:unknown):value is Research {
+  if(!isRecord(value))return false;
+  return Object.entries(value).every(([k,v])=>{
+    if(v===undefined)return true;
+    if(k==="tree")return validTree(v as Rule);
+    if(k==="holding")return Array.isArray(v)&&v.length<=169&&v.every(h=>typeof h==="string"&&handClasses.includes(h));
+    if(k in allowed)return typeof v==="string"&&(v===""||allowed[k].some(([x])=>x===v));
+    if(numeric.some(([key])=>k===key))return typeof v==="string"&&(v===""||Number.isFinite(Number(v)));
+    return false;
+  })&&(!value.relative||!!value.post_street);
+}
+function validBasics(obj:unknown,complete=false):obj is Partial<Basic>{
+  if(!isRecord(obj)||Object.keys(obj).some(k=>!basicKeys.includes(k as typeof basicKeys[number])))return false;
+  if(!basicKeys.every(k=>obj[k]===undefined&&!complete || typeof obj[k]==="string"&&obj[k].length<40))return false;
+  const x=obj as Partial<Basic>;
+  if(x.date_from&&(!/^\d{4}-\d{2}-\d{2}$/.test(x.date_from)||Number.isNaN(Date.parse(x.date_from))))return false;
+  if(x.date_to&&(!/^\d{4}-\d{2}-\d{2}$/.test(x.date_to)||Number.isNaN(Date.parse(x.date_to))))return false;
+  if(x.date_from&&x.date_to&&x.date_from>=x.date_to)return false;
+  for(const key of ["min_bb","max_bb","level"] as const)if(x[key]&&(!Number.isFinite(Number(x[key]))||Number(x[key])<0))return false;
+  return !(x.min_bb&&x.max_bb&&Number(x.min_bb)>=Number(x.max_bb));
+}
+
 
 function clean(obj:unknown):Research {
   if(typeof obj!=="object"||!obj||Array.isArray(obj))return {};
   const next=Object.fromEntries(Object.entries(obj).filter(([k,v])=>typeof v==="string"&&v!==""&&
     (allowed[k]?.some(([value])=>v===value)||numeric.some(([key])=>k===key)&&Number.isFinite(Number(v))))) as Research;
   const tree=(obj as Research).tree;
-  if(tree?.v===1&&Array.isArray(tree.items)&&tree.items.length)next.tree=tree;
+  if(tree&&validTree(tree))next.tree=tree;
   const holding=(obj as Research).holding;
   if(Array.isArray(holding)) {
     const valid=handClasses.filter(c=>holding.includes(c));
@@ -54,19 +78,27 @@ export function normalizeResearch(value:Research):Research {
 function getSaved():Saved {
   try {
     const s:unknown=JSON.parse(localStorage.getItem("mbr-research-presets-v1")??"null");
-    return s&&typeof s==="object"&&!Array.isArray(s)?Object.fromEntries(Object.entries(s).map(([k,v])=>{
-      const valid=v&&typeof v==="object";
-      const basic=Object.fromEntries(basicKeys.filter(key=>valid&&typeof v.basic?.[key]==="string").map(key=>[key,v.basic[key]]));
-      return [k,{basic,stage:valid&&(v.stage==="rush"||v.stage==="final")?v.stage:undefined,research:clean(valid&&v.research?v.research:v)}];
-    })):{};
+    if(!isRecord(s))return {};
+    return Object.fromEntries(Object.entries(s).map(([k,v])=>{
+      const raw=v;
+      if(!isRecord(v))return [k,{invalid:true,raw,basic:{},research:{}}];
+      const modern="research" in v;
+      const research=modern?v.research:v;
+      const basic=modern?(v.basic??{}):{};
+      const valid=validResearch(research)&&validBasics(basic)&&
+        (!modern||v.version===undefined||v.version===1)&&
+        (!modern||v.stage===undefined||v.stage==="rush"||v.stage==="final");
+      return [k,valid?{version:1,basic,stage:modern?v.stage:undefined,research:clean(research)}:
+        {invalid:true,raw,basic:{},research:{}}];
+    })) as Saved;
   } catch {return {};}
 }
 export function researchCount(r:Research){return Object.keys(clean(r)).length;}
 
-export function ResearchFilters({stage,changeStage,draft,basics,setDraft,applied,apply,loadPreset}:{
-  stage:"rush"|"final";changeStage:(stage:"rush"|"final")=>void;
+export function ResearchFilters({stage,draft,basics,setDraft,applied,apply,loadPreset}:{
+  stage:"rush"|"final";
   draft:Research;basics:Basic;setDraft:Dispatch<SetStateAction<Research>>;applied:Research;apply:(value:Research)=>void;
-  loadPreset:(value:Partial<Basic>&{research:Research})=>void;
+  loadPreset:(value:Partial<Basic>&{research:Research},stage?:"rush"|"final")=>void;
 }) {
   const [presets,setPresets]=useState(getSaved),[name,setName]=useState(""),[saveError,setSaveError]=useState(false);
   const [transfer,text]=useState("");
@@ -80,29 +112,32 @@ export function ResearchFilters({stage,changeStage,draft,basics,setDraft,applied
   });
   const remove=(key:string)=>{
     const without=(r:Research)=>{const rest={...r} as Record<string,unknown>;delete rest[key];return clean(rest);};
-    setDraft(without(draft));
+    setDraft(prev=>{const rest={...prev};delete (rest as Record<string,unknown>)[key];if(key==="post_street")delete rest.relative;return rest;});
     apply(without(applied));
   };
   const ru=getLanguage()==="ru";
   function persist(next:Saved){
-    try {localStorage.setItem("mbr-research-presets-v1",JSON.stringify(next));setPresets(next);setSaveError(false);}
+    try {
+      const current=localStorage.getItem("mbr-research-presets-v1");
+      // Preserve a malformed entire store locally rather than overwriting the only copy.
+      if(current){try{if(!isRecord(JSON.parse(current)))throw Error()}catch{if(!localStorage.getItem("mbr-research-presets-corrupt-v1"))localStorage.setItem("mbr-research-presets-corrupt-v1",current)}}
+      const saved=Object.fromEntries(Object.entries(next).map(([key,v])=>[key,v.invalid?v.raw:v]));
+      localStorage.setItem("mbr-research-presets-v1",JSON.stringify(saved));setPresets(next);setSaveError(false);
+    }
     catch {setSaveError(true);}
   }
   function save() {
     const title=name.trim().slice(0,40);
     if(!title)return;
-    persist({...presets,[title]:{stage,basic:basics,research:clean(draft)}});
+    if(!validResearch(draft)||!validBasics(basics,true)){setSaveError(true);return;}
+    persist({...presets,[title]:{version:1,stage,basic:basics,research:clean(draft)}});
   }
   function importDraft(){
     try {
       const item=JSON.parse(transfer);
-      if(item?.version!==1||!['rush','final'].includes(item.stage)||!item.basic||!item.research||
-        !basicKeys.every(k=>typeof item.basic[k]==='string'&&item.basic[k].length<40)||
-        item.research.tree&&!validTree(item.research.tree))throw Error();
+      if(item?.version!==1||!['rush','final'].includes(item.stage)||!validBasics(item.basic,true)||!validResearch(item.research))throw Error();
       const research=clean(item.research);
-      if(JSON.stringify(research)!==JSON.stringify(item.research))throw Error();
-      const basic=Object.fromEntries(basicKeys.map(k=>[k,item.basic[k]]));
-      changeStage(item.stage);loadPreset({...basic,research});setSaveError(false);
+      loadPreset({...item.basic,research},item.stage);setSaveError(false);
     } catch {setSaveError(true)}
   }
   const quickSets=[["Pairs",(h:string)=>h.length===2],["Suited",(h:string)=>h.endsWith("s")],["Offsuit",(h:string)=>h.endsWith("o")],["Select all hands",()=>true],["Clear matrix",()=>false]] as const;
@@ -124,7 +159,7 @@ export function ResearchFilters({stage,changeStage,draft,basics,setDraft,applied
           <p aria-live="polite">{formatMessage("{combos} of 1,326 combinations",{combos})} · {t("Only dealt Hero cards match a matrix selection.")}</p>
         </fieldset>
         <div className="research-options">
-          <button type="submit" className="btn primary" onClick={()=>{if(panel.current)panel.current.open=false;}}>{t("Apply hand filters")}</button>
+          <button type="submit" className="btn primary" disabled={!validResearch(draft)} onClick={()=>{if(panel.current&&validResearch(draft))panel.current.open=false;}}>{t("Apply hand filters")}</button>
           <LineBuilder ru={ru} tree={draft.tree} change={tree=>setDraft(prev=>({...prev,tree}))}/>
           {groups.map(([group,items])=><fieldset key={group}><legend>{t(group)}</legend><div className="research-fields">
             {items.map(([key,label,options])=><label key={key}>{t(label)}<select aria-label={t(label)} value={draftValues[key]??""}
@@ -136,18 +171,18 @@ export function ResearchFilters({stage,changeStage,draft,basics,setDraft,applied
           <small>{t("Result limits are in chips. Opponent and IP/OOP filters exclude ambiguous spots.")}</small>
           <div className="research-presets">
             <label>{t("Filter preset name")}<input aria-label={t("Filter preset name")} type="text" maxLength={40} value={name} onChange={e=>setName(e.target.value)}/></label>
-            <button type="button" className="btn" disabled={!name.trim()} onClick={save}>{t("Save filter preset")}</button>
-            {Object.keys(presets).length>0&&<label>{t("Load filter preset")}<select aria-label={t("Load filter preset")} value="" onChange={e=>{if(e.target.value){setName(e.target.value);const preset=presets[e.target.value];if(preset.stage)changeStage(preset.stage);loadPreset({...preset.basic,research:preset.research});}}}>
-              <option value="">{t("Presets…")}</option>{Object.keys(presets).sort().map(k=><option key={k}>{k}</option>)}</select></label>}
-            {Object.prototype.hasOwnProperty.call(presets,name)&&<><button className="btn" type="button" onClick={()=>{let i=2;let copy;do{copy=`${name.slice(0,32)} (${i++})`}while(Object.prototype.hasOwnProperty.call(presets,copy));persist({...presets,[copy]:presets[name]});setName(copy)}}>{ru?"Копия":"Duplicate"}</button>
+            <button type="button" className="btn" disabled={!name.trim()||!validResearch(draft)} onClick={save}>{t("Save filter preset")}</button>
+            {Object.keys(presets).length>0&&<label>{t("Load filter preset")}<select aria-label={t("Load filter preset")} value="" onChange={e=>{if(e.target.value){setName(e.target.value);const preset=presets[e.target.value];if(preset.invalid){setSaveError(true);return;}loadPreset({...preset.basic,research:preset.research},preset.stage);setSaveError(false);}}}>
+              <option value="">{t("Presets…")}</option>{Object.keys(presets).sort().map(k=><option key={k} value={k}>{k}{presets[k].invalid?(ru?" (повреждён)":" (invalid)"):""}</option>)}</select></label>}
+            {Object.prototype.hasOwnProperty.call(presets,name)&&<><button className="btn" type="button" disabled={presets[name].invalid} onClick={()=>{let i=2;let copy;do{copy=`${name.slice(0,32)} (${i++})`}while(Object.prototype.hasOwnProperty.call(presets,copy));persist({...presets,[copy]:presets[name]});setName(copy)}}>{ru?"Копия":"Duplicate"}</button>
             <button type="button" className="btn" onClick={()=>{const next={...presets};delete next[name];persist(next);setName("")}}>{ru?"Удалить":"Delete"}</button></>}
           </div>
           <details><summary>{ru?"Перенос пресета · JSON":"Transfer preset · JSON"}</summary>
             <textarea aria-label="JSON" rows={4} style={{width:"100%"}} maxLength={32000} value={transfer} onChange={e=>text(e.target.value)}/>
-            <button type="button" className="btn" onClick={()=>text(JSON.stringify({version:1,stage,basic:basics,research:clean(draft)}))}>{ru?"Экспорт":"Export"}</button>
-            <button type="button" className="btn" disabled={!transfer} onClick={importDraft}>{ru?"Загрузить в редактор":"Load into editor"}</button>
+            <button type="button" className="btn" disabled={!validResearch(draft)} onClick={()=>text(JSON.stringify({version:1,stage,basic:basics,research:clean(draft)}))}>{ru?"Экспорт":"Export"}</button>
+            <button type="button" className="btn" disabled={!transfer} onClick={importDraft}>{ru?"Импортировать и применить":"Import and apply"}</button>
           </details>
-          {saveError&&<span role="alert">{t("Unable to save filter preset.")}</span>}
+          {saveError&&<span role="alert">{ru?"Не удалось загрузить или сохранить пресет. Проверьте формат и условия.":"Could not load or save preset. Check the format and conditions."}</span>}
         </div>
       </div>
     </details>

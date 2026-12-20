@@ -1,3 +1,4 @@
+import {handClasses} from "./RangeEditor";
 type Bounds = { min?: number; max?: number };
 type Step = Bounds & { who: string; action: string; unit?: string };
 export type Rule = Bounds & {
@@ -7,6 +8,7 @@ export type Rule = Bounds & {
   steps?: Step[];
   mode?: string;
   role?: string;
+  roleStreet?: number;
   street?: number;
   value?: string;
   position?: string;
@@ -20,6 +22,7 @@ const fields = {
   players: "Игроков за столом|Table size",
   participants: "В начале улицы|Live players",
   card: "Карта Hero|Hero card",
+  holding: "Класс руки Hero|Hero hand class",
   raises: "Рейзов префлоп|Preflop raises",
   limped: "Лимп-банк|Limped pot",
   seen: "Hero увидел|Hero saw",
@@ -58,12 +61,12 @@ const modes = {
 };
 const streets = ["Префлоп|Preflop", "Флоп|Flop", "Тёрн|Turn", "Ривер|River"];
 const actions = {
-  checks: "Check",
-  bets: "Bet",
-  calls: "Call",
-  raises: "Raise",
-  folds: "Fold",
-  push: "All-in",
+  checks: "Чек|Check",
+  bets: "Бет|Bet",
+  calls: "Колл|Call",
+  raises: "Рейз|Raise",
+  folds: "Фолд|Fold",
+  push: "Олл-ин|All-in",
   any: "Любое|Any",
 };
 const positions = [
@@ -85,8 +88,8 @@ function rule(kind: string): Rule {
     return { kind, mode: "fragment", street: 0, steps: [step()] };
   if (kind === "role" || kind === "heroRole")
     return { kind, role: "open", position: "", street: 0 };
-  if (kind === "card" || kind === "position")
-    return { kind, value: kind === "card" ? "As" : "BB" };
+  if (kind === "card" || kind === "position" || kind === "holding")
+    return { kind, value: kind === "card" ? "As" : kind==="holding"?"AA":"BB" };
   if (["stack", "players", "raises", "net", "participants"].includes(kind))
     return { kind, min: kind === "net" ? 0 : 2, street: 1 };
   return { kind, street: 1 };
@@ -135,8 +138,8 @@ export function LineBuilder({
           required={required && n.max == null && n.min == null}
           min={key === "max" ? n.min : undefined}
           max={key === "min" ? n.max : undefined}
-          placeholder={key}
-          aria-label={key}
+          placeholder={key==="min"?tr("от|min"):tr("до|max")}
+          aria-label={key==="min"?tr("Минимум|Minimum"):tr("Максимум|Maximum")}
           value={n[key] ?? ""}
           onChange={(e) =>
             set({
@@ -240,7 +243,7 @@ export function LineBuilder({
             select(
               modes,
               n.mode,
-              (mode) => update({ mode, position: undefined }),
+              (mode) => update({ mode, position:undefined, role:undefined, roleStreet:undefined, min:undefined, max:undefined }),
               "Порядок|Order",
             )}
           {k === "line" &&
@@ -251,6 +254,16 @@ export function LineBuilder({
               (position) => update({ position }),
               "Позиция соперника|Opponent position",
             )}
+          {k === "line" && n.mode !== "hero" && <>
+            {select({"":"Роль не задана|Unbound role",...roles}, n.role,
+              (role)=>update({role:role||undefined,roleStreet:role==="aggressor"?Math.max(1,n.street??1):undefined}),
+              "Связанная роль соперника|Bound opponent role")}
+            {["push","reply","aggressor"].includes(n.role??"")&&select(
+              Object.fromEntries(streets.map((st,i)=>[i,st]).slice(n.role==="aggressor"?1:0)),
+              String(n.roleStreet??n.street??0),(v)=>update({roleStreet:+v}),"Улица роли|Role street")}
+            <span>{tr("Эфф. BB соперника|Opponent eff. BB")}</span>{limits(n,update)}
+          </>}
+          {k === "holding" && select(asOptions(handClasses),n.value,(value)=>update({value}),"Класс руки|Hand class")}
           {k === "card" &&
             select(
               asOptions(
@@ -373,7 +386,7 @@ export function validTree(tree: Rule): boolean {
     (r.min === undefined || r.max === undefined || r.min <= r.max);
   function check(r: Rule, d: number): boolean {
     if (
-      !r ||
+      !r || typeof r!=="object" || Array.isArray(r) || (r.v!==undefined&&r.v!==1) ||
       d > 5 ||
       --budget < 0 ||
       !validBounds(r) ||
@@ -388,6 +401,7 @@ export function validTree(tree: Rule): boolean {
           "steps",
           "position",
           "role",
+          "roleStreet",
           "value",
           "mode",
         ].includes(k),
@@ -396,6 +410,7 @@ export function validTree(tree: Rule): boolean {
       return false;
     if (["and", "or", "not"].includes(r.kind))
       return (
+        Object.keys(r).every(k=>["kind","v","items"].includes(k)) &&
         Array.isArray(r.items) &&
         r.items.length > 0 &&
         (r.kind !== "not" || r.items.length === 1) &&
@@ -407,6 +422,13 @@ export function validTree(tree: Rule): boolean {
       (r.street !== undefined && ![0, 1, 2, 3].includes(r.street))
     )
       return false;
+    const allowed=["kind","v",...(
+      ["position","card","holding"].includes(r.kind)?["value"]:
+      ["stack","net","players","raises","participants"].includes(r.kind)?["street","min","max"]:
+      ["role","heroRole"].includes(r.kind)?["role","street","position","min","max"]:
+      r.kind==="line"?["mode","street","steps","position","role","roleStreet","min","max"]:["street"]
+    )];
+    if(!Object.keys(r).every(k=>allowed.includes(k)))return false;
     if (
       (r.mode !== undefined && !has(modes, r.mode)) ||
       (r.role !== undefined && !has(roles, r.role)) ||
@@ -425,6 +447,9 @@ export function validTree(tree: Rule): boolean {
         Array.isArray(r.steps) &&
         r.steps.length > 0 &&
         r.steps.length <= 24 &&
+        (r.roleStreet===undefined || [0,1,2,3].includes(r.roleStreet)) &&
+        (r.role!=="aggressor" || (r.roleStreet??r.street??0)>0) &&
+        (!(r.position||r.role||r.min!==undefined||r.max!==undefined) || r.mode==="villain" || (r.mode!=="hero"&&r.steps.some(x=>x?.who==="villain"))) &&
         r.steps.every(
           (x) =>
             x &&
@@ -441,8 +466,9 @@ export function validTree(tree: Rule): boolean {
       );
     if (r.steps !== undefined) return false;
     if (r.kind === "role" || r.kind === "heroRole")
-      return has(roles, r.role) && (r.role !== "aggressor" || !!r.street);
+      return has(roles, r.role) && (r.role !== "aggressor" || !!r.street) && (r.kind!=="heroRole" || (!r.position&&r.min===undefined&&r.max===undefined));
     if (r.kind === "position") return positions.includes(r.value ?? "");
+    if (r.kind === "holding") return typeof r.value==="string"&&handClasses.includes(r.value);
     if (r.kind === "card")
       return typeof r.value === "string" && /^[2-9TJQKA][shdc]$/.test(r.value);
     return (
@@ -490,6 +516,7 @@ export function describeRule(n: Rule, ru: boolean): string {
     tr(fields[n.kind as keyof typeof fields]),
     n.value,
     n.role && tr(roles[n.role as keyof typeof roles]),
+    n.roleStreet!==undefined && tr(streets[n.roleStreet]),
     n.position,
     range(n),
     n.street != null &&
