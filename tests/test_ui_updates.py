@@ -1,0 +1,50 @@
+import hashlib
+from io import BytesIO
+
+import pytest
+
+import ui_updates as u
+
+
+def release(version="0.3.0-alpha.13", prerelease=True, name=u.EXE):
+    return {"draft": False, "prerelease": prerelease, "tag_name": "mbr-ui-v"+version,
+            "body": "notes", "assets": [{"name": name, "size": 6, "state": "uploaded",
+                "digest": "sha256:"+hashlib.sha256(b'MZtest').hexdigest(),
+                "browser_download_url": f"https://github.com/{u.REPO}/releases/download/mbr-ui-v{version}/{name}"}]}
+
+
+def test_select_is_numeric_and_only_from_pinned_channel():
+    rows = [release("0.3.0-alpha.9"), release("0.4.0-beta.1"), release("9.0.0", False),
+            release("0.3.0-alpha.100"), release()]
+    assert u.select_release(rows, "0.3.0-alpha.12").version == "0.3.0-alpha.100"
+    assert u.select_release(rows[:3], "0.3.0-alpha.12") is None
+
+
+def test_rejects_untrusted_url_and_missing_digest():
+    for key, value in [("browser_download_url", "https://example.net/fake.exe"), ("digest", None), ("size", -6)]:
+        row=release()
+        row["assets"][0][key]=value
+        assert u.select_release([row], "0.3.0-alpha.12") is None
+
+
+def test_download_fails_closed_and_can_retry(tmp_path):
+    depot=tmp_path/"updates"
+    event=[]
+    r=u.select_release([release()], "0.3.0-alpha.12")
+    for data in (b'MZtes', b'MZfake', b'MZtesting', b'PKtest'):
+        with pytest.raises(u.UpdateError):
+            u.download(r, depot, event.append, opener=lambda _: BytesIO(data))
+        assert not list(depot.glob('*'))
+    with pytest.raises(u.UpdateError):
+        u.download(r, depot, event.append, opener=lambda _: BytesIO(b'MZtest'), cancelled=lambda: True)
+    ready=u.download(r, depot, event.append, opener=lambda _: BytesIO(b'MZtest'))
+    assert ready.read_bytes()==b'MZtest'
+    assert event[-1]=={"received":6,"total":6}
+
+
+def test_offline_never_disables_local_use():
+    def unavailable(_):
+        raise OSError("network")
+    with pytest.raises(u.UpdateError):
+        u.check("0.3.0-alpha.12", opener=unavailable)
+    assert u.check("0.3.0-alpha.12", opener=lambda _: BytesIO(b'[]')) is None

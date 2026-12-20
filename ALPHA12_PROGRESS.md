@@ -1,0 +1,9 @@
+# Alpha.12 — Windows update checkpoints
+Base: alpha.11 PR #16, 101803ee2f65f7b13951bfd0b8677da8249e82b7. Keep main, alpha.11, legacy Tk updater and all existing artifacts untouched.
+
+1. Release trust boundary and streaming download: pin the public repository, explicit channel and asset, use GitHub REST-hosted SHA-256 over verified HTTPS, fail closed. No token in the app.
+2. Installation: stage beside the EXE, use a separate helper process, atomic replacement and retained previous binary; gate database writes at confirmation and shutdown. Confirm real Qt startup before keeping the new binary.
+3. Settings: compact UI, asynchronous checks outside database workers, persistent application profile independent of PyInstaller paths. SQLite, catalog and analysis formats unchanged.
+4. Test isolated packaged Windows EXEs, then publish an Alpha prerelease only from the dedicated release ref after all mandatory jobs pass. One audit ZIP, EXE link separately.
+
+- Phase 1: Release discovery, size/digest checks and staged download verified (4 cases). Repository is public; no client credentials.
