@@ -428,22 +428,34 @@ def exercise(app, window, page, destination, version, retained):
             b.click();return true;
         })()""",
         """(() => {
-            const popup=document.querySelector('.pro-popup');
+            const popup=document.querySelector('.tactical-popup[data-popup-family=opening]');
             if(!popup?.textContent.includes('Small sample')||!popup.textContent.includes('first decisions'))return false;
-            const b=[...popup.querySelectorAll('button')].find(x=>x.textContent.trim()==='Event hands');
+            const b=[...popup.querySelectorAll('.popup-inspect button')].find(x=>x.textContent.trim()==='Matrix');
+            if(!b||b.disabled)return false;
+            const pin=[...popup.querySelectorAll('button')].find(x=>x.textContent.trim()==='Pin popup');
+            pin.click();b.click();return true;
+        })()""",
+        """(() => {
+            const popup=document.querySelector('.popup-pinned .tactical-popup');
+            if(popup?.querySelectorAll('.night-matrix button').length!==169)return false;
+            const b=[...popup.querySelectorAll('.popup-nav button')].find(x=>x.textContent.trim()==='Comparison');
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=[...document.querySelectorAll('.tactical-popup button')].find(x=>x.textContent.trim()==='Event hands');
             if(!b||b.disabled)return false;
             b.click();return true;
         })()""",
         """(() => {
-            const history=document.querySelector('#profile-hands');
-            if(!history?.open||!history.querySelector('.archive-history strong')?.textContent.trim().endsWith('0'))return false;
+            const history=document.querySelector('.popup-history');
+            if(!history||!history.querySelector('.archive-history strong')?.textContent.trim().endsWith('0'))return false;
             const b=[...history.querySelectorAll('button')].find(x=>x.textContent.trim()==='Opportunities');
             if(!b||b.getAttribute('aria-pressed')!=='false')return false;
             b.click();return true;
         })()""",
         """(() => {
-            const rows=document.querySelectorAll('#profile-hands tbody tr');
-            const b=document.querySelector('#profile-hands [aria-label="Replay BR998"]');
+            const rows=document.querySelectorAll('.popup-history tbody tr');
+            const b=document.querySelector('.popup-history [aria-label="Replay BR998"]');
             if(rows.length!==1||!b)return false;
             b.click();return true;
         })()""",
@@ -453,7 +465,7 @@ def exercise(app, window, page, destination, version, retained):
             b.click();return true;
         })()""",
         """(() => {
-            const b=document.querySelector('#profile-hands [aria-label="Replay BR998"]');
+            const b=document.querySelector('.popup-history [aria-label="Replay BR998"]');
             if(!b||document.querySelectorAll('.research-active button').length!==4)return false;
             document.querySelector('nav button[data-workspace="Settings"]').click();return true;
         })()""",

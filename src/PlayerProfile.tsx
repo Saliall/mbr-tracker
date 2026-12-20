@@ -1,8 +1,10 @@
-import {useEffect,useState} from "react";
+import {useCallback,useState} from "react";
 import {t} from "./i18n";
 import {frequencyHelp,STATS} from "./StatInfo";
 import {fmt} from "./Analytics";
-import type {Snapshot,Drill} from "./Explorer";
+import type {Snapshot,OpenReplay} from "./Explorer";
+import {StatisticsPopup,type PopupStart} from "./StatisticsPopup";
+import {familyOf,templatesFor} from "./popupConfig";
 import "./PlayerProfile.css";
 
 type StatGroup = [string,string[]];
@@ -21,30 +23,18 @@ const post:StatGroup[]=[
 export const smallSample=30;
 export const statName=(key:string)=>t(STATS[key]?.label??key);
 const rate=(h:number,o:number)=>!o?"∅":h>0&&2000*h<o?"<0.1%":fmt(100*h/o,1)+"%";
-type Spot={stat:string;pos?:string;hits:number;opps:number};
-
-export function PlayerProfile({data:d,stage,chosen,select,openDetail}:{data:Snapshot;stage:string;chosen:string[];select:(v:Drill)=>void;openDetail:(stat:string,chosen:string[])=>void}) {
-  const [spot,setSpot]=useState<Spot>();
+export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snapshot;stage:string;chosen:string[];query:Record<string,unknown>;openReplay:OpenReplay}) {
+  const [spot,setSpot]=useState<PopupStart>();
+  const close=useCallback(()=>setSpot(undefined),[]);
   const final=stage==="final";
   const rows=d.positions.filter(r=>!chosen.length||chosen.includes(r.position)).sort((a,b)=>order.indexOf(a.position)-order.indexOf(b.position));
-  useEffect(()=>{
-    if(!spot)return;
-    const escape=(event:KeyboardEvent)=>{if(event.key==="Escape")setSpot(undefined);};
-    window.addEventListener("keydown",escape);
-    return ()=>window.removeEventListener("keydown",escape);
-  },[spot]);
-
-  const open=(s:Spot,hits:boolean)=>{
-    select({stat:s.stat,hits,...(s.pos?{chosen:[s.pos]}:{})});
-    setSpot(undefined);
-  };
   function cell(stat:string,pos?:string) {
     const bag=pos?rows.find(row=>row.position===pos)?.counts:d.stats;
     const [hits,opps]=bag?.[stat]??[0,0];
     const label=statName(stat);
     return <button type="button" className={opps?"pro-value":"pro-value quiet"} title={frequencyHelp(stat,hits,opps)}
       aria-label={`${label} · ${pos??t("Total")} · ${rate(hits,opps)} · ${hits}/${opps}`}
-      onClick={()=>setSpot({stat,pos,hits,opps})}>
+      onClick={()=>setSpot({family:familyOf(stat),stat,position:pos})}>
       <strong>{d.n?rate(hits,opps):"—"}</strong>
       {opps>0&&<small>{fmt(hits)}/{fmt(opps)}{opps<smallSample?" ◦":""}</small>}
     </button>;
@@ -67,13 +57,17 @@ export function PlayerProfile({data:d,stage,chosen,select,openDetail}:{data:Snap
     <h2>{t(final?"Final statistics":"Rush statistics")}</h2>
     <div className="panel pp-summary">
       <span>{t("Hands")} <b>{fmt(d.n)}</b></span>
-      <span>BB/100 <b>{rates?fmt(d.summary.bb100,2,true):"—"}</b></span>
+      <span><button aria-label={t("Performance in chips")} onClick={()=>setSpot({family:"results"})}>BB/100 <b>{rates?fmt(d.summary.bb100,2,true):"—"}</b></button></span>
       <span title={t("All-in EV per 100 hands · preliminary")}>EV BB/100 <b>{rates?fmt(d.summary.evbb100,2,true):"—"}</b></span>
       {["VPIP","PFR"].map(stat=><span key={stat}>{stat} {cell(stat)}</span>)}
     </div>
     {d.n>0&&!rates&&<p>{t("Incomplete net, EV or blind data · rates unavailable.")}</p>}
     {!!d.summary.unresolved&&<p>{t("Partial or unresolved EV:")} {fmt(d.summary.unresolved)} / {fmt(d.n)}</p>}
     {!d.n&&<p>{t("No hands match the current filters.")}</p>}
+    <nav className="panel popup-launcher" aria-label={t("Statistics popups")}><strong>{t("Statistics popups")}</strong>
+      {templatesFor(stage).map(f=><button type="button" className="btn" key={f.id} data-popup-open={f.id} onClick={()=>setSpot({family:f.id})}>{t(f.title)}</button>)}
+    </nav>
+    {spot&&<StatisticsPopup key={JSON.stringify(spot)} start={spot} stage={stage} data={d} query={query} openReplay={openReplay} close={close}/>}
     <div className="pro-layout">
       <div className="pro-groups">
         {block(initiative,true)}
@@ -89,22 +83,6 @@ export function PlayerProfile({data:d,stage,chosen,select,openDetail}:{data:Snap
         <p>{t("Percentages describe the filtered archive, not a recommended frequency.")}</p>
       </div>
     </div>
-    {spot&&<div className="overlay pro-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setSpot(undefined)}}>
-      <section className="panel modal pro-popup" role="dialog" aria-modal="true" aria-label={statName(spot.stat)}>
-        <div className="panelhead"><h2>{statName(spot.stat)} · {spot.pos??t("Total")}</h2><button autoFocus className="btn ml-auto" onClick={()=>setSpot(undefined)}>{t("Close")}</button></div>
-        <div className="pro-body">
-          <div className="pro-metrics"><span><strong>{d.n?rate(spot.hits,spot.opps):"—"}</strong>{t("Frequency")}</span>
-            <span><strong>{fmt(spot.hits)}</strong>{t("Events")}</span><span><strong>{fmt(spot.opps)}</strong>{t("Opportunities")}</span></div>
-          <p>{frequencyHelp(spot.stat,spot.hits,spot.opps).split("\n")[0]}</p>
-          {!d.n?<p>{t("No hands match the current filters.")}</p>:!spot.opps?<p>{t("No eligible opportunities. This is not a 0% frequency.")}</p>:spot.opps<smallSample?<p className="pro-notice">{t("Small sample: fewer than 30 opportunities. Do not treat this frequency as a strategic trend.")}</p>:null}
-          <div className="analysis-toolbar">
-            <button type="button" className="btn" disabled={!spot.opps} onClick={()=>open(spot,true)}>{t("Event hands")}</button>
-            <button type="button" className="btn primary" disabled={!spot.opps} onClick={()=>open(spot,false)}>{t("Opportunity hands")}</button>
-            <button type="button" className="btn" disabled={!spot.opps} onClick={()=>{openDetail(spot.stat,spot.pos?[spot.pos]:chosen);setSpot(undefined);}}>{t("Matrix")}</button>
-          </div>
-          <p>{t("The lists show distinct hands. One hand may contain several eligible decisions.")}</p>
-        </div>
-      </section>
-    </div>}
+
   </div>;
 }

@@ -6,14 +6,13 @@ import {handClasses} from "./RangeEditor";
 import "./night.css";
 
 type StatCell={hits:number;opportunities:number;hands:number};
-type StatData={stat:string;classes:Record<string,StatCell>;seen:number;hits:number;opportunities:number;known_hands:number;known_opps:number};
+export type StatData={stat:string;classes:Record<string,StatCell>;seen:number;hits:number;opportunities:number;known_hands:number;known_opps:number};
 
 export function StatDetail({stat,query,close}:{stat:string;query:object;close:()=>void}) {
   const key=JSON.stringify({...query,stat});
   const cache=useRef(new Map<string,StatData>());
   const [snapshot,setSnapshot]=useState<{key:string;data?:StatData;error?:string}>();
   const [pinned,pin]=useState(false);
-  const [cell,focus]=useState("");
   useEffect(()=>{
     if(!stat)return;
     let active=true;
@@ -36,24 +35,31 @@ export function StatDetail({stat,query,close}:{stat:string;query:object;close:()
   if(!stat)return null;
   const r=snapshot?.key===key?snapshot:undefined;
   const data=r?.data;
-  const selection=cell?data?.classes[cell]:undefined;
   const body=<section className={"panel night-detail"+(pinned?" night-pinned":" modal")} role={pinned?"region":"dialog"} aria-label={t("Stat Detail")}>
     <div className="panelhead"><h2>{t("Stat Detail ·")} {t(STATS[stat]?.label??stat)}</h2><button className="btn ml-auto" onClick={()=>pin(!pinned)}>{t(pinned?"Unpin":"Pin detail")}</button><button className="btn" onClick={close}>{t("Close detail")}</button></div>
     {!data?<p role={r?.error?"alert":"status"}>{r?.error??t("Loading opportunities…")}</p>:<>
-      <p>{data.hits}/{data.opportunities} {t("hits ·")} {data.seen} {t("hands · known dealt-to-Hero hands")} {data.known_hands}/{data.seen} {t("· covered opportunities")} {data.known_opps}/{data.opportunities}</p>
+      <StatMatrix data={data}/>
+    </>}
+  </section>;
+  return pinned?body:<div className="overlay" onMouseDown={e=>{if(e.currentTarget===e.target)close();}}>{body}</div>;
+}
+
+export function StatMatrix({data,distribution=false,onHand}:{data:StatData;distribution?:boolean;onHand?:(hand:string)=>void}) {
+  const [cell,focus]=useState("");
+  const selection=cell?data.classes[cell]:undefined;
+  return <>
+      <p>{!distribution&&<>{data.hits}/{data.opportunities} {t("hits ·")} </>}{data.seen} {t("hands · known dealt-to-Hero hands")} {data.known_hands}/{data.seen} {t("· covered opportunities")} {data.known_opps}/{data.opportunities}</p>
       <p>{t("Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.")}</p>
       <div className="night-matrix" aria-label={t("Stat matrix")}>
         {handClasses.map(key=>{
           const x=data.classes[key];
           const n=x?100*x.hits/x.opportunities:null;
-          return <button key={key} type="button" className={x?"observed":"unobserved"} onClick={()=>focus(key)}
-            style={{"--frequency":n??0} as React.CSSProperties}>{key}
-            <span className="night-tip" role="tooltip">{x?`${n?.toFixed(1)}% · ${x.hits}/${x.opportunities} · ${x.hands} ${t("hands")}`:t("No known sample")}</span>
+          return <button key={key} type="button" className={x?"observed":"unobserved"} onClick={()=>{focus(key);if(x&&onHand)onHand(key);}}
+            style={{"--frequency":distribution?(x?42:0):n??0} as React.CSSProperties}>{key}
+            <span className="night-tip" role="tooltip">{x?(distribution?`${x.hands} ${t("hands")}`:`${n?.toFixed(1)}% · ${x.hits}/${x.opportunities} · ${x.hands} ${t("hands")}`):t("No known sample")}</span>
           </button>;
         })}
       </div>
       {cell&&<p>{cell}: {selection?`${selection.hits}/${selection.opportunities} · ${selection.hands} ${t("hands")}`:t("No known sample")}</p>}
-    </>}
-  </section>;
-  return pinned?body:<div className="overlay" onMouseDown={e=>{if(e.currentTarget===e.target)close();}}>{body}</div>;
+  </>;
 }

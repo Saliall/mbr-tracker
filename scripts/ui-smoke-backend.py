@@ -54,6 +54,22 @@ def main():
             from tests.test_alpha8_stats import DELAY, OPEN_JAM, hu
             archives.extend([hu(OPEN_JAM,40,ident=875),hu(DELAY,80,ident=876)])
             final_count += 2
+            if os.environ.get("MBR_TACTICAL_SCREEN"):
+                from tests.test_decision_state import archive
+                for index,size in enumerate((40,50,80),1):
+                    raw=archive({"V":250,"S":250,"Hero":250},f"V: raises {size-20} to {size}\nS: folds\nHero: folds\nUncalled bet ({size-20}) returned to V",50,winner="V",size=5)
+                    archives.append(raw.replace("#BR9:",f"#BR{880+index}:"))
+                    n+=1
+                for i,(hero,opener) in enumerate(((500,300),(200,300),(300,300))):
+                    max_call=min(hero,opener)
+                    action=(f"Other: raises {opener-20} to {opener} and is all-in\nHero: "
+                            + ("folds"+f"\nUncalled bet ({opener-20}) returned to Other\nOther collected 40 from pot" if i==1 else
+                               f"calls {max_call-20}"+(" and is all-in" if hero==max_call else "")+
+                               "\n*** FLOP *** [2s 3d 4c]\n*** TURN *** [2s 3d 4c] [5h]\n*** RIVER *** [2s 3d 4c 5h] [9d]"+
+                               f"\nHero collected {2*max_call} from pot"))
+                    archives.append(hu(action,40 if i==1 else 2*max_call,hero=hero,other=opener,hero_button=False,ident=890+i))
+                    final_count+=1
+
         archived.write_text("\n".join(archives), encoding="utf-8")
         counts, errors = run("import", [str(archived)])
         if errors or counts.get("rush") != n or counts.get("final") != final_count:
