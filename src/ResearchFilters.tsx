@@ -5,14 +5,14 @@ import type {Filters} from "./data";
 
 const groups = [
   ["Preflop", [
-    ["pre_event","Preflop event",[["limp","Limp"],["open","Open raise"],["call_open","Call vs open"],["threebet","3bet"],["fourbet","4bet"],["squeeze","Squeeze"],["fold_threebet","Fold vs 3bet"],["push","Hero all-in preflop"],["call_push","Call push"]]],
+    ["pre_event","Preflop event",[["limp","Limp"],["open","Open raise"],["call_open","Call vs open"],["threebet","3bet"],["fourbet","4bet"],["squeeze","Squeeze"],["fold_threebet","Fold vs 3bet"],["push","Hero all-in preflop"],["call_push","Call push"],["open_push","Open shove"],["cold_call","Cold Call"],["rejam","Rejam"],["call_direct_push","Call direct shove"],["fold_fourbet","Fold vs 4-Bet"]]],
     ["pots","Pot type",[["unraised","Unraised"],["single","Single-raised pot"],["threebet","3-bet pot"],["fourbet","4-bet pot"],["reraised","Reraised"]]],
     ["table_players","Players dealt in",Array.from({length:8},(_,i)=>[String(i+2),String(i+2)])],
     ["opponent","Sole opponent position",["UTG","UTG+1","MP","MP+1","HJ","CO","BTN","BTN/SB","SB","BB"].map(x=>[x,x])]
   ]],
   ["Postflop", [
     ["post_street","Street seen",[["flop","Flop"],["turn","Turn"],["river","River"]]],
-    ["post_action","Postflop action",[["bets","Bets"],["checks","Checks"],["calls","Calls"],["raises","Raises"],["folds","Folds"],["cbet","Continuation bet"],["fold_cbet","Fold to continuation bet"],["check_raise","Check raise"]]],
+    ["post_action","Postflop action",[["bets","Bets"],["checks","Checks"],["calls","Calls"],["raises","Raises"],["folds","Folds"],["cbet","Continuation bet"],["fold_cbet","Fold to continuation bet"],["check_raise","Check raise"],["missed_cbet","Missed Flop C-Bet"],["delayed_cbet","Delayed Turn C-Bet"],["turn_probe","Turn probe"]]],
     ["relative","Relative position",[["ip","In position (IP)"],["oop","Out of position (OOP)"]]]
   ]],
   ["Results", [

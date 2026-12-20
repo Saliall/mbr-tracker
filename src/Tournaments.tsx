@@ -6,7 +6,8 @@ import type { Filters } from "./data";
 
 type Tournament = {history:string;observedStack?:number;id:string;day:string;buyin:string;status:string;outcome:string|null;reason:string;first?:string;chips?:number;bb?:number;rank?:number;share?:number;rush:number;bucket?:number};
 type Metrics = Record<string,number|null>;
-type TransitionData = {metrics:Metrics;days:Record<string,Metrics>;items:(Tournament & {chipBucket?:number})[];bins:number[];chip_bins:number[];placements:Record<string,number>};
+type StackPlaces={missing_start:number;rows:{group:number;starts:number;finishes:number;mean:number|null;top3:number|null}[]};
+type TransitionData = {metrics:Metrics;days:Record<string,Metrics>;items:(Tournament & {chipBucket?:number})[];bins:number[];chip_bins:number[];placements:Record<string,number>;stack_places:StackPlaces};
 const metricNames:Record<string,string> = {
   carry:"Average carry per covered tournament",carry_n:"Tournaments in carry sample", observed:"Observed",known:"Known results",coverage:"Result coverage %",finals:"Finals",rate:"Final / known %",
   probable:"Probable starts",stackCoverage:"Starts / Final %",terminal:"Bust observed",incomplete:"Unverified prefix",
@@ -53,6 +54,19 @@ function DailyFinal({days}:{days:Record<string,Metrics>}) {
 const bins = ["<5","5–10","10–15","15–20","20–30","30+"];
 const num = (x?:number|null) => x == null ? "—" : fmt(x, Number.isInteger(x)?0:2);
 
+function EntryPlacements({data}:{data:StackPlaces|undefined}) {
+  if(!data)return null;
+  const labels=["<10 BB","10–<20 BB","20–<40 BB","40+ BB"];
+  return <details className="analysis-extra pro-entry-placements">
+    <summary>{t("Final entry stack and finishing place")}</summary>
+    <p>{t("Compares probable starting stacks with verified results. This is an observed association, not causation.")}</p>
+    <table className="compact-grid"><thead><tr>{["Final stack BB","Probable starts","Known final places","Mean final place","Top three %"].map(x=><th key={x}>{t(x)}</th>)}</tr></thead>
+      <tbody>{data.rows.map(r=><tr key={r.group}><td>{labels[r.group]}</td><td>{fmt(r.starts)}</td><td>{fmt(r.finishes)}</td>
+        <td>{num(r.mean)}</td><td>{r.top3===null?"—":num(100*r.top3/r.finishes)+"%"}</td></tr>)}</tbody></table>
+    <small>{t("Finals without a usable starting stack:")} {fmt(data.missing_start)} · {t("Only positions verified by tournament summaries are included.")}</small>
+  </details>;
+}
+
 export function TournamentOverview({stage,filters,openArchive}:{stage:string;filters:Filters;openArchive:()=>void}) {
   const d=useQuery<TransitionData>({transitions:true,date_from:filters.date_from.replace(/-/g,"/"),date_to:filters.date_to.replace(/-/g,"/"),buyin:filters.buyin})?.value;
   if(!d)return null;
@@ -62,6 +76,7 @@ export function TournamentOverview({stage,filters,openArchive}:{stage:string;fil
     <dl className="archive-metrics">{selected.map(k=><div key={k}><dt title={t(notes[k]??"Only positions verified by tournament summaries are included.")}>{t(labels[k as keyof typeof labels])}</dt>
     <dd>{num(d.metrics[k])}{d.metrics[k]!=null&&["rate","wins_rate","top3_rate"].includes(k)?"%":""}</dd></div>)}</dl>
     {final&&Object.keys(d.placements).length>0&&<p>{t("Verified place distribution")}: {Object.entries(d.placements).map(([place,n])=>place+" → "+num(n)).join(" · ")}</p>}
+    {final&&<EntryPlacements data={d.stack_places}/>}
     <small>{t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}</small>
   </section>;
 }

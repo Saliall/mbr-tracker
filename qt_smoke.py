@@ -128,7 +128,7 @@ def exercise(app, window, page, destination, version, retained):
             return
         timer.stop()
         result = dict(version=version, window_loaded=True, webchannel=True,
-                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, research_round_trip=True, language_switched=True, scenario_seconds=round(perf_counter()-started, 3))
+                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, research_round_trip=True, profile_popup_round_trip=True, language_switched=True, scenario_seconds=round(perf_counter()-started, 3))
         Path(destination).write_text(json.dumps(result), encoding="utf-8")
         saved = True
         window.close()
@@ -420,6 +420,41 @@ def exercise(app, window, page, destination, version, retained):
             const rows=document.querySelectorAll('.position-hands tbody tr');
             if(rows.length!==1||!rows[0].textContent.includes('BR998'))return false;
             if(document.querySelectorAll('.research-active button').length!==4)return false;
+            document.querySelector('nav button[data-workspace="Player Profile"]').click();return true;
+        })()""",
+        """(() => {
+            const b=document.querySelector('[data-page="Player Profile"] button[aria-label^="Open shove · Total"]');
+            if(!b||!b.getAttribute('aria-label').includes('0/1'))return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const popup=document.querySelector('.pro-popup');
+            if(!popup?.textContent.includes('Small sample')||!popup.textContent.includes('first decisions'))return false;
+            const b=[...popup.querySelectorAll('button')].find(x=>x.textContent.trim()==='Event hands');
+            if(!b||b.disabled)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const history=document.querySelector('#profile-hands');
+            if(!history?.open||!history.querySelector('.archive-history strong')?.textContent.trim().endsWith('0'))return false;
+            const b=[...history.querySelectorAll('button')].find(x=>x.textContent.trim()==='Opportunities');
+            if(!b||b.getAttribute('aria-pressed')!=='false')return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const rows=document.querySelectorAll('#profile-hands tbody tr');
+            const b=document.querySelector('#profile-hands [aria-label="Replay BR998"]');
+            if(rows.length!==1||!b)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=document.querySelector('.replay [aria-label="Back to Player Profile"]');
+            if(!b||document.querySelectorAll('[data-replay-seat]').length!==2)return false;
+            b.click();return true;
+        })()""",
+        """(() => {
+            const b=document.querySelector('#profile-hands [aria-label="Replay BR998"]');
+            if(!b||document.querySelectorAll('.research-active button').length!==4)return false;
             document.querySelector('nav button[data-workspace="Settings"]').click();return true;
         })()""",
         """(() => {

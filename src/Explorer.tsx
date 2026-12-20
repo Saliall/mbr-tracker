@@ -1,7 +1,7 @@
 import {t,formatMessage,localError} from "./i18n";
 import {STATS,frequencyHelp} from "./StatInfo";
 import {Cards} from "./HandReplayer";
-import {PlayerProfile} from './PlayerProfile';
+import {PlayerProfile,statName} from './PlayerProfile';
 import {useEffect, useState} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
 import {fmt,seriesColors} from './Analytics';
@@ -53,6 +53,7 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
   const [sort,setSort]=useState("played"),[descending,setDescending]=useState(true);
   const [chips,setChips]=useState(()=>localStorage.getItem("mbr-history-units")!=="BB");
   const [advanced,setAdvanced]=useState<Record<string,string>>({});
+  const scopedSeats=(query as {seats?:string}).seats;
   const request={...query,...advanced,action:advanced.street?advanced.action:"",page:true,offset,sort,descending,chips,search};
   const result=useQuery<Page>(request);
   const d=result?.value;
@@ -78,7 +79,7 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
         value={advanced.hero_card??""} onChange={e=>{setAdvanced({...advanced,hero_card:e.target.value});reset();}}/></label>
       <label>{t("Second Hero card")} <input className="btn" aria-label={t("Second Hero card")} placeholder="Kd" maxLength={2}
         value={advanced.hero_card2??""} onChange={e=>{setAdvanced({...advanced,hero_card2:e.target.value});reset();}}/></label>
-      <label>{t("Seats")} <select className="btn" aria-label={t("Hand filter seats")} value={advanced.seats??""}
+      <label>{t("Seats")} <select className="btn" aria-label={t("Hand filter seats")} value={scopedSeats||advanced.seats||""} disabled={Boolean(scopedSeats)}
         onChange={e=>{const next={...advanced};if(e.target.value)next.seats=e.target.value;else delete next.seats;setAdvanced(next);reset();}}>
         <option value="">{t("All")}</option>{[2,3,4,5,6,7,8,9].map(n=><option key={n}>{n}</option>)}</select></label>
       {Object.entries(historyNumbers).map(([k,label])=><label key={k}>{t(label)} <input className="btn hand-number" type="number" step="any"
@@ -171,10 +172,10 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
           const rows=Object.entries(stats).filter(([k])=>group(k)===g);
           if(!rows.length) return null;
           return <div key={g}><strong>{t(g)}</strong>{rows.map(([k,[h,o]])=><div key={k} style={{display:'grid',gridTemplateColumns:'135px 60px 48px 10px 48px 58px 1fr',gap:3}}>
-            <span tabIndex={0} title={frequencyHelp(k,h,o)}>{STATS[k]?.label??k}</span><b>{num(100*h/o)}%</b><button title={t("Event hands")} onClick={()=>go(k,true)}>{h}</button><span>/</span><button title={t("Opportunity hands")} onClick={()=>go(k,false)}>{o}</button><button className="history-link" aria-label={'Stat detail '+k} onClick={()=>{set(false);detail(k)}}>{t("Matrix")}</button><span>{STATS[k] ? frequencyHelp(k,h,o).split("\n")[0] : definitions[k]??"—"}</span>
+            <span tabIndex={0} title={frequencyHelp(k,h,o)}>{statName(k)}</span><b>{num(100*h/o)}%</b><button title={t("Event hands")} onClick={()=>go(k,true)}>{h}</button><span>/</span><button title={t("Opportunity hands")} onClick={()=>go(k,false)}>{o}</button><button className="history-link" aria-label={'Stat detail '+k} onClick={()=>{set(false);detail(k)}}>{t("Matrix")}</button><span>{STATS[k] ? frequencyHelp(k,h,o).split("\n")[0] : definitions[k]??"—"}</span>
           </div>)}</div>;
         })}
-        {!Object.keys(stats).length&&'No recorded opportunities'}
+        {!Object.keys(stats).length&&t('No recorded opportunities')}
         <p>{t("Select either count for distinct hands. Multiple opportunities may occur in one hand.")}</p></div>
       </div></div>}
   </>;
@@ -183,16 +184,17 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   const [drill, select] = useState<Drill>();
   const [seats, setSeats] = useState('');
   const [position, setPosition] = useState('');
-  const query = {...filters,stage,seats,date_from:filters.date_from.replace(/-/g,'/'),date_to:filters.date_to.replace(/-/g,'/')};
+  const [depth,setDepth]=useState('');
+  const query = {...filters,stage,seats,profile_depth:depth,date_from:filters.date_from.replace(/-/g,'/'),date_to:filters.date_to.replace(/-/g,'/')};
   const chosen = position ? [position] : [];
   const response = useQuery<Snapshot>({...query,chosen,profile_only:true});
   const data = response?.value;
-  useEffect(()=>select(undefined),[filters,stage,seats,position]);
+  useEffect(()=>{select(undefined);setDetail(undefined);},[filters,stage,seats,position,depth]);
   useEffect(()=>{
     if(drill) document.getElementById('profile-hands')?.scrollIntoView({block:'nearest'});
   },[drill]);
-  const [activityOpen,setActivityOpen]=useState(true);
-  const [detail,setDetail]=useState("");
+  const [activityOpen,setActivityOpen]=useState(false);
+  const [detail,setDetail]=useState<{stat:string;chosen:string[]}>();
   const [profileHands,setProfileHands]=useState(false);
   const history = {...query,chosen,...drill};
   return <section className="pp-profile">
@@ -206,12 +208,16 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
         <option value="">{t("All positions")}</option>
         {[...new Set([...(data?.positions.map(row=>row.position)??[]),...(position?[position]:[])])].filter(Boolean).map(pos=><option key={pos}>{pos}</option>)}
       </select></label>
-      {data && <Facts stats={data.stats} select={select} detail={setDetail}/>}
+      <label>{t("Profile stack band")} <select className="btn" aria-label={t("Profile stack band")} value={depth} onChange={event=>setDepth(event.target.value)}>
+        <option value="">{t("All")}</option><option value="under10">&lt;10 BB</option><option value="mid10">10–&lt;20 BB</option>
+        <option value="mid20">20–&lt;40 BB</option><option value="over40">40+ BB</option>
+      </select></label>
+      {data && <Facts stats={data.stats} select={select} detail={stat=>setDetail({stat,chosen})}/>}
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
-      <StatDetail stat={detail} query={{...query,chosen}} close={()=>setDetail("")}/>
-      <PlayerProfile data={data} stage={stage} chosen={chosen} definitions={definitions} select={select}/>
-      <details className="panel analysis-extra" open onToggle={e=>setActivityOpen(e.currentTarget.open)}>
+      <StatDetail stat={detail?.stat??""} query={{...query,chosen:detail?.chosen??chosen}} close={()=>setDetail(undefined)}/>
+      <PlayerProfile data={data} stage={stage} chosen={chosen} select={select} openDetail={(stat,selected)=>setDetail({stat,chosen:selected})}/>
+      <details className="panel analysis-extra" onToggle={e=>setActivityOpen(e.currentTarget.open)}>
         <summary>{t("Recorded postflop aggression and definitions")}</summary>
         {activityOpen&&<ActivityBreakdown query={{...query,chosen}}/>}
       </details>
@@ -219,7 +225,7 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
         <summary>{t("Hands in this selection")}</summary>
         {drill&&
         <div className="analysis-toolbar">
-          <strong>{t(drill.stat)}</strong>
+          <strong>{statName(drill.stat)}</strong>
           <button className="btn" aria-pressed={drill.hits} onClick={()=>select({...drill,hits:true})}>{t("Events")}</button>
           <button className="btn" aria-pressed={!drill.hits} onClick={()=>select({...drill,hits:false})}>{t("Opportunities")}</button>
           <button className="btn" onClick={()=>select(undefined)}>{t("Close drill")}</button>

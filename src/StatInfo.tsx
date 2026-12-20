@@ -12,7 +12,7 @@ export const STATS:Record<string,StatSpec>={
   "Call vs 3bet":{group:"Preflop",label:"Call vs 3-Bet",help:"Колл 3-бета после своего открытия / ситуации, где открывший игрок столкнулся с 3-бетом.",en:"Opener called / opener faced a 3-bet."},
   Limp:{group:"Preflop",label:"Limp",help:"Колл блайнда без предыдущего рейза / первые действия игрока, когда он должен был доставить фишки.",en:"Called / first action facing chips without a prior raise."},
   Squeeze:{group:"Preflop",label:"Squeeze",help:"Рейз после рейза и колла / ситуации, где такой рейз был возможен.",en:"Raised / legal raises after one raise and callers."},
-  Iso:{group:"Preflop",label:"Iso",help:"Рейз после лимпов / доступные рейзы без предыдущего рейза.",en:"Raised after limps / legal raises with no previous raise."},
+  Iso:{group:"Preflop",label:"Iso",help:"Рейз после лимпа / легальные рейзы в раздаче хотя бы с одним коллом до первого рейза.",en:"Raised / legal raise decisions after at least one limp and before any raise."},
   Push:{group:"Preflop",label:"Push",help:"Олл-ин рейзом / ситуации, где разрешалось рейзить.",en:"Raised all-in / legal preflop raises."},
   "Flop cbet":{group:"Flop",label:"Flop C-Bet",help:"Ставка на флопе от игрока, который последним рейзил префлоп / его возможности поставить на флопе без ставки.",en:"Continuation bet / suitable opportunities as preflop aggressor on an unbet flop."},
   "Fold vs flop cbet":{group:"Flop",label:"Fold vs Flop C-Bet",help:"Фолд в ответ на контбет флопа / случаи, когда игрок напрямую столкнулся с этим контбетом.",en:"Folded / faced the flop continuation bet directly."},
@@ -33,8 +33,30 @@ export const STATS:Record<string,StatSpec>={
   "Fold vs Turn cbet":{group:"Turn",label:"Fold to Turn CBet",help:"Фолд напрямую против контбета тёрна / ситуации, где надо было ответить на эту ставку без рейза между игроками.",en:"Folded / directly faced a turn continuation bet."},
   "Fold vs River cbet":{group:"River",label:"Fold to River CBet",help:"Фолд напрямую против контбета ривера / ситуации, где надо было ответить на эту ставку без рейза между игроками.",en:"Folded / directly faced a river continuation bet."},
 };
+const special: [string,StatSpec["group"],string,string,string][]=[
+  ["PFR legal","Preflop","PFR when legal","Раздача с рейзом / раздача с хотя бы одной возможностью рейзить.","Hands with a raise / hands with at least one legal raise."],
+  ["Raise","Preflop","Raise per opportunity","Рейз / каждое решение, где префлоп-рейз разрешён.","Raise / each recorded legal preflop raise decision."],
+  ["Call push","Preflop","Call vs all-in raiser (legacy)","Колл / решения с суммой к коллу, когда последний рейзер был в олл-ине. Может включать мультивей.","Call / decisions with chips to call and the last raiser all-in. May include multiway pots."],
+  ["Open push","Preflop","Open shove","Рейз на весь стек / первые решения в банке без лимпов и рейзов, где надо было доставить фишки и можно рейзить. Короткий легальный олл-ин тоже считается.","All-in raise / first decisions in an unlimped, unraised pot with chips to call and a legal raise. Includes a legal short all-in."],
+  ["Rejam","Preflop","Rejam","Олл-ин ререйз / легальный ререйз против открытия без лимпов и промежуточного колла, если открывший ещё не в олл-ине.","All-in re-raise / legal re-raise facing a first-in open with no intervening call and an opener not already all-in."],
+  ["Cold call","Preflop","Cold Call","Колл / решения против одного опен-рейза с суммой к коллу, если игрок ещё не вкладывал фишки добровольно. Блайнды входят, оверколл возможен.","Call / faced one first-in open with chips to call and no previous voluntary investment. Includes blinds and possible overcalls."],
+  ["Fold vs 4bet","Preflop","Fold vs 4-Bet","Фолд / решения игрока, сделавшего 3-бет, перед прямым ответом на 4-бет с суммой к коллу.","Fold / decisions by the 3-bettor facing the 4-bet with chips to call."],
+  ["Call vs 4bet","Preflop","Call vs 4-Bet","Колл / решения игрока, сделавшего 3-бет, перед прямым ответом на 4-бет с суммой к коллу.","Call / decisions by the 3-bettor facing the 4-bet with chips to call."],
+  ["Call direct push","Preflop","Call direct shove","Колл / решения с суммой к коллу против последнего префлоп-рейзера в олл-ине, когда остались только он и Hero. Короткий олл-ин учитывается; принудительный блайнд — нет.","Call / decisions facing the last preflop raiser already all-in, with chips to call and only the two players still live. Includes legal short raises; excludes forced blinds."],
+  ["Fold direct push","Preflop","Fold direct shove","Фолд / те же решения против прямого пуша, когда остались только Hero и рейзер.","Fold / the same direct all-in decisions with only Hero and the raiser still live."],
+  ["Missed Flop cbet","Flop","Missed Flop C-Bet","Чек / первое решение префлоп-агрессора на флопе без ставок, если он мог поставить.","Check / the preflop aggressor's first decision on an unbet flop when a legal bet was available."],
+  ["Delayed Turn cbet","Turn","Delayed Turn C-Bet","Ставка префлоп-агрессора / первое решение на тёрне без ставок после флопа, где оба оставшихся соперника прочекали и никто не в олл-ине.","Bet / the preflop aggressor's first legal betting decision on an unbet turn after both remaining players checked the flop and neither is all-in."],
+  ["Turn probe","Turn","Turn probe","Ставка не от префлоп-агрессора / первая возможность поставить на тёрне до его хода, когда оба оставшихся игрока прочекали флоп и не в олл-ине.","Lead / the non-aggressor's first legal turn bet before the preflop aggressor acts, after both remaining players checked the flop and neither is all-in."],
+];
+for(const [key,group,label,help,en] of special) STATS[key]={group,label,help,en};
+for(const [key,label,ru,en] of [
+  ["Cover","Call shove · covers","Hero начал раздачу с большим стеком.","Hero started with the larger stack."],
+  ["Covered","Call shove · covered","Hero начал раздачу с меньшим стеком.","Hero started with the smaller stack."],
+  ["Equal","Call shove · equal","Стартовые стеки равны.","Starting stacks were equal."],
+]) STATS["Call direct push · "+key]={group:"Preflop",label,help:STATS["Call direct push"].help+" "+ru+" Не означает автоматического получения баунти.",en:STATS["Call direct push"].en+" "+en+" This does not imply a bounty award."};
 for(const street of ["Flop","Turn","River"] as const) {
   const name={Flop:"флопе",Turn:"тёрне",River:"ривере"}[street];
+  STATS[street+" check-raise"]={group:street,label:street+" Check-Raise",help:`Рейз после своего чека на ${name} / первый ответ на ставку после чека, когда ререйз легален.`,en:"Raised / first response to a wager after checking on this street, when a re-raise was legal."};
   STATS[street+" bet"]={group:street,label:street+" Bet",help:`Поставил на ${name} / ситуации, где можно было сделать первую ставку.`,en:"Bet / could legally bet on an unbet street."};
   STATS[street+" raise"]={group:street,label:street+" Raise",help:`Рейзил на ${name} / ситуации, где был доступен рейз.`,en:"Raised / faced a wager with a legal raise."};
   STATS[street+" fold facing wager"]={group:street,label:street+" Fold vs bet",help:`Сбросил на ${name} / ситуации, где нужно было доставить фишки.`,en:"Folded / faced a wager on this street."};

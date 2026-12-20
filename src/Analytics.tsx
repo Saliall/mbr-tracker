@@ -352,7 +352,7 @@ export function Stats({ data, open, stage="rush" }: { data: Pick<Report, "stats"
   return <section className="panel stats">
     <div className="panelhead"><h2>{t("Key stats")}</h2><button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button></div>
     <div className="stat-summary-grid">
-      {[["Preflop",["VPIP","PFR","RFI","3bet","Fold vs 3bet",stage==="rush"?"Steal":"4bet"]],
+      {[["Preflop",stage==="rush"?["RFI","Open push","3bet","Cold call","Steal","Fold vs Steal"]:["RFI","Open push","Rejam","Call direct push","Call direct push · Cover","Call direct push · Covered"]],
         ["Postflop",stage==="final"?["Flop cbet","Turn cbet","River cbet","Check raise"]:["Flop cbet","Fold vs flop cbet","Flop donk","Check raise"]],
         ["Showdown",["WTSD","W$SD","WWSF"]]].map(([group,keys])=><section key={String(group)}>
           <h3>{t(String(group))}</h3>

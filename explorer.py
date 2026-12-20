@@ -18,6 +18,15 @@ def scope(f):
         if v not in (None, ''):
             q += ' AND ' + expr + '?'
             args.append(int(v) if key == 'seats' else v)
+    if depth := f.get("profile_depth"):
+        bounds={"under10":(None,10),"mid10":(10,20),"mid20":(20,40),"over40":(40,None)}
+        if not isinstance(depth,str) or depth not in bounds:
+            raise ValueError("Invalid profile stack band")
+        low,high=bounds[depth]
+        for op,value in ((">=",low),("<",high)):
+            if value is not None:
+                q+=" AND p.effective_bb"+op+"?"
+                args.append(value)
     return match(q,args,f.get("research"))
 
 
@@ -367,6 +376,30 @@ def metrics(items):
     return m
 
 
+def final_stack_placements(items):
+    """Report observed association; never impute a missing finish or start."""
+    from bisect import bisect_right
+    starts = [0]*4
+    places: list[list[int]] = [[] for _ in starts]
+    missing_start = 0
+    for item in items:
+        if item['outcome']!='Final':
+            continue
+        if 'bb' not in item:
+            missing_start+=1
+            continue
+        index=bisect_right([10,20,40],item['bb'])
+        starts[index]+=1
+        if 'place' in item:
+            places[index].append(item['place'])
+    return dict(missing_start=missing_start, rows=[
+        dict(group=i, starts=n, finishes=len(places[i]),
+             mean=sum(places[i])/len(places[i]) if places[i] else None,
+             top3=sum(x<=3 for x in places[i]) if places[i] else None)
+        for i,n in enumerate(starts)])
+
+
+
 def transitions(c, f):
     from collections import defaultdict
     from itertools import groupby
@@ -395,4 +428,4 @@ def transitions(c, f):
             item['chipBucket']=bisect_right([500,1000,1500,2000,3000],item['chips'])
             chip_bins[item['chipBucket']]+=1
     return dict(metrics=metrics(items), days={day: metrics(days[day]) for day in sorted(days, reverse=True)},
-                bins=bins, chip_bins=chip_bins, placements=dict(Counter(i['place'] for i in items if 'place' in i)), items=sorted(items, key=lambda i: i['day'], reverse=True))
+                bins=bins, chip_bins=chip_bins, stack_places=final_stack_placements(items), placements=dict(Counter(i['place'] for i in items if 'place' in i)), items=sorted(items, key=lambda i: i['day'], reverse=True))
