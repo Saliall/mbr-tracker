@@ -4,6 +4,7 @@ from pathlib import Path
 from datetime import datetime
 from decimal import Decimal
 import final_facts
+import pro_stats
 from dataclasses import dataclass, field
 from collections import defaultdict, Counter
 
@@ -67,6 +68,7 @@ def parse(raw):
     if h.bb<=0: raise ValueError('invalid blind')
     street=-1; invested=defaultdict(int); price=0; last_raise=h.bb; raises=0; limpers=0; acted={}; summary=False; seen_hole=False; pot_seen=False; last_aggressor=None; preflop_aggressor=None; opener=None; cbet_seen=False; flop_bettor=None; checked=set(); sb_name=bb_name=None
     steal_events=[]; steal_open=None; continuation=None; continuation_bettor=None; continuation_seen=False
+    voluntary=set(); aggression=[]; delay=False; clean_open=False
     def check_cards():
         known = list(h.board) + [c for p in h.players.values() for c in p.cards]
         if len(set(known)) != len(known): raise ValueError('duplicate card')
@@ -109,6 +111,10 @@ def parse(raw):
             new = cards(line)
             if street not in (0,1,2) or not line.startswith(('*** FLOP ***','*** TURN ***','*** RIVER ***')[street]) or len(new)!=street+3 or new[:len(h.board)]!=h.board:
                 raise ValueError('invalid board transition')
+            if street==1:
+                live={n for n,p in h.players.items() if not p.folded}
+                delay=bool(len(live)==2 and not price and preflop_aggressor in live and live.issubset(checked)
+                           and all(not h.players[n].allin for n in live))
             continuation=(preflop_aggressor if street==0 else
                           continuation_bettor if continuation_bettor==last_aggressor else None)
             continuation_bettor=None; continuation_seen=False
@@ -161,6 +167,12 @@ def parse(raw):
             push = push or exhausted
         if not forced_fold:
             if street==0:
+                pro_stats.preflop(h,name,typ,first=name not in acted,raises=raises,callers=limpers,
+                    voluntary=voluntary,aggression=aggression,clean_open=clean_open,can_raise=can_raise,tocall=tocall,push=push)
+                if typ in ('calls','raises'):
+                    voluntary.add(name)
+                if typ=='raises' and not raises:
+                    clean_open=not limpers
                 if name not in acted and raises==0 and limpers==0 and can_raise and tocall>0:
                     steal_events.append((name,None,typ,can_raise))
                     if typ=='raises':
@@ -182,6 +194,9 @@ def parse(raw):
                 if (street>1 and tocall and continuation_bettor and name!=continuation_bettor
                         and last_aggressor==continuation_bettor):
                     p.mark('Fold vs '+label+' cbet',typ=='folds')
+        if street>0:
+            pro_stats.postflop(p,name,street,typ,can_raise=can_raise,price=price,tocall=tocall,first=name not in acted,
+                               checked=checked,preflop_aggressor=preflop_aggressor,delay=delay)
         if h.table_size==9:
             if not forced_fold:
                 final_facts.record(h,name,street,typ,tocall=tocall,can_raise=can_raise,
@@ -227,7 +242,7 @@ def parse(raw):
             price=new; last_aggressor=name
             if street==0:
                 if raises==0: opener=name
-                raises+=1; limpers=0; preflop_aggressor=name
+                raises+=1; limpers=0; preflop_aggressor=name; aggression.append(name)
         p.allin=p.paid==p.stack
         if push and not p.allin: raise ValueError('all-in inconsistent with stack')
         acted[name]=price; h.actions.append((street,name,typ,amount))

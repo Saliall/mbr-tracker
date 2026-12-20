@@ -39,7 +39,7 @@ def detail(c, filters):
     name=filters.get("stat")
     if not isinstance(name,str) or not name or len(name)>80:
         raise ValueError("Invalid statistic")
-    pattern=compile(r"^Dealt to Hero \[([2-9TJQKA][cdhs]) ([2-9TJQKA][cdhs])\][ \t]*\r?$",MULTILINE)
+    pattern=compile(r"^Dealt to Hero \[([2-9TJQKA][cdhs])[ \t]+([2-9TJQKA][cdhs])\][ \t]*\r?$",MULTILINE)
     query,args=selection(filters)
     query=query.replace(" WHERE h.stage"," JOIN stats s ON s.hand_id=h.id AND s.name=p.name WHERE h.stage",1)
     rows=c.execute("SELECT h.raw,s.hits,s.opps"+query+" AND s.stat=? AND s.opps>0", [*args,name])

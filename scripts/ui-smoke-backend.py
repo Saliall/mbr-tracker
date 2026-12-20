@@ -50,6 +50,10 @@ def main():
         from tests.test_night_analyzer import river
         archives.append(river().replace("#BR9:", "#BR9900:"))
         final_count += 1
+        if os.environ.get("MBR_PRO_SMOKE"):
+            from tests.test_alpha8_stats import DELAY, OPEN_JAM, hu
+            archives.extend([hu(OPEN_JAM,40,ident=875),hu(DELAY,80,ident=876)])
+            final_count += 2
         archived.write_text("\n".join(archives), encoding="utf-8")
         counts, errors = run("import", [str(archived)])
         if errors or counts.get("rush") != n or counts.get("final") != final_count:

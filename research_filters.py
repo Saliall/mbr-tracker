@@ -6,12 +6,18 @@ RANKS = "AKQJT98765432"
 HOLDINGS = frozenset([x+x for x in RANKS] + [a+b+s for a,b in combinations(RANKS,2) for s in "so"])
 POSITION = frozenset(("UTG","UTG+1","MP","MP+1","HJ","CO","BTN","BTN/SB","SB","BB"))
 PREFLOP = dict(limp="Limp", open="RFI", call_open="Call vs open", threebet="3bet",
-               fourbet="4bet", squeeze="Squeeze", fold_threebet="Fold vs 3bet", call_push="Call push")
+               fourbet="4bet", squeeze="Squeeze", fold_threebet="Fold vs 3bet", call_push="Call push",
+               open_push="Open push", rejam="Rejam", cold_call="Cold call",
+               call_direct_push="Call direct push", fold_fourbet="Fold vs 4bet")
 STREETS = {"flop": 1, "turn": 2, "river": 3}
 ACTIONS = ("bets", "checks", "calls", "raises", "folds")
 STREET_EVENTS = {
     "cbet": ["Flop cbet", "Turn cbet", "River cbet"],
     "fold_cbet": ["Fold vs flop cbet", "Fold vs Turn cbet", "Fold vs River cbet"],
+    "check_raise": ["Flop check-raise", "Turn check-raise", "River check-raise"],
+    "missed_cbet": ["Missed Flop cbet", None, None],
+    "delayed_cbet": [None, "Delayed Turn cbet", None],
+    "turn_probe": [None, "Turn probe", None],
 }
 NUMERIC = {"net_min": "h.net", "net_max": "h.net",
            "delta_min": "(h.net-h.ev)", "delta_max": "(h.net-h.ev)"}
@@ -95,19 +101,17 @@ def match(q, base_args, f):
         parts.append(f"json_array_length(h.board)>={st+2} AND NOT EXISTS (SELECT 1 FROM {FROM_ACTIONS} sf "
                      f"WHERE {act('sf',0)}<{st} AND {act('sf',1)}='Hero' AND {act('sf',2)}='folds')")
     if post:
-        if not isinstance(post,str) or post not in (*ACTIONS,*STREET_EVENTS,"check_raise"):
+        if not isinstance(post,str) or post not in (*ACTIONS,*STREET_EVENTS):
             raise ValueError("Invalid postflop action")
         if post in STREET_EVENTS:
             options=STREET_EVENTS[post]
-            parts.append(marker([options[st-1]] if st else options,args))
+            valid = [name for name in ([options[st-1]] if st else options) if name]
+            parts.append(marker(valid,args) if valid else "0")
         else:
             sa=act("pa",0)
-            event="raises" if post=="check_raise" else post
-            extra=(f" AND EXISTS (SELECT 1 FROM {FROM_ACTIONS} ck WHERE {act('ck',0)}={sa} "
-                   f"AND {act('ck',1)}='Hero' AND {act('ck',2)}='checks' AND ck.key<pa.key)") if post=="check_raise" else ""
             parts.append(f"EXISTS (SELECT 1 FROM {FROM_ACTIONS} pa WHERE {sa}"+(f"={st}" if st else ">0")+
-                         f" AND {act('pa',1)}='Hero' AND {act('pa',2)}=?"+extra+")")
-            args.append(event)
+                         f" AND {act('pa',1)}='Hero' AND {act('pa',2)}=?)")
+            args.append(post)
 
     # Count distinct live opponents at street start, not the table header.
     # Position is inferred only when exactly two live players both acted on

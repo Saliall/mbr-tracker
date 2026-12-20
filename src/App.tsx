@@ -250,7 +250,7 @@ export default function App() {
       {data ? <div className="stack workspace-page" data-page={page}>
         {page === "Overview" && (desktop ? <>
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
-            openPositions={() => navigate("Positions")} />
+            openPositions={() => navigate("Player Profile")} />
           {!researchFilters ? <TournamentOverview stage={stage} filters={filters} openArchive={()=>navigate("Tournaments")}/> :
             <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
 
