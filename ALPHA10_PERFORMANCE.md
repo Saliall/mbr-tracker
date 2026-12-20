@@ -28,3 +28,5 @@
 Windows EXE и SHA-256 предоставляются отдельной ссылкой GitHub Actions. Все сопроводительные материалы для независимого аудита (отчёт, замеры, скриншоты, документация и безопасные логи) предоставляются одним ZIP, не отдельными вложениями. Оригинальные PokerCraft и пользовательские базы не публикуются и не входят в пакет ревью.
 
 Справочные материалы: [SQLite PRAGMA data_version](https://www.sqlite.org/pragma.html#pragma_data_version), [частичные индексы SQLite](https://www.sqlite.org/partialindex.html).
+
+On Windows another app instance may hold an open read observer and prevent an external rename. Managed mutations in the active app close its observer first; a sharing violation in another process is not bypassed. The regression exercises replacement with an open observer where allowed and with an explicit close on Windows sharing violations.
