@@ -100,13 +100,33 @@ def frequencies(c,q,args,f):
     if not isinstance(fields,list) or not fields or len(fields)>24 or any(not isinstance(s,str) or not 1<=len(s)<=80 for s in fields):
         raise ValueError("Invalid popup statistics")
     dim=axis(f)
-    # Count the selected hand population independently of whether it offered a single stat.
-    rows={str(g or "unknown"):dict(hands=n,stats={}) for g,n in c.execute("SELECT "+dim+" g,count(*)"+q+" GROUP BY g",args)}
-    q=q.replace(" WHERE h.stage"," CROSS JOIN stats s ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage",1)
-    sql=("SELECT "+dim+" g,s.stat,sum(s.hits),sum(s.opps)"+q+" AND s.stat IN ("+
-         ",".join("?" for _ in fields)+") GROUP BY g,s.stat HAVING sum(s.opps)>0")
+    if f.get("popup_group")=="opener":
+        # The opener expression has expensive correlated JSON. When the scope
+        # has already eliminated most hands, the small join wins over materialization.
+        rows={str(g or "unknown"):dict(hands=n,stats={}) for g,n in c.execute("SELECT "+dim+" g,count(*)"+q+" GROUP BY g",args)}
+        select=q.replace(" WHERE h.stage"," CROSS JOIN stats s ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage",1)
+        sql=("SELECT "+dim+" g,s.stat,sum(s.hits),sum(s.opps)"+select+" AND s.stat IN ("+
+             ",".join("?" for _ in fields)+") GROUP BY g,s.stat HAVING sum(s.opps)>0")
+        for g,s,h,o in c.execute(sql,[*args,*fields]):
+            rows[str(g or "unknown")]["stats"][s]=[h,o]
+        return dict(rows=rows)
+    # Seats/opener and complex predicates must be evaluated once per hand,
+    # not a second time for every matching row of the opportunity ledger.
+    slots=",".join("?" for _ in fields)
+    sql=f"""WITH picked AS MATERIALIZED (SELECT h.id,{dim} g{q})
+      SELECT g,NULL,0,count(*) FROM picked GROUP BY g
+      UNION ALL
+      SELECT x.g,s.stat,sum(s.hits),sum(s.opps)
+      FROM picked x CROSS JOIN stats s ON s.hand_id=x.id AND s.name='Hero'
+      WHERE s.stat IN ({slots})
+      GROUP BY x.g,s.stat HAVING sum(s.opps)>0"""
+    rows={}
     for g,s,h,o in c.execute(sql,[*args,*fields]):
-        rows[str(g or "unknown")]["stats"][s]=[h,o]
+        key=str(g or "unknown")
+        if s is None:
+            rows[key]=dict(hands=o,stats={})
+        else:
+            rows[key]["stats"][s]=[h,o]
     return dict(rows=rows)
 
 

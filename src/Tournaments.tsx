@@ -68,7 +68,7 @@ function EntryPlacements({data}:{data:StackPlaces|undefined}) {
 }
 
 export function TournamentOverview({stage,filters,openArchive}:{stage:string;filters:Filters;openArchive:()=>void}) {
-  const d=useQuery<TransitionData>({transitions:true,date_from:filters.date_from.replace(/-/g,"/"),date_to:filters.date_to.replace(/-/g,"/"),buyin:filters.buyin})?.value;
+  const d=useQuery<Pick<TransitionData,"metrics"|"placements"|"stack_places">>({transitions:true,transitions_summary:true,date_from:filters.date_from.replace(/-/g,"/"),date_to:filters.date_to.replace(/-/g,"/"),buyin:filters.buyin})?.value;
   if(!d)return null;
   const final=stage==="final", selected=final?["finals","placements_n","mean_place","wins_rate","top3_rate"]:["observed","rate","carry","chips","rush"];
   const labels={...metricNames,placements_n:"Known final places",mean_place:"Mean final place",wins_rate:"First place %",top3_rate:"Top three %"};

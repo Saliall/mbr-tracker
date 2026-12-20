@@ -123,7 +123,7 @@ export function onProgress(fn: (event: Progress) => void) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
-export const engine = { ui: "0.3.0-alpha.5", core: "0.1.0-alpha.2.1" };
+export const engine = { ui: "0.3.0-alpha.10", core: "0.1.0-alpha.2.1" };
 export function status(signal?: AbortSignal) {
   return desktop
     ? call<Report>("status", null, signal)
@@ -178,7 +178,7 @@ export function report(filters: Filters, signal?: AbortSignal) {
     date_from: filters.date_from.replace(/-/g, "/"),
     date_to: filters.date_to.replace(/-/g, "/"),
   };
-  return desktop ? call<DesktopWorkspace>("report", {...f, ui_shell:true}, signal) : Promise.resolve(demoReport(f));
+  return desktop ? call<DesktopWorkspace>("report", {...f, ui_shell:true, shell_lite:true}, signal) : Promise.resolve(demoReport(f));
 }
 export function date(d: Date) {
   return [

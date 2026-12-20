@@ -291,7 +291,7 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
                 found=False
                 for raw in hands(txt,include_other=True):
                     found=True; found_count+=1
-                    if not raw.lower().startswith('poker hand #br'):
+                    if raw[:14].lower()!='poker hand #br':
                         fail(f'{source}: no compatible PokerCraft BR hand: {raw.splitlines()[0]}','unsupported_header')
                         continue
                     try:
@@ -304,9 +304,11 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False):
                         ev,status=adjusted(h) if h.stage in ('rush','final') else (None,'not analyzed')
                         with c:
                             c.execute('INSERT INTO hands VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(h.id,h.tournament,h.stage,h.table_size,h.date,h.buyin,h.level,h.bb,h.raw,digest,json.dumps(h.board),json.dumps(h.actions),actual,ev,status))
-                            for n,p in h.players.items():
-                                eff=min(p.stack,max((q.stack for m,q in h.players.items() if m!=n),default=0))/h.bb
-                                c.execute('INSERT INTO players VALUES(?,?,?,?,?,?,?,?,?,?)',(h.id,n,p.seat,p.position,p.stack,eff,p.paid,p.won,json.dumps(p.cards),int(p.folded)))
+                            top=sorted((p.stack for p in h.players.values()),reverse=True)[:2]
+                            largest,runner=(top+[0,0])[:2]
+                            c.executemany('INSERT INTO players VALUES(?,?,?,?,?,?,?,?,?,?)',
+                                ((h.id,n,p.seat,p.position,p.stack,min(p.stack,runner if p.stack==largest else largest)/h.bb,
+                                  p.paid,p.won,json.dumps(p.cards),int(p.folded)) for n,p in h.players.items()))
                             if h.stage in ('rush','final'): save_analysis(c,h)
                             else: c.execute('INSERT INTO temp.ux_unknown VALUES(?)',(h.id,))
                         counts[h.stage]+=1

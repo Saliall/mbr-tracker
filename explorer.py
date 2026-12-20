@@ -118,7 +118,10 @@ def page(c, q, args, f):
         raise ValueError('Invalid hand page')
     column=ordering[sort]
     direction='DESC' if f.get('descending',True) is True else 'ASC'
-    rows = c.execute(sql + q + f' ORDER BY {column} {direction} NULLS LAST, h.id LIMIT 100 OFFSET ?', [*args, off])
+    # Pin the chronological page to the chronological index; the exact count
+    # above retains its own plan. Tournament LEFT JOINs remain untouched.
+    order_scope = q.replace(" JOIN players p ", " CROSS JOIN players p ",1) if sort=='played' and ' WHERE h.stage' in q else q
+    rows = c.execute(sql + order_scope + f' ORDER BY {column} {direction} NULLS LAST, h.id LIMIT 100 OFFSET ?', [*args, off])
     import json
     decoded=[]
     for row in rows:
@@ -146,6 +149,63 @@ def profile_projection(positions, stats, chosen):
     return dict(positions=list(positions.values()), stats=stats, n=n, graph=[], lines={},
                 summary=summary, volume=[], trend=None,
                 rates_ready=bool(n and bb100 is not None and evbb100 is not None))
+
+
+def combined_profile(c,q,args,chosen):
+    positions,stats={},{}
+    rows=c.execute(f"""WITH picked AS MATERIALIZED (
+        SELECT h.id,p.position pos,h.net,h.ev,h.bb,h.ev_status{q})
+      SELECT 0,pos,count(*),
+         CASE WHEN count(net)=count(*) THEN sum(net) END,
+         CASE WHEN count(ev)=count(*) THEN sum(ev) END,
+         CASE WHEN count(net)=count(*) AND min(coalesce(bb,0))>0 THEN 100*avg(1.0*net/bb) END,
+         CASE WHEN count(ev)=count(*) AND min(coalesce(bb,0))>0 THEN 100*avg(1.0*ev/bb) END,
+         sum(ev IS NULL OR ev_status IN ('partial','unresolved'))
+      FROM picked GROUP BY pos
+      UNION ALL
+      SELECT 1,x.pos,s.stat,sum(s.hits),sum(s.opps),NULL,NULL,NULL
+      FROM picked x CROSS JOIN stats s ON s.hand_id=x.id AND s.name='Hero'
+      GROUP BY x.pos,s.stat HAVING sum(s.opps)>0""",args)
+    for row in rows:
+        kind,pos,a,b,d,e,f,g=tuple(row)
+        if kind==0:
+            positions[pos]=dict(position=pos,n=a,chips=b,ev=d,rate=e,adjusted=f,unresolved=g,facts={},counts={})
+        else:
+            positions[pos]['counts'][a]=[b,d]
+            positions[pos]['facts'][a]=100*b/d
+            if not chosen or pos in chosen:
+                pair=stats.setdefault(a,[0,0]);pair[0]+=b;pair[1]+=d
+    return profile_projection(positions,dict(sorted(stats.items())),chosen)
+
+
+
+def combined_graph_rows(c, scope, args, breakdown):
+    """Reuse an expensive eligibility scan for positions and the ordered graph."""
+    from itertools import chain
+
+    bucket=result_case() if breakdown else "NULL"
+    q=with_wtsd(scope) if breakdown else scope
+    cursor=c.execute(f"""WITH frames AS MATERIALIZED (
+        SELECT p.position pos,h.net,h.ev,h.bb,h.played,h.id,h.ev_status,{bucket} bucket{q})
+      SELECT 0,pos,count(*),
+         CASE WHEN count(net)=count(*) THEN sum(net) END,
+         CASE WHEN count(ev)=count(*) THEN sum(ev) END,
+         CASE WHEN count(net)=count(*) AND min(coalesce(bb,0))>0 THEN 100*avg(1.0*net/bb) END,
+         CASE WHEN count(ev)=count(*) AND min(coalesce(bb,0))>0 THEN 100*avg(1.0*ev/bb) END,
+         sum(ev IS NULL OR ev_status IN ('partial','unresolved'))
+      FROM frames GROUP BY pos
+      UNION ALL
+      SELECT 1,pos,net,ev,bb,played,bucket,NULL
+      FROM (SELECT pos,net,ev,bb,played,bucket FROM frames ORDER BY played,id)""",args)
+    positions={}
+    for row in cursor:
+        if row[0]==1:
+            return positions,(tuple(line)[1:] for line in chain((row,),cursor))
+        pos,n,chips,ev,rate,adjusted,unresolved=tuple(row)[1:]
+        positions[pos]=dict(position=pos,n=n,chips=chips,ev=ev,rate=rate,adjusted=adjusted,
+                            unresolved=unresolved,facts={},counts={})
+    return positions, iter(())
+
 
 
 def explore(c, f):
@@ -181,17 +241,24 @@ def explore(c, f):
         return frequencies(c,part,params,f)
     if f.get("popup_results") is True:
         return results(c,part,params,f)
+    if f.get('profile_only') is True and not f.get('breakdown') and f.get('research') and not f.get('graph_only'):
+        return combined_profile(c,q,args,chosen)
     sql = '''SELECT p.position,count(*) AS n,
         CASE WHEN count(h.net)=count(*) THEN sum(h.net) END chips,
         CASE WHEN count(h.ev)=count(*) THEN sum(h.ev) END ev,
         CASE WHEN count(h.net)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.net/h.bb) END rate,
         CASE WHEN count(h.ev)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.ev/h.bb) END adjusted,
         sum(h.ev IS NULL OR h.ev_status IN ('partial','unresolved')) unresolved'''
-    positions = {r['position']: dict(r, facts={}, counts={}) for r in c.execute(sql + q + ' GROUP BY p.position', args)}
+    fused = (f.get('graph_only') is True and f.get('graph_range',0)==0
+             and not chosen and bool(f.get('research')))
+    if fused:
+        positions, frames = combined_graph_rows(c,q,args,bool(f.get('breakdown')))
+    else:
+        positions = {r['position']: dict(r, facts={}, counts={}) for r in c.execute(sql + q + ' GROUP BY p.position', args)}
     stats = {}
     if f.get('graph_only') is not True:
         query = ('SELECT p.position,s.stat,sum(s.hits),sum(s.opps)' + q.replace(
-            ' WHERE h.stage', ' CROSS JOIN stats s ON s.hand_id=h.id AND s.name=p.name WHERE h.stage')
+            ' WHERE h.stage', " CROSS JOIN stats s ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage")
             + ' GROUP BY p.position,s.stat HAVING sum(s.opps)>0 ORDER BY s.stat')
         for pos, key, hits, opps in c.execute(query, args):
             positions[pos]['counts'][key] = [hits, opps]
@@ -232,7 +299,7 @@ def explore(c, f):
         params=[*params,window]
     else:
         sql+=' ORDER BY h.played,h.id'
-    for i, row in enumerate(c.execute(sql, params), 1):
+    for i, row in enumerate(frames if fused else c.execute(sql, params), 1):
         pos, a, b, blind, played = tuple(row)[:5]
         unit = 1 if f.get('chips') else blind
         if not blind or blind < 0 or a is None or b is None:
@@ -407,6 +474,7 @@ def transitions(c, f):
     sql = '''SELECT h.tournament,h.id,h.stage,h.played,h.buyin,h.bb,h.net,p.stack
              FROM hands h LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero'
              ORDER BY h.tournament,h.played,h.id'''
+    summary_only=f.get("transitions_summary") is True
     days = defaultdict(list)
     items = []
     bins = [0]*6
@@ -421,11 +489,17 @@ def transitions(c, f):
                 (f.get('buyin') and rows[0]['buyin'] != f['buyin'])):
             continue
         item = observation(c, rows)
-        days[day].append(item)
         items.append(item)
+        if summary_only:
+            continue
+        days[day].append(item)
         if 'bucket' in item:
             bins[item['bucket']] += 1
             item['chipBucket']=bisect_right([500,1000,1500,2000,3000],item['chips'])
             chip_bins[item['chipBucket']]+=1
-    return dict(metrics=metrics(items), days={day: metrics(days[day]) for day in sorted(days, reverse=True)},
-                bins=bins, chip_bins=chip_bins, stack_places=final_stack_placements(items), placements=dict(Counter(i['place'] for i in items if 'place' in i)), items=sorted(items, key=lambda i: i['day'], reverse=True))
+    summary=dict(metrics=metrics(items), stack_places=final_stack_placements(items),
+                 placements=dict(Counter(i['place'] for i in items if 'place' in i)))
+    if summary_only:
+        return summary
+    return dict(**summary,days={day: metrics(days[day]) for day in sorted(days, reverse=True)},
+                bins=bins,chip_bins=chip_bins,items=sorted(items, key=lambda i: i['day'], reverse=True))
