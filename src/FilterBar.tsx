@@ -1,7 +1,7 @@
-import {ResearchFilters, normalizeResearch} from "./ResearchFilters";
+import {ResearchFilters, normalizeResearch,validResearch} from "./ResearchFilters";
 import {desktop} from "./data";
-import {t} from "./i18n";
-import { date, type Filters } from "./data";
+import {t,getLanguage} from "./i18n";
+import { date,initial,type Filters } from "./data";
 
 const presets = [["all","All time"],["1","Today"],["7","Last 7 days"],["30","Last 30 days"],["90","Last 90 days"],["custom","Custom range"]] as const;
 const field = [
@@ -9,10 +9,11 @@ const field = [
   ["min_bb","Min eff. BB"],["max_bb","Max BB (excl.)"],["level","Blind level"],
 ] as const;
 type Props = {
+  stage:"rush"|"final";changeStage:(stage:"rush"|"final")=>void;
   draft: Filters; applied: Filters; choices: string[]; positionChoices: string[];
   setDraft: (value: Filters) => void; apply: (value: Filters) => void; clear: () => void;
 };
-export function FilterBar({draft, applied, choices, positionChoices, setDraft, apply, clear}: Props) {
+export function FilterBar({stage,changeStage,draft, applied, choices, positionChoices, setDraft, apply, clear}: Props) {
   function range(value: string) {
     if (value === "custom") {
       document.getElementById("filter-date_from")?.focus();
@@ -26,10 +27,11 @@ export function FilterBar({draft, applied, choices, positionChoices, setDraft, a
   }
   const {research: _research,...basics}=draft;
   const dirty = field.some(([key]) => applied[key] !== draft[key]) || JSON.stringify(normalizeResearch(applied.research))!==JSON.stringify(normalizeResearch(draft.research));
+  const invalidResearch=!validResearch(draft.research);
   const invalid = (draft.date_from && draft.date_to && draft.date_from >= draft.date_to)
     || (draft.min_bb && draft.max_bb && Number(draft.min_bb) >= Number(draft.max_bb));
   return <form className="workspace-filters" aria-label={t("Global filters")}
-    onSubmit={event => {event.preventDefault(); if (!invalid) apply({...draft,research:normalizeResearch(draft.research)});}}>
+    onSubmit={event => {event.preventDefault(); if (!invalid&&!invalidResearch) apply({...draft,research:normalizeResearch(draft.research)});}}>
     <label className="filter-field">
       <span>{t("Period")}</span>
       <select aria-label={t("Period preset")} value="" onChange={event => range(event.target.value)}>
@@ -49,12 +51,13 @@ export function FilterBar({draft, applied, choices, positionChoices, setDraft, a
           step={key==="level"?1:"any"} placeholder={t("Any")} value={draft[key]} onChange={e=>change(e.target.value)} />}
       </label>;
     })}
-    {desktop && <ResearchFilters draft={draft.research} basics={basics} loadPreset={preset=>setDraft({...draft,...preset})} applied={applied.research} setDraft={change=>setDraft({...draft,research:typeof change==="function"?change(draft.research):change})}
+    {desktop && <ResearchFilters stage={stage} draft={draft.research} basics={basics} loadPreset={(preset,nextStage)=>{const next={...initial,...preset};if(nextStage)changeStage(nextStage);setDraft(next);apply(next)}} applied={applied.research} setDraft={change=>setDraft({...draft,research:typeof change==="function"?change(draft.research):change})}
       apply={research=>apply({...applied,research})} />}
     <div className="filter-actions">
-      <button className="btn primary" type="submit" disabled={!dirty || !!invalid}>{t("Apply")}</button>
+      <button className="btn primary" type="submit" disabled={!dirty || !!invalid || invalidResearch}>{t("Apply")}</button>
       <button className="btn" type="button" onClick={clear}>{t("Clear")}</button>
-      {dirty && !invalid && <span className="filter-pending">{t("Not applied")}</span>}
+      {dirty && !invalid && !invalidResearch && <span className="filter-pending">{t("Not applied")}</span>}
+      {invalidResearch&&<span className="negative filter-error" role="alert">{getLanguage()==="ru"?"Проверьте условия и границы конструктора":"Check condition builder and bounds"}</span>}
       {invalid && <span className="negative filter-error" role="alert">{t("Check date or stack bounds")}</span>}
     </div>
   </form>;

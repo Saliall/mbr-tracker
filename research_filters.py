@@ -35,22 +35,36 @@ def marker(stat_names, args):
             "AND z.hits>0 AND z.stat IN (" + ",".join("?" for _ in stat_names) + "))")
 
 
-def known_holding(args, labels):
-    # Stored cards supply rank and suit; the explicit deal line rules out
-    # Hero cards known only later. Do not equate stored known with dealt.
+def dealt_cards_known():
+    # Keep one definition for exact-card and class predicates. Cards revealed
+    # only at showdown are not a known *starting hand* for this query.
     a,b = "json_extract(p.cards,'$[0]')", "json_extract(p.cards,'$[1]')"
-    ra,rb = f"substr({a},1,1)",f"substr({b},1,1)"
-    sa,sb = f"substr({a},2,1)",f"substr({b},2,1)"
-    ordered = f"CASE WHEN instr('{RANKS}',{ra})<instr('{RANKS}',{rb}) THEN {ra}||{rb} ELSE {rb}||{ra} END"
     prefix = "char(10)||'Dealt to Hero ['"
     start = f"instr(h.raw,{prefix})"
     tail = f"substr(h.raw,{start}+length({prefix}),48)"
     explicit = (f"({start}>0 AND substr(replace(replace({tail},' ',''),char(9),''),1,5)"
                 f"={a}||{b}||']')")
-    code = f"(CASE WHEN {ra}={rb} THEN {ra}||{rb} ELSE ({ordered})||CASE WHEN {sa}={sb} THEN 's' ELSE 'o' END END)"
-    args.extend(labels)
     standard = f"instr(h.raw,{prefix}||{a}||' '||{b}||']')>0"
-    return code+" IN ("+",".join("?" for _ in labels)+") AND ("+standard+" OR "+explicit+")"
+    return f"(json_array_length(p.cards)=2 AND ({standard} OR {explicit}))"
+
+
+def holding_code():
+    a,b = "json_extract(p.cards,'$[0]')", "json_extract(p.cards,'$[1]')"
+    ra,rb = f"substr({a},1,1)",f"substr({b},1,1)"
+    sa,sb = f"substr({a},2,1)",f"substr({b},2,1)"
+    ordered = f"CASE WHEN instr('{RANKS}',{ra})<instr('{RANKS}',{rb}) THEN {ra}||{rb} ELSE {rb}||{ra} END"
+    return f"(CASE WHEN {ra}={rb} THEN {ra}||{rb} ELSE ({ordered})||CASE WHEN {sa}={sb} THEN 's' ELSE 'o' END END)"
+
+
+def known_holding(args, labels):
+    args.extend(labels)
+    return holding_code()+" IN ("+",".join("?" for _ in labels)+") AND "+dealt_cards_known()
+
+
+def showdown_bucket():
+    from popup_stats import result_case
+    return f"""(SELECT {result_case("lf")}
+              FROM (SELECT 1) LEFT JOIN stats lf ON lf.hand_id=h.id AND lf.name='Hero' AND lf.stat='WTSD')"""
 
 
 def raises_if_action(raw, street, kind):
@@ -84,6 +98,9 @@ def match(q, base_args, f, *, batch_actions=False):
         raise ValueError("Invalid research filters")
     args=list(base_args)
     parts=[]
+    if "tree" in f:
+        from line_filters import compile_tree
+        parts.append(compile_tree(f["tree"], args))
     cards=f.get("holding")
     if cards:
         if not isinstance(cards,list) or len(cards)>169 or not all(isinstance(v,str) and v in HOLDINGS for v in cards):
@@ -178,10 +195,7 @@ def match(q, base_args, f, *, batch_actions=False):
     if showdown:
         if showdown not in ("yes","no"):
             raise ValueError("Invalid showdown filter")
-        seen="EXISTS (SELECT 1 FROM stats sw WHERE sw.hand_id=h.id AND sw.name='Hero' AND sw.stat='WTSD' AND sw.opps=1 AND sw.hits="
-        parts.append(seen+"1) AND p.folded=0" if showdown=="yes" else
-            "(p.folded=1 OR "+seen+"0) OR (h.board='[]' AND NOT EXISTS (SELECT 1 FROM players v "
-            "WHERE v.hand_id=h.id AND v.name<>'Hero' AND v.folded=0)))")
+        parts.append(showdown_bucket()+"='"+("showdown" if showdown=="yes" else "non_showdown")+"'")
     for key,column in NUMERIC.items():
         v=f.get(key)
         if v not in (None,""):

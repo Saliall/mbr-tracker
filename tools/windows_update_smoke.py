@@ -19,11 +19,11 @@ from ui_install import area_for, write_json
 from ui_updates import file_digest
 from desktop import UI_VERSION
 
-# CI predecessor deliberately uses the candidate parser for compatibility
-# testing. The shipped alpha.14 parser cannot discover dotted patches.
-PREFIX, ALPHA = UI_VERSION.rsplit(".", 1)
-PREVIOUS = PREFIX
-FUTURE = f"{PREFIX}.{int(ALPHA)+1}"
+# Fixture built from original alpha.14.1 source; its parser already accepts alpha.15.
+PREFIX="0.3.0-alpha"
+PREVIOUS="0.3.0-alpha.14.1"
+FUTURE="0.3.0-alpha.16"
+assert UI_VERSION=="0.3.0-alpha.15"
 
 
 def db_snapshot(conn):

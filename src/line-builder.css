@@ -1,0 +1,82 @@
+.lf-editor {
+  font-size: 12px;
+  min-width: 0;
+  color: #bbcadd;
+  margin: 8px 0;
+}
+.lf-editor .lf-group {
+  border-left: 2px solid #50ccaf;
+  padding: 5px 0 5px 8px;
+  margin: 6px 0;
+  background: #182532;
+  border-radius: 4px;
+}
+.lf-editor .lf-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+  min-width: 0;
+}
+.lf-editor .lf-rule {
+  background: #101923;
+  border-radius: 6px;
+  margin: 6px 6px 6px 0;
+  padding: 5px;
+}
+.lf-editor :is(input, select, button) {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid #35455a;
+  border-radius: 5px;
+  background: #172231;
+  padding: 6px;
+}
+.lf-editor input {
+  width: 64px;
+}
+.lf-editor button,
+.lf-editor b {
+  color: #63d8bc;
+  cursor: pointer;
+}
+.lf-editor button:hover {
+  background: #24473f;
+}
+.lf-editor button:disabled {
+  opacity: 0.45;
+}
+.research-matrix-box {
+  align-self: start;
+}
+.lf-editor .lf-row > button:last-child {
+  margin-left: auto;
+}
+
+.lf-editor .lf-bounds {
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+}
+.research-options .lf-editor .lf-row :is(input, select, button) {
+  font-size: 11px;
+  padding: 5px 3px;
+}
+.research-options .lf-bounds input {
+  width: 52px;
+  appearance: textfield;
+}
+.research-options .lf-bounds input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.research-options .lf-editor .lf-rule {
+  margin-right: 3px;
+}
+
+.lf-applied { min-width:0; max-width:100%; margin:0 0 6px; color:#bbcadd; }
+.lf-applied summary { cursor:pointer; color:#63d8bc; }
+.lf-applied p { overflow-wrap:anywhere; white-space:normal; margin:4px 0; }
+.research-options { min-width:0; }
