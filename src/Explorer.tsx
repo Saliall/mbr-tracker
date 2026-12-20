@@ -292,12 +292,14 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
               <tr key={r.position}>
                 <th scope="row"><label><input type="checkbox" checked={chosen.includes(r.position)}
                   onChange={()=>{pick(toggle(chosen,r.position));select(undefined)}}/> {r.position || '—'}</label></th>
-                {cols.map(k=><ResultCell key={k} field={k} value={value(r,k)} />)}
+                {cols.map(k=><ResultCell key={k} field={k} value={value(r,k)}
+                  drill={r.counts[k]?.[1]>0?()=>select({stat:k,chosen:[r.position],hits:r.counts[k][0]>0}):undefined} />)}
               </tr>)}
               {!d.positions.length && <tr><td colSpan={cols.length+1}>{t("No hands match the current filters.")}</td></tr>}
             </tbody>
             <tfoot><tr><th scope="row">{chosen.length?t("Selected total"):t("Total")}</th>{cols.map(k=>
-              <ResultCell key={k} field={k} value={total(d,k)} />)}</tr></tfoot>
+              <ResultCell key={k} field={k} value={total(d,k)}
+                drill={d.stats[k]?.[1]>0?()=>select({stat:k,hits:d.stats[k][0]>0}):undefined} />)}</tr></tfoot>
           </table>
         </div>
         <p className="analysis-note">{t("Known-card all-in EV. Missing values are shown as —. Totals reflect selected positions, or all positions if none are selected.")}</p>
@@ -320,10 +322,12 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
 }
 
 const performanceFields = new Set(['chips','ev','rate','adjusted']);
-function ResultCell({field,value}: {field:string;value:number|null|undefined}) {
+function ResultCell({field,value,drill}: {field:string;value:number|null|undefined;drill?:()=>void}) {
   const performance = performanceFields.has(field);
   const tone = performance && value != null ? value>0?'positive':value<0?'negative':'' : '';
-  return <td className={tone}>{performance && value != null ? fmt(value, Number.isInteger(value)?0:2, true) : num(value)}</td>;
+  const display=performance && value != null ? fmt(value, Number.isInteger(value)?0:2, true) : num(value);
+  return <td className={tone}>{drill?<button className="history-link" data-stat-drill={field} onClick={drill}
+    title={formatMessage("Explore {stat} hands",{stat:t(field)})}>{display}</button>:display}</td>;
 }
 function total(d:Snapshot,key:string) {
   if(key==='n') return d.n;

@@ -210,6 +210,7 @@
   "Expand chart": "Развернуть график",
   "Expected KO shares": "Ожидаемая доля выбивания",
   "Explicit rules profile JSON for scored batches": "Профиль правил для денежной оценки (JSON)",
+  "Explore {stat} hands": "Раздачи для {stat}",
   "Export bounded application timings and error categories. Nothing is sent online.": "Экспорт времени операций и категорий ошибок. Ничего не отправляется в интернет.",
   "Export diagnostics": "Экспорт диагностики",
   "Export local diagnostics": "Экспорт локальной диагностики",
