@@ -7,3 +7,7 @@ Base: 4296d8dcfa8b804611115492e99a5fd64f3962e0 (PR #18). Independent branch dot/
 - [ ] Regression and visual tests (RU/EN, three sizes, effective scaled clients); inspect screenshots.
 - [ ] Native Windows EXE / update rollback / release gates; consolidated review ZIP.
 No changes to storage, import, maths, statistics definitions, or legacy updater.
+
+- Exact base confirmed PR #18 and local source SHA. Baseline Python 325 passed (one pre-existing concurrent catalogue warning); Vite built.
+- Independent original archive regression: 3,527 hands (2,320 Rush / 1,207 Final), 136 summaries, zero errors, quick_check ok. All 17 table/overview/profile/graph/filter/popup/matrix fingerprints identical; no private data committed. Non-showdown BB/100 on full archive: Rush +2.2752514368; Final -4.1049433858.
+- Native Linux Qt layout iteration demonstrated baseline controls below viewport and new fixed controls. Effective 150% viewport still showed table clipping; refined compact controls rail for short clients. Final verification pending.

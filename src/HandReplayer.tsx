@@ -121,6 +121,10 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
   const retrospection = index===last && data.result;
   const effective = decision?.effective;
   const display=frame.chip_display??{bank:frame.pot-Object.values(frame.players).reduce((sum,p)=>sum+p.bet,0),antes:{},transfer:null};
+  // Show individual bank piles only when the recorded layer amounts describe
+  // the *entire remaining collected bank*. After a payment, layer allocation
+  // is not inferred from winner records.
+  const bankLayers=(frame.settled_layers?.length??0)>1 && frame.settled_layers!.reduce((sum,n)=>sum+n,0)===display.bank ? frame.settled_layers : undefined;
   const liveSeats=data.seats.filter(s=>!frame.players[s.name]?.folded);
   const liveBehind=liveSeats.length===2&&liveSeats.some(s=>s.name==="Hero")
     ?Math.min(...liveSeats.map(s=>frame.players[s.name].stack)):null;
@@ -130,7 +134,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
         <div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>
         {data.blinds && <div className="hr-blinds">{t("Blinds")} <b>{amount(data.blinds.sb)} / {amount(data.blinds.bb)}</b> · {t("Ante")} <b>{amount(data.blinds.ante)}</b></div>}
         {onAnalyze && <div className="hr-analyze">
-          <button className="btn" disabled={reason!==null} title={reason?t(reason):undefined} onClick={()=>onAnalyze(frame.action_count,frame.street)}>{t("Analyze Final decision")}</button>
+          <button className="btn" disabled={reason!==null} title={reason||decision?.money_reason?t(reason??decision!.money_reason!):undefined} onClick={()=>onAnalyze(frame.action_count,frame.street)}>{t("Analyze Final decision")}</button>
           {(reason||decision?.money_reason) && <small>{t(reason??decision!.money_reason!)}</small>}
           {reason && latestDecision>=0 && <button className="link" onClick={()=>seek(latestDecision)}>{t("Jump to supported decision")}</button>}
         </div>}
@@ -146,10 +150,10 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
           <div className="hr-center">
             <div className="hr-street">{t(streetNames[frame.street])}</div>
             <div className="hr-board" role="group" aria-label={t("Board")}><Cards list={frame.board} /></div>
-            <div className="hr-pot" title={t("Street bets are included in the total pot.")}><span>{t("Pot")}</span> <strong aria-label={t("Current pot")}>{amount(frame.pot)}</strong></div>
+            <div className="hr-pot" data-pot={frame.pot} title={t("Street bets are included in the total pot.")}><span>{t("Pot")}</span> <strong aria-label={t("Current pot")}>{amount(frame.pot)}</strong></div>
             <div className="hr-bank" aria-label={t("Collected pot")} data-bank={display.bank}>
-              <ChipPile kind="bank" value={display.bank} amount={amount}/>
-              <small>{t("Collected pot")}{display.bank===0?" · "+amount(0):""}</small>
+              {bankLayers?bankLayers.map((value,i)=><ChipPile key={i} kind="bank" value={value} amount={amount} label={i===0?t("Main pot"):t("Side pot")+" "+i}/>):<ChipPile kind="bank" value={display.bank} amount={amount}/>}
+              {!bankLayers&&<small>{t("Collected pot")}{display.bank===0?" · "+amount(0):""}</small>}
             </div>
           </div>
           {data.seats.map(({name, position, seat}, i) => {
@@ -179,7 +183,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
                     : active ? <span>{label}</span> : null}
                 </div>
               </div>
-              {(ante>0||p.bet>0) && <div className="hr-seat-piles" data-pile-seat={seat} style={{left:pileX+"%",top:pileY+"%"}}>
+              {(ante>0||p.bet>0) && <div className="hr-seat-piles" data-pile-seat={seat} data-center-seat={Math.abs(Math.sin(angle))<0.25} style={{left:pileX+"%",top:pileY+"%"}}>
                 <ChipPile kind="ante" value={ante} amount={amount} label={t("Ante")}/>
                 <ChipPile kind="bet" value={p.bet} amount={amount}/>
               </div>}

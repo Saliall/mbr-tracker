@@ -1,5 +1,6 @@
 """Native Qt/React/SQLite layout test. Screenshots are from QWebEngineView."""
 import json
+import os
 from pathlib import Path
 from time import monotonic
 
@@ -59,11 +60,19 @@ class Layout:
                 controls:{top:r.top,bottom:r.bottom,left:r.left,right:r.right},
                 arena:{width:a.width,height:a.height},bank:document.querySelector('.hr-bank')?.dataset.bank,
                 visiblePiles:[...document.querySelectorAll('.hr-chip-pile')].map(e=>[e.dataset.chipKind,Number(e.dataset.chipValue)]),
-                pot:document.querySelector('[aria-label="Current pot"],[aria-label="Текущий банк"]')?.innerText??''};""")
+                pot:document.querySelector('[aria-label="Current pot"],[aria-label="Текущий банк"]')?.innerText??'',
+                potValue:document.querySelector('.hr-pot')?.dataset.pot??null,
+                metrics:document.querySelector('.hr-metrics')?.textContent??'',
+                stageHeight:document.querySelector('.hr-stage-scroll')?.clientHeight??0};""")
 
         # Fit logical clients from actual screen sizes and Windows frame/taskbar allowance.
         # Forced sizes also exercise 125%/150% equivalent logical viewports.
-        for name,w,h in [("1280",1256,656),("1366",1342,704),("1920",1896,1016),("125pct",1050,540),("150pct",870,438)]:
+        sizes = [("1280",1256,656),("1366",1342,704),("1920",1896,1016),("125pct",1050,540),("150pct",870,438)]
+        scale = os.environ.get("MBR_LAYOUT_SCALE")
+        if scale:
+            factor = float(scale)
+            sizes = [(f"qt-{scale}",round(1366/factor)-24,round(768/factor)-56)]
+        for name,w,h in sizes:
             resize(w,h)
             js(nav("Overview"))
             query = expression("""const e=document.querySelector('.metrics');if(!e)return false;
@@ -82,6 +91,8 @@ class Layout:
                 js(code)
             js(seek("Posts ante"))
             shot(name+"-ante",controls())
+            js(seek("Raises"))
+            shot(name+"-preflop",controls())
             js(expression("const b=[...document.querySelectorAll('.hr-event')].find(x=>x.innerText.includes('Hero')&&x.innerText.includes('Raises'));if(!b)return false;b.click();return true;"))
             shot(name+"-allin",controls())
             # Known valid side pot and split at award, plus returned bet.
@@ -89,6 +100,8 @@ class Layout:
             js(nav("Replayer"))
             for code in select_hand("BR9400"):
                 js(code)
+            js(seek("River"))
+            shot(name+"-layer-bank",controls())
             js(seek("Collects"))
             shot(name+"-sidepots",controls())
             for code in select_hand("BR9401"):
@@ -102,10 +115,34 @@ class Layout:
             js(seek("Posts BB"))
             shot(name+"-nine",controls())
             js(stage("Rush"))
+            if not self.baseline and name in {"1280","1366","1920"}:
+                for route,selector in [("Graphs",".desktop-graph .chart"),("Positions",".position-grid"),
+                                       ("Hands",".archive-history"),("Rush → Final",".flow-analysis"),("Settings",".settings")]:
+                    js(nav(route))
+                    shot(name+"-audit-"+route.replace(" → ","-"),expression(f"return !!document.querySelector({json.dumps(selector)})&&{{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth}};"))
+                for route,selector in [("Tournaments",".tournament-index"),("Decision Analysis",".night-workbench"),("Decision Review",".decision-review")]:
+                    js(expression("const s=document.querySelector('.workspace-more summary');if(!s)return false;s.click();return true;"))
+                    js(nav(route))
+                    shot(name+"-audit-"+route.replace(" ","-"),expression(f"return !!document.querySelector({json.dumps(selector)})&&{{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth}};"))
+                js(stage("Rush"))
+        if not self.baseline:
+            js(nav("Overview"))
+            js(expression("return document.querySelector('[data-metric=non-showdown] .value')?.textContent === '+65.00';"))
+            js(stage("Final"))
+            js(expression("return document.querySelector('[data-metric=non-showdown] .value')?.textContent === '+33.33';"))
+            js(expression("""const el=document.querySelector('.filter-position select');if(!el)return false;
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'BB');
+                el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
+            js(expression("const b=document.querySelector('.filter-actions button[type=submit]');if(!b||b.disabled)return false;b.click();return true;"))
+            js(expression("return document.querySelector('[data-metric=non-showdown] .value')?.textContent === '—';"))
+            js(stage("Rush"))
+            js(expression("return document.querySelector('[data-metric=non-showdown] .value')?.textContent === '+130.00';"))
+            js(expression("const b=document.querySelector('.filter-actions button[type=button]');if(!b)return false;b.click();return true;"))
+            js(expression("return document.querySelector('[data-metric=non-showdown] .value')?.textContent === '+65.00';"))
         js(nav("Settings"))
         js(expression("""const el=document.querySelector('[aria-label="Language"]');if(!el)return false;
             Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,'ru');el.dispatchEvent(new Event('change',{bubbles:true}));return true;"""))
-        resize(1256,656)
+        resize(*(sizes[0][1:] if scale else (1256,656)))
         js(nav("Overview"))
         shot("ru-overview",expression("return document.documentElement.lang==='ru'&&!!document.querySelector('.metrics')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
         js(nav("Player Profile"))
@@ -144,9 +181,23 @@ class Layout:
                     if name.endswith("-overview") and name!="ru-overview" and value["cards"]!=6:
                         end(f"Missing sixth metric {name}")
                         return
-                    if "controls" in value and (value["controls"]["bottom"]>value["height"]+1 or value["controls"]["top"]<0 or value["controls"]["right"]>value["width"]+1):
-                        end(f"Playback clipped {name}: {value}")
-                        return
+                    if "controls" in value:
+                        if value["controls"]["bottom"]>value["height"]+1 or value["controls"]["top"]<0 or value["controls"]["right"]>value["width"]+1:
+                            end(f"Playback clipped {name}: {value}")
+                            return
+                        piles=value["visiblePiles"]
+                        if sum(n for kind,n in piles if kind in {"ante","bet","bank"})!=int(value["potValue"]):
+                            end(f"Double-counted or missing chips {name}: {value}")
+                            return
+                        if name.endswith("-layer-bank") and sorted(n for kind,n in piles if kind=="bank")!=[90,120,150]:
+                            end(f"Expected three recorded pot layers {name}: {value}")
+                            return
+                        if name.endswith("-sidepots") and (["collect",180] not in piles or "150 chips / 90 chips / 120 chips" not in value["metrics"]):
+                            end(f"Side-pot state missing {name}: {value}")
+                            return
+                        if name.endswith("-return") and ["return",40] not in piles:
+                            end(f"Return missing {name}: {value}")
+                            return
                 results.append(value)
                 # DOM changes are synchronous, WebEngine compositing is not.
                 busy=True

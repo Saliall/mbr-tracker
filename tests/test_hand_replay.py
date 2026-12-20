@@ -200,3 +200,14 @@ def test_display_cashflows_follow_only_recorded_current_step_and_rewind():
     assert refund["chip_display"]["transfer"] == {"kind": "return", "player": "Hero", "amount": 40}
     assert frames[-1]["chip_display"]["transfer"] == {"kind": "collect", "player": "Hero", "amount": 40}
     assert frames[-3]["chip_display"]["transfer"] is None
+
+
+def test_display_layers_before_first_recorded_award_partition_bank():
+    stacks = {"Hero": 200, "S": 200, "B": 200, "A": 30, "C": 60, "D": 120}
+    play = f"A: raises 10 to 30 and is all-in\nC: raises 30 to 60 and is all-in\nD: raises 60 to 120 and is all-in\nHero: calls 120\nS: folds\nB: folds\n{RUN}"
+    frames = replay(archive(stacks, play, 360))["frames"]
+    i = next(i for i, f in enumerate(frames) if f["event"]["kind"] == "collect")
+    before = frames[i-1]
+    assert before["settled_layers"] == [150, 90, 120]
+    assert sum(before["settled_layers"]) == before["chip_display"]["bank"] == 360
+    assert frames[i]["chip_display"]["bank"] == 0

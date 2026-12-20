@@ -100,7 +100,7 @@ jobs:
             $env:TMP = $originalTmp
           }
       - name: Exercise actual packaged import, navigation, cancellation and resume
-        if: startsWith(github.head_ref, 'dot/alpha13') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha14') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 7
         run: |
           New-Item -ItemType Directory -Force update-evidence | Out-Null
@@ -114,14 +114,35 @@ jobs:
           if (-not $proc.WaitForExit(300000)) { if (Test-Path $result) { Get-Content $result }; $proc.Kill(); throw 'Packaged import timeout' }
           if (Test-Path $result) { Get-Content $result }
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $result)) { throw 'Packaged import failed' }
+      - name: Verify packaged layout, chip flows and scaled client areas
+        if: startsWith(github.head_ref, 'dot/alpha14') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        timeout-minutes: 7
+        run: |
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-layout.txt'
+          python -m tools.ui_layout_fixture $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Layout fixture generation failed' }
+          foreach ($scale in @('1','1.25','1.5')) {
+            $env:QT_SCALE_FACTOR=$scale
+            $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+            if ($scale -ne '1') { $env:MBR_LAYOUT_SCALE=$scale }
+            $output=Join-Path $env:GITHUB_WORKSPACE "update-evidence/layout-$scale"
+            New-Item -ItemType Directory -Force $output | Out-Null
+            $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $output), ('"{0}"' -f $fixture)) -PassThru
+            if (-not $proc.WaitForExit(240000)) { $proc.Kill(); throw "Layout timeout $scale" }
+            $report=Join-Path $output 'layout.json'
+            if (Test-Path $report) { Get-Content $report }
+            if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw "Layout regression $scale" }
+          }
+          Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
+          Remove-Item Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
       - name: Exercise packaged updater with an isolated predecessor
-        if: startsWith(github.head_ref, 'dot/alpha13') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha14') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 12
         run: |
           python -m pip install websocket-client==1.9.0
-          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha12-source'
-          git fetch origin 54ecb511f4dcaec67399d7d7e800eed6f84e3b64
-          git worktree add --detach $previous 54ecb511f4dcaec67399d7d7e800eed6f84e3b64
+          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha13-source'
+          git fetch origin 4296d8dcfa8b804611115492e99a5fd64f3962e0
+          git worktree add --detach $previous 4296d8dcfa8b804611115492e99a5fd64f3962e0
           Copy-Item equity.dll $previous
           Copy-Item tools/update_fixture_desktop.py "$previous/tools/"
           Push-Location $previous
@@ -131,13 +152,15 @@ jobs:
           Pop-Location
           python -m tools.windows_update_smoke dist/MBRTrackerUI.exe dist/MBRUpdateFixture.exe update-evidence
       - uses: actions/upload-artifact@v4
-        if: always() && (startsWith(github.head_ref, 'dot/alpha13') || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        if: always() && (startsWith(github.head_ref, 'dot/alpha14') || github.ref == 'refs/heads/release/mbr-ui-alpha')
         with:
           name: MBRTrackerUI-update-evidence
           if-no-files-found: warn
           path: |
             update-evidence/*.json
             update-evidence/*.png
+            update-evidence/layout-*/*.json
+            update-evidence/layout-*/*.png
       - name: Read packaged UI version
         id: ui-version
         run: |
@@ -179,13 +202,13 @@ jobs:
           name: MBRTracker-benchmark
           path: benchmark.json
       - name: Compare Windows import on identical synthetic archives
-        if: startsWith(github.head_ref, 'dot/alpha13') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha14') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 12
         run: |
           python -m pip install psutil
-          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha12-bench'
-          git fetch origin 54ecb511f4dcaec67399d7d7e800eed6f84e3b64
-          git worktree add --detach $previous 54ecb511f4dcaec67399d7d7e800eed6f84e3b64
+          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha13-bench'
+          git fetch origin 4296d8dcfa8b804611115492e99a5fd64f3962e0
+          git worktree add --detach $previous 4296d8dcfa8b804611115492e99a5fd64f3962e0
           Copy-Item equity.dll $previous
           Copy-Item tools/import_bench.py "$previous/tools/"
           New-Item -ItemType Directory -Force import-evidence | Out-Null
@@ -202,7 +225,7 @@ jobs:
             Write-Host "MBR_IMPORT_COMPARISON $n $($base.seconds) $($fast.seconds) $($base.peak_tree_mib) $($fast.peak_tree_mib)"
           }
       - uses: actions/upload-artifact@v4
-        if: always() && (startsWith(github.head_ref, 'dot/alpha13') || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        if: always() && (startsWith(github.head_ref, 'dot/alpha14') || github.ref == 'refs/heads/release/mbr-ui-alpha')
         with:
           name: MBRTrackerUI-import-evidence
           path: import-evidence/*.json
