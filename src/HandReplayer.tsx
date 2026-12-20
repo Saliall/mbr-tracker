@@ -20,6 +20,7 @@ type Frame = {
   decision?: {action:number; call:number; odds:number|null; reason:string|null; money_reason:string|null; effective:{start:number;behind:number}|null};
   bet_fraction?:number;
   settled_layers?:number[];
+  chip_display?: {bank:number;antes:Record<string,number>;transfer:{kind:"return"|"collect";player:string;amount:number}|null};
   known_equity?:{value:number;board:string[]};
   event: { kind: string; player: string | null; amount: number | null };
 };
@@ -55,6 +56,15 @@ const eventNames: Record<string, string> = {
 
 const eventName = ({event, street}: Frame) => event.kind === "street"
   ? streetNames[street] : eventNames[event.kind] ?? event.kind;
+
+/** Stylised stacks: disc count is decorative; the adjacent amount is exact. */
+function ChipPile({kind,value,amount,label}:{kind:"bank"|"bet"|"ante"|"return"|"collect";value:number;amount:(n:number)=>string;label?:string}) {
+  if(value<=0)return null;
+  return <span className={"hr-chip-pile hr-chip-"+kind} data-chip-kind={kind} data-chip-value={value} title={(label?label+": ":"")+amount(value)}>
+    <span className="hr-chips" aria-hidden="true"><i/><i/><i/></span>
+    <span className="hr-chip-amount">{label&&<small>{label}</small>}<strong>{amount(value)}</strong></span>
+  </span>;
+}
 
 /** Presentation only: render snapshots without access to the DB or global navigation. */
 export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData; onAnalyze?: (action:number, street:string)=>void;initialMoment?:{action:number;street:string} }) {
@@ -110,6 +120,11 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
   const latestDecision = preferredDecision>=0 ? preferredDecision : data.frames.map(f=>f.decision?.reason===null).lastIndexOf(true);
   const retrospection = index===last && data.result;
   const effective = decision?.effective;
+  const display=frame.chip_display??{bank:frame.pot-Object.values(frame.players).reduce((sum,p)=>sum+p.bet,0),antes:{},transfer:null};
+  // Show individual bank piles only when the recorded layer amounts describe
+  // the *entire remaining collected bank*. After a payment, layer allocation
+  // is not inferred from winner records.
+  const bankLayers=(frame.settled_layers?.length??0)>1 && frame.settled_layers!.reduce((sum,n)=>sum+n,0)===display.bank ? frame.settled_layers : undefined;
   const liveSeats=data.seats.filter(s=>!frame.players[s.name]?.folded);
   const liveBehind=liveSeats.length===2&&liveSeats.some(s=>s.name==="Hero")
     ?Math.min(...liveSeats.map(s=>frame.players[s.name].stack)):null;
@@ -119,7 +134,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
         <div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>
         {data.blinds && <div className="hr-blinds">{t("Blinds")} <b>{amount(data.blinds.sb)} / {amount(data.blinds.bb)}</b> · {t("Ante")} <b>{amount(data.blinds.ante)}</b></div>}
         {onAnalyze && <div className="hr-analyze">
-          <button className="btn" disabled={reason!==null} title={reason?t(reason):undefined} onClick={()=>onAnalyze(frame.action_count,frame.street)}>{t("Analyze Final decision")}</button>
+          <button className="btn" disabled={reason!==null} title={reason||decision?.money_reason?t(reason??decision!.money_reason!):undefined} onClick={()=>onAnalyze(frame.action_count,frame.street)}>{t("Analyze Final decision")}</button>
           {(reason||decision?.money_reason) && <small>{t(reason??decision!.money_reason!)}</small>}
           {reason && latestDecision>=0 && <button className="link" onClick={()=>seek(latestDecision)}>{t("Jump to supported decision")}</button>}
         </div>}
@@ -130,12 +145,16 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
       </div>
 
       <div className="hr-layout">
-        <div className="hr-arena" aria-label={t("Poker table")}>
+        <div className="hr-stage-scroll"><div className="hr-arena" aria-label={t("Poker table")}>
           <div className="hr-felt" aria-hidden="true" />
           <div className="hr-center">
             <div className="hr-street">{t(streetNames[frame.street])}</div>
             <div className="hr-board" role="group" aria-label={t("Board")}><Cards list={frame.board} /></div>
-            <div className="hr-pot"><span>{t("Pot")}</span> <strong aria-label={t("Current pot")}>{amount(frame.pot)}</strong></div>
+            <div className="hr-pot" data-pot={frame.pot} title={t("Street bets are included in the total pot.")}><span>{t("Pot")}</span> <strong aria-label={t("Current pot")}>{amount(frame.pot)}</strong></div>
+            <div className="hr-bank" aria-label={t("Collected pot")} data-bank={display.bank}>
+              {bankLayers?bankLayers.map((value,i)=><ChipPile key={i} kind="bank" value={value} amount={amount} label={i===0?t("Main pot"):t("Side pot")+" "+i}/>):<ChipPile kind="bank" value={display.bank} amount={amount}/>}
+              {!bankLayers&&<small>{t("Collected pot")}{display.bank===0?" · "+amount(0):""}</small>}
+            </div>
           </div>
           {data.seats.map(({name, position, seat}, i) => {
             const p = frame.players[name];
@@ -143,11 +162,13 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
             const angle = 2 * Math.PI * (i - Math.max(hero, 0)) / count;
             const active = frame.event.player === name;
             const isHero = name === "Hero";
+            const ante=display.antes[name]??0;
+            const transfer=display.transfer?.player===name?display.transfer:null;
+            const seatX=50-39*Math.sin(angle),seatY=50+34*Math.cos(angle);
+            const pileX=50-28*Math.sin(angle),pileY=50+21*Math.cos(angle);
             return (
-              <div key={seat} data-replay-seat={seat} style={{
-                left: (50 - 39 * Math.sin(angle)) + "%",
-                top: (51 + 33 * Math.cos(angle)) + "%",
-              }} className={"hr-seat" + (p.folded ? " is-folded" : "") + (active ? " is-actor" : "") + (isHero ? " is-hero" : "")}>
+              <div key={seat} className="hr-seat-unit">
+              <div data-replay-seat={seat} style={{left:seatX+"%",top:seatY+"%"}} className={"hr-seat" + (p.folded ? " is-folded" : "") + (active ? " is-actor" : "") + (isHero ? " is-hero" : "")}>
                 {(isHero || frame.shown_cards?.[name]?.length) ? (
                   <div className="hr-hole" role="group" aria-label={isHero ? t("Hero cards") : formatMessage("{name} shown cards",{name})}>
                     {isHero ? (frame.hero_cards.length > 0 && <Cards list={frame.hero_cards} />)
@@ -158,13 +179,21 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
                 <div className="hr-stack" title={amount(p.stack)}>{amount(p.stack)}</div>
                 <div className="hr-seat-note">
                   {p.folded ? <span>{t("Fold")}</span>
-                    : p.all_in ? <span className="hr-all-in">{t("All-in")}{p.bet>0 ? " · "+amount(p.bet) : ""}</span>
-                    : p.bet > 0 ? <span title={t("Bet")+" "+amount(p.bet)}>{t("Bet")} {amount(p.bet)}</span> : null}
+                    : p.all_in ? <span className="hr-all-in">{t("All-in")}</span>
+                    : active ? <span>{label}</span> : null}
                 </div>
+              </div>
+              {(ante>0||p.bet>0) && <div className="hr-seat-piles" data-pile-seat={seat} data-center-seat={Math.abs(Math.sin(angle))<0.25} style={{left:pileX+"%",top:pileY+"%"}}>
+                <ChipPile kind="ante" value={ante} amount={amount} label={t("Ante")}/>
+                <ChipPile kind="bet" value={p.bet} amount={amount}/>
+              </div>}
+              {transfer&&<div className="hr-seat-piles hr-transfer" style={{left:(Math.abs(Math.sin(angle))<0.25?seatX+11:pileX)+"%",top:(Math.abs(Math.sin(angle))<0.25?seatY:pileY)+"%"}}>
+                <ChipPile key={index} kind={transfer.kind} value={transfer.amount} amount={amount} label={t(transfer.kind==="return"?"Return":"Payout")}/>
+              </div>}
               </div>
             );
           })}
-        </div>
+        </div></div>
 
         <div className="hr-playback">
           <div className="hr-streets" role="group" aria-label={t("Go to street")}>

@@ -234,7 +234,7 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
   }
   return (
     <section className="panel replay">
-      <div className="panelhead">
+      <div className="hr-heading"><div className="panelhead">
         <button className="link" aria-label={t("Back to")+" "+t(backLabel)} onClick={back}>
           <ChevronLeft size={16} /> {t(backLabel)}
         </button>
@@ -265,9 +265,10 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
           </>}
         </form>
       )}
+      </div>
       {current?.data ? (
         <>
-          <div hidden={raw}><HandReplayer key={id} data={current.data} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
+          <div className="hr-content" hidden={raw}><HandReplayer key={id} data={current.data} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
           {raw && <pre>{current.data.raw}</pre>}
         </>
       ) : (

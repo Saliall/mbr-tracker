@@ -9,7 +9,7 @@ import "./PlayerProfile.css";
 
 type StatGroup = [string,string[]];
 const order=["UTG","UTG+1","MP","MP+1","HJ","CO","BTN","BTN/SB","SB","BB"];
-const initiative:StatGroup=["First in",["RFI","Open push","Limp","Iso"]];
+const initiative:StatGroup=["Entering pot & isolation",["RFI","Open push","Limp","Iso"]];
 const response:StatGroup=["Against a raise",["Cold call","Fold vs open","Call vs 3bet","Fold vs 3bet","Call vs 4bet","Fold vs 4bet"]];
 const repeat:StatGroup=["Re-raising",["3bet","4bet","Squeeze","Rejam"]];
 const defense:StatGroup=["Steal & Blind Defense",["Steal","Fold vs Steal","Call vs Steal","3Bet vs Steal"]];
@@ -69,13 +69,13 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
     </nav>
     {spot&&<StatisticsPopup key={JSON.stringify(spot)} start={spot} stage={stage} data={d} query={query} openReplay={openReplay} close={close}/>}
     <div className="pro-layout">
-      <div className="pro-groups">
+      <div className="pro-groups pro-preflop">
         {block(initiative,true)}
         {final?block(shove,true):block(defense,true)}
         {more("Responses and re-raises",[response,repeat],true)}
         {final&&more("Blind defense detail",[defense],true)}
       </div>
-      <div className="pro-groups">
+      <div className="pro-groups pro-postflop">
         {final?block(results):block(post[0])}
         {final?more("Street-by-street detail",post):more("Turn, river and results",[...post.slice(1),results])}
         {!final&&more("Shove response detail",[shove],true)}

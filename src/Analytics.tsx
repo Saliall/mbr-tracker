@@ -22,7 +22,7 @@ export const fmt = (v: number, d = 0, sign = false) =>
     maximumFractionDigits: d,
   });
 export const seriesColors={net:"#37d89b",ev:"#ff9c45",showdown:"#6aaaff",nonShowdown:"#ff656d"};
-const colors = ["#6aa8ff", seriesColors.net, seriesColors.ev, seriesColors.net, seriesColors.ev];
+const colors = ["#6aa8ff", seriesColors.net, seriesColors.ev, seriesColors.net, seriesColors.ev, seriesColors.nonShowdown];
 function Spark({ values, index }: { values: number[]; index: number }) {
   const min = Math.min(...values),
     range = Math.max(...values) - min || 1;
@@ -52,7 +52,7 @@ function Spark({ values, index }: { values: number[]; index: number }) {
     </svg>
   );
 }
-export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary" | "graph" | "volume">; stage?: string }) {
+export function Metrics({ data, stage = "rush", nonShowdown }: { data: Pick<Report, "summary" | "graph" | "volume">; stage?: string; nonShowdown?: number[] }) {
   const { graph, summary: s } = data;
   const end = graph[graph.length - 1];
   const list = [
@@ -61,14 +61,19 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
     end?fmt(end[2], 1, true):"—",
     fmt(s.bb100, 2, true),
     fmt(s.evbb100, 2, true),
+    s.n>0&&nonShowdown?.length?fmt(100*nonShowdown[nonShowdown.length-1]/s.n,2,true):"—",
   ];
   return (
     <div className="metrics">
-      {[Layers, TrendingUp, ChartNoAxesCombined, Activity, Target].map(
+      {[Layers, TrendingUp, ChartNoAxesCombined, Activity, Target, Activity].map(
         (Icon, i) => {
           const series =
             i === 0
               ? data.volume
+              : i===5 ? (nonShowdown??[]).map((value,index,points)=>{
+                const previous=Math.max(0,index-10);
+                return 100*(value-points[previous])/(graph[index]?.[0]-graph[previous]?.[0]||1);
+              }).filter((_,j)=>j%Math.max(1,Math.ceil((nonShowdown?.length??0)/46))===0||j===(nonShowdown?.length??0)-1)
               : graph
                   .filter(
                     (_, j) =>
@@ -89,6 +94,7 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
           return (
             <article
               className="panel metric"
+              data-metric={i===5?"non-showdown":undefined}
               key={i}
               title={
                 t([
@@ -97,13 +103,14 @@ export function Metrics({ data, stage = "rush" }: { data: Pick<Report, "summary"
                   "Known-card all-in EV · preliminary",
                   "Big blinds won per 100 hands",
                   "All-in EV per 100 hands · preliminary",
+                  "Non-showdown result in BB per 100 hands in the entire selection. Unclassified hands remain in the denominator.",
                 ][i])
               }
             >
               <div className="flex items-center gap-2">
                 <Icon size={17} color={colors[i]} />
                 {
-                  t(["Hands", "Net won (", "All-in EV", "Win rate", "EV win rate"][i]).replace(/ \($/,"")
+                  t(["Hands", "Net won (", "All-in EV", "Win rate", "EV win rate", "Non-showdown rate"][i]).replace(/ \($/,"")
                 }
               </div>
               <div

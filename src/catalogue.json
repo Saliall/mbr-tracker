@@ -959,5 +959,17 @@
   "Invalid popup breakdown": "Недопустимый разрез попапа",
   "Invalid popup statistics": "Недопустимый показатель попапа",
   "General entry": "Общая активность",
-  "Selected statistic": "Выбранный показатель"
+  "Selected statistic": "Выбранный показатель",
+  "More": "Ещё",
+  "Archive": "Архив",
+  "Experimental tools": "Экспериментальные инструменты",
+  "Non-showdown rate": "Без шоудауна",
+  "Non-showdown result in BB per 100 hands in the entire selection. Unclassified hands remain in the denominator.": "Результат без шоудауна в BB на 100 всех раздач выборки. Неклассифицированные раздачи входят в знаменатель.",
+  "Collected pot": "Собранный банк",
+  "Committed bets": "Ставки на столе",
+  "Payout": "Выплата",
+  "Main pot": "Основной банк",
+  "Side pot": "Побочный банк",
+  "Street bets are included in the total pot.": "Ставки на столе уже входят в общий банк.",
+  "Entering pot & isolation": "Вход в банк и изоляция"
 }

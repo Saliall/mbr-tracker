@@ -62,7 +62,7 @@ export function StageOverview({stage,filters,openPositions}: {stage:Stage;filter
     graph: snapshot.graph, summary: snapshot.summary, volume: snapshot.volume, stats,
   };
   return <>
-    <Metrics stage={stage} data={data} />
+    <Metrics stage={stage} data={data} nonShowdown={snapshot.breakdown?.non_showdown} />
     <div className="overview-coverage">{t("Net")} {fmt(snapshot.summary.chips, 0, true)} {t("chips · EV")} {fmt(snapshot.summary.ev, 2, true)} {t("chips · Partial or unresolved:")} {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)}</div>
     <div className="dashboard archive-dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} stage={stage} open={openPositions} /></div>
     {stage==="final"&&<FinalRoster filters={filters}/>}

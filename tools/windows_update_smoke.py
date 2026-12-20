@@ -17,6 +17,11 @@ import store
 from tests.fixtures import walk
 from ui_install import area_for, write_json
 from ui_updates import file_digest
+from desktop import UI_VERSION
+
+PREFIX, ALPHA = UI_VERSION.rsplit(".", 1)
+PREVIOUS = f"{PREFIX}.{int(ALPHA)-1}"
+FUTURE = f"{PREFIX}.{int(ALPHA)+1}"
 
 
 def db_snapshot(conn):
@@ -89,7 +94,7 @@ def kill(proc):
 
 
 @contextmanager
-def install_fixture(root,mode,production,predecessor,version="0.3.0-alpha.13"):
+def install_fixture(root,mode,production,predecessor,version=UI_VERSION):
     folder=root/mode
     folder.mkdir()
     target=folder/"MBR Tracker UI.exe"
@@ -98,7 +103,7 @@ def install_fixture(root,mode,production,predecessor,version="0.3.0-alpha.13"):
     port=listeners()
     env=dict(os.environ,LOCALAPPDATA=str(user),QTWEBENGINE_REMOTE_DEBUGGING=f"127.0.0.1:{port}",
              QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu",
-             MBR_TEST_UPDATE_EXE=str(production), MBR_TEST_UPDATE_VERSION=version,MBR_TEST_UPDATE_MODE=mode,MBR_TEST_BASE_VERSION="0.3.0-alpha.12",MBR_TEST_FUTURE_VERSION="0.3.0-alpha.14",
+             MBR_TEST_UPDATE_EXE=str(production), MBR_TEST_UPDATE_VERSION=version,MBR_TEST_UPDATE_MODE=mode,MBR_TEST_BASE_VERSION=PREVIOUS,MBR_TEST_FUTURE_VERSION=FUTURE,
              MBR_TEST_BUSY_RESULT=str(folder/"busy.json"))
     (user/"MBRTracker").mkdir(parents=True)
     with closing(store.connect(user/"MBRTracker"/"tracker.sqlite3")) as conn:
@@ -112,7 +117,7 @@ def install_fixture(root,mode,production,predecessor,version="0.3.0-alpha.13"):
         backup=area_for(target)
         backup.mkdir()
         copy2(production,backup/"previous.exe")
-        write_json(backup/"previous.json",{"version":"0.3.0-alpha.13","sha":file_digest(production)})
+        write_json(backup/"previous.json",{"version":UI_VERSION,"sha":file_digest(production)})
     app=subprocess.Popen([str(target)],env=env,cwd=folder)
     try:
         yield target,user,port,app,database_snapshot
@@ -162,7 +167,7 @@ def main(production,predecessor,output):
                 assert file_digest(exe)==file_digest(predecessor)
             results[mode]=True
             print("MBR_UI_UPDATE_CASE",mode,"passed",flush=True)
-    for mode,version in [("normal","0.3.0-alpha.13"),("failed","0.3.0-alpha.14"),("manual-rollback","0.3.0-alpha.13")]:
+    for mode,version in [("normal",UI_VERSION),("failed",FUTURE),("manual-rollback",UI_VERSION)]:
         with install_fixture(output,mode,production,predecessor,version) as (exe,user,port,app,snapshot):
             settings(port)
             state(port,"current" if mode=="manual-rollback" else "available")
@@ -179,7 +184,7 @@ def main(production,predecessor,output):
             o=outcome(exe,"restored" if mode=="failed" else "installed")
             settings(port)
             assert file_digest(exe)==file_digest(predecessor if mode=="failed" else production)
-            assert o["version"]==("0.3.0-alpha.12" if mode=="failed" else "0.3.0-alpha.13")
+            assert o["version"]==(PREVIOUS if mode=="failed" else UI_VERSION)
             with closing(sqlite3.connect(user/"MBRTracker"/"tracker.sqlite3")) as conn:
                 # Compare the bytes read from the database, not the pre-import
                 # fixture string: Windows writes CRLF in the synthetic TXT.

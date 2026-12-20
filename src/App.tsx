@@ -32,6 +32,8 @@ const importReason:Record<string,string> = {
 
 const workspaces = ["Overview", "Graphs", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Decision Review", "Settings"] as const;
 type Page = (typeof workspaces)[number];
+const secondaryPages: readonly Page[] = ["Tournaments", "Decision Analysis", "Decision Review"];
+const primaryPages = workspaces.filter(page => !secondaryPages.includes(page));
 export type Stage = "rush" | "final";
 
 function Modal({
@@ -73,6 +75,7 @@ export default function App() {
   const lang=useLanguage();
   useEffect(()=>{document.documentElement.lang=lang},[lang]);
   const [page, go] = useState<Page>("Overview");
+  const [moreOpen,setMoreOpen]=useState(false);
   const [stage, setStage] = useState<Stage>("rush");
   const [popup, open] = useState("");
   const [filters, update] = useState(initial);
@@ -123,6 +126,7 @@ export default function App() {
 
   function navigate(next: Page) {
     go(next);
+    setMoreOpen(false);
     setAnalysisFromReplay(false);
     if (next !== "Replayer" || page !== "Replayer") choose(undefined);
     open("");
@@ -212,11 +216,11 @@ export default function App() {
   const researchFilters=researchCount(filters.research);
   const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
   const replay = selected ?? (stage === "rush" && !researchFilters ? data?.rows[0] : undefined);
-  const importer = <button className="btn primary" disabled={!!task||importing} onClick={() => execute("import")}><Upload /> {t("Import hands")}</button>;
+  const importer = <button className="btn primary" aria-label={t("Import hands")} title={t("Import hands")} disabled={!!task||importing} onClick={() => execute("import")}><Upload /> {t("Import hands")}</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
-  return (<div lang={lang} className={"desktop-workspace " + (compact ? "dense" : "")}>
+  return (<div lang={lang} className={"desktop-workspace " + (compact ? "dense" : "") + (page==="Replayer"?" is-replayer":"")}>
     <div className="workspace-chrome">
       <div className="workspace-top">
         <button className="workspace-brand" onClick={() => navigate("Overview")} aria-label={t("MBR Tracker home")}>
@@ -227,17 +231,26 @@ export default function App() {
           <button type="button" aria-pressed={stage === "final"||finalOnly} onClick={() => changeStage("final")}>Final</button>
         </div>
         <nav className="workspace-nav" aria-label={t("Workspace")}>
-          {workspaces.map(tab => <button key={tab} type="button" aria-current={page === tab ? "page" : undefined}
+          {primaryPages.map(tab => <button key={tab} type="button" aria-current={page === tab ? "page" : undefined}
             data-workspace={tab} title={t(tab)} onClick={() => navigate(tab)}>{t(tab)}</button>)}
+          <details className="workspace-more" open={moreOpen} onToggle={e=>setMoreOpen(e.currentTarget.open)}>
+            <summary aria-current={secondaryPages.includes(page)?"page":undefined}>{t("More")} ▾</summary>
+            <div className="panel workspace-more-menu">
+              <small>{t("Archive")}</small>
+              <button data-workspace="Tournaments" title={t("Tournaments")} aria-current={page==="Tournaments"?"page":undefined} onClick={()=>navigate("Tournaments")}>{t("Tournaments")}</button>
+              <small>{t("Experimental tools")}</small>
+              {secondaryPages.slice(1).map(tab=><button key={tab} data-workspace={tab} title={t(tab)} aria-current={page===tab?"page":undefined} onClick={()=>navigate(tab)}>{t(tab)}</button>)}
+            </div>
+          </details>
         </nav>
         <div className="workspace-actions">
           {desktop ? <DatabaseManager disabled={!!task||importing} onActiveChange={refreshArchive} /> : <button className="badge" onClick={() => open("demo")}>{t("Demo data")}</button>}
           {importer}
         </div>
       </div>
-      <FilterBar draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
+      <div hidden={page==="Replayer"}><FilterBar draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
         positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
-        apply={applyFilters} clear={() => {setDraft(initial);applyFilters(initial);}} />
+        apply={applyFilters} clear={() => {setDraft(initial);applyFilters(initial);}} /></div>
     </div>
     <main className="workspace-main">
       <div className="workspace-title">
