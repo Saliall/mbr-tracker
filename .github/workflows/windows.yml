@@ -100,14 +100,23 @@ jobs:
             $env:TMP = $originalTmp
           }
       - name: Exercise packaged updater with an isolated predecessor
-        if: startsWith(github.head_ref, 'dot/alpha12') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha13') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 12
         run: |
           python -m pip install websocket-client==1.9.0
-          python -m PyInstaller --noconfirm --clean --workpath build-update-test --onefile --windowed --name MBRUpdateFixture --paths . --add-binary "equity.dll;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" tools/update_fixture_desktop.py
+          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha12-source'
+          git fetch origin 54ecb511f4dcaec67399d7d7e800eed6f84e3b64
+          git worktree add --detach $previous 54ecb511f4dcaec67399d7d7e800eed6f84e3b64
+          Copy-Item equity.dll $previous
+          Copy-Item tools/update_fixture_desktop.py "$previous/tools/"
+          Push-Location $previous
+          npm ci
+          npm run build
+          python -m PyInstaller --noconfirm --clean --workpath build-update-test --distpath "$env:GITHUB_WORKSPACE/dist" --onefile --windowed --name MBRUpdateFixture --paths . --add-binary "equity.dll;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" tools/update_fixture_desktop.py
+          Pop-Location
           python -m tools.windows_update_smoke dist/MBRTrackerUI.exe dist/MBRUpdateFixture.exe update-evidence
       - uses: actions/upload-artifact@v4
-        if: always() && (startsWith(github.head_ref, 'dot/alpha12') || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        if: always() && (startsWith(github.head_ref, 'dot/alpha13') || github.ref == 'refs/heads/release/mbr-ui-alpha')
         with:
           name: MBRTrackerUI-update-evidence
           if-no-files-found: warn
@@ -154,6 +163,35 @@ jobs:
         with:
           name: MBRTracker-benchmark
           path: benchmark.json
+      - name: Compare Windows import on identical synthetic archives
+        if: startsWith(github.head_ref, 'dot/alpha13') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        timeout-minutes: 12
+        run: |
+          python -m pip install psutil
+          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha12-bench'
+          git fetch origin 54ecb511f4dcaec67399d7d7e800eed6f84e3b64
+          git worktree add --detach $previous 54ecb511f4dcaec67399d7d7e800eed6f84e3b64
+          Copy-Item equity.dll $previous
+          Copy-Item tools/import_bench.py "$previous/tools/"
+          New-Item -ItemType Directory -Force import-evidence | Out-Null
+          foreach ($n in @(10000,50000)) {
+            $archive=Join-Path $env:RUNNER_TEMP "mixed-$n.zip"
+            python -m tools.import_bench $archive --generate $n
+            Push-Location $previous
+            python -m tools.import_bench $archive --db (Join-Path $env:RUNNER_TEMP "base-$n.sqlite") > "$env:GITHUB_WORKSPACE/import-evidence/base-$n.json"
+            Pop-Location
+            python -m tools.import_bench $archive --db (Join-Path $env:RUNNER_TEMP "fast-$n.sqlite") --fast > "import-evidence/fast-$n.json"
+            $base=Get-Content "import-evidence/base-$n.json" -Raw | ConvertFrom-Json
+            $fast=Get-Content "import-evidence/fast-$n.json" -Raw | ConvertFrom-Json
+            if ($base.audit.imported -ne $n -or $fast.audit.imported -ne $n -or $base.repeat.duplicates -ne $n -or $fast.repeat.duplicates -ne $n -or ($base.fingerprints | ConvertTo-Json -Compress) -ne ($fast.fingerprints | ConvertTo-Json -Compress)) { throw "Import regression $n" }
+            Write-Host "MBR_IMPORT_COMPARISON $n $($base.seconds) $($fast.seconds) $($base.peak_tree_mib) $($fast.peak_tree_mib)"
+          }
+      - uses: actions/upload-artifact@v4
+        if: always() && (startsWith(github.head_ref, 'dot/alpha13') || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        with:
+          name: MBRTrackerUI-import-evidence
+          path: import-evidence/*.json
+          if-no-files-found: warn
       - name: Package
         run: |
           python -m pip install -r requirements-build.txt
