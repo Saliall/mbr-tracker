@@ -107,7 +107,7 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
 const base:Record<string,string>={n:'Hands',chips:'Net Chips',ev:'All-in EV Chips',rate:'BB/100',adjusted:'EV BB/100',unresolved:'Partial / unresolved'};
 function value(r:Row,k:string){return k in base?r[k as Exclude<keyof Row,'facts'|'counts'|'position'>]:r.facts[k]}
 const comparisonColor=(i:number)=>`hsl(${(i*137+199)%360},70%,64%)`;
-export function SelectionGraph({query,stackSpec,bandLabel,initialAxis}:{query:object;stackSpec?:object;bandLabel?:(id:number)=>string;initialAxis?:"position"|"stack"}) {
+export function SelectionGraph({query,stackSpec,bandLabel,initialAxis,stackLabel}:{query:object;stackSpec?:object;bandLabel?:(id:number)=>string;initialAxis?:"position"|"stack";stackLabel?:string}) {
   const [mode,setMode]=useState<"results"|"compare">("results"),[chips,setChips]=useState(false),[range,setRange]=useState(0);
   const [axis,setAxis]=useState<"position"|"stack">(initialAxis??(stackSpec?"stack":"position"));
   const compare=mode==="compare";
@@ -125,7 +125,7 @@ export function SelectionGraph({query,stackSpec,bandLabel,initialAxis}:{query:ob
       <button aria-pressed={compare} onClick={()=>setMode("compare")}>{t("Comparison")}</button></div>
       {compare&&stackSpec&&<select className="btn" aria-label={t("Comparison axis")} value={axis} onChange={e=>setAxis(e.target.value as "position"|"stack")}><option value="position">{t("Positions")}</option><option value="stack">{t("Stack bands")}</option></select>}
       <div className="workspace-stages" aria-label={t("Graph units")}><button aria-pressed={!chips} onClick={()=>setChips(false)}>BB</button><button aria-pressed={chips} onClick={()=>setChips(true)}>{t("Chips")}</button></div>
-      <span>{num(d?.n)} {t("hands · Known-card all-in EV")}</span>
+      <span>{num(d?.n)} {t("hands · Known-card all-in EV")}</span>{compare&&axis==="stack"&&stackLabel&&<span className="muted">{stackLabel}</span>}
     </div>{response?.error&&<p role="alert">{response.error}</p>}
     <Chart key={mode} data={d??empty} units={chips?"chips":"BB"} extra={extra} range={range} onRange={setRange} comparison={compare} pending={!d&&!response?.error}/>
     {d?.breakdown?.counts.unknown? <p className="analysis-note">{t("Unclassified")}: {num(d.breakdown.counts.unknown)} {t("hands")}</p>:null}
