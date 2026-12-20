@@ -236,3 +236,6 @@ only. See COMPLETION_STATUS.md for the entire evidence and exception grid.
 ### 0.3.0-alpha.11 — uncached analytics
 
 Compare PR #15 `de6395c` against `9bc7dee` using `tools/cold_queries.py` from the latter on the same synthetic mixed SQLite archive. Two 500k pairs (A/B, B/A): six matching full-result digests in both orders. See OPTIMIZATION_PROGRESS.md for timings, warm-state caveats and remaining Windows acceptance. `tests/test_alpha11_cold.py` exercises indexed and fallback paths, filter changes, cache refresh after import and graph equivalence. No change to stored facts or statistics definitions.
+
+## Alpha.17
+New continuation sizing/response records derive from shared action facts; existing ledger/API, parser/import, equity, classification and storage schema are preserved. See ALPHA17.md/ALPHA17_STAT_AUDIT.md for definitions, denominator / response attribution, exact sizing endpoints and limitations. Original control 3527/136 checked independently with 16 identical legacy state/analytics fingerprints and exact aggregate ledger. New event scan validated against indexed candidate and synthetic chip-accounting controls. Full release verification and paired benchmark evidence in review archive.

@@ -100,7 +100,7 @@ jobs:
             $env:TMP = $originalTmp
           }
       - name: Exercise actual packaged import, navigation, cancellation and resume
-        if: startsWith(github.head_ref, 'dot/alpha16') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha17') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 7
         run: |
           New-Item -ItemType Directory -Force update-evidence | Out-Null
@@ -115,7 +115,7 @@ jobs:
           if (Test-Path $result) { Get-Content $result }
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $result)) { throw 'Packaged import failed' }
       - name: Verify packaged layout, chip flows and scaled client areas
-        if: startsWith(github.head_ref, 'dot/alpha16') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha17') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 10
         run: |
           $fixture=Join-Path $env:RUNNER_TEMP 'mbr-layout.txt'
@@ -135,34 +135,57 @@ jobs:
           }
           Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
           Remove-Item Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
-      - name: Verify the actual released alpha.15 predecessor
-        if: startsWith(github.head_ref, 'dot/alpha16') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+      - name: Verify actual packaged C-Bet sizing and response analytics
+        if: startsWith(github.head_ref, 'dot/alpha17') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        timeout-minutes: 8
+        run: |
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-cbet-layout.txt'
+          python -m tools.cbet_layout_fixture $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Continuation fixture generation failed' }
+          $env:MBR_LAYOUT_CBET='1'
+          foreach ($scale in @('1','1.25','1.5')) {
+            $env:QT_SCALE_FACTOR=$scale
+            $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+            $env:MBR_LAYOUT_SCALE=$scale
+            $output=Join-Path $env:GITHUB_WORKSPACE "update-evidence/layout-cbet-$scale"
+            New-Item -ItemType Directory -Force $output | Out-Null
+            $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $output), ('"{0}"' -f $fixture)) -PassThru
+            if (-not $proc.WaitForExit(150000)) { $proc.Kill(); throw "C-Bet layout timeout $scale" }
+            $report=Join-Path $output 'layout.json'
+            if (Test-Path $report) { Get-Content $report }
+            if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw "C-Bet layout regression $scale" }
+          }
+          Remove-Item Env:MBR_LAYOUT_CBET -ErrorAction SilentlyContinue
+          Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
+          Remove-Item Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
+      - name: Verify the actual released alpha.16 predecessor
+        if: startsWith(github.head_ref, 'dot/alpha17') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 5
         run: |
           New-Item -ItemType Directory -Force update-evidence | Out-Null
-          $old = Join-Path $env:RUNNER_TEMP 'actual-alpha15.exe'
-          Invoke-WebRequest -Uri 'https://github.com/Saliall/mbr-tracker/releases/download/mbr-ui-v0.3.0-alpha.15/MBRTrackerUI.exe' -OutFile $old
+          $old = Join-Path $env:RUNNER_TEMP 'actual-alpha16.exe'
+          Invoke-WebRequest -Uri 'https://github.com/Saliall/mbr-tracker/releases/download/mbr-ui-v0.3.0-alpha.16/MBRTrackerUI.exe' -OutFile $old
           $sha=(Get-FileHash $old -Algorithm SHA256).Hash.ToLower()
-          if ($sha -ne 'c1a6d641a4309062ab0aabec163758010f39675216a1e26763c69a54efac7c1b') { throw 'Actual predecessor digest mismatch' }
-          $result=Join-Path $env:GITHUB_WORKSPACE 'update-evidence/actual-alpha15-package.json'
+          if ($sha -ne '9f3666fddd6989c8f4b90a261f43e4d1a767bd3b4db9957f2a001769815382e0') { throw 'Actual predecessor digest mismatch' }
+          $result=Join-Path $env:GITHUB_WORKSPACE 'update-evidence/actual-alpha16-package.json'
           $proc=Start-Process -FilePath $old -ArgumentList @('--package-smoke', ('"{0}"' -f $result)) -PassThru
           if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw 'Actual predecessor package timeout' }
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $result)) { throw 'Actual predecessor package failed' }
           $oldSmoke=Get-Content $result -Raw | ConvertFrom-Json
-          if ($oldSmoke.version -ne '0.3.0-alpha.15' -or -not $oldSmoke.bundled) { throw 'Predecessor identity mismatch' }
+          if ($oldSmoke.version -ne '0.3.0-alpha.16' -or -not $oldSmoke.bundled) { throw 'Predecessor identity mismatch' }
           Get-Content $result
-      - name: Exercise packaged updater mechanics with exact alpha.15 source fixture
-        if: startsWith(github.head_ref, 'dot/alpha16') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+      - name: Exercise packaged updater mechanics with exact alpha.16 source fixture
+        if: startsWith(github.head_ref, 'dot/alpha17') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 12
         run: |
           python -m pip install websocket-client==1.9.0
-          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha15-source'
-          git fetch origin b44954f6aa442d7c3729b836f9565d3ca6b525f9
-          git worktree add --detach $previous b44954f6aa442d7c3729b836f9565d3ca6b525f9
+          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha16-source'
+          git fetch origin 9f785cf38ae6684a7f7d02f48a055d38a31ac60e
+          git worktree add --detach $previous 9f785cf38ae6684a7f7d02f48a055d38a31ac60e
           Copy-Item equity.dll $previous
-          # Verify the exact released alpha.15 parser accepts alpha.16 and future alpha.17.
+          # Verify the exact released alpha.16 parser accepts alpha.17 and future alpha.18.
           Push-Location $previous
-          python -c "from ui_updates import key,select_release; from tests.test_ui_updates import release; assert key('0.3.0-alpha.15') < key('0.3.0-alpha.16') < key('0.3.0-alpha.17'); assert select_release([release('0.3.0-alpha.16')],'0.3.0-alpha.15').version=='0.3.0-alpha.16'; print('ORIGINAL_ALPHA15_SELECTS_ALPHA16')"
+          python -c "from ui_updates import key,select_release; from tests.test_ui_updates import release; assert key('0.3.0-alpha.16') < key('0.3.0-alpha.17') < key('0.3.0-alpha.18'); assert select_release([release('0.3.0-alpha.17')],'0.3.0-alpha.16').version=='0.3.0-alpha.17'; print('ORIGINAL_ALPHA16_SELECTS_ALPHA17')"
           if ($LASTEXITCODE -ne 0) { throw 'Predecessor version behavior failed' }
           Pop-Location
           # Local feed and confirmation fixture only; preserve predecessor updater source.
@@ -174,7 +197,7 @@ jobs:
           Pop-Location
           python -m tools.windows_update_smoke dist/MBRTrackerUI.exe dist/MBRUpdateFixture.exe update-evidence
       - uses: actions/upload-artifact@v4
-        if: always() && (startsWith(github.head_ref, 'dot/alpha16') || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        if: always() && (startsWith(github.head_ref, 'dot/alpha17') || github.ref == 'refs/heads/release/mbr-ui-alpha')
         with:
           name: MBRTrackerUI-update-evidence
           if-no-files-found: warn
@@ -223,37 +246,37 @@ jobs:
         with:
           name: MBRTracker-benchmark
           path: benchmark.json
-      - name: Compare identical 50k and 100k stack analytics archives
-        if: startsWith(github.head_ref, 'dot/alpha16') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+      - name: Compare identical 50k and 100k statistics archives
+        if: startsWith(github.head_ref, 'dot/alpha17') || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 25
         run: |
           python -m pip install psutil
-          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha15-bench'
-          git fetch origin b44954f6aa442d7c3729b836f9565d3ca6b525f9
-          git worktree add --detach $previous b44954f6aa442d7c3729b836f9565d3ca6b525f9
+          $previous = Join-Path $env:RUNNER_TEMP 'mbr-alpha16-bench'
+          git fetch origin 9f785cf38ae6684a7f7d02f48a055d38a31ac60e
+          git worktree add --detach $previous 9f785cf38ae6684a7f7d02f48a055d38a31ac60e
           Copy-Item equity.dll $previous
-          Copy-Item tools/bench_alpha16.py "$previous/tools/"
+          Copy-Item tools/bench_alpha17.py "$previous/tools/"
           New-Item -ItemType Directory -Force import-evidence | Out-Null
-          $root=Join-Path $env:RUNNER_TEMP 'alpha16-archives'
+          $root=Join-Path $env:RUNNER_TEMP 'alpha17-archives'
           python -m tools.bench_alpha15_full --generate $root --size 100000
           if ($LASTEXITCODE -ne 0) { throw 'Generation failed' }
-          $db=Join-Path $env:RUNNER_TEMP 'alpha16-paired.sqlite'
+          $db=Join-Path $env:RUNNER_TEMP 'alpha17-paired.sqlite'
           foreach ($n in @(50000,100000)) {
             $archivePath=Join-Path $root "next-$n.zip"
             python -m tools.bench_alpha16 --db $db --append $archivePath
             if ($LASTEXITCODE -ne 0) { throw 'Shared synthetic import failed' }
             Push-Location $previous
-            python -m tools.bench_alpha16 --db $db --output "$env:GITHUB_WORKSPACE/import-evidence/base-$n.json"
+            python -m tools.bench_alpha17 --db $db --out "$env:GITHUB_WORKSPACE/import-evidence/base-$n.json"
             if ($LASTEXITCODE -ne 0) { throw 'Baseline failed' }
             Pop-Location
-            python -m tools.bench_alpha16 --db $db --candidate --output "import-evidence/candidate-$n.json"
+            python -m tools.bench_alpha17 --db $db --candidate --out "import-evidence/candidate-$n.json"
             if ($LASTEXITCODE -ne 0) { throw 'Candidate failed' }
             python -m tools.compare_alpha16_bench "import-evidence/base-$n.json" "import-evidence/candidate-$n.json"
             if ($LASTEXITCODE -ne 0) { throw 'Paired analytics regression' }
           }
           Remove-Item "$db*" -Force
       - uses: actions/upload-artifact@v4
-        if: always() && (startsWith(github.head_ref, 'dot/alpha16') || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        if: always() && (startsWith(github.head_ref, 'dot/alpha17') || github.ref == 'refs/heads/release/mbr-ui-alpha')
         with:
           name: MBRTrackerUI-import-evidence
           path: import-evidence/*.json

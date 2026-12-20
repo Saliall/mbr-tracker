@@ -281,6 +281,44 @@ class Layout:
             js(code)
         shot("ru-replayer",controls())
 
+        if os.environ.get("MBR_LAYOUT_CBET"):
+            steps.clear()
+            def open_family(family):
+                js(expression(f"const b=document.querySelector('[data-popup-open={family}]');if(!b)return false;b.click();return true;"))
+            def close_family():
+                js(expression("const b=[...document.querySelectorAll('.popup-head-actions button')].at(-1);if(!b)return false;b.click();return true;"))
+            def cell(band, idx, value):
+                return expression(f"return document.querySelector('[data-cbet-band={band}]')?.children[{idx}]?.textContent.trim()==={json.dumps(value)};")
+            def cshot(name):
+                js(expression("const b=document.querySelector('.cbet-table');if(!b)return false;if(innerHeight<600)b.scrollIntoView({block:'center'});return true;"))
+                shot(name,expression("return !!document.querySelector('.cbet-table')&&{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth};"))
+            def select_val(label,value):
+                js(expression(f"const e=document.querySelector('[aria-label={json.dumps(label)}]');if(!e)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,{json.dumps(value)});e.dispatchEvent(new Event('change',{{bubbles:true}}));return true;"))
+            for name,w,h in sizes:
+                resize(w,h);js(nav("Player Profile"));open_family("cbet")
+                js(cell("quarter",2,"2"));select_val("C-Bet stack band","1");js(cell("total",2,"0"));select_val("C-Bet stack band","3");js(cell("quarter",2,"2"));select_val("C-Bet stack band","");js(cell("quarter",2,"2"));cshot(name+"-rush-sizing")
+                js(expression("const b=document.querySelector('[data-cbet-band=quarter] td:nth-child(6) button');if(!b||b.disabled)return false;b.click();return true;"))
+                js(expression("return document.querySelector('.cbet-drill .archive-history tbody tr td')?.textContent==='BR202';"))
+                js(expression("const b=document.querySelector('.cbet-drill [aria-label=\"Replay BR202\"]');if(!b)return false;b.click();return true;"))
+                js(expression("return document.querySelector('.replay .panelhead h2')?.textContent==='BR202';"))
+                js(expression("const b=document.querySelector('[aria-label=\"Back to Player Profile\"]');if(!b)return false;b.click();return true;"))
+                js(expression("return !!document.querySelector('.cbet-drill .archive-history tbody tr');"))
+                js(expression("const b=[...document.querySelectorAll('.cbet-drill .analysis-toolbar button')].find(x=>x.textContent==='Matrix');if(!b)return false;b.click();return true;"))
+                js(expression("return document.querySelectorAll('.cbet-drill .night-matrix button').length===169;"))
+                cshot(name+"-matrix-context")
+                close_family();js(stage("Final"));js(nav("Positions"))
+                js(expression("const b=[...document.querySelectorAll('.positions-stacks>.analysis-toolbar button')].find(x=>x.textContent==='Stacks');if(!b)return false;b.click();return true;"))
+                select_val("Stack basis","opponent")
+                js(expression("return JSON.parse(localStorage.getItem('mbr-stack-settings-alpha16-v1')||'{}').final?.basis==='opponent';"))
+                js(nav("Player Profile"));open_family("cbet")
+                select_val("C-Bet stack band","5");js(cell("third",2,"1"));select_val("C-Bet stack band","");
+                js(cell("third",2,"1"));cshot(name+"-final-sizing")
+                select_val("C-Bet street","2");js(cell("half",2,"1"));cshot(name+"-turn-sizing")
+                select_val("C-Bet street","3");select_val("C-Bet street","1");js(cell("third",2,"1"))
+                close_family();open_family("vscbet");js(cell("third",2,"1"));cshot(name+"-vs-sizing")
+                close_family();open_family("delay");js(cell("third",2,"1"));cshot(name+"-missed-oop")
+                close_family();js(stage("Rush"))
+            js(nav("Settings"));select_val("Language","ru");js(nav("Player Profile"));open_family("cbet");js(cell("quarter",2,"2"));cshot("ru-cbet-sizing")
         timer = QTimer(window)
         timer.setInterval(100)
         phase, busy, began = 0, False, monotonic()

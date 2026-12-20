@@ -16,7 +16,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.16'
+UI_VERSION = '0.3.0-alpha.17'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
@@ -183,7 +183,9 @@ def read_import_snapshot(context,kind,payload,cancelled=lambda:False):
         raise RuntimeError("Import is preparing the archive")
     with closing(sqlite3.connect(databases.uri(context['path']),uri=True,timeout=.3)) as c:
         from line_filters import register
+        from stack_analytics import register as register_stack
         register(c)
+        register_stack(c)
         c.row_factory=sqlite3.Row
         c.execute('PRAGMA query_only=ON')
         cancellable_query(c,cancelled)

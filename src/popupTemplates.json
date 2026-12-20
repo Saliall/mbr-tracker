@@ -300,6 +300,10 @@
         "baseScope": {},
         "blocks": [
           {
+            "kind": "cbet",
+            "mode": "hero"
+          },
+          {
             "kind": "rates",
             "title": "Barrels by street",
             "stats": [
@@ -335,6 +339,10 @@
         "baseScope": {},
         "blocks": [
           {
+            "kind": "cbet",
+            "mode": "vs"
+          },
+          {
             "kind": "rates",
             "title": "Responses by street",
             "stats": [
@@ -361,6 +369,10 @@
         "note": "Delayed c-bets and probes require a checked-through flop with two live, non-all-in players.",
         "baseScope": {},
         "blocks": [
+          {
+            "kind": "cbet",
+            "mode": "missed"
+          },
           {
             "kind": "rates",
             "title": "Flop decision",
@@ -764,6 +776,10 @@
         "baseScope": {},
         "blocks": [
           {
+            "kind": "cbet",
+            "mode": "hero"
+          },
+          {
             "kind": "rates",
             "title": "Barrels by street",
             "stats": [
@@ -800,6 +816,10 @@
         "baseScope": {},
         "blocks": [
           {
+            "kind": "cbet",
+            "mode": "vs"
+          },
+          {
             "kind": "rates",
             "title": "Responses by street",
             "stats": [
@@ -827,6 +847,10 @@
         "note": "Delayed c-bets and probes require a checked-through flop with two live, non-all-in players.",
         "baseScope": {},
         "blocks": [
+          {
+            "kind": "cbet",
+            "mode": "missed"
+          },
           {
             "kind": "rates",
             "title": "Flop decision",
