@@ -7,3 +7,5 @@ Base: alpha.11 PR #16, 101803ee2f65f7b13951bfd0b8677da8249e82b7. Keep main, alph
 4. Test isolated packaged Windows EXEs, then publish an Alpha prerelease only from the dedicated release ref after all mandatory jobs pass. One audit ZIP, EXE link separately.
 
 - Phase 1: Release discovery, size/digest checks and staged download verified (4 cases). Repository is public; no client credentials.
+
+- Phase 2: atomic binary replacement, interrupted journal recovery, retained backup, and worker gating verified (7 cases total).

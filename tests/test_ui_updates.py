@@ -48,3 +48,58 @@ def test_offline_never_disables_local_use():
     with pytest.raises(u.UpdateError):
         u.check("0.3.0-alpha.12", opener=unavailable)
     assert u.check("0.3.0-alpha.12", opener=lambda _: BytesIO(b'[]')) is None
+
+
+def test_prepare_can_never_start_with_an_active_writer(tmp_path):
+    from ui_install import assert_idle
+    with pytest.raises(u.UpdateError, match="busy"):
+        assert_idle({"queued":1, "running":0}, {"queued":0,"running":0})
+    with pytest.raises(u.UpdateError, match="busy"):
+        assert_idle({"queued":0,"running":0}, {"queued":0,"running":1})
+    assert_idle({"queued":0,"running":0}, {"queued":0,"running":0})
+
+
+def test_replace_confirms_or_restores_exact_previous_image(tmp_path):
+    from ui_install import area_for, prepare, run_transaction, read_json
+    exe=tmp_path/u.EXE
+    exe.write_bytes(b"MZold")
+    work=area_for(exe)
+    work.mkdir()
+    new=work/"new-download.exe"
+    new.write_bytes(b"MZnext")
+    prepare(exe,new,"0.3.0-alpha.12","0.3.0-alpha.13",u.file_digest(new))
+    def ready(target,version,token):
+        assert target.read_bytes()==b"MZnext"
+        assert version=="0.3.0-alpha.13" and token
+        return True
+    assert run_transaction(work,ready)
+    assert exe.read_bytes()==b"MZnext"
+    assert (work/"previous.exe").read_bytes()==b"MZold"
+    assert read_json(work/"result.json")["state"]=="installed"
+
+    new.write_bytes(b"MZbroken")
+    prepare(exe,new,"0.3.0-alpha.13","0.3.0-alpha.14",u.file_digest(new))
+    assert not run_transaction(work,lambda *_:False)
+    assert exe.read_bytes()==b"MZnext"
+    assert (work/"previous.exe").read_bytes()==b"MZold"
+    assert read_json(work/"result.json")["state"]=="restored"
+
+
+def test_recover_after_interruption_only_replaces_expected_bytes(tmp_path):
+    from ui_install import area_for, prepare, recover, read_json
+    exe=tmp_path/u.EXE
+    exe.write_bytes(b"MZold")
+    work=area_for(exe)
+    work.mkdir()
+    new=work/"new-download.exe"
+    new.write_bytes(b"MZnext")
+    prepare(exe,new,"0.3.0-alpha.12","0.3.0-alpha.13",u.file_digest(new))
+    (work/"prior.exe").write_bytes(b"MZold")
+    exe.write_bytes(b"MZdifferent")
+    with pytest.raises(u.UpdateError,match="integrity"):
+        recover(work)
+    assert exe.read_bytes()==b"MZdifferent"
+    exe.write_bytes(b"MZnext")
+    recover(work)
+    assert exe.read_bytes()==b"MZold"
+    assert read_json(work/"result.json")["state"]=="restored"
