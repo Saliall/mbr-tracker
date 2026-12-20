@@ -25,13 +25,13 @@ def validate_spec(spec):
     basis=spec.get("basis");edges=spec.get("edges")
     if basis not in ("hero","opponent") or not isinstance(edges,list) or not 1<=len(edges)<=12:
         raise ValueError("Invalid stack analysis configuration")
-    if any(type(x) not in (int,float) or not isfinite(x) or not 0<x<=10000 for x in edges) or any(a>=b for a,b in zip(edges,edges[1:])):
+    if any(type(x) not in (int,float) or not 0<x<=10000 or not isfinite(x) for x in edges) or any(a>=b for a,b in zip(edges,edges[1:])):
         raise ValueError("Stack boundaries must be finite, positive and strictly increasing")
     if basis=="hero":
         if set(spec)-{"basis","edges"}:raise ValueError("Own stack has no opponent role")
     else:
         role=spec.get("role");position=spec.get("position","");street=spec.get("street",0)
-        if role not in OPPONENT_ROLES or position not in POSITION|{""} or type(street) is not int or not 0<=street<=3:
+        if not isinstance(role,str) or role not in OPPONENT_ROLES or not isinstance(position,str) or position not in POSITION|{""} or type(street) is not int or not 0<=street<=3:
             raise ValueError("Invalid stack opponent scope")
         if role=="aggressor" and street==0:raise ValueError("Postflop aggressor requires a postflop street")
     return spec
@@ -92,7 +92,7 @@ def filter_scope(q,args,selection):
         if cross is not None and cross!=is_cross:raise ValueError("Mixed stack selection dimensions")
         cross=is_cross
         pos=cell.get("position","")
-        if is_cross and pos not in POSITION|{""}:raise ValueError("Invalid stack position")
+        if is_cross and (not isinstance(pos,str) or pos not in POSITION|{""}):raise ValueError("Invalid stack position")
         item=(band,pos) if cross else band
         if item not in unique:unique.append(item)
     if cross:

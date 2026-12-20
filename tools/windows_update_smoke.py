@@ -19,11 +19,11 @@ from ui_install import area_for, write_json
 from ui_updates import file_digest
 from desktop import UI_VERSION
 
-# Fixture built from original alpha.14.1 source; its parser already accepts alpha.15.
+# Fixture built from original alpha.15 source; its parser already accepts alpha.16.
 PREFIX="0.3.0-alpha"
-PREVIOUS="0.3.0-alpha.14.1"
-FUTURE="0.3.0-alpha.16"
-assert UI_VERSION=="0.3.0-alpha.15"
+PREVIOUS="0.3.0-alpha.15"
+FUTURE="0.3.0-alpha.17"
+assert UI_VERSION=="0.3.0-alpha.16"
 
 
 def db_snapshot(conn):

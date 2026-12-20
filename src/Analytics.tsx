@@ -146,19 +146,19 @@ const chartHelp:Record<string,string>={
   "Non-showdown":"Net result of hands in which Hero did not reach showdown.",
   Unclassified:"Hands for which the archive cannot reliably establish a result class.",
 };
-export function Chart({ data, units = "BB", extra=[], range, onRange, pending=false }: {
+export function Chart({ data, units = "BB", extra=[], range, onRange, pending=false, comparison=false }: {
   data: Pick<Report, "graph" | "summary">;
   units?: "BB" | "chips";
   extra?: ExtraLine[];
-  range?: number; onRange?: (range:number)=>void; pending?:boolean;
+  range?: number; onRange?: (range:number)=>void; pending?:boolean; comparison?:boolean;
 }) {
   const [full, expand] = useState(false),
     [hover, setHover] = useState<number | null>(null);
   const [hidden,setHidden]=useState<string[]>(()=>{
     try {const v=JSON.parse(localStorage.getItem("mbr-graph-hidden-v1")??"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string"):[];} catch{return [];}
   });
-  const net=!hidden.includes("net"), ev=!hidden.includes("ev");
-  const legendIds=["net","ev",...extra.map(line=>line.id??line.name)];
+  const net=!comparison&&!hidden.includes("net"), ev=!comparison&&!hidden.includes("ev");
+  const legendIds=[...(comparison?[]:["net","ev"]),...extra.map(line=>line.id??line.name)];
   function toggle(id:string) {
     setHidden(previous=>{
       const next=previous.includes(id)?previous.filter(x=>x!==id):[...previous,id];
@@ -238,12 +238,12 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
         </button>
       </div>
       <div className="legend">
-        <button aria-pressed={net} title={t(chartHelp.Net)} onClick={()=>toggle("net")}>
+        {!comparison&&<><button aria-pressed={net} title={t(chartHelp.Net)} onClick={()=>toggle("net")}>
           <i style={{background:graphColors[1]}}/> {t("Net won (")}{units}) <strong>{data.graph.length?fmt(data.graph.at(-1)![1],1,true):"—"}</strong>
         </button>
         <button aria-pressed={ev} title={t(chartHelp.EV)} onClick={()=>toggle("ev")}>
           <i style={{background:graphColors[2]}}/> All-in EV ({units}) <strong>{data.graph.length?fmt(data.graph.at(-1)![2],1,true):"—"}</strong>
-        </button>
+        </button></>}
         {extra.map(line=><button key={line.id??line.name} aria-label={t(line.name)}
           title={chartHelp[line.name]?t(chartHelp[line.name]):undefined} aria-pressed={!hidden.includes(line.id??line.name)}
           onClick={()=>toggle(line.id??line.name)}>

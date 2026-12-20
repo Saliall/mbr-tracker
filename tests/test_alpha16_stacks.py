@@ -70,3 +70,52 @@ def test_validation_rejects_bad_edges_and_cells():
         for edges in ([5,5],[10,5],[0,10],[float('nan')],[],[True,5]):
             with pytest.raises(ValueError):report(c,dict(basis='hero',edges=edges))
         with pytest.raises(ValueError):select(c,config(),[{'band':42}])
+
+
+def test_recent_comparison_has_exact_window_and_coverage():
+    with closing(connect(':memory:')) as c:
+        insert(c,1,'BTN',80,20,20,10,1,0,coverage='partial')
+        insert(c,2,'BB',200,20,-40,-20,1,0)
+        insert(c,3,'BTN',300,20,60,30,0,1)
+        insert(c,4,'BB',400,40,-20,-10,1,0)
+        for chips in (False,True):
+            d=explore(c,dict(stage='rush',graph_only=True,breakdown=True,stack_compare=config(),graph_range=-50,chips=chips))
+            assert d['n']==2 and d['graph'][0]==[0,0,0]
+            assert d['graph'][-1][1]==pytest.approx(40 if chips else 2.5)
+            assert d['graph'][-1][2]==pytest.approx(20 if chips else 1.25)
+            assert d['summary']['unresolved']==0
+            assert d['summary']['chips']==40 and d['summary']['ev']==20
+            assert sum(v[-1] for v in d['lines'].values())==pytest.approx(d['graph'][-1][1])
+            assert sum(d['line_counts'].values())==2
+            assert sum(d['breakdown'][k][-1] for k in ('showdown','non_showdown','unknown'))==pytest.approx(d['graph'][-1][1])
+
+
+def test_missing_net_and_blind_never_create_zero_rate():
+    with closing(connect(':memory:')) as c:
+        insert(c,1,'BTN',100,None,None,None,1,0,coverage='unresolved')
+        d=report(c);assert d['rows'][0]['band']==-1 and d['total']['rate'] is None and d['total']['adjusted'] is None
+        result=explore(c,dict(stage='rush',graph_only=True,stack_compare=config()))
+        assert result['graph']==[] and result['summary']['bb100'] is None and result['summary']['evbb100'] is None
+        assert result['summary']['unresolved']==1
+
+
+def test_final_and_alpha15_scope_intersect():
+    with closing(connect(':memory:')) as c:
+        insert(c,1,'BTN',200,20,20,10,0,1,stage='final',opp=[('V','BB',100)],actions=[[0,'V','raises',40],[0,'Hero','calls',40]])
+        insert(c,2,'BB',400,20,-20,-10,1,0,stage='final',opp=[('V','BTN',100),('W','CO',300)],actions=[[0,'V','raises',40],[0,'W','calls',40],[0,'Hero','folds',0]])
+        spec=dict(basis='opponent',role='open',edges=[5,10,15]);tree=dict(v=1,kind='role',role='open',position='BB')
+        f=dict(stage='final',research=dict(tree=tree),stack_filter=dict(spec=spec,cells=[dict(band=1,position='BTN')]))
+        d=explore(c,dict(f,stack_report=dict(spec=spec,mode='cross')));assert d['total']['n']==1 and d['total']['counts']['VPIP']==[1,1]
+        g=explore(c,dict(f,graph_only=True,breakdown=True));assert g['n']==1 and g['graph'][-1][1]==1
+        assert explore(c,dict(f,page=True))['rows'][0]['id']=='BR1'
+        d=explore(c,dict(f,stack_filter=dict(spec=spec,cells=[dict(band=1,position='BB')]),stack_report=dict(spec=spec,mode='cross')));assert d['total']['n']==0 and d['total']['rate'] is None
+
+
+def test_position_table_profile_projection_matches_graph_weighted():
+    with closing(connect(':memory:')) as c:
+        insert(c,1,'BTN',100,20,20,10,1,0);insert(c,2,'BTN',200,40,120,40,0,1);insert(c,3,'BB',200,20,-40,-20,1,0)
+        for chosen in ([],['BTN'],['BB']):
+            base=explore(c,dict(stage='rush',chosen=chosen));new=explore(c,dict(stage='rush',chosen=chosen,profile_only=True))
+            assert base['positions']==new['positions'] and base['stats']==new['stats']
+            assert base['summary']['n']==new['summary']['n']
+            for k in ('chips','ev','bb100','evbb100','unresolved'):assert base['summary'][k]==pytest.approx(new['summary'][k])

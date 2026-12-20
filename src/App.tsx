@@ -1,7 +1,8 @@
 import UpdateSettings from "./UpdateSettings";
 import {t,formatMessage,localError,useLanguage,setLanguage,type Language} from "./i18n";
 import { DatabaseManager } from "./DatabaseManager";
-import { Explorer, History, ProfileWorkspace, type ReplaySelection } from "./Explorer";
+import { History, ProfileWorkspace, type ReplaySelection } from "./Explorer";
+import {PositionsStacks} from "./StackWorkspace";
 import { useState, useEffect, type ReactNode } from "react";
 import { Database, Download, FolderInput, Info, Layers, RefreshCw, Spade, Upload, X } from "lucide-react";
 import { report, status as overview, positions, initial, desktop, call, engine, onProgress,
@@ -232,7 +233,7 @@ export default function App() {
         </div>
         <nav className="workspace-nav" aria-label={t("Workspace")}>
           {primaryPages.map(tab => <button key={tab} type="button" aria-current={page === tab ? "page" : undefined}
-            data-workspace={tab} title={t(tab)} onClick={() => navigate(tab)}>{t(tab)}</button>)}
+            data-workspace={tab} title={t(tab==="Positions"?"Positions & Stacks":tab)} onClick={() => navigate(tab)}>{t(tab==="Positions"?"Positions & Stacks":tab)}</button>)}
           <details className="workspace-more" open={moreOpen} onToggle={e=>setMoreOpen(e.currentTarget.open)}>
             <summary aria-current={secondaryPages.includes(page)?"page":undefined}>{t("More")} ▾</summary>
             <div className="panel workspace-more-menu">
@@ -254,7 +255,7 @@ export default function App() {
     </div>
     <main className="workspace-main">
       <div className="workspace-title">
-        <h1>{t(page)}</h1>
+        <h1>{t(page==="Positions"?"Positions & Stacks":page)}</h1>
         <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? t("Both stages") : (page === "Decision Analysis" || page === "Decision Review") ? "Final" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? t("Local database") : t("Browser preview")}</span>
         {appliedFilters.length+researchFilters > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length+researchFilters} {t("active filters")}</span>}
@@ -297,7 +298,7 @@ export default function App() {
           <summary>{t("Hands in this selection")}</summary>
           {inspectGraph&&<History key={JSON.stringify([stage,filters,refresh])} query={handScope(stage,filters)} openReplay={openReplay}/>}
         </details>}
-        {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <Explorer key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
+        {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
         {showSource("Player Profile") && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
           stage={stage} filters={filters} openReplay={openReplay} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}

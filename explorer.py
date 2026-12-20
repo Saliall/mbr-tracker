@@ -208,9 +208,9 @@ def combined_graph_rows(c, scope, args, breakdown, group_expr="p.position", grou
     q=with_wtsd(scope) if breakdown else scope
     if request:
         limit = "(SELECT min(count(*)," + str(request) + ") FROM frames)" if request > 0 else "(SELECT (count(*)*"+str(-request)+"+99)/100 FROM frames)"
-        ordered=f"SELECT pos,net,ev,bb,played,bucket FROM (SELECT * FROM frames ORDER BY played DESC,id DESC LIMIT {limit}) ORDER BY played,id"
+        ordered=f"SELECT pos,net,ev,bb,played,bucket,ev_status FROM (SELECT * FROM frames ORDER BY played DESC,id DESC LIMIT {limit}) ORDER BY played,id"
     else:
-        ordered="SELECT pos,net,ev,bb,played,bucket FROM frames ORDER BY played,id"
+        ordered="SELECT pos,net,ev,bb,played,bucket,ev_status FROM frames ORDER BY played,id"
     cursor=c.execute(f"""WITH frames AS MATERIALIZED (
         SELECT {group_expr} pos,h.net,h.ev,h.bb,h.played,h.id,h.ev_status,{bucket} bucket{q})
       SELECT 0,pos,count(*),
@@ -221,7 +221,7 @@ def combined_graph_rows(c, scope, args, breakdown, group_expr="p.position", grou
          sum(ev IS NULL OR ev_status IN ('partial','unresolved'))
       FROM frames GROUP BY pos
       UNION ALL
-      SELECT 1,pos,net,ev,bb,played,bucket,NULL
+      SELECT 1,pos,net,ev,bb,played,bucket,ev_status
       FROM ({ordered})""",[*group_args,*args])
     positions={}
     for row in cursor:
@@ -316,11 +316,13 @@ def explore(c, f):
     if f.get('profile_only') is True and not f.get('breakdown'):
         return profile_projection(positions, stats, chosen)
     lines = {k: [0] for k in positions if compare is not None or not chosen or k in chosen}
-    n = sum(positions[k]['n'] for k in lines)
+    selected = [positions[k] for k in lines]
+    n = sum(r['n'] for r in selected)
     window=ceil(n*(-request)/100) if request<0 else min(n,request) if request else n
     step = max(1, ceil(window / 900))
     sums = dict.fromkeys(lines, 0)
-    net = ev = actual_bb = ev_bb = 0
+    line_counts = dict.fromkeys(lines, 0)
+    net = ev = actual_bb = ev_bb = window_chips = window_ev = window_unresolved = 0
     volume = {}
     graph = [[0, 0, 0]]
     trend = [[0, 0, 0]]
@@ -335,8 +337,8 @@ def explore(c, f):
         extra = ", "+result_case()
         source = with_wtsd(part)
     else:
-        extra, source = "", part
-    sql = 'SELECT p.position,h.net,h.ev,h.bb,h.played' + extra + ',h.id AS graph_id' + source
+        extra, source = ", NULL", part
+    sql = 'SELECT p.position,h.net,h.ev,h.bb,h.played' + extra + ',h.ev_status,h.id AS graph_id' + source
     if window<n:
         sql='SELECT * FROM ('+sql+' ORDER BY h.played DESC,h.id DESC LIMIT ?) ORDER BY played,graph_id'
         params=[*params,window]
@@ -350,11 +352,15 @@ def explore(c, f):
             break
         day = (played or '?')[:10]
         volume[day] = volume.get(day, 0) + 1
+        window_chips += a
+        window_ev += b
+        window_unresolved += int(row[6] in (None, "partial", "unresolved"))
         actual_bb += a / blind
         ev_bb += b / blind
         net += a / unit
         ev += b / unit
         sums[pos] += a / unit
+        line_counts[pos] += 1
         if split is not None:
             bucket = row[5]
             totals[bucket] += a / unit
@@ -368,14 +374,18 @@ def explore(c, f):
                     split[k].append(v)
             for k, values in lines.items():
                 values.append(sums[k])
-    selected = [positions[k] for k in lines]
-    summary = dict(n=window, chips=(net if f.get('chips') else None) if window<n else sum(r['chips'] for r in selected),
-                   ev=(ev if f.get('chips') else None) if window<n else sum(r['ev'] for r in selected),
-                   unresolved=sum(r['unresolved'] or 0 for r in selected),
-                   bb100=100*actual_bb/(window or 1), evbb100=100*ev_bb/(window or 1))
+    # Missing inputs must not look like a break-even result. For a restricted
+    # window, count EV coverage and chip totals from the exact visible frames.
+    def recorded_total(key):
+        return sum(r[key] for r in selected) if all(r[key] is not None for r in selected) else None
+    summary = dict(n=window, chips=(window_chips if graph else None) if window<n else recorded_total('chips'),
+                   ev=(window_ev if graph else None) if window<n else recorded_total('ev'),
+                   unresolved=(window_unresolved if graph else None) if window<n else sum(r['unresolved'] or 0 for r in selected),
+                   bb100=100*actual_bb/(window or 1) if graph else None, evbb100=100*ev_bb/(window or 1) if graph else None)
     return dict(positions=list(positions.values()), stats=stats, n=window, graph=graph, lines=lines,
                 summary=summary, volume=list(volume.values())[-45:], trend=trend if f.get("chips") else None,
-                **({"breakdown":split} if f.get("breakdown") else {}))
+                **({"breakdown":split} if f.get("breakdown") else {}),
+                **({"line_counts":line_counts} if f.get("compare_lines") or compare is not None else {}))
 
 
 def observation(c, rows):

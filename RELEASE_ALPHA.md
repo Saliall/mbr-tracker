@@ -1,3 +1,2 @@
-# MBR Tracker 0.3.0-alpha.15
-Offline archive analysis. Unified expandable rules, AND/OR/NOT, exact/fragment/ordered street lines, same-actor role/stack/position binding, and versioned local presets. Preserves native exact equity table, import, existing databases and analytics. No migration or reimport required.
-Previous alpha.14.1 recognizes the standard alpha.15 tag. See ALPHA15_AUDIT.md and verified review for measured limits and test scope.
+# MBR Tracker 0.3.0-alpha.16
+Positions & Stacks: preserved position table, own and unique role-bound effective stack analysis, nonoverlapping configurable BB ranges by stage, position × stack cells, weighted result and statistical denominators, separate Results and Comparison graph modes, shared alpha.15 filter scope and replay selection. Unknown stacks and unclassified showdown results are separate; no schema migration, no reimport and no change to exact all-in EV. See ALPHA16_PROGRESS.md and independent review for test scope and limitations.
