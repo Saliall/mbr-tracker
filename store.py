@@ -5,6 +5,7 @@ from collections import Counter
 from core import TABLE, parse, texts, hands, tournament_finish, TournamentFinish, EXTENDED_STATS
 from decimal import Decimal, InvalidOperation
 from ev import adjusted
+import financial
 from pro_stats import NEW_STATS
 
 SCHEMA='''
@@ -22,7 +23,7 @@ CREATE INDEX IF NOT EXISTS hands_filter ON hands(stage,played,buyin,level);
 CREATE INDEX IF NOT EXISTS hands_by_tournament ON hands(tournament,played,id);
 CREATE INDEX IF NOT EXISTS players_filter ON players(name,position,effective_bb,hand_id);
 CREATE INDEX IF NOT EXISTS stats_filter ON stats(name,hand_id,stat);
-'''
+''' + financial.SCHEMA
 def db_path():
     p=Path(os.environ.get('LOCALAPPDATA',Path.home()/'.local/share'))/'MBRTracker'; p.mkdir(parents=True,exist_ok=True); return p/'tracker.sqlite3'
 ANALYSIS_VERSION=6
@@ -134,12 +135,13 @@ def _add_finish(finishes, record):
     finishes[ident] = finish
 
 
-def read_tournament_finishes(paths):
+def read_tournament_finishes(paths, money=None):
     finishes = {}
     for path in paths:
         for _, text in texts(path):
             evidence = tournament_finish(text)
             if evidence:
+                if money is not None: financial.collect(money,evidence[0],text)
                 _add_finish(finishes, evidence)
     if not finishes:
         raise ValueError('No supported PokerCraft tournament summaries found')
@@ -258,7 +260,7 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
     from import_pipeline import Batch, ordered
     rebuild_analysis(c,progress)
     counts=Counter(); errors=[]; reason=Counter(); found_count=hand_errors=source_errors=0
-    finishes={}; summary_count=0; prior=Counter()
+    finishes={}; money={}; summary_count=0; prior=Counter()
     c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_unknown(id TEXT PRIMARY KEY) WITHOUT ROWID')
     c.execute('DELETE FROM temp.ux_unknown')
     c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_finishes(tournament TEXT PRIMARY KEY) WITHOUT ROWID')
@@ -310,6 +312,7 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
                     evidence = tournament_finish(txt)
                     if evidence:
                         summary_count+=1
+                        financial.collect(money,evidence[0],txt)
                         _add_finish(finishes,evidence)
                         continue
                 except ValueError as e:
@@ -381,6 +384,7 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
             if finishes:
                 with c:
                     clashes=retain_finishes(c,finishes)
+                    financial.retain(c,money)
                     c.executemany('INSERT INTO temp.ux_finishes VALUES(?)',[(ident,) for ident in finishes])
                 for _ in range(clashes):
                     reason['conflicting_tournament_summary']+=1

@@ -1070,5 +1070,18 @@
   "Saved stack band intersects global filters.": "Сохранённый диапазон стека пересекается с общими фильтрами.",
   "Unverified entry evidence; missing data do not imply a Rush bust.": "Не удалось подтвердить стартовый стек. Отсутствие данных не означает вылет на Rush.",
   "Stage transition": "Переход между стадиями",
-  "Carry and starting stacks": "Пронос и стартовые стеки"
+  "Carry and starting stacks": "Пронос и стартовые стеки",
+  "Whole tournaments · database, dates and buy-in only": "Целые турниры · только база, период и бай-ин",
+  "Whole tournaments": "Целые турниры",
+  "Confirmed financial results": "Подтверждённые денежные результаты",
+  "Financial results": "Финансовые результаты",
+  "Total cost": "Затраты",
+  "Payouts": "Выплаты",
+  "Profit": "Профит",
+  "Profit / tournament": "Профит за турнир",
+  "Import original Tournament Summary files to calculate ROI.": "Для расчёта ROI импортируйте оригинальные итоги турниров PokerCraft.",
+  "Tournament profit (USD)": "Профит по турнирам (USD)",
+  "Cumulative profit": "Накопленный профит",
+  "No confirmed financial results": "Нет подтверждённых денежных результатов",
+  "Completed tournaments · cumulative profit in USD": "Завершённые турниры · накопленный профит в USD"
 }

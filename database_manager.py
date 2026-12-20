@@ -9,6 +9,7 @@ from pathlib import Path
 from functools import lru_cache
 
 import store
+import financial
 
 
 def uri(path, mode='ro'):
@@ -32,7 +33,7 @@ def inspect_db(c, full=False):
     if any(kind not in ('table', 'index') for kind in objects.values()):
         raise ValueError('Unexpected database objects')
     for name, (columns, references) in expected_schema().items():
-        if name not in objects and (name == 'partial_tournaments' or (name == 'final_context' and version < 4)):
+        if name not in objects and (name in ('partial_tournaments', 'tournament_finance') or (name == 'final_context' and version < 4)):
             continue
         if (objects.get(name) != 'table' or
                 list(map(tuple, c.execute(f'PRAGMA table_info({name})'))) != columns or
@@ -364,6 +365,7 @@ class Manager:
                              CROSS JOIN src.{table} s ON p.id=s.{col}''')
                 progress(dict(copied=copied, table=table))
             if tournaments:
+                financial.copy_whole(c)
                 # Only a full source set can clear a previous partial marker.
                 c.execute('''DELETE FROM partial_tournaments WHERE tournament IN (SELECT t FROM groups_to_copy)
                     AND NOT EXISTS (SELECT 1 FROM src.partial_tournaments x
@@ -407,13 +409,15 @@ def command(request, report=lambda event: None, *, lease_timeout=0):
             summaries = request.get('summaries', [])
             if not isinstance(summaries, list) or not all(isinstance(s, str) for s in summaries):
                 raise ValueError('Invalid PokerCraft summary selection')
-            finishes = store.read_tournament_finishes(summaries) if summaries else None
+            money = {}
+            finishes = store.read_tournament_finishes(summaries,money) if summaries else None
             target = manager.create(name, manager.get(key)['path'])
             with closing(manager.connect(target, migrate=False)) as c:
                 reasons=store.reclassify_unknown(c, progress=report, finishes=finishes)
                 if finishes:
                     with c:
                         store.retain_finishes(c,finishes,explicit=True)
+                        financial.retain(c,money)
                 if c.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or c.execute('PRAGMA foreign_key_check').fetchone():
                     raise RuntimeError('Database integrity check failed')
             return dict(key=target,count=sum(reasons.values()),reasons=reasons)

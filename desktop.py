@@ -16,18 +16,26 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.19'
+UI_VERSION = '0.3.0-alpha.20'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
 
 
 def overview(c):
-    query, args = store.selection()
+    from financial import nominal
+    choices=[row[0] for row in c.execute(
+        "SELECT DISTINCT buyin FROM hands WHERE stage IN ('rush','final') ORDER BY CAST(buyin AS REAL)")]
+    seen={nominal(v) for v in choices}
+    for (value,) in c.execute("SELECT DISTINCT json_extract(evidence,'$[0]') FROM pokercraft_finishes WHERE evidence IS NOT NULL"):
+        number=nominal(value)
+        if number is not None and number not in seen:
+            choices.append(value)
+            seen.add(number)
+    choices.sort(key=lambda v: nominal(v) or 0)
     return dict(
         totals=dict(c.execute('SELECT stage,count(*) FROM hands GROUP BY stage')),
-        choices=[row[0] for row in c.execute(
-            "SELECT DISTINCT buyin FROM hands WHERE stage IN ('rush','final') ORDER BY CAST(buyin AS REAL)")],
+        choices=choices,
         path=c.execute('PRAGMA database_list').fetchone()[2],
         needs=store.needs_reanalysis(c),
         analysis=store.ANALYSIS_VERSION,
@@ -143,7 +151,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
             cancellable_query(c, cancelled)
             c.execute('BEGIN')
             return load_replay(c, payload)
-        if archive_cache is not None and kind in ('explore','report','night_stat_detail') and not payload.get('raw'):
+        if archive_cache is not None and kind in ('explore','report','night_stat_detail') and not payload.get('raw') and not payload.get('financial'):
             from performance_indexes import ensure
             ensure(c, minimum=8192)
             if cancelled():
