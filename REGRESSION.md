@@ -232,3 +232,7 @@ only. See COMPLETION_STATUS.md for the entire evidence and exception grid.
 ответы зависят от фильтров, файла и версии наблюдаемого SQLite-снимка. Тесты
 сравнивают результаты, восстановление после завершения дочернего процесса
 посреди записи руки и отсутствие устаревших ответов после изменений базы.
+
+### 0.3.0-alpha.11 — uncached analytics
+
+Compare PR #15 `de6395c` against `9bc7dee` using `tools/cold_queries.py` from the latter on the same synthetic mixed SQLite archive. Two 500k pairs (A/B, B/A): six matching full-result digests in both orders. See OPTIMIZATION_PROGRESS.md for timings, warm-state caveats and remaining Windows acceptance. `tests/test_alpha11_cold.py` exercises indexed and fallback paths, filter changes, cache refresh after import and graph equivalence. No change to stored facts or statistics definitions.
