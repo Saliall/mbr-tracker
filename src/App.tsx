@@ -237,9 +237,9 @@ export default function App() {
             <summary aria-current={secondaryPages.includes(page)?"page":undefined}>{t("More")} ▾</summary>
             <div className="panel workspace-more-menu">
               <small>{t("Archive")}</small>
-              <button data-workspace="Tournaments" onClick={()=>navigate("Tournaments")}>{t("Tournaments")}</button>
+              <button data-workspace="Tournaments" title={t("Tournaments")} aria-current={page==="Tournaments"?"page":undefined} onClick={()=>navigate("Tournaments")}>{t("Tournaments")}</button>
               <small>{t("Experimental tools")}</small>
-              {secondaryPages.slice(1).map(tab=><button key={tab} data-workspace={tab} onClick={()=>navigate(tab)}>{t(tab)}</button>)}
+              {secondaryPages.slice(1).map(tab=><button key={tab} data-workspace={tab} title={t(tab)} aria-current={page===tab?"page":undefined} onClick={()=>navigate(tab)}>{t(tab)}</button>)}
             </div>
           </details>
         </nav>
