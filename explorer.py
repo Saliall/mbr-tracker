@@ -1,5 +1,6 @@
 """Read-only desktop analytics. Caller owns the SQLite snapshot."""
 from math import ceil
+from performance_indexes import hero_ledger
 from research_filters import match
 from popup_stats import contextual, frequencies, results, result_case, with_wtsd
 
@@ -167,7 +168,7 @@ def combined_profile(c,q,args,chosen):
       FROM picked GROUP BY pos
       UNION ALL
       SELECT 1,x.pos,s.stat,sum(s.hits),sum(s.opps),NULL,NULL,NULL
-      FROM picked x CROSS JOIN stats s ON s.hand_id=x.id AND s.name='Hero'
+      FROM picked x CROSS JOIN stats s{hero_ledger(c)} ON s.hand_id=x.id AND s.name='Hero'
       GROUP BY x.pos,s.stat HAVING sum(s.opps)>0""",args)
     for row in rows:
         kind,pos,a,b,d,e,f,g=tuple(row)
@@ -261,7 +262,7 @@ def explore(c, f):
     stats = {}
     if f.get('graph_only') is not True:
         query = ('SELECT p.position,s.stat,sum(s.hits),sum(s.opps)' + q.replace(
-            ' WHERE h.stage', " CROSS JOIN stats s ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage")
+            ' WHERE h.stage', f" CROSS JOIN stats s{hero_ledger(c)} ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage")
             + ' GROUP BY p.position,s.stat HAVING sum(s.opps)>0 ORDER BY s.stat')
         for pos, key, hits, opps in c.execute(query, args):
             positions[pos]['counts'][key] = [hits, opps]

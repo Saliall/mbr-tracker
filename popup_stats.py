@@ -1,4 +1,5 @@
 """Lazy tactical reports. Every frequency reads the existing opportunity ledger."""
+from performance_indexes import hero_ledger
 from research_filters import POSITION, STREETS, match, act
 
 BANDS = {"under10": (None, 10), "mid10": (10, 20), "mid20": (20, 40), "over40": (40, None)}
@@ -104,7 +105,7 @@ def frequencies(c,q,args,f):
         # The opener expression has expensive correlated JSON. When the scope
         # has already eliminated most hands, the small join wins over materialization.
         rows={str(g or "unknown"):dict(hands=n,stats={}) for g,n in c.execute("SELECT "+dim+" g,count(*)"+q+" GROUP BY g",args)}
-        select=q.replace(" WHERE h.stage"," CROSS JOIN stats s ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage",1)
+        select=q.replace(" WHERE h.stage",f" CROSS JOIN stats s{hero_ledger(c)} ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage",1)
         sql=("SELECT "+dim+" g,s.stat,sum(s.hits),sum(s.opps)"+select+" AND s.stat IN ("+
              ",".join("?" for _ in fields)+") GROUP BY g,s.stat HAVING sum(s.opps)>0")
         for g,s,h,o in c.execute(sql,[*args,*fields]):
@@ -117,7 +118,7 @@ def frequencies(c,q,args,f):
       SELECT g,NULL,0,count(*) FROM picked GROUP BY g
       UNION ALL
       SELECT x.g,s.stat,sum(s.hits),sum(s.opps)
-      FROM picked x CROSS JOIN stats s ON s.hand_id=x.id AND s.name='Hero'
+      FROM picked x CROSS JOIN stats s{hero_ledger(c)} ON s.hand_id=x.id AND s.name='Hero'
       WHERE s.stat IN ({slots})
       GROUP BY x.g,s.stat HAVING sum(s.opps)>0"""
     rows={}
