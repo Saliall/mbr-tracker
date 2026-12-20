@@ -145,34 +145,67 @@ def register(c):
     c.create_function("mbr_cbet_match",5,predicate,deterministic=True)
 
 
-def prefilter(q):
-    # A cbet requires a voluntary preflop raise and a real postflop board.
-    # Broad SQL excludes all preflop-only hands, including large fast-fold archives.
-    return q+" AND h.board IS NOT NULL AND h.board!='[]' AND h.actions IS NOT NULL"
+def prefilter(q, args, spec):
+    # Every projected event is a subset of the established opportunity ledger.
+    # This indexed necessary condition avoids decoding unrelated boards. The
+    # actual event/size/role is still established from ordered actions.
+    street=("","Flop","Turn","River")[spec["street"]]
+    mode=spec["mode"]
+    stat=(("Fold vs flop cbet" if street=="Flop" else "Fold vs "+street+" cbet")
+          if mode=="vs" else "Missed Flop cbet" if mode=="missed" and street=="Flop"
+          else street+" cbet")
+    extra=(" AND cb.hits>0" if stat=="Missed Flop cbet" else
+           " AND cb.opps>cb.hits" if mode=="missed" else "")
+    return (q+" AND h.board IS NOT NULL AND h.board!='[]' AND h.actions IS NOT NULL"
+            +" AND EXISTS (SELECT 1 FROM stats cb WHERE cb.hand_id=h.id AND cb.name='Hero' AND cb.stat=? AND cb.opps>0"+extra+")",
+            [*args,stat])
 
 
 def filter_scope(q,args,spec):
     if spec is None:return q,args
     rule=options(spec,True)
-    return prefilter(q)+" AND mbr_cbet_match(?,"+FACTS+")=1",[*args,json.dumps(rule,sort_keys=True)]
+    q,args=prefilter(q,args,rule)
+    return q+" AND mbr_cbet_match(?,"+FACTS+")=1",[*args,json.dumps(rule,sort_keys=True)]
+
+
+def sample():
+    return dict(hands=0,net_bb=0.,ev_bb=0.,missing_net=0,missing_ev=0)
 
 
 def blank():
-    return dict(hands=0,opportunities=0,bets=0,responses=0,fold=0,call=0,raise_count=0,
-                net_bb=0.,ev_bb=0.,missing_net=0,missing_ev=0)
+    return dict(sample(),opportunities=0,bets=0,responses=0,fold=0,call=0,raise_count=0,
+                outcomes={k:sample() for k in ("bet","response","fold","call","raise")})
+
+
+def contribute(row,net,ev,blind,status):
+    row["hands"]+=1
+    if net is None or not blind:row["missing_net"]+=1
+    else:row["net_bb"]+=net/blind
+    if ev is None or not blind or status in ("partial","unresolved",None):row["missing_ev"]+=1
+    else:row["ev_bb"]+=ev/blind
+
+
+def finish(row):
+    n=row["hands"]
+    row["bb100"]=100*row["net_bb"]/n if n and not row["missing_net"] else None
+    row["evbb100"]=100*row["ev_bb"]/n if n and not row["missing_ev"] else None
+    if row["missing_net"] or not n:row["net_bb"]=None
+    if row["missing_ev"] or not n:row["ev_bb"]=None
 
 
 def report(c,q,args,spec):
     spec=options(spec)
     rows={key:blank() for key in ("total",*BANDS)}
     examined=unknown=0
-    for *data,net,ev,blind,status in c.execute("SELECT "+FACTS+",h.net,h.ev,h.bb,h.ev_status"+prefilter(q),args):
+    q,args=prefilter(q,args,spec)
+    for *data,net,ev,blind,status in c.execute("SELECT "+FACTS+",h.net,h.ev,h.bb,h.ev_status"+q,args):
         examined+=1
         try:items=[r for r in facts(*data) if eligible(r,spec)]
         except (ValueError,TypeError,KeyError,IndexError,ZeroDivisionError,StopIteration):
             unknown+=1
             continue
         touched=set()
+        outcome_touched=set()
         for r in items:
             bands=("total",) if r["band"]=="total" else ("total",r["band"])
             for key in bands:
@@ -181,22 +214,20 @@ def report(c,q,args,spec):
                     row["opportunities"]+=1
                     row["bets"]+=int(r["action"]=="bet")
                     touched.add(key)
+                    if r["action"]=="bet":outcome_touched.add((key,"bet"))
                 else:
                     row["responses"]+=1
+                    outcome_touched.update(((key,"response"),(key,r["action"])))
                     row["raise_count" if r["action"]=="raise" else r["action"]]+=1
                     if spec["mode"]!="hero":
                         touched.add(key)
         for key in touched:
-            row=rows[key];row["hands"]+=1
-            if net is None or not blind:row["missing_net"]+=1
-            else:row["net_bb"]+=net/blind
-            if ev is None or not blind or status in ("partial","unresolved",None):row["missing_ev"]+=1
-            else:row["ev_bb"]+=ev/blind
+            contribute(rows[key],net,ev,blind,status)
+        for key,action in outcome_touched:
+            contribute(rows[key]["outcomes"][action],net,ev,blind,status)
     for row in rows.values():
-        n=row["hands"]
         row["raise"]=row.pop("raise_count")
-        row["bb100"]=100*row["net_bb"]/n if n and not row["missing_net"] else None
-        row["evbb100"]=100*row["ev_bb"]/n if n and not row["missing_ev"] else None
-        if row["missing_net"] or not n:row["net_bb"]=None
-        if row["missing_ev"] or not n:row["ev_bb"]=None
+        if spec["mode"]!="hero":row["opportunities"]=row["responses"]
+        finish(row)
+        for outcome in row["outcomes"].values():finish(outcome)
     return dict(rows=rows,examined=examined,unknown=unknown)

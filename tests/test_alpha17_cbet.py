@@ -51,3 +51,27 @@ def test_vs_cbet_and_allin_short_call(tmp_path):
         r=explore(c,dict(stage="final",cbet_analysis=dict(mode="vs",street=1,relative="oop")))["rows"]["third"]
         assert (r["responses"],r["fold"],r["call"],r["raise"])==(1,0,1,0)
         assert explore(c,dict(stage="final",page=True,cbet_filter=dict(mode="vs",street=1,band="third",reaction="call")))["count"]==1
+
+
+def test_sizing_exact_fraction_edges_and_invalid_scope(tmp_path):
+    import pytest
+    from cbet_stats import sizing
+    assert [sizing(a,120) for a in (30,31,40,41,60,61,90,91,120,121)]==["quarter","third","third","half","half","threequarter","threequarter","pot","pot","overbet"]
+    assert sizing(20,0)=="unknown"
+    with closing(connect(tmp_path/"db.sqlite")) as c:
+        for bad in (dict(mode="hero",street=True),dict(mode="vs",street=1,band="bogus"),dict(mode="missed",street=1,foo=1)):
+            with pytest.raises(ValueError):explore(c,dict(stage="rush",cbet_analysis=bad))
+        assert explore(c,dict(stage="rush",cbet_analysis=dict(mode="vs",street=1)))["rows"]["total"]["bb100"] is None
+
+
+def test_response_sample_counts_distinct_hands(tmp_path):
+    a=hand(401,f"Hero: raises 20 to 40\nS: calls 30\nB: calls 20\n{FLOP}\nS: checks\nB: checks\nHero: bets 30\nS: folds\nB: folds\nUncalled bet (30) returned to Hero",120,stacks={"Hero":300,"S":300,"B":300},size=5)
+    f=tmp_path/"hand.txt";f.write_text(a,encoding="utf-8")
+    with closing(connect(tmp_path/"db.sqlite")) as c:
+        assert import_paths(c,[f])==({"rush":1},[])
+        q=dict(stage="rush",research=dict(holding=["AA"]),cbet_analysis=dict(mode="hero",street=1))
+        row=explore(c,q)["rows"]["quarter"]
+        assert row["fold"]==2 and row["responses"]==2 and row["outcomes"]["fold"]["hands"]==1
+        assert row["outcomes"]["fold"]["bb100"]==400
+        assert explore(c,dict(stage="rush",page=True,cbet_filter=dict(mode="hero",street=1,band="quarter",reaction="fold")))["count"]==1
+        assert explore(c,dict(stage="rush",page=True,research=dict(holding=["KK"]),cbet_filter=dict(mode="hero",street=1,band="quarter",reaction="fold")))["count"]==0
