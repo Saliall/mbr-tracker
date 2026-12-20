@@ -83,7 +83,9 @@ def lookup(cards):
 
 
 def payout(cards, masks, amounts):
-    if not 1 <= len(masks) <= 9:
+    if (not 1 <= len(masks) <= 9 or any(type(m) is not int for m in masks)
+            or any(type(a) is not int for a in amounts)):
+        # Preserve native ctypes coercion/rejection of non-int inputs.
         return None
     counts = lookup(cards)
     if counts is None:

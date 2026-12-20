@@ -89,3 +89,10 @@ def test_threaded_lookup_matches_serial():
     expected=list(map(lookup,cards))
     with ThreadPoolExecutor(8) as pool:
         assert list(pool.map(lookup,cards)) == expected
+
+
+def test_non_integer_pot_input_preserves_native_rejection():
+    import pytest
+    p = [SimpleNamespace(cards=['Ac','Ad']), SimpleNamespace(cards=['Kc','Kd'])]
+    with pytest.raises(TypeError):
+        ev.payout(p, [], [3], [100.5])
