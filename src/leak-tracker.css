@@ -5,3 +5,14 @@
 @media(max-width:650px){.leak-layout{display:block}.leak-sidebar{position:static;max-height:210px;margin-bottom:8px}.leak-metrics b{font-size:17px}}
 .cbet-table td[data-leak-stat] button:disabled{pointer-events:none}
 .leak-card small:first-of-type,.leak-goal-entry small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* The legacy .plotSvg is absolutely positioned relative to a different
+   chart component; the tracker SVG belongs to ordinary document flow. */
+.leak-workspace,.leak-layout,.leak-main,.leak-detail,.leak-graph,.leak-history{min-width:0;max-width:100%;box-sizing:border-box}
+.leak-plot{position:static;display:block;width:100%;height:auto;max-height:240px;overflow:hidden;pointer-events:auto}
+.leak-detail .panelhead,.leak-sidebar .panelhead,.leak-graph .panelhead{height:auto;min-height:32px;padding:3px 0 6px}
+.leak-graph .panelhead h3{display:block;margin:0;font-size:13px;color:#c0cbdc}
+.leak-detail .leak-note{font-size:12px;line-height:1.35}
+.leak-metrics>div{padding:7px;gap:3px;min-width:0}
+.leak-metrics b{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+.leak-metrics small{line-height:1.2;font-size:11px}
+.leak-history .table-scroll{min-width:0;max-width:100%;overflow:auto}

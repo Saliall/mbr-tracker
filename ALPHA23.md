@@ -38,3 +38,9 @@ rather than defining a new poker-statistic engine.
   universal sample-size threshold, not an optimal stat. Session clustering
   and dependencies violate independence assumptions. Help identifies common,
   tactical, and rare contexts without prescribing target frequencies.
+
+Windows visual acceptance found and corrected a real notebook layout issue:
+the legacy absolute-positioned plot class is inappropriate for the in-flow
+tracker SVG. The new scoped chart stays in document flow (including pointer
+tooltips); detail/header density reduced, history scroll internal. Explicit
+chart bounds and visible points are checked rather than hiding overflow.
