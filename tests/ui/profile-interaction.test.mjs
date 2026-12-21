@@ -24,3 +24,16 @@ test('posted blind choices come from archive and preserve old selected bounds; e
  assert.equal(validPostedBlindRange({bb_from:'20.5'}),false);
  assert.equal(validPostedBlindRange({level:'7'}),true);
 });
+test('blind defense keeps the same opener and sizing across responses but clears unrelated filters',async()=>{
+ const {defaultView,selectCell,changeProfileScope}=await import('../../src/profileInteraction.ts');
+ const local={opener:'BTN',sizing:'small',direct:true,depth:'mid10'};
+ const fold={...defaultView,pinned:{stat:'Fold vs Steal',position:'BB'},local,holding:'AA'};
+ const call=selectCell(fold,{stat:'Call vs Steal',position:'BB'});
+ assert.deepEqual(call.local,local);
+ assert.equal(call.holding,'');
+ const deep=changeProfileScope(call,{depth:'mid20',position:'SB'});
+ assert.equal(deep.pinned.position,'SB');
+ assert.equal(deep.local.depth,undefined);
+ assert.equal(local.depth,'mid10');
+ assert.deepEqual(selectCell(deep,{stat:'RFI'}).local,{});
+});

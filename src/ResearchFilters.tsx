@@ -52,7 +52,7 @@ export function validResearch(value:unknown):value is Research {
     return false;
   })&&(!value.relative||!!value.post_street);
 }
-function validBasics(obj:unknown,complete=false):obj is Partial<Basic>{
+export function validBasics(obj:unknown,complete=false):obj is Partial<Basic>{
   if(!isRecord(obj)||Object.keys(obj).some(k=>!basicKeys.includes(k as typeof basicKeys[number])))return false;
   if(!basicKeys.every(k=>obj[k]===undefined&&(!complete||k==="bb_from"||k==="bb_to"||k==="level") || typeof obj[k]==="string"&&obj[k].length<40))return false;
   const x=obj as Partial<Basic>;

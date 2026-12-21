@@ -1,3 +1,4 @@
+import type {ViewControls} from "./ProfileViews";
 import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {leakCell,leakSource} from "./leakSource";
@@ -8,7 +9,7 @@ import type {Snapshot,OpenReplay} from "./Explorer";
 import {familyOf,templatesFor,statisticRegistry,type CBetMode} from "./popupConfig";
 import {StatMatrix,type StatData} from "./StatDetail";
 import {usePopupQuery} from "./popupQuery";
-import {cellRequest,type ProfilePick,type ProfileQuery,type Outcome} from "./profileInteraction";
+import {cellRequest,selectCell,stealResponses,type ProfilePick,type ProfileQuery,type Outcome} from "./profileInteraction";
 import {profileGroups,profilePositionOrder} from "./profileLayout";
 import {ProfileHands} from "./ProfileHands";
 import {CBetAnalytics} from "./CBetAnalytics";
@@ -39,8 +40,9 @@ function Aggression({query,cache}:{query:ProfileQuery;cache:Map<string,unknown>}
  </div>;
 }
 function ContextControls({pick,stage,local,setLocal}:{pick:ProfilePick;stage:string;local:ProfileQuery;setLocal:(p:ProfileQuery)=>void}){
- const spec=templatesFor(stage).find(f=>f.id===familyOf(pick.stat));
- const [axis,setAxis]=useState("depth");
+ const defense=stealResponses.includes(pick.stat);
+ const spec=templatesFor(stage).find(f=>f.id===(defense?"blind":familyOf(pick.stat)));
+ const [axis,setAxis]=useState(defense?"opener":"depth");
  const axes=spec?.axes??[];
  const options:Record<string,[string,string[][]]>={
   ...(!pick.position?{position:["Hero position",positions] as [string,string[][]]}:{}),
@@ -65,8 +67,8 @@ function ContextControls({pick,stage,local,setLocal}:{pick:ProfilePick;stage:str
  return <div className="profile-context">
   <select className="btn" aria-label={t("Detail filter")} value={axis} onChange={e=>setAxis(e.target.value)}>{Object.entries(options).map(([id,[label]])=><option key={id} value={id}>{t(label)}</option>)}</select>
   <select className="btn" aria-label={t(choice[0])} value={String(local[axis]??"")} onChange={e=>update(e.target.value)}><option value="">{t("All")}</option>{choice[1].map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}</select>
-  {(spec?.id==="blind"||spec?.id==="cold"||spec?.id==="three")&&<label className="profile-direct"><input type="checkbox" checked={local.direct===true} onChange={e=>{const next={...local};if(e.target.checked)next.direct=true;else delete next.direct;setLocal(next);}}/>{t("Direct response")}</label>}
-  {Object.keys(local).filter(k=>k!=="context_stat").map(k=><button type="button" className="profile-filter-chip" key={k} onClick={()=>{const next={...local};delete next[k];if(k==="aggressor")delete next.context_stat;if(k==="street")delete next.relative;setLocal(next);}}>{t(options[k]?.[0]??"Direct response")}: {t(options[k]?.[1].find(([v])=>v===local[k])?.[1]??String(local[k]))} ×</button>)}
+  {(spec?.id==="blind"||spec?.id==="cold"||spec?.id==="three")&&<label className="profile-direct" title={t("First-in raise with no intervening calls or raises")}><input type="checkbox" checked={local.direct===true} onChange={e=>{const next={...local};if(e.target.checked)next.direct=true;else delete next.direct;setLocal(next);}}/>{t("Direct response")}</label>}
+  {Object.keys(local).filter(k=>k!=="context_stat"&&k!=="direct").map(k=><button type="button" className="profile-filter-chip" key={k} onClick={()=>{const next={...local};delete next[k];if(k==="aggressor")delete next.context_stat;if(k==="street")delete next.relative;setLocal(next);}}>{t(options[k]?.[0]??k)+" · "+t(options[k]?.[1].find(([v])=>v===local[k])?.[1]??String(local[k]))} ×</button>)}
  </div>;
 }
 
@@ -92,10 +94,15 @@ function OutcomeButtons({outcome,onChange}:{outcome:Outcome;onChange:(m:Outcome)
  return <div className="profile-outcomes" role="group" aria-label={t("Hand outcome")} >{([["hits","Event hands"],["opportunities","Opportunities"],["missed","Missed opportunities"]] as const).map(([id,label])=><button className="btn" key={id} aria-pressed={outcome===id} onClick={()=>onChange(id)}>{t(label)}</button>)}</div>;
 }
 
-export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}:{data:Snapshot;stage:string;chosen:string[];query:ProfileQuery;openReplay:OpenReplay;active?:boolean}) {
- const [pinned,setPinned]=useState<ProfilePick>(),[holding,setHolding]=useState(""),[outcome,setOutcome]=useState<Outcome>("hits");
- const [local,setLocal]=useState<ProfileQuery>({});
- const [advanced,setAdvanced]=useState<CBetMode>();
+export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,view,change}:ViewControls&{data:Snapshot;stage:string;chosen:string[];query:ProfileQuery;openReplay:OpenReplay;active?:boolean}) {
+ const {pinned,holding,outcome,local,advanced,search,expanded}=view;
+ const setHolding=(holding:string)=>change({...view,holding});
+ const setOutcome=(outcome:Outcome)=>change({...view,outcome});
+ const setAdvanced=(advanced?:CBetMode)=>change({...view,advanced});
+ const term=search.trim().toLowerCase();
+ const matches=(label:string)=>!term||label.toLowerCase().includes(term);
+ const groups=profileGroups.map(group=>({...group,stats:group.stats.filter(stat=>
+   statisticRegistry[stat] && (matches(stat)||matches(statName(stat))||matches(group.title)||matches(t(group.title))))})).filter(g=>g.stats.length);
  const [hover,setHover]=useState<Hover>();
  const [hoverHand,setHoverHand]=useState("");
  const [pinnedHover,setPinnedHover]=useState("");
@@ -116,13 +123,13 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
   return ()=>{window.removeEventListener("keydown",key);document.removeEventListener("pointerdown",outside,true);};
  },[]);
  function pin(pick:ProfilePick,hand="",mode:Outcome="hits"){
-  clearGrace();clearHand();setPinned(pick);setHolding(hand);setOutcome(mode);setLocal({});setAdvanced(undefined);setPinnedHover("");setHover(undefined);setHoverHand("");
+  clearGrace();clearHand();change(selectCell(view,pick,hand,mode));setPinnedHover("");setHover(undefined);setHoverHand("");
  }
  function preview(pick:ProfilePick,el:HTMLElement){
   clearGrace();
   if(pinned?.stat===pick.stat&&pinned.position===pick.position){setHover(undefined);return;}
-  const r=el.getBoundingClientRect(),width=Math.min(innerWidth-12,685);
-  const x=Math.max(6,Math.min(innerWidth-width-6,r.right+5));
+  const r=el.getBoundingClientRect();
+  const x=r.right+395<=innerWidth?r.right+5:Math.max(6,r.left-395);
   const y=Math.max(6,Math.min(innerHeight- Math.min(435,innerHeight-12)-6,r.top-14));
   setPreviewOutcome("hits");setHoverHand("");setHover({pick,x,y});
  }
@@ -137,13 +144,13 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
    onClick={()=>pin(pick)}>{d.n?rate(hits,opps):"—"}</button>;
  }
  const matrix=pinned?cellRequest(query,pinned,local):undefined;
- const previewMatrix=hover?cellRequest(query,hover.pick):undefined;
+ const previewMatrix=hover?cellRequest(query,hover.pick,selectCell(view,hover.pick).local):undefined;
  const pinnedRect=pinnedMatrixRef.current?.getBoundingClientRect();
  const advancedQuery=matrix?Object.fromEntries(Object.entries(matrix).filter(([k])=>k!=="stat")):{};
  const cbetFamily=pinned&&familyOf(pinned.stat);
  const modes:CBetMode[]=cbetFamily==="cbet"?["hero","vs"]:cbetFamily==="vscbet"?["vs"]:cbetFamily==="delay"?["missed"]: [];
  const columns=rows.map(r=>r.position);
- return <div className="pp pro-profile interactive-profile" aria-label={t(stage==="final"?"Final statistics":"Rush statistics")}>
+ return <div className={"pp pro-profile interactive-profile"+(pinned?" has-detail":"")+(pinned&&expanded?" profile-expanded":"")} aria-label={t(stage==="final"?"Final statistics":"Rush statistics")}>
   <div className="profile-stat-pane">
    <div className="profile-summary">
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})} onPointerEnter={e=>preview({stat:"@sample"},e.currentTarget)} onPointerLeave={leave}>{t("Hands")} <b>{fmt(d.n)}</b></button>
@@ -152,22 +159,27 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
    </div>
    {!!d.summary.unresolved&&<span className="profile-coverage" data-stat-tooltip={t("Partial or unresolved EV:")+" "+fmt(d.summary.unresolved)+" / "+fmt(d.n)+" · "+t("Missing numerical EV")+": "+fmt(d.summary.missing_numeric??0)+" · "+t("Missing EV status")+": "+fmt(d.summary.missing_status??0)}>{t("Partial or unresolved EV:")} {fmt(d.summary.unresolved)}</span>}
    {!d.n&&<p>{t("No hands match the current filters.")}</p>}
+   <input type="search" className="profile-find" aria-label={t("Find statistic")} placeholder={t("Find statistic")} value={search} onChange={e=>change({...view,search:e.target.value})}/>
+   {!groups.length&&!matches(t("Aggression"))&&<p>{t("No matching statistics")}</p>}
    <div className="profile-stat-scroll"><table className="profile-table">
     <thead><tr><th>{t("Statistic")}</th><th>{t("Total")}</th>{columns.map(pos=><th key={pos}>{pos}</th>)}</tr></thead>
-    {profileGroups.map(group=><tbody key={group.title}><tr className="profile-group-header"><th colSpan={columns.length+2}>{t(group.title)}</th></tr>
-      {group.stats.filter(stat=>Boolean(statisticRegistry[stat])).map(stat=><tr key={stat}><th scope="row">{statName(stat)}</th><td>{cell(stat)}</td>{columns.map(pos=><td key={pos}>{group.positions?cell(stat,pos):"·"}</td>)}</tr>)}
+    {groups.map(group=><tbody key={group.title}><tr className="profile-group-header"><th colSpan={columns.length+2}>{t(group.title)}</th></tr>
+      {group.stats.map(stat=><tr key={stat}><th scope="row">{statName(stat)}</th><td>{cell(stat)}</td>{columns.map(pos=><td key={pos}>{group.positions?cell(stat,pos):"·"}</td>)}</tr>)}
     </tbody>)}
-    <tbody><tr className="profile-group-header"><th colSpan={columns.length+2}>{t("Aggression")}</th></tr><tr><td colSpan={columns.length+2}><Aggression query={query} cache={cache}/></td></tr></tbody>
+    {matches(t("Aggression"))&&<tbody><tr className="profile-group-header"><th colSpan={columns.length+2}>{t("Aggression")}</th></tr><tr><td colSpan={columns.length+2}><Aggression query={query} cache={cache}/></td></tr></tbody>}
    </table></div>
   </div>
   <div role="region" className="profile-detail-pane" aria-label={t("Pinned detail")}>
-   {!pinned||!matrix?<div className="profile-empty"><b>{t("Interactive detail")}</b><p>{t("Hover over a statistic to preview its matrix. Click to pin it, then choose a starting hand.")}</p><button className="btn" onClick={()=>pin({stat:"@sample"})}>{t("Hands in this selection")}</button></div>:<>
-    <div className="profile-detail-head"><strong>{labelOf(pinned)}</strong><button className="btn" onClick={()=>{setPinned(undefined);setHover(undefined);setPinnedHover("");}}>{t("Close detail")}</button></div>
-    <ContextControls key={labelOf(pinned)} pick={pinned} stage={stage} local={local} setLocal={v=>{setLocal(v);setHolding("");setPinnedHover("");}}/>
+   {!pinned||!matrix?<div className="profile-empty"><b>{t("Interactive detail")}</b><p>{t("Hover over a statistic to preview its matrix. Click to pin it, then choose a starting hand.")}</p><button className="btn" onClick={()=>pin({stat:"@sample"})}>{t("Hands in this selection")}</button>
+    {columns.includes("BB")&&<button className="btn" onClick={()=>change({...view,pinned:{stat:"Fold vs Steal",position:"BB"},local:{opener:"BTN",direct:true},outcome:"opportunities",holding:"",search:"Steal"})}>{t("BB vs BTN · all decisions facing a steal")}</button>}
+    </div>:<>
+    <div className="profile-detail-head"><strong>{labelOf(pinned)}</strong>
+     <button className="btn" aria-pressed={expanded} onClick={()=>change({...view,expanded:!expanded})}>{t(expanded?"Show statistics":"Expand detail")}</button><button className="btn" onClick={()=>{change({...view,pinned:undefined,local:{},holding:"",advanced:undefined,expanded:false});setHover(undefined);setPinnedHover("");}}>{t("Close detail")}</button></div>
+    <ContextControls key={labelOf(pinned)} pick={pinned} stage={stage} local={local} setLocal={v=>{change({...view,local:v,holding:""});setPinnedHover("");}}/>
     {sampleMode(pinned.stat)&&<SampleResults query={matrix} cache={cache}/>}
     {!sampleMode(pinned.stat)&&<OutcomeButtons outcome={outcome} onChange={setOutcome}/>}
     <div className="profile-drill-body"><div ref={pinnedMatrixRef} className="profile-pinned-matrix" onPointerEnter={clearHand} onPointerLeave={leaveHand}>
-      <DetailMatrix matrix={matrix} pick={pinned} cache={cache} holding={holding} onHover={h=>{clearHand();setPinnedHover(h===holding?"":h);}} onChoose={h=>{setHolding(h);setPinnedHover("");}}/>
+      <DetailMatrix matrix={matrix} pick={pinned} cache={cache} holding={holding} onHover={h=>{clearHand();setPinnedHover(h===holding?"":h);}} onChoose={h=>{setHolding(holding===h?"":h);setPinnedHover("");}}/>
       {!!pinnedHover&&pinnedRect&&createPortal(<div className="profile-hand-popover" style={{left:Math.max(6,Math.min(innerWidth-336,pinnedRect.left-336)),top:Math.max(6,Math.min(innerHeight-330,pinnedRect.top))}} onPointerEnter={clearHand} onPointerLeave={leaveHand}>
        <ProfileHands key={JSON.stringify([matrix,pinnedHover,outcome])} preview matrix={matrix} holding={pinnedHover} outcome={outcome} cache={cache} openReplay={(id,stage,selection)=>{setHolding(pinnedHover);setPinnedHover("");openReplay(id,stage,selection);}} onPin={()=>{setHolding(pinnedHover);setPinnedHover("");}}/>
       </div>,document.querySelector(".desktop-workspace")??document.body)}
@@ -178,7 +190,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
     {advanced&&<CBetAnalytics key={JSON.stringify([advanced,matrix])} mode={advanced} query={advancedQuery} cache={cache} openReplay={openReplay}/>}
    </>}
   </div>
-  {hover&&previewMatrix&&createPortal(<div className={"profile-hover"+(hoverHand?" with-hands":"")} role="region" aria-label={t("Matrix preview")} style={{left:hover.x,top:hover.y}}
+  {hover&&previewMatrix&&createPortal(<div className={"profile-hover"+(hoverHand?" with-hands":"")} role="region" aria-label={t("Matrix preview")} style={{left:hover.x,top:hover.y,maxWidth:innerWidth-hover.x-6}}
    onPointerEnter={clearGrace} onPointerLeave={leave}>
     <div className="profile-hover-main"><div className="profile-detail-head"><b>{labelOf(hover.pick)}</b><button className="btn" onClick={()=>pin(hover.pick)}>{t("Pin detail")}</button></div>
      <DetailMatrix matrix={previewMatrix} pick={hover.pick} cache={cache} delayed holding={hoverHand} onHover={setHoverHand} onChoose={h=>pin(hover.pick,h,previewOutcome)}/>

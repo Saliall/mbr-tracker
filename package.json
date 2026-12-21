@@ -1,6 +1,6 @@
 {
   "name": "mbr-tracker-ui",
-  "version": "0.3.0-alpha.25",
+  "version": "0.3.0-alpha.26",
   "private": true,
   "description": "MBR Tracker analysis UI served locally by desktop.py (PySide6 WebEngine).",
   "scripts": {
