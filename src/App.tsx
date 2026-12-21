@@ -1,3 +1,7 @@
+import {QuickStudy} from "./QuickStudy";
+import {Activity as Retained} from "react";
+import {StudyArea} from "./Study";
+import {Compare,type Sample} from "./Compare";
 import {LeakProvider,LeakWorkspace} from "./LeakTracker";
 import {StatTooltipLayer} from "./StatInfo";
 import UpdateSettings from "./UpdateSettings";
@@ -35,10 +39,14 @@ const importReason:Record<string,string> = {
   sqlite_stop:"Database stopped accepting writes"
 };
 
+const isReport=(data:Report|DesktopWorkspace):data is Report=>"summary" in data;
 const workspaces = ["Overview", "Graphs", "Sessions", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Decision Analysis", "Decision Review", "Leak Tracker", "Settings"] as const;
 type Page = (typeof workspaces)[number];
-const secondaryPages: readonly Page[] = ["Tournaments", "Decision Analysis", "Decision Review", "Leak Tracker"];
-const primaryPages = workspaces.filter(page => !secondaryPages.includes(page));
+function Workspace({active,children}:{active:boolean;children:ReactNode}){
+ const [visited,remember]=useState(active);
+ useEffect(()=>{if(active)remember(true);},[active]);
+ return active||visited?<Retained mode={active?"visible":"hidden"}><div className="retained-page">{children}</div></Retained>:null;
+}
 export type Stage = "rush" | "final";
 
 function Modal({
@@ -81,14 +89,9 @@ export default function App() {
   useEffect(()=>{document.documentElement.lang=lang},[lang]);
   const [page, go] = useState<Page>("Overview");
   const [leakTarget,setLeakTarget]=useState<string>();
-  const [moreOpen,setMoreOpen]=useState(false);
-  useEffect(()=>{
-    if(!moreOpen)return;
-    const outside=(e:PointerEvent)=>{if(e.target instanceof Element&&!e.target.closest(".workspace-more"))setMoreOpen(false);};
-    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape")setMoreOpen(false);};
-    document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc);
-    return ()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc);};
-  },[moreOpen]);
+  const [baseline,capture]=useState<Sample>();
+  const [comparing,compare]=useState(false);
+  const [collapsed,collapse]=useState(false);
   const [stage, setStage] = useState<Stage>("rush");
   const [popup, open] = useState("");
   const [filters, update] = useState(initial);
@@ -109,7 +112,12 @@ export default function App() {
   const {research: _research,...baseFilters}=filters;
   const reportKey = JSON.stringify([refresh,baseFilters]);
   const current = response?.key === reportKey ? response : undefined;
-  const data = current?.data;
+  // Desktop reports only supply the shell. Keep workspaces mounted while the
+  // next filter request runs, but never reuse metadata across archive changes.
+  const sameArchive=response?.key.startsWith("["+refresh+",");
+  const data=current?.data??(desktop&&!current&&sameArchive?response?.data:undefined);
+  const canCompare=desktop&&["Overview","Graphs","Hands","Player Profile","Positions"].includes(page);
+  const sample={stage,filters};
   const loading = !current;
   const meta = metadata?.revision === refresh ? metadata.data : undefined;
 
@@ -139,7 +147,7 @@ export default function App() {
 
   function navigate(next: Page) {
     go(next);
-    setMoreOpen(false);
+    compare(false);
     setAnalysisFromReplay(false);
 
     open("");
@@ -153,7 +161,7 @@ export default function App() {
     open("");
   }
   const source=selected?.from;
-  const tournamentSource=page==="Tournaments"||page==="Rush → Final"?page:source;
+
   const [inspectOverview,setInspectOverview]=useState(false);
   const [inspectGraph,setInspectGraph]=useState(false);
   const showSource=(p:Page)=>page===p||source===p;
@@ -165,6 +173,7 @@ export default function App() {
   }
   function refreshArchive() {
     choose(undefined);
+    capture(undefined);compare(false);
     setAnalysisTarget(undefined);
     track(undefined);
     reload(value => value + 1);
@@ -244,24 +253,15 @@ export default function App() {
           <button type="button" aria-pressed={stage === "final"||finalOnly} onClick={() => changeStage("final")}>Final</button>
         </div>
         <nav className="workspace-nav" aria-label={t("Workspace")}>
-          {primaryPages.map(tab => <button key={tab} type="button" aria-current={page === tab ? "page" : undefined}
+          {workspaces.map(tab => <button key={tab} type="button" aria-current={page === tab ? "page" : undefined}
             data-workspace={tab} title={t(tab==="Positions"?"Positions & Stacks":tab)} onClick={() => navigate(tab)}>{t(tab==="Positions"?"Positions & Stacks":tab)}</button>)}
-          <details className="workspace-more" open={moreOpen} onToggle={e=>setMoreOpen(e.currentTarget.open)}>
-            <summary aria-current={secondaryPages.includes(page)?"page":undefined}>{t("More")} ▾</summary>
-            <div className="panel workspace-more-menu">
-              <small>{t("Archive")}</small>
-              <button data-workspace="Tournaments" title={t("Tournaments")} aria-current={page==="Tournaments"?"page":undefined} onClick={()=>navigate("Tournaments")}>{t("Tournaments")}</button>
-              <small>{t("Experimental tools")}</small>
-              {secondaryPages.slice(1).map(tab=><button key={tab} data-workspace={tab} title={t(tab)} aria-current={page===tab?"page":undefined} onClick={()=>navigate(tab)}>{t(tab)}</button>)}
-            </div>
-          </details>
         </nav>
         <div className="workspace-actions">
           {desktop ? <DatabaseManager disabled={!!task||importing} onActiveChange={refreshArchive} /> : <button className="badge" onClick={() => open("demo")}>{t("Demo data")}</button>}
           {importer}
         </div>
       </div>
-      <div hidden={page==="Sessions"||page==="Leak Tracker"}><FilterBar stage={finalOnly?"final":stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
+      <div hidden={collapsed||page==="Sessions"||page==="Leak Tracker"}><FilterBar stage={finalOnly?"final":stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
         blindSizes={(data?.blind_sizes??meta?.blind_sizes)?.[finalOnly?"final":stage]??[]} positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
         apply={applyFilters} clear={() => {setDraft(initial);applyFilters(initial);}} /></div>
     </div>
@@ -271,6 +271,15 @@ export default function App() {
         <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" || page==="Leak Tracker" ? t("Both stages") : (page === "Decision Analysis" || page === "Decision Review") ? "Final" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? t("Local database") : t("Browser preview")}</span>
         {page!=="Sessions"&&appliedFilters.length+researchFilters > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length+researchFilters} {t("active filters")}</span>}
+        {page!=="Sessions"&&page!=="Leak Tracker"&&<button className="btn scope-toggle" onClick={()=>collapse(!collapsed)} aria-expanded={!collapsed}>{t(collapsed?"Show filters":"Hide filters")}</button>}
+        {canCompare&&<div className="sample-actions">
+         <button className="btn" title={t("Use applied global filters as sample A")} onClick={()=>{capture(sample);compare(true);}}>{t(baseline?"Replace A":"Set A")}</button>
+         {baseline&&<>
+          <button className="btn" aria-pressed={comparing} onClick={()=>compare(!comparing)}>{t("Compare A / B")}</button>
+          <button className="btn" onClick={()=>{capture(sample);changeStage(baseline.stage);setDraft(baseline.filters);applyFilters(baseline.filters);}}>{t("Swap A / B")}</button>
+          <button className="btn" aria-label={t("Clear comparison")} onClick={()=>{capture(undefined);compare(false);}}>×</button>
+         </>}
+        </div>}
         {(task || loading) && <span className="workspace-busy" role="status">{task || t("Loading report…")}</span>}
       </div>
       {importing && <div className="import-strip" role="status" data-importing="true">
@@ -287,13 +296,14 @@ export default function App() {
       {meta?.needs && !progress && <div className="migration">{t("Stored hands need recalculation to schema v")}{meta.analysis}.</div>}
       {progress && <div className="migration"><RefreshCw className="spin" size={16}/> {t("Recalculating stored hands:")} {fmt(progress.reanalyzed ?? 0)} / {fmt(progress.total ?? 0)}.</div>}
       {data ? <div className="stack workspace-page" data-page={page}>
-        {page === "Overview" && (desktop ? <>
+        {baseline&&comparing&&canCompare&&<StudyArea scope={JSON.stringify([baseline,sample])} openReplay={openReplay}><Compare a={baseline} b={sample}/></StudyArea>}
+        {page === "Overview" && (desktop ? <StudyArea scope={reportKey+JSON.stringify(filters)+stage} openReplay={openReplay}>
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={() => navigate("Player Profile")} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
           {researchFilters>0 && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
 
-        </> : stage === "rush" && "summary" in data ? <>
+        </StudyArea> : stage === "rush" && isReport(data) ? <>
           <Metrics data={data} />
           <div className="dashboard"><Chart data={data} /><Stats data={data} open={() => navigate("Positions")} /></div>
           {history()}
@@ -302,29 +312,33 @@ export default function App() {
           <summary>{t("Hands in this selection")}</summary>
           {inspectOverview&&<History key={JSON.stringify([stage,filters,refresh])} query={handScope(stage,filters)} openReplay={openReplay}/>}
         </details>}
-        {page === "Graphs" && (desktop ?
-          <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
-          : stage === "rush" && "summary" in data ? <div className="desktop-graph"><Chart data={data} /></div>
-          : <p className="empty panel">{t("Final graphs require the desktop app.")}</p>)}
-        {showSource("Leak Tracker")&&<div hidden={page!=="Leak Tracker"}>{desktop?<LeakWorkspace key={String(data.database_id)} initialId={leakTarget} openReplay={openReplay}/>:<p className="empty panel">{t("Leak Tracker requires the desktop app.")}</p>}</div>}
-        {showSource("Sessions")&&<div hidden={page!=="Sessions"}>{desktop?<SessionsWorkspace key={JSON.stringify([refresh,data.database])} stage={stage} openReplay={openReplay}/>:
-          <p className="empty panel">{t("Session reports require the desktop app.")}</p>}</div>}
+        <Workspace active={page==="Graphs"}>{desktop ?
+          <StudyArea scope={JSON.stringify([stage,filters,refresh])} openReplay={openReplay}>
+          <QuickStudy query={handScope(stage,filters)}/>
+          <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} /></StudyArea>
+          : stage === "rush" && isReport(data) ? <div className="desktop-graph"><Chart data={data} /></div>
+          : <p className="empty panel">{t("Final graphs require the desktop app.")}</p>}</Workspace>
+        <Workspace active={page==="Leak Tracker"}>{desktop?<LeakWorkspace key={String(data.database_id)} initialId={leakTarget} openReplay={openReplay}/>:<p className="empty panel">{t("Leak Tracker requires the desktop app.")}</p>}</Workspace>
+        <Workspace active={page==="Sessions"}>{desktop?<SessionsWorkspace key={JSON.stringify([refresh,data.database])} stage={stage} openReplay={openReplay}/>:
+          <p className="empty panel">{t("Session reports require the desktop app.")}</p>}</Workspace>
         {desktop&&showSource("Graphs")&&<details className="panel tracker-hands integrated-history" hidden={page!=="Graphs"} open={inspectGraph} onToggle={e=>setInspectGraph(e.currentTarget.open)}>
           <summary>{t("Hands in this selection")}</summary>
           {inspectGraph&&<History key={JSON.stringify([stage,filters,refresh])} query={handScope(stage,filters)} openReplay={openReplay}/>}
         </details>}
-        {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
-          : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
-        {showSource("Player Profile") && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
-          stage={stage} filters={filters} openReplay={openReplay} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
-        {(showSource("Tournaments") || showSource("Rush → Final")) && <div hidden={!(page === "Tournaments" || page === "Rush → Final")}>{desktop ?
-          <TournamentWorkspace key={JSON.stringify([tournamentSource,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
-            mode={tournamentSource === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />
-          : <p className="empty panel">{t("Tournament reports require the desktop app.")}</p>}</div>}
-        {showSource("Hands") && <div hidden={page!=="Hands"}>{desktop ?
+        <Workspace active={page==="Positions"}>{desktop ? <PositionsStacks key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
+          : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</Workspace>
+        <Workspace active={page==="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
+          stage={stage} filters={filters} openReplay={openReplay} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</Workspace>
+        {(["Tournaments","Rush → Final"] as const).map(tab=><Workspace key={tab} active={page===tab}>{desktop ?
+          <TournamentWorkspace key={JSON.stringify([filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
+            mode={tab==="Tournaments"?"index":"flow"} filters={filters} openReplay={openReplay} />
+          : <p className="empty panel">{t("Tournament reports require the desktop app.")}</p>}</Workspace>)}
+        <Workspace active={page==="Hands"}>{desktop ?
+          <StudyArea scope={JSON.stringify([stage,filters,refresh])} openReplay={openReplay}>
+          <QuickStudy query={handScope(stage,filters)}/>
           <section className="panel tracker-hands"><History key={JSON.stringify([stage,filters,refresh,data.database])}
-            query={handScope(stage,filters)} openReplay={openReplay}/></section> :
-          stage==="rush"?<div className="tracker-hands">{history(true)}</div>:<p className="empty panel">{t("Final hands require the desktop app.")}</p>}</div>}
+            query={handScope(stage,filters)} openReplay={openReplay}/></section></StudyArea> :
+          stage==="rush"?<div className="tracker-hands">{history(true)}</div>:<p className="empty panel">{t("Final hands require the desktop app.")}</p>}</Workspace>
 
         {selected&&!analysisFromReplay&&<FloatingReplay close={()=>choose(undefined)}>
           <Replay key={JSON.stringify([selected.id,refresh,data.database])} hand={selected} moment={selected.moment}
@@ -332,10 +346,10 @@ export default function App() {
             onNeighbor={(id,_handStage,selection)=>choose({id,from:selected.from,selection})}
             onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,moment:{action,street},scroll:window.scrollY});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />
         </FloatingReplay>}
-        {page === "Decision Analysis" && <>
+        <Workspace active={page==="Decision Analysis"}>
           {analysisFromReplay&&selected&&<button className="btn return-to-replay" onClick={()=>{go(selected.from);setAnalysisFromReplay(false);requestAnimationFrame(()=>window.scrollTo(0,selected.scroll??0));}}>{t("Back to replayer")}</button>}
-          <DecisionWorkbench key={refresh} initial={analysisTarget} />
-        </>}
+          <DecisionWorkbench key={JSON.stringify([refresh,analysisTarget])} initial={analysisTarget} />
+        </Workspace>
         {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters} analyze={(id,action)=>{setStage("final");setAnalysisTarget({id,action});go("Decision Analysis");}}
           replay={(id,action,street)=>{choose({id,from:"Decision Review",moment:{action,street}});setAnalysisFromReplay(false);}} />}
         {page === "Settings" && <section className="panel settings">
