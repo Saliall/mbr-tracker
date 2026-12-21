@@ -1,3 +1,5 @@
+import {ProfileViews,type ViewControls} from "./ProfileViews";
+import {changeProfileScope} from "./profileInteraction";
 import {leakCell,leakSource,type LeakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {t,formatMessage,localError} from "./i18n";
@@ -228,10 +230,8 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
       </div></div>}
   </>;
 }
-export function ProfileWorkspace({stage,filters,openReplay,active=true}:{stage:string;filters:Filters;openReplay:OpenReplay;active?:boolean}) {
-  const [seats, setSeats] = useState('');
-  const [position, setPosition] = useState('');
-  const [depth,setDepth]=useState('');
+export function ProfileWorkspace({stage,filters,openReplay,active=true,view,change,restore}:ViewControls&{stage:string;filters:Filters;openReplay:OpenReplay;active?:boolean;restore:(f:Filters)=>void}) {
+  const {seats,position,depth}=view;
   const query = {...filters,stage,seats,profile_depth:depth,date_from:filters.date_from.replace(/-/g,'/'),date_to:filters.date_to.replace(/-/g,'/')};
   const chosen = position ? [position] : [];
   const response = useQuery<Snapshot>({...query,chosen,profile_only:true});
@@ -240,20 +240,21 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true}:{stage:s
     <div className="panel analysis-toolbar">
       <strong>Hero</strong>
       <label>{t("Seats")} <select className="btn" aria-label={t("Profile seats")} value={seats}
-        onChange={event=>{setSeats(event.target.value);setPosition('')}}>
+        onChange={event=>{change(changeProfileScope(view,{seats:event.target.value}))}}>
         <option value="">{t("All")}</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
       </select></label>
-      <label>{t("Breakdown")} <select className="btn" aria-label={t("Profile position")} value={position} onChange={event=>setPosition(event.target.value)}>
+      <label>{t("Hero position")} <select className="btn" aria-label={t("Profile position")} value={position} onChange={event=>change(changeProfileScope(view,{position:event.target.value}))}>
         <option value="">{t("All positions")}</option>
         {[...new Set([...(data?.positions.map(row=>row.position)??[]),...(position?[position]:[])])].filter(Boolean).map(pos=><option key={pos}>{pos}</option>)}
       </select></label>
-      <label>{t("Profile stack band")} <select className="btn" aria-label={t("Profile stack band")} value={depth} onChange={event=>setDepth(event.target.value)}>
+      <label>{t("Profile stack band")} <select className="btn" aria-label={t("Profile stack band")} value={depth} onChange={event=>change(changeProfileScope(view,{depth:event.target.value}))}>
         <option value="">{t("All")}</option><option value="under10">&lt;10 BB</option><option value="mid10">10–&lt;20 BB</option>
         <option value="mid20">20–&lt;40 BB</option><option value="over40">40+ BB</option>
       </select></label>
+      <ProfileViews {...{stage,filters,view,change,restore}}/>
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
-      <PlayerProfile key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
+      <PlayerProfile view={view} change={change} key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
     </>}
   </section>;
 }

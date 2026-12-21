@@ -16,3 +16,30 @@ export function clampWindow(b:WindowBounds,width:number,height:number):WindowBou
  const w=Math.min(maxW,Math.max(Math.min(620,maxW),b.w)),h=Math.min(maxH,Math.max(Math.min(340,maxH),b.h));
  return {w,h,x:Math.min(Math.max(edge,b.x),width-edge-w),y:Math.min(Math.max(edge,b.y),height-edge-h)};
 }
+
+export type ProfileView={
+ seats:string; position:string; depth:string; search:string; expanded:boolean;
+ pinned?:ProfilePick; holding:string; outcome:Outcome; local:ProfileQuery;
+ advanced?:"hero"|"vs"|"missed";
+};
+export const defaultView:ProfileView={
+ seats:"",position:"",depth:"",search:"",expanded:false,holding:"",outcome:"hits",local:{}
+};
+export const stealResponses=["Fold vs Steal","Call vs Steal","3Bet vs Steal"];
+
+// Only carry detail predicates between cells with identical filter semantics.
+export function selectCell(view:ProfileView,pick:ProfilePick,holding="",outcome:Outcome="hits"):ProfileView {
+ const previous=view.pinned;
+ const related=previous && (previous.stat===pick.stat ||
+   (stealResponses.includes(previous.stat)&&stealResponses.includes(pick.stat)));
+ const local=related?{...view.local}:{};
+ if(pick.position)delete local.position;
+ return {...view,pinned:pick,holding,outcome,local,advanced:undefined};
+}
+export function changeProfileScope(view:ProfileView,patch:Partial<Pick<ProfileView,"position"|"depth"|"seats">>):ProfileView {
+ const next={...view,...patch,local:{...view.local}};
+ for(const key of Object.keys(patch))delete next.local[key];
+ if("position" in patch && next.pinned?.position)
+   next.pinned={stat:next.pinned.stat,position:next.position||undefined};
+ return next;
+}

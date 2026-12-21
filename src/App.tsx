@@ -1,3 +1,4 @@
+import {defaultView,type ProfileView} from "./profileInteraction";
 import {LeakProvider,LeakWorkspace} from "./LeakTracker";
 import {StatTooltipLayer} from "./StatInfo";
 import UpdateSettings from "./UpdateSettings";
@@ -79,6 +80,7 @@ function Modal({
 export default function App() {
   const lang=useLanguage();
   useEffect(()=>{document.documentElement.lang=lang},[lang]);
+  const [profiles,setProfiles]=useState<Record<string,ProfileView>>({});
   const [page, go] = useState<Page>("Overview");
   const [leakTarget,setLeakTarget]=useState<string>();
   const [moreOpen,setMoreOpen]=useState(false);
@@ -110,6 +112,7 @@ export default function App() {
   const reportKey = JSON.stringify([refresh,baseFilters]);
   const current = response?.key === reportKey ? response : undefined;
   const data = current?.data;
+  const profileKey=JSON.stringify([stage,data?.database_id]);
   const loading = !current;
   const meta = metadata?.revision === refresh ? metadata.data : undefined;
 
@@ -315,7 +318,9 @@ export default function App() {
         </details>}
         {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
-        {showSource("Player Profile") && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
+        {showSource("Player Profile") && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace view={profiles[profileKey]??defaultView}
+          change={view=>setProfiles(prev=>({...prev,[profileKey]:view}))}
+          restore={next=>{setDraft(next);applyFilters(next);}} key={JSON.stringify([stage, refresh, data.database])}
           stage={stage} filters={filters} openReplay={openReplay} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
         {(showSource("Tournaments") || showSource("Rush → Final")) && <div hidden={!(page === "Tournaments" || page === "Rush → Final")}>{desktop ?
           <TournamentWorkspace key={JSON.stringify([tournamentSource,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
