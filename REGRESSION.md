@@ -253,3 +253,7 @@ See ALPHA24.md and tests/test_alpha24_audit.py for the mixed odd-chip
 award regression in both directions, migration without equity regeneration,
 canonical nominal, unavailable EV, valid hands alongside damaged summaries,
 partial copies, and terminal Rush bust despite a gap.
+
+### alpha.24.1 — mixed award ambiguity
+Synthetic four-way locked main / retained side pots: 205 main chips, 147+2 retained, Hero's actual net +76. On 40 legal rivers two remaining kings and two queens defeat the aces; 36 split the main. Exact expected main = 205 × 36/80 = 92.25, fractional observed main = 102.5. Correct fallback net = 76 + 92.25 − 102.5 = 65.75 (alpha.24 incorrectly returned +76 unresolved). Scaling contribution amounts by 101 preserves ambiguity and gives +6640.75 instead of +7676. Integer-attributable mixed cases remain 71.857142857 for both actual odd-chip directions. Full correction unchanged.
+Alpha.23.1 migration keeps the prior fractional EV when allocation is ambiguous; alpha.24 migration filters by unresolved status, EV=net, unequal live contributions and raw known-card mixed plan with nonunique retained award, then runs the existing exact evaluator for that candidate only. Separate per-hand diagnostic is stored atomically, copied with the hand and counted in local diagnostic export. No new coverage category, no change to EV denominators or to the exact equity engine. No full archive reimport.

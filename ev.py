@@ -58,24 +58,46 @@ def mixed_award(h,players,corrected,retained,guaranteed):
     low,high=max(b[0],total-a[1]),min(b[1],total-a[0])
     return low if low == high else None
 
-def repair_stored_mixed(h,value,status):
-    """Repair only a stored mixed-pot adjustment; no runout enumeration."""
-    if value is None or status not in ('adjusted','partial') or h.hero.folded: return value,status
+AMBIGUOUS_AWARD = 'ambiguous_odd_chip'
+
+def _note_ambiguity(diagnostics):
+    if diagnostics is not None: diagnostics.append(AMBIGUOUS_AWARD)
+
+def _mixed_plan(h):
+    if h.hero.folded: return None
     names=['Hero']+[n for n,p in h.players.items() if n!='Hero' and not p.folded]
     players=[h.players[n] for n in names]
-    if len(players)<2 or any(len(p.cards)!=2 for p in players) or h.rake or len(h.board)!=5: return value,status
+    if len(players)<3 or any(len(p.cards)!=2 for p in players) or h.rake or len(h.board)!=5: return None
     groups,retained,guaranteed,complete,_=locked_plan(h,names)
-    if complete or not groups: return value,status
+    if complete or not groups: return None
     corrected=[(m,a) for masks,amounts in groups.values() for m,a in zip(masks,amounts)]
-    award=mixed_award(h,players,corrected,retained,guaranteed)
-    if award is None: return float(h.hero.won-h.hero.paid),'unresolved'
+    return players,corrected,retained,guaranteed
+
+def repair_stored_mixed(h,value,status,diagnostics=None):
+    """Repair a stored legacy mixed-pot adjustment; retain fractional EV if ambiguous."""
+    if value is None or status not in ('adjusted','partial'): return value,status
+    plan=_mixed_plan(h)
+    if plan is None: return value,status
+    players,corrected,retained,guaranteed=plan
     old_observed=payout(players,h.board,[m for m,a in corrected],[a for m,a in corrected])
-    if old_observed<0: return float(h.hero.won-h.hero.paid),'unresolved'
+    if old_observed<0:
+        return adjusted(h,diagnostics)
+    award=mixed_award(h,players,corrected,retained,guaranteed)
+    if award is None:
+        _note_ambiguity(diagnostics)
+        return value,status
     # Original value was actual + expected - fractional observed.
     change=old_observed+guaranteed+award-h.hero.won
     return (value+change if abs(change)>1e-9 else value),status
 
-def adjusted(h):
+def recover_stored_mixed(h,value,status,diagnostics=None):
+    """Recover discarded delta only for a possible alpha.24 mixed award failure."""
+    if status!='unresolved' or value!=h.hero.won-h.hero.paid: return value,status
+    plan=_mixed_plan(h)
+    if plan is None or mixed_award(h,*plan) is not None: return value,status
+    return adjusted(h,diagnostics)
+
+def adjusted(h,diagnostics=None):
     hero=h.hero; actual=hero.won-hero.paid
     if hero.folded: return float(actual),'actual'
     live=[n for n,p in h.players.items() if not p.folded]
@@ -98,6 +120,10 @@ def adjusted(h):
         # the retained integer award only when the observed totals constrain it
         # uniquely. Never assume a clockwise or seat-based odd-chip rule.
         retained_award = mixed_award(h,players,corrected,retained,guaranteed)
-        if retained_award is None: return float(actual),'unresolved'
-        delta=expected_total+guaranteed+retained_award-hero.won
+        if retained_award is None:
+            # Preserve expected minus fractional observed.
+            # Uncertainty in integer allocation is separate from equity.
+            _note_ambiguity(diagnostics)
+        else:
+            delta=expected_total+guaranteed+retained_award-hero.won
     return float(actual)+delta,('partial' if resolved else 'unresolved') if unresolved else ('adjusted' if resolved else 'river')
