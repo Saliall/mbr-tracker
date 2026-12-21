@@ -4,3 +4,4 @@
 @media(max-width:900px){.leak-layout{grid-template-columns:minmax(170px,205px) minmax(0,1fr)}.leak-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.leak-layout{display:block}.leak-sidebar{position:static;max-height:210px;margin-bottom:8px}.leak-metrics b{font-size:17px}}
 .cbet-table td[data-leak-stat] button:disabled{pointer-events:none}
+.leak-card small:first-of-type,.leak-goal-entry small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

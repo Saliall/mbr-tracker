@@ -1246,5 +1246,6 @@
   "No eligible opportunities": "Нет релевантных возможностей",
   "Could not load tracked goals.": "Не удалось загрузить цели.",
   "No clear movement": "Нет явного изменения",
-  "No clear movement: both periods contain observations, but the difference is smaller than estimated ordinary variation. This does not prove that play is unchanged.": "В обоих периодах есть наблюдения, но разница меньше оценочного обычного разброса. Это не доказывает, что игра не изменилась."
+  "No clear movement: both periods contain observations, but the difference is smaller than estimated ordinary variation. This does not prove that play is unchanged.": "В обоих периодах есть наблюдения, но разница меньше оценочного обычного разброса. Это не доказывает, что игра не изменилась.",
+  "Events / opportunities": "Действия / возможности"
 }

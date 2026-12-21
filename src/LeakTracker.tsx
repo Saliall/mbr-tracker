@@ -46,7 +46,7 @@ function defaultSettings(source:LeakSource):Settings{return {name:trackerLabel(s
 function Info({source}:{source:LeakSource}) {
  const stat=source.stat;
  const likelyFast=["VPIP","PFR","RFI","Limp"].includes(stat);
- const rare=/4bet|4-Bet|River|river|probe|Missed|check-raise/i.test(stat);
+ const rare=/4bet|4-Bet|River|river|probe|Missed|check-raise/i.test(stat)||source.derived?.spec.street===3;
  const def=STATS[stat];const definition=def?(getLanguage()==="ru"?def.help:def.en)+"\n":"";
  return <span className="leak-info" data-stat-tooltip={definition+t(likelyFast?"Often encountered: changes may become visible relatively quickly in broad samples.":rare?"Rare or tightly defined situations may require a very large archive.":"Tactical situations occur less often; expect longer observation than broad preflop frequencies.")+" "+t("A narrow context reduces opportunities. A target is your chosen tracking goal, not a strategy recommendation.")} tabIndex={0} aria-label={t("Sample guidance")}>ⓘ</span>;
 }
@@ -94,8 +94,8 @@ export function LeakProvider({db,refresh,blocked,children}:{db?:number;refresh:n
   {menu&&createPortal(<div role="menu" className="leak-menu panel" style={{left:Math.max(4,Math.min(menu.x,innerWidth-222)),top:Math.max(4,Math.min(menu.y,innerHeight-48))}}><button type="button" role="menuitem" className="btn" autoFocus onClick={()=>{setSource(menu.source);setMenu(undefined);setPreview(undefined);setError("")}}>{t("Add to Leak Tracker")}</button></div>,document.body)}
   {source&&createPortal(<div className="overlay leak-overlay"><section className="panel leak-dialog" role="dialog" aria-modal="true" aria-label={t("Add to Leak Tracker")}>
    <div className="panelhead"><h2>{t("Add to Leak Tracker")} · {trackerLabel(source.stat)}</h2><button className="btn ml-auto" onClick={close} disabled={busy}>{t("Close")}</button></div>
-   <ContextPanel source={source}/><Info source={source}/>
-   {preview?<><div className="leak-baseline" data-leak-preview="true"><b>{t("Baseline")}: {frequency(preview.baseline.value)} · {fmt(preview.baseline.hits)}/{fmt(preview.baseline.opps)} {t("opportunities")} · {fmt(preview.baseline.hands)} {t("hands")}</b><small>{t("Tracking cutoff")}: {preview.cutoff}</small></div><SettingsForm initial={defaultSettings(source)} onSave={save} onCancel={close} busy={busy}/></>:<p>{error||t("Calculating exact baseline…")}</p>}
+   <ContextPanel source={source}/>
+   {preview?<><div className="leak-baseline" data-leak-preview="true"><b>{t("Baseline")}: {frequency(preview.baseline.value)} · {t("Events / opportunities")}: {fmt(preview.baseline.hits)}/{fmt(preview.baseline.opps)} · {t("Hands")}: {fmt(preview.baseline.hands)} <Info source={source}/></b><small>{t("Tracking cutoff")}: {preview.cutoff}</small></div><SettingsForm initial={defaultSettings(source)} onSave={save} onCancel={close} busy={busy}/></>:<p>{error||t("Calculating exact baseline…")}</p>}
    {preview&&error&&<p role="alert">{error}</p>}
   </section></div>,document.body)}
  </LeakContext.Provider>

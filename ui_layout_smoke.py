@@ -520,7 +520,7 @@ class Layout:
             click(".leak-menu button")
             shot("alpha23-goal-preview",capture(".leak-dialog","e.querySelector('[data-leak-preview]')?.textContent.includes('1/1')&&e.textContent.includes('UTG')"))
             change("Goal name","UTG 3bet goal")
-            change("Coach note","Track exact opener")
+            change("Coach note","Track exact opener","HTMLTextAreaElement")
             change("Direction","decrease","HTMLSelectElement","change")
             change("Target (%)","50")
             click('.leak-dialog input[type="checkbox"]')
