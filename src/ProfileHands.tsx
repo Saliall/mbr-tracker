@@ -1,0 +1,40 @@
+import {useState} from "react";
+import {Cards} from "./HandReplayer";
+import {fmt,resultTone} from "./Analytics";
+import {t} from "./i18n";
+import type {OpenReplay} from "./Explorer";
+import {usePopupQuery} from "./popupQuery";
+import {historyRequest,type Outcome,type ProfileQuery} from "./profileInteraction";
+
+type Action=[number,string,string,number];
+type CompactRow={id:string;stage:string;position:string;cards:string[];board:string[];net:number|null;bb:number;actions:Action[];roster:Record<string,string|null>};
+type HandPage={count:number;rows:CompactRow[]};
+const names:Record<string,[string,string]>={folds:["F","Folds"],checks:["X","Checks"],calls:["C","Calls"],bets:["B","Bets"],raises:["R","Raises"],return:["↩","Uncalled bet returned"]};
+const roundNames=["Preflop","Flop","Turn","River"];
+function StreetActions({row,street}:{row:CompactRow;street:number}){
+ const actions=row.actions.filter(a=>a[0]===street&&names[a[2]]);
+ const board=street===1?row.board.slice(0,3):street===2?row.board.slice(3,4):street===3?row.board.slice(4,5):[];
+ if(!actions.length&&!board.length)return null;
+ return <div className="profile-action-street">
+   <small>{t(roundNames[street])}</small>{board.length>0&&<Cards list={board}/>}
+   <span className="profile-action-line">{actions.map(([,who,kind,amount],i)=><span key={i} className={"profile-action action-"+kind+(who==="Hero"?" hero-action":"")} title={(who==="Hero"?"Hero":row.roster[who]??t("Unknown"))+" · "+t(names[kind][1])+(amount?" · +"+fmt(amount,0)+" "+t("chips"):"")}>
+     {who==="Hero"?"H":row.roster[who]??"?"} {names[kind][0]}{amount?fmt(row.bb?amount/row.bb:amount,2):""}
+   </span>)}</span>
+ </div>;
+}
+export function ProfileHands({matrix,holding,outcome,cache,openReplay,preview=false,onPin}:{matrix:ProfileQuery;holding:string;outcome:Outcome;cache:Map<string,unknown>;openReplay:OpenReplay;preview?:boolean;onPin?:()=>void}){
+ const [offset,setOffset]=useState(0);
+ const request=historyRequest(matrix,holding,outcome,offset);
+ const response=usePopupQuery<HandPage>("explore",request,cache,preview?170:0);
+ const page=response?.value;
+ return <section className={"profile-hand-list"+(preview?" profile-preview-list":"")} data-profile-holding={holding} data-profile-outcome={outcome}>
+  <header><b>{holding||t("All")} · {t("Hands")} {page?fmt(page.count):"…"}</b><small>{t("Actions · BB")}</small>{preview&&onPin&&<button className="btn" onClick={onPin}>{t("Pin hands")}</button>}
+   {!preview&&<span className="profile-pages"><button className="btn" disabled={!offset} onClick={()=>setOffset(Math.max(0,offset-100))}>‹</button><span>{page?.count?offset+1:0}–{offset+(page?.rows.length??0)}</span><button className="btn" disabled={!page||offset+100>=page.count} onClick={()=>setOffset(offset+100)}>›</button></span>}
+  </header>
+  {!page?<p role={response?.error?"alert":"status"}>{response?.error??t("Loading hands…")}</p>:!page.count?<p>{t("No recorded hands match this selection.")}</p>:
+   <div className="profile-hand-scroll">{page.rows.slice(0,preview?5:100).map((row,i)=><button className="profile-hand" key={row.id} type="button" aria-label={"Replay "+row.id} onClick={()=>openReplay(row.id,row.stage,{query:request,index:offset+i,count:page.count})}>
+     <span className="profile-hand-top"><Cards list={row.cards}/><b>{row.position}</b><span className="profile-hand-id">{row.id}</span><strong className={resultTone(row.net)}>{row.net==null?"—":fmt(row.bb?row.net/row.bb:row.net,2,true)+(row.bb?" BB":" "+t("chips"))}</strong><span>▶</span></span>
+     {[0,1,2,3].map(street=><StreetActions key={street} row={row} street={street}/>)}
+   </button>)}</div>}
+ </section>;
+}

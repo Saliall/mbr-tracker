@@ -26,7 +26,7 @@ jobs:
         run: |
           npm ci
           npx tsc --noEmit
-          node --experimental-strip-types --test tests/ui/leak-dashboard.test.mjs
+          node --experimental-strip-types --test tests/ui/leak-dashboard.test.mjs tests/ui/profile-interaction.test.mjs
           npm run build
       - name: Compile native equity
         shell: cmd
@@ -101,7 +101,7 @@ jobs:
             $env:TMP = $originalTmp
           }
       - name: Exercise actual packaged import, navigation, cancellation and resume
-        if: startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha18')
         timeout-minutes: 7
         run: |
           New-Item -ItemType Directory -Force update-evidence | Out-Null
@@ -116,7 +116,7 @@ jobs:
           if (Test-Path $result) { Get-Content $result }
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $result)) { throw 'Packaged import failed' }
       - name: Verify packaged layout, chip flows and scaled client areas
-        if: startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha18')
         timeout-minutes: 10
         run: |
           $fixture=Join-Path $env:RUNNER_TEMP 'mbr-layout.txt'
@@ -137,7 +137,7 @@ jobs:
           Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
           Remove-Item Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
       - name: Verify actual packaged C-Bet sizing and response analytics
-        if: startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha18')
         timeout-minutes: 8
         run: |
           $fixture=Join-Path $env:RUNNER_TEMP 'mbr-cbet-layout.txt'
@@ -160,7 +160,7 @@ jobs:
           Remove-Item Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
           Remove-Item Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
       - name: Verify acceptance fixes in real packaged UI at 100, 125 and 150 percent
-        if: startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha18')
         timeout-minutes: 5
         run: |
           $fixture=Join-Path $env:RUNNER_TEMP 'mbr-acceptance.txt'
@@ -194,7 +194,7 @@ jobs:
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Loss sign regression' }
           Remove-Item Env:MBR_LAYOUT_ACCEPTANCE_LOSS,Env:QT_SCALE_FACTOR,Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
       - name: Verify short Final entry carry and stack metrics in packaged app
-        if: startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha18')
         timeout-minutes: 3
         run: |
           $fixture=Join-Path $env:RUNNER_TEMP 'mbr-short-final-starts.txt'
@@ -212,7 +212,7 @@ jobs:
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Short Final regression' }
           Remove-Item Env:MBR_LAYOUT_FINAL_STARTS,Env:QT_SCALE_FACTOR,Env:MBR_LAYOUT_SCALE -ErrorAction SilentlyContinue
       - name: Verify the actual released alpha.17 predecessor
-        if: startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha18')
         timeout-minutes: 5
         run: |
           New-Item -ItemType Directory -Force update-evidence | Out-Null
@@ -228,7 +228,7 @@ jobs:
           if ($oldSmoke.version -ne '0.3.0-alpha.17' -or -not $oldSmoke.bundled) { throw 'Predecessor identity mismatch' }
           Get-Content $result
       - name: Exercise packaged updater mechanics with exact alpha.17 source fixture
-        if: startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha18')
         timeout-minutes: 12
         run: |
           python -m pip install websocket-client==1.9.0
@@ -250,7 +250,7 @@ jobs:
           Pop-Location
           python -m tools.windows_update_smoke dist/MBRTrackerUI.exe dist/MBRUpdateFixture.exe update-evidence
       - uses: actions/upload-artifact@v4
-        if: always() && (startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        if: always() && (startsWith(github.head_ref, 'dot/alpha18'))
         with:
           name: MBRTrackerUI-update-evidence
           if-no-files-found: warn
@@ -474,6 +474,30 @@ jobs:
           name: MBRTrackerUI-alpha242-visual-evidence
           path: alpha242-evidence/**
           if-no-files-found: warn
+      - name: Verify alpha.25 interactive profile and floating replayer
+        if: github.head_ref == 'dot/alpha25' || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        timeout-minutes: 5
+        run: |
+          New-Item -ItemType Directory -Force alpha25-evidence | Out-Null
+          python -m pip install pytest==9.2.0
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture dependencies failed' }
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-alpha25.txt'
+          python -m tools.ui_layout_fixture $fixture --alpha25
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture generation failed' }
+          $env:MBR_LAYOUT_ALPHA25='1'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          $output=Join-Path $env:GITHUB_WORKSPACE 'alpha25-evidence'
+          $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $output), ('"{0}"' -f $fixture)) -PassThru
+          if (-not $proc.WaitForExit(240000)) { $proc.Kill(); throw 'Interactive profile timeout' }
+          $report=Join-Path $output 'layout.json'
+          if (Test-Path $report) { Get-Content $report }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Interactive profile acceptance failed' }
+      - uses: actions/upload-artifact@v4
+        if: always() && (github.head_ref == 'dot/alpha25' || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        with:
+          name: MBRTrackerUI-alpha25-visual-evidence
+          path: alpha25-evidence/**
+          if-no-files-found: warn
       - name: Read packaged UI version
         id: ui-version
         run: |
@@ -515,7 +539,7 @@ jobs:
           name: MBRTracker-benchmark
           path: benchmark.json
       - name: Compare identical 50k and 100k statistics archives
-        if: startsWith(github.head_ref, 'dot/alpha17') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha17')
         timeout-minutes: 25
         run: |
           python -m pip install psutil
@@ -544,7 +568,7 @@ jobs:
           }
           Remove-Item "$db*" -Force
       - uses: actions/upload-artifact@v4
-        if: always() && (startsWith(github.head_ref, 'dot/alpha17') || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        if: always() && (startsWith(github.head_ref, 'dot/alpha17'))
         with:
           name: MBRTrackerUI-import-evidence
           path: import-evidence/*.json

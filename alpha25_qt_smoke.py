@@ -1,0 +1,165 @@
+"""Focused native Windows QWebEngine acceptance for the interactive profile."""
+import json
+from pathlib import Path
+from time import monotonic
+
+
+def expression(code):
+    return "(() => {"+code+"})()"
+
+
+class Layout:
+    language = "en"
+
+    def __init__(self, output):
+        self.output=Path(output)
+        self.output.mkdir(parents=True,exist_ok=True)
+        self.timings=[]
+        self.sizes=[]
+
+    def serialize(self,elapsed,size):
+        self.sizes.append((elapsed,size))
+
+    def response(self,kind,error,queued,elapsed):
+        self.timings.append((kind,bool(error),queued,elapsed))
+
+    def start(self,app,window,page,bridge,normal,analysis):
+        from PySide6.QtCore import QTimer
+        steps=[]
+        screens=[]
+        def js(code):
+            steps.append((None,expression(code),None))
+        def shot(name,code):
+            steps.append((name,expression(code),None))
+        def resize(w,h):
+            steps.append((None,None,(w,h)))
+        def click(selector):
+            js(f"const b=document.querySelector({json.dumps(selector)});if(!b||b.disabled)return false;b.click();return true;")
+        def text_button(selector,label):
+            js(f"const b=[...document.querySelectorAll({json.dumps(selector)})].find(x=>x.textContent.trim()==={json.dumps(label)});if(!b||b.disabled)return false;b.click();return true;")
+        def hover(selector):
+            js(f"const b=document.querySelector({json.dumps(selector)});if(!b)return false;b.dispatchEvent(new PointerEvent('pointerover',{{bubbles:true,pointerType:'mouse'}}));return true;")
+        def profile(name, extra="true"):
+            shot(name,"const e=document.querySelector('.interactive-profile');if(!e||!("+extra+"))return false;return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,groups:e.querySelectorAll('.profile-group-header').length,text:e.querySelector('.profile-summary')?.textContent};")
+        def matrix(name,selector):
+            shot(name,f"""const e=document.querySelector({json.dumps(selector)});if(!e)return false;
+                const m=e.querySelector('.stat-matrix'),cells=['KK','AKs','AA','72o'].map(k=>m?.querySelector('[data-holding="'+k+'"]'));
+                if(cells.some(x=>!x))return false;
+                const values=cells.map(x=>x.dataset.frequency??null),colors=cells.map(x=>getComputedStyle(x).backgroundColor);
+                if(JSON.stringify(values)!=='["0","50","100",null]'||new Set(colors).size!==4||!cells[1].dataset.statTooltip?.includes('1/2')||!cells[1].dataset.leakStat)return false;
+                return {{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,values,colors,stat:e.querySelector('.profile-matrix-box')?.dataset.profileStat,position:e.querySelector('.profile-matrix-box')?.dataset.profilePosition,count:m.querySelectorAll('button').length}};""")
+        def replay_check(name,extra="true"):
+            shot(name,"""const e=document.querySelector('.floating-replayer'),r=e?.getBoundingClientRect(),table=e?.querySelector('.hr-arena');
+                if(!r||!table||!("""+extra+"""))return false;
+                return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,rect:{x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom},seats:e.querySelectorAll('[data-replay-seat]').length,blinds:e.querySelector('.hr-blinds')?.textContent,odds:e.querySelector('.hr-decision-center')?.dataset.odds??null,call:e.querySelector('.hr-decision-center')?.dataset.call??null,source:document.querySelector('.workspace-page')?.dataset.page};""")
+        resize(1342,704)
+        click('[data-workspace="Player Profile"]')
+        profile("01-rush-profile","!document.querySelector('[data-workspace=Replayer]') && !e.querySelector('.popup-launcher') && e.querySelector('[data-profile-cell=RFI][data-profile-cell-position=UTG]')")
+        # Rapid crossings below the debounce interval: only the last scope
+        # can survive, and no pin is created.
+        js("""if(window.a25Rapid)return true;
+            const sels=['[data-profile-cell=PFR][data-profile-cell-position=UTG]','[data-profile-cell="3bet"][data-profile-cell-position=BTN]','[data-profile-cell=VPIP][data-profile-cell-position=UTG]','[data-profile-cell=RFI][data-profile-cell-position=UTG]'];
+            if(!sels.every(s=>document.querySelector(s)))return false;
+            window.a25Rapid=true;sels.forEach((s,i)=>setTimeout(()=>document.querySelector(s)?.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'})),i*25));return true;""")
+        matrix("02-hover-rfi-utg",".profile-hover")
+        hover('.profile-hover [data-holding="AKs"]')
+        shot("03-hover-hand-preview","""const e=document.querySelector('.profile-hover-hands .profile-hand-list');
+            if(!e||e.dataset.profileHolding!=='AKs'||e.querySelectorAll('.profile-hand').length!==1||!e.querySelector('[aria-label="Replay BR102"]')||e.querySelector('[aria-label="Replay BR103"]'))return false;
+            return {hands:e.querySelectorAll('.profile-hand').length,holding:e.dataset.profileHolding,text:e.textContent.slice(0,200)};""")
+        click('.profile-hover [data-holding="AKs"]')
+        matrix("04-pinned-rfi-utg",".profile-detail-pane")
+        shot("05-pinned-hands","""const e=document.querySelector('.profile-detail-pane .profile-hand-list');
+            if(!e||e.dataset.profileHolding!=='AKs'||e.querySelectorAll('.profile-hand').length!==1||!e.querySelector('[aria-label="Replay BR102"]'))return false;return {holding:e.dataset.profileHolding,text:e.textContent.slice(0,200),actions:!!e.querySelector('.profile-action-line')};""")
+        text_button('.profile-detail-pane .profile-outcomes button','Missed opportunities')
+        shot("06-missed-hand","""const e=document.querySelector('.profile-detail-pane .profile-hand-list');
+            if(!e||e.dataset.profileOutcome!=='missed'||e.querySelectorAll('.profile-hand').length!==1||!e.querySelector('[aria-label="Replay BR103"]'))return false;return {holding:e.dataset.profileHolding,text:e.textContent.slice(0,200)};""")
+        hover('[data-profile-cell=VPIP][data-profile-cell-position=UTG]')
+        shot("07-pin-survives-hover","""const e=document.querySelector('.profile-hover .profile-matrix-box'),p=document.querySelector('.profile-detail-pane .profile-matrix-box');
+            if(e?.dataset.profileStat!=='VPIP'||e.querySelectorAll('.stat-matrix button').length!==169||p?.dataset.profileStat!=='RFI'||!document.querySelector('.profile-detail-pane [aria-label="Replay BR103"]'))return false;return {preview:e.dataset.profileStat,pinned:p.dataset.profileStat};""")
+        js("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;")
+        text_button('.profile-detail-pane .profile-outcomes button','Event hands')
+        click('.profile-detail-pane [aria-label="Replay BR102"]')
+        replay_check("08-floating-replayer","document.querySelector('[data-page="+'"Player Profile"'+"]')&&document.querySelector('.profile-detail-pane [data-profile-holding="+'"AKs"'+"]')")
+        # Move and resize the real mounted window using its pointer handlers.
+        js("""const e=document.querySelector('[data-replay-drag]'),w=document.querySelector('.floating-replayer');
+            if(!e||!w)return false;const r=w.getBoundingClientRect();window.a25Bounds=[r.x,r.y,r.width,r.height];
+            for(const [type,x,y] of [['pointerdown',200,100],['pointermove',244,125],['pointerup',244,125]])e.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,pointerId:41,clientX:x,clientY:y}));return true;""")
+        shot("09-dragged","""const r=document.querySelector('.floating-replayer')?.getBoundingClientRect();
+            if(!r||!window.a25Bounds||r.x<=window.a25Bounds[0])return false;return {x:r.x,y:r.y,w:r.width,h:r.height};""")
+        js("""const e=document.querySelector('[data-replay-resize]'),w=document.querySelector('.floating-replayer');
+            if(!e||!w)return false;window.a25BeforeResize=w.getBoundingClientRect().width;
+            for(const [type,x,y] of [['pointerdown',1000,600],['pointermove',860,540],['pointerup',860,540]])e.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,pointerId:42,clientX:x,clientY:y}));return true;""")
+        shot("10-resized","""const r=document.querySelector('.floating-replayer')?.getBoundingClientRect();if(!r||r.width>=window.a25BeforeResize)return false;return {w:r.width,h:r.height};""")
+        click('[data-workspace="Overview"]')
+        replay_check("11-replay-over-other-workspace","document.querySelector('[data-page=Overview]')")
+        click('[data-workspace="Player Profile"]')
+        click('[aria-label="Close replayer"]')
+        shot("12-context-intact","""const p=document.querySelector('.profile-detail-pane .profile-matrix-box'),h=document.querySelector('.profile-detail-pane .profile-hand-list');
+            if(document.querySelector('.floating-replayer')||p?.dataset.profileStat!=='RFI'||p.dataset.profilePosition!=='UTG'||h?.dataset.profileHolding!=='AKs'||!h.querySelector('[aria-label="Replay BR102"]'))return false;return {stat:p.dataset.profileStat,position:p.dataset.profilePosition,holding:h.dataset.profileHolding};""")
+        text_button('.workspace-stages button','Final')
+        profile("13-final-profile","e.querySelector('[data-profile-cell=RFI][data-profile-cell-position=BTN]')")
+        click('.profile-summary-value')
+        shot("14-final-distribution","""const e=document.querySelector('.profile-detail-pane .stat-matrix[data-matrix-kind=distribution]');
+            if(!e||e.querySelectorAll('button').length!==169||e.querySelector('[data-frequency]'))return false;return {count:e.querySelectorAll('button').length};""")
+        click('.profile-detail-pane [aria-label="Replay BR9500"]')
+        js("""const b=[...document.querySelectorAll('.floating-replayer .hr-event')].find(x=>x.textContent.includes('B')&&x.textContent.includes('Calls')&&x.textContent.includes('180'));
+            if(!b)return false;b.click();return true;""")
+        replay_check("15-multiway-pot-odds","Math.abs(Number(e.querySelector('.hr-decision-center')?.dataset.odds)-80/300)<1e-10&&e.querySelector('.hr-decision-center').dataset.call==='80'&&e.querySelector('.hr-decision-center').dataset.eligiblePot==='300'&&e.querySelector('.hr-pot').dataset.pot==='420'")
+        text_button('.floating-replayer .hr-units button','BB')
+        replay_check("16-blinds-in-chips","e.querySelector('.hr-blinds')?.textContent.includes('SB 10 / BB 20')&&e.querySelector('.hr-blinds').dataset.level==='7'&&e.querySelector('.hr-blinds').textContent.includes('chips')")
+        resize(870,438)
+        replay_check("17-small-laptop","r.right<=innerWidth+1&&r.bottom<=innerHeight+1")
+        click('[aria-label="Close replayer"]')
+        profile("18-small-final-profile","e.querySelector('[data-profile-cell=RFI][data-profile-cell-position=BTN]')")
+
+        timer=QTimer(window)
+        timer.setInterval(80)
+        phase=0
+        busy=False
+        began=monotonic()
+        rapid_count=None
+        def end(error=None):
+            timer.stop()
+            if error:window.grab().save(str(self.output/"error.png"))
+            (self.output/"layout.json").write_text(json.dumps(dict(error=error,screens=screens,requests=self.timings,serialization=self.sizes,rapid_matrix_requests=rapid_count,device_pixel_ratio=window.devicePixelRatioF()),indent=2),encoding="utf-8")
+            app.exit(1 if error else 0)
+        def advance(value):
+            nonlocal phase,busy,began,rapid_count
+            busy=False
+            name,code,size=steps[phase]
+            if name and isinstance(value,str):
+                value=json.loads(value)
+            if not value:
+                if monotonic()-began>16:end(f"Timeout step {phase}: {name or code}")
+                return
+            if name:
+                if value.get("documentWidth",0)>value.get("width",10000)+1:return end(f"Horizontal overflow {name}: {value}")
+                if name=="02-hover-rfi-utg":
+                    rapid_count=sum(k=="night_stat_detail" for k,*_ in self.timings)
+                    if rapid_count!=1:return end(f"Rapid hover issued {rapid_count} matrix requests")
+                    if value["position"]!="UTG" or value["stat"]!="RFI" or value["count"]!=169:return end(f"Wrong matrix scope {value}")
+                if name.startswith(("08-","11-","15-","16-","17-")) and (value["rect"]["right"]>value["width"]+1 or value["rect"]["bottom"]>value["height"]+1):
+                    return end(f"Floating window clipped {value}")
+                value["name"]=name
+                screens.append(value)
+                busy=True
+                def paint():
+                    if not window.grab().save(str(self.output/(name+".png"))):return end(f"Screenshot failed {name}")
+                    next_step()
+                QTimer.singleShot(260,paint)
+                return
+            next_step()
+        def next_step():
+            nonlocal phase,busy,began
+            phase+=1;busy=False;began=monotonic()
+            if phase==len(steps):end()
+        def tick():
+            nonlocal busy
+            if busy or phase>=len(steps):return
+            name,code,size=steps[phase]
+            if size:
+                window.resize(*size);advance(True);return
+            busy=True
+            page.runJavaScript("JSON.stringify("+code+")" if name else code,advance)
+        timer.timeout.connect(tick)
+        timer.start()

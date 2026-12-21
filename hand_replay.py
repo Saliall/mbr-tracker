@@ -109,15 +109,22 @@ def build_replay(raw, seats, bb, stage=None):
             opponents = anchor["effective"]
             effective = next(iter(opponents.values())) if len(opponents) == 1 else None
             call = anchor["call"]
-            odds = None
-            if effective and call > 0:
+            odds = eligible_pot = None
+            if call > 0 and not players["Hero"]["folded"] and call <= players["Hero"]["stack"]:
+                # Hypothetical *call only*, using the prefix. Hero can win only
+                # contributions at or below their matched contribution cap.
+                # This excludes every inaccessible side-pot slice and the
+                # unmatched top contribution, including multiway cases.
                 contributions = paid | {"Hero": paid["Hero"] + call}
-                first, second = sorted(contributions.values(), reverse=True)[:2]
-                eligible_pot = pot + call - (first - second)
-                if eligible_pot > 0:
+                second = sorted(contributions.values(), reverse=True)[1]
+                cap = min(contributions["Hero"], second)
+                eligible_pot = sum(min(value, cap) for value in contributions.values())
+                if eligible_pot >= call and cap >= contributions["Hero"]:
                     odds = call / eligible_pot
+                else:
+                    eligible_pot = None
             frames[-1]["decision"] = dict(
-                action=action_count, call=call, odds=odds, effective=effective,
+                action=action_count, call=call, odds=odds, eligible_pot=eligible_pot, effective=effective,
                 reason=equity_reason(anchor), money_reason=supported(anchor),
             )
 
@@ -178,8 +185,8 @@ def build_replay(raw, seats, bb, stage=None):
                     frames[-1]["known_equity"] = dict(value=value/2, board=board)
             except OSError:
                 pass  # Replay is still available without the optional native component.
-    sb, _, ante = map(integer, HEADER.match(raw).group(5, 6, 7))
-    return dict(raw=raw, seats=seats, frames=frames, bb=bb, checks=checked,
+    level,sb, _, ante = map(integer, HEADER.match(raw).group(4,5,6,7))
+    return dict(raw=raw, seats=seats, frames=frames, bb=bb, checks=checked,level=level,
                 blinds=dict(sb=sb, bb=bb, ante=ante),
                 decision_state=decision_state)
 

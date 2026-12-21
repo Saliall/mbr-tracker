@@ -225,7 +225,7 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
       </div></div>}
   </>;
 }
-export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
+export function ProfileWorkspace({stage,filters,openReplay,active=true}:{stage:string;filters:Filters;openReplay:OpenReplay;active?:boolean}) {
   const [seats, setSeats] = useState('');
   const [position, setPosition] = useState('');
   const [depth,setDepth]=useState('');
@@ -233,9 +233,6 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
   const chosen = position ? [position] : [];
   const response = useQuery<Snapshot>({...query,chosen,profile_only:true});
   const data = response?.value;
-  const [activityOpen,setActivityOpen]=useState(false);
-  const [profileHands,setProfileHands]=useState(false);
-  const history = {...query,chosen};
   return <section className="pp-profile">
     <div className="panel analysis-toolbar">
       <strong>Hero</strong>
@@ -253,38 +250,11 @@ export function ProfileWorkspace({stage,filters,openReplay}:{stage:string;filter
       </select></label>
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
-      <PlayerProfile key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay}/>
-      <details className="panel analysis-extra" onToggle={e=>setActivityOpen(e.currentTarget.open)}>
-        <summary>{t("Recorded postflop aggression and definitions")}</summary>
-        {activityOpen&&<ActivityBreakdown query={{...query,chosen}}/>}
-      </details>
-      <details id="profile-hands" className="panel tracker-hands integrated-history" open={profileHands} onToggle={e=>setProfileHands(e.currentTarget.open)}>
-        <summary>{t("Hands in this selection")}</summary>
-        {profileHands&&<History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>}
-      </details>
+      <PlayerProfile key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
     </>}
   </section>;
 }
 
-type ActivityRows=Record<string,{aggressive:number;calls:number;actions:number;factor:number|null;share:number|null}>;
-function ActivityBreakdown({query}:{query:object}) {
-  const key=JSON.stringify(query);
-  const [response,set]=useState<{key:string;data?:ActivityRows;error?:string}>();
-  useEffect(()=>{
-    let active=true;
-    const controller=new AbortController();
-    call<ActivityRows>("night_activity",JSON.parse(key),controller.signal).then(data=>{if(active)set({key,data});},
-      error=>{if(active)set({key,error:String(error)});});
-    return()=>{active=false;controller.abort();};
-  },[key]);
-  const current=response?.key===key?response:undefined;
-  return <section className="analysis-note">
-    <p>{t("Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by legal bets, raises, calls, checks and folds. Missing denominators are not 0%.")}</p>
-    {!current?.data?<p>{current?.error??t("Loading recorded action counts…")}</p>:
-      <table className="compact-grid"><thead><tr>{["Street","Aggressive","Calls","Actions","Factor","Action share"].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
-      <tbody>{Object.entries(current.data).map(([k,v])=><tr key={k}><th>{t(k)}</th><td>{v.aggressive}</td><td>{v.calls}</td><td>{v.actions}</td><td>{num(v.factor)}</td><td>{frequency(v.share===null?null:v.share*100,2)}</td></tr>)}</tbody></table>}
-  </section>;
-}
 export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
   const [drill,select]=useState<Drill>();
   const [detail,setDetail]=useState("");
