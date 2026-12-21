@@ -17,7 +17,7 @@ type Frame = {
   hero_cards: string[];
   shown_cards?: Record<string, string[]>;
   players: Record<string, Player>;
-  decision?: {action:number; call:number; odds:number|null; reason:string|null; money_reason:string|null; effective:{start:number;behind:number}|null};
+  decision?: {action:number; call:number; odds:number|null; eligible_pot?:number|null; reason:string|null; money_reason:string|null; effective:{start:number;behind:number}|null};
   bet_fraction?:number;
   settled_layers?:number[];
   chip_display?: {bank:number;antes:Record<string,number>;transfer:{kind:"return"|"collect";player:string;amount:number}|null};
@@ -30,6 +30,7 @@ export type ReplayData = {
   frames: Frame[];
   raw: string;
   bb: number;
+  level?:number;
   blinds?:{sb:number;bb:number;ante:number};
   result?:{net:number|null;ev:number|null;ev_status:string|null};
   decision_state: "available" | "recorded_only";
@@ -92,7 +93,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       const el=e.target as HTMLElement|null;
-      if(e.altKey||e.ctrlKey||e.metaKey||el?.closest("input,textarea,select,button,[contenteditable=true],[role=dialog]")||document.querySelector(".overlay"))return;
+      if(e.altKey||e.ctrlKey||e.metaKey||!document.activeElement?.closest(".floating-replayer")||el?.closest?.("input,textarea,select,button,[contenteditable=true]")||document.querySelector(".overlay"))return;
       const next:Record<string,number>={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:last};
       if(Object.prototype.hasOwnProperty.call(next,e.key)) { e.preventDefault();seek(next[e.key]); }
       if(e.code==="Space") {e.preventDefault();if(index<last)setPlaying(v=>!v);}
@@ -133,7 +134,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
     <div className="hand-replayer">
       <div className="hr-toolbar">
         <div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>
-        {data.blinds && <div className="hr-blinds">{t("Blinds")} <b>{amount(data.blinds.sb)} / {amount(data.blinds.bb)}</b> · {t("Ante")} <b>{amount(data.blinds.ante)}</b></div>}
+        {data.blinds && <div className="hr-blinds" data-level={data.level}>{t("Level")} <b>{data.level??"—"}</b> · SB <b>{chips.format(data.blinds.sb)}</b> / BB <b>{chips.format(data.blinds.bb)}</b> · {t("Ante")} <b>{chips.format(data.blinds.ante)}</b> {t("chips")}</div>}
         {onAnalyze && <div className="hr-analyze">
           <button className="btn" disabled={reason!==null} title={reason||decision?.money_reason?t(reason??decision!.money_reason!):undefined} onClick={()=>onAnalyze(frame.action_count,frame.street)}>{t("Analyze Final decision")}</button>
           {(reason||decision?.money_reason) && <small>{t(reason??decision!.money_reason!)}</small>}
@@ -152,6 +153,9 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
             <div className="hr-street">{t(streetNames[frame.street])}</div>
             <div className="hr-board" role="group" aria-label={t("Board")}><Cards list={frame.board} /></div>
             <div className="hr-pot" data-pot={frame.pot} title={t("Street bets are included in the total pot.")}><span>{t("Pot")}</span> <strong aria-label={t("Current pot")}>{amount(frame.pot)}</strong></div>
+            {decision&&<div className="hr-decision-center" data-call={decision.call} data-odds={decision.odds??undefined} data-eligible-pot={decision.eligible_pot??undefined}>
+              <span>{t("To call")} <b>{amount(decision.call)}</b></span><span title={decision.eligible_pot==null?t("Not available"):t("Eligible pot after call")+": "+amount(decision.eligible_pot)}>{t("Pot odds · required equity")} <b>{decision.odds==null?"—":percent(decision.odds)}</b></span>
+            </div>}
             <div className="hr-bank" aria-label={t("Collected pot")} data-bank={display.bank}>
               {bankLayers?bankLayers.map((value,i)=><ChipPile key={i} kind="bank" value={value} amount={amount} label={i===0?t("Main pot"):t("Side pot")+" "+i}/>):<ChipPile kind="bank" value={display.bank} amount={amount}/>}
               {!bankLayers&&<small>{t("Collected pot")}{display.bank===0?" · "+amount(0):""}</small>}
@@ -224,8 +228,6 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
             {(effective||liveBehind!==null) && <span>{t("Effective behind")} <b>{amount(effective?.behind??liveBehind!)}</b></span>}
             {liveBehind!==null&&liveBehind>0&&frame.pot>0&&<span title={t("Current effective stack divided by the current pot.")}>SPR <b>{chips.format(liveBehind/frame.pot)}</b></span>}
             {frame.bet_fraction!=null&&<span>{t("Action / pot before")} <b>{percent(frame.bet_fraction)}</b></span>}
-            {decision&&decision.call>0&&<span>{t("To call")} <b>{amount(decision.call)}</b></span>}
-            {decision?.odds!=null&&<span title={t("Pot odds and break-even chip equity, not monetary EV.")}>{t("Pot odds · required equity")} <b>{percent(decision.odds)}</b></span>}
             {(frame.settled_layers?.length??0)>1&&<span>{t("Main and side pots")} <b>{frame.settled_layers!.map(amount).join(" / ")}</b></span>}
             {frame.known_equity&&<span title={t("Uses both shown hands at the all-in, not information available before the decision.")}>{t("Showdown equity at all-in")} <b>{percent(frame.known_equity.value)}</b></span>}
             {retrospection&&<span>{t("Recorded net")} <b>{retrospection.net==null?"—":amount(retrospection.net)}</b></span>}

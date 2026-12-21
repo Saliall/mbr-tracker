@@ -1,5 +1,10 @@
-# MBR Tracker 0.3.0-alpha.24.2
-- Accept supported pre-v5 archive schema before additive migration, with verified backup before schema and ledger changes; new empty databases start at the current analysis version.
-- Show session BB/100, EV BB/100, SD BB/100 and NSD BB/100 for the chosen stage.
-- Restore frequency fills in the shared analytical matrix; distinguish zero, missing and hand distributions. Existing filters, drilldowns and Leak Tracker preserved.
-- No changes to parser, classification, behavioral formulas, equity or finance.
+# MBR Tracker 0.3.0-alpha.25
+
+Independent continuation of the published alpha.24.2. The real-archive integrity audit branch is not included.
+
+- Consolidated Player Profile with an interactive position-scoped statistic → starting-hand matrix → compact hand history path, frequency and observation states, per-cell Leak Tracker sources, and optional intersecting context controls.
+- A single nonmodal movable/resizable replay window on top of the current application workspace; opening/closing does not navigate away or change the active filter scope.
+- Current-decision call and pot odds use only the recorded prefix and exclude inaccessible side pots/unmatched contributions. Blinds, ante and level remain in chips irrespective of the selected display unit.
+- No changes to the archive parser, stage classification, EV evaluator, finances, schema, or statistic definitions.
+
+Windows prerelease; automated standard CI and targeted synthetic packaged-app verification.

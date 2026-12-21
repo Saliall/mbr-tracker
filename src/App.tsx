@@ -11,6 +11,7 @@ import { report, status as overview, positions, initial, desktop, call, engine, 
   type Progress, type Report, type DesktopWorkspace } from "./data";
 import { Metrics, Stats, Chart, fmt } from "./Analytics";
 import { Hands, Replay } from "./Hands";
+import {FloatingReplay} from "./FloatingReplay";
 import { DecisionWorkbench } from "./DecisionWorkbench";
 import { DecisionReview } from "./DecisionReview";
 import { FilterBar } from "./FilterBar";
@@ -34,7 +35,7 @@ const importReason:Record<string,string> = {
   sqlite_stop:"Database stopped accepting writes"
 };
 
-const workspaces = ["Overview", "Graphs", "Sessions", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Decision Review", "Leak Tracker", "Settings"] as const;
+const workspaces = ["Overview", "Graphs", "Sessions", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Decision Analysis", "Decision Review", "Leak Tracker", "Settings"] as const;
 type Page = (typeof workspaces)[number];
 const secondaryPages: readonly Page[] = ["Tournaments", "Decision Analysis", "Decision Review", "Leak Tracker"];
 const primaryPages = workspaces.filter(page => !secondaryPages.includes(page));
@@ -81,13 +82,20 @@ export default function App() {
   const [page, go] = useState<Page>("Overview");
   const [leakTarget,setLeakTarget]=useState<string>();
   const [moreOpen,setMoreOpen]=useState(false);
+  useEffect(()=>{
+    if(!moreOpen)return;
+    const outside=(e:PointerEvent)=>{if(e.target instanceof Element&&!e.target.closest(".workspace-more"))setMoreOpen(false);};
+    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape")setMoreOpen(false);};
+    document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc);
+    return ()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc);};
+  },[moreOpen]);
   const [stage, setStage] = useState<Stage>("rush");
   const [popup, open] = useState("");
   const [filters, update] = useState(initial);
   const [draft, setDraft] = useState(initial);
   const [response, load] = useState<{key:string; data?:Report|DesktopWorkspace; error?:string}>();
   const [analysisTarget, setAnalysisTarget] = useState<{id:string;action?:number}>();
-  const [selected, choose] = useState<{id:string; from:Page; selection?:ReplaySelection; moment?:{action:number;street:string}}>();
+  const [selected, choose] = useState<{id:string; from:Page; selection?:ReplaySelection; moment?:{action:number;street:string};scroll?:number}>();
   const [analysisFromReplay,setAnalysisFromReplay] = useState(false);
   const [task, setTask] = useState("");
   const [importing, setImporting] = useState(false);
@@ -133,18 +141,19 @@ export default function App() {
     go(next);
     setMoreOpen(false);
     setAnalysisFromReplay(false);
-    if (next !== "Replayer" || page !== "Replayer") choose(undefined);
+
     open("");
     window.scrollTo(0, 0);
   }
   function openReplay(id:string, handStage:string, selection?:ReplaySelection) {
-    if (handStage === "rush" || handStage === "final") setStage(handStage);
+    void handStage;
+    window.dispatchEvent(new Event("mbr-clear-tooltip"));
     choose({id,from:page,selection});
-    go("Replayer");
+    setAnalysisFromReplay(false);
     open("");
-    window.scrollTo(0,0);
   }
-  const source=(page==="Replayer" || (page==="Decision Analysis"&&analysisFromReplay))?selected?.from:undefined;
+  const source=selected?.from;
+  const tournamentSource=page==="Tournaments"||page==="Rush → Final"?page:source;
   const [inspectOverview,setInspectOverview]=useState(false);
   const [inspectGraph,setInspectGraph]=useState(false);
   const showSource=(p:Page)=>page===p||source===p;
@@ -153,7 +162,6 @@ export default function App() {
     if(finalOnly && next==="rush")navigate("Overview");
     if(next===stage) return;
     setStage(next);
-    choose(undefined);
   }
   function refreshArchive() {
     choose(undefined);
@@ -162,7 +170,6 @@ export default function App() {
     reload(value => value + 1);
   }
   function applyFilters(next: typeof initial) {
-    choose(undefined);
     update(next);
   }
   async function exportDiagnostics() {
@@ -220,12 +227,12 @@ export default function App() {
   const appliedFilters = Object.entries(baseFilters).filter(([,value])=>value);
   const researchFilters=researchCount(filters.research);
   const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
-  const replay = selected ?? (stage === "rush" && !researchFilters ? data?.rows[0] : undefined);
+
   const importer = <button className="btn primary" aria-label={t("Import hands")} title={t("Import hands")} disabled={!!task||importing} onClick={() => execute("import")}><Upload /> {t("Import hands")}</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
-  return (<LeakProvider db={data?.database_id} refresh={refresh} blocked={!desktop||importing||!data}><div lang={lang} className={"desktop-workspace " + (compact ? "dense" : "") + (page==="Replayer"?" is-replayer":"")}>
+  return (<LeakProvider db={data?.database_id} refresh={refresh} blocked={!desktop||importing||!data}><div lang={lang} className={"desktop-workspace " + (compact ? "dense" : "")}>
     <StatTooltipLayer/>
     <div className="workspace-chrome">
       <div className="workspace-top">
@@ -254,8 +261,8 @@ export default function App() {
           {importer}
         </div>
       </div>
-      <div hidden={page==="Replayer"||page==="Sessions"||page==="Leak Tracker"}><FilterBar stage={stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
-        positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
+      <div hidden={page==="Sessions"||page==="Leak Tracker"}><FilterBar stage={finalOnly?"final":stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
+        blindSizes={(data?.blind_sizes??meta?.blind_sizes)?.[finalOnly?"final":stage]??[]} positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
         apply={applyFilters} clear={() => {setDraft(initial);applyFilters(initial);}} /></div>
     </div>
     <main className="workspace-main">
@@ -309,28 +316,28 @@ export default function App() {
         {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
         {showSource("Player Profile") && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
-          stage={stage} filters={filters} openReplay={openReplay} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
+          stage={stage} filters={filters} openReplay={openReplay} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
         {(showSource("Tournaments") || showSource("Rush → Final")) && <div hidden={!(page === "Tournaments" || page === "Rush → Final")}>{desktop ?
-          <TournamentWorkspace key={JSON.stringify([source??page,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
-            mode={(source??page) === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />
+          <TournamentWorkspace key={JSON.stringify([tournamentSource,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
+            mode={tournamentSource === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">{t("Tournament reports require the desktop app.")}</p>}</div>}
         {showSource("Hands") && <div hidden={page!=="Hands"}>{desktop ?
           <section className="panel tracker-hands"><History key={JSON.stringify([stage,filters,refresh,data.database])}
             query={handScope(stage,filters)} openReplay={openReplay}/></section> :
           stage==="rush"?<div className="tracker-hands">{history(true)}</div>:<p className="empty panel">{t("Final hands require the desktop app.")}</p>}</div>}
 
-        {page === "Replayer" && (
-          <Replay key={JSON.stringify([replay?.id,stage,refresh,data.database])} hand={replay} moment={selected?.moment}
-            backLabel={selected?.from ?? "Hands"} back={() => navigate(selected?.from ?? "Hands")}
-            selection={selected?.selection} onNeighbor={(id,handStage,selection)=>{if(handStage==="rush"||handStage==="final")setStage(handStage);choose({id,from:selected?.from??"Hands",selection});}}
-            onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,from:selected?.from??"Hands",moment:{action,street}});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />
-        )}
+        {selected&&!analysisFromReplay&&<FloatingReplay close={()=>choose(undefined)}>
+          <Replay key={JSON.stringify([selected.id,refresh,data.database])} hand={selected} moment={selected.moment}
+            backLabel={selected.from} back={()=>choose(undefined)} selection={selected.selection}
+            onNeighbor={(id,_handStage,selection)=>choose({id,from:selected.from,selection})}
+            onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,moment:{action,street},scroll:window.scrollY});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />
+        </FloatingReplay>}
         {page === "Decision Analysis" && <>
-          {analysisFromReplay&&selected&&<button className="btn return-to-replay" onClick={()=>{go("Replayer");setAnalysisFromReplay(false);}}>{t("Back to replayer")}</button>}
+          {analysisFromReplay&&selected&&<button className="btn return-to-replay" onClick={()=>{go(selected.from);setAnalysisFromReplay(false);requestAnimationFrame(()=>window.scrollTo(0,selected.scroll??0));}}>{t("Back to replayer")}</button>}
           <DecisionWorkbench key={refresh} initial={analysisTarget} />
         </>}
         {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters} analyze={(id,action)=>{setStage("final");setAnalysisTarget({id,action});go("Decision Analysis");}}
-          replay={(id,action,street)=>{setStage("final");choose({id,from:"Decision Review",moment:{action,street}});go("Replayer");}} />}
+          replay={(id,action,street)=>{choose({id,from:"Decision Review",moment:{action,street}});setAnalysisFromReplay(false);}} />}
         {page === "Settings" && <section className="panel settings">
                 <div>
                   <Database />

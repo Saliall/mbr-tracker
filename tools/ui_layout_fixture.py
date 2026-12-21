@@ -88,9 +88,24 @@ def build_alpha242(path):
     rows.append(walk(112).replace("Tournament #1,","Tournament #99,").replace("2026/01/01 00:00:00","2026/01/03 00:00:00"))
     Path(path).write_text("\n".join(rows),encoding="utf-8")
 
+def build_alpha25(path):
+    build_alpha242(path)
+    raw=archive({'Hero':100,'S':200,'B':200},
+                f'Hero: calls 20\nS: raises 180 to 200 and is all-in\nB: calls 180 and is all-in\nHero: calls 80 and is all-in\n{RUN}',
+                500).replace('Hero collected 500 from pot','Hero collected 300 from pot\nS collected 200 from pot').replace('#BR9:','#BR9500:')
+    with Path(path).open("a",encoding="utf-8") as handle:
+        handle.write("\n"+raw)
+        # Posted blind choices intentionally differ by stage; not hardcoded in UI.
+        for ident,bb,size in ((9601,40,5),(9602,60,9)):
+            sb=bb//2
+            extra=archive({'Hero':1000,'V':1000},'Hero: folds',sb+bb,winner='V',size=size,sb=sb,bb=bb)
+            handle.write("\n"+extra.replace('#BR9:',f'#BR{ident}:'))
+
 
 if __name__ == "__main__":
-    if "--alpha242" in sys.argv[2:]:
+    if "--alpha25" in sys.argv[2:]:
+        build_alpha25(sys.argv[1])
+    elif "--alpha242" in sys.argv[2:]:
         build_alpha242(sys.argv[1])
     elif "--alpha24" in sys.argv[2:]:
         build_audit24(sys.argv[1])

@@ -32,6 +32,9 @@ def scope(f, *, batch_actions=False, session_ids=None):
         if v not in (None, ''):
             q += ' AND ' + expr + '?'
             args.append(int(v) if key == 'seats' else limit_key(v) if key == 'buyin' else v)
+    from blind_filter import posted_bounds
+    for term,value in posted_bounds(f.get("bb_from"),f.get("bb_to")):
+        q+=" AND "+term;args.append(value)
     if depth := f.get("profile_depth"):
         bounds={"under10":(None,10),"mid10":(10,20),"mid20":(20,40),"over40":(40,None)}
         if not isinstance(depth,str) or depth not in bounds:
@@ -108,9 +111,12 @@ def hand_filters(q, args, f):
 def page(c, q, args, f):
     args = list(args)
     if f.get('stat'):
-        col = 'hits' if f.get('hits') else 'opps'
+        outcome = f.get('stat_outcome', 'hits' if f.get('hits') else 'opportunities')
+        predicates = {'hits':'x.hits>0', 'opportunities':'x.opps>0', 'missed':'x.opps>x.hits'}
+        if not isinstance(outcome,str) or outcome not in predicates:
+            raise ValueError('Invalid statistic outcome')
         q += (" AND EXISTS (SELECT 1 FROM stats x WHERE x.hand_id=h.id AND x.name='Hero'"
-              f' AND x.stat=? AND x.{col}>0)')
+              f' AND x.stat=? AND {predicates[outcome]})')
         args.append(f['stat'])
     if search := f.get('search'):
         if not isinstance(search,str) or len(search)>80:
@@ -120,6 +126,8 @@ def page(c, q, args, f):
     q,args=hand_filters(q,args,f)
     sql = """SELECT h.id,h.played,h.stage,h.tournament,p.position,h.net,h.ev,h.bb,h.ev_status,
              p.effective_bb,p.cards,h.board,(SELECT count(*) FROM players WHERE hand_id=h.id) seats"""
+    if f.get('compact_history') is True:
+        sql += ", h.actions, (SELECT json_group_object(x.name,x.position) FROM players x WHERE x.hand_id=h.id) roster"
     unit='' if f.get('chips', True) is True else '*1.0/NULLIF(h.bb,0)'
     ordering={'played':'h.played','net':'h.net'+unit,'ev':'h.ev'+unit,
               'effective':'p.effective_bb',
@@ -161,6 +169,9 @@ def page(c, q, args, f):
             continue
         for key in ('cards','board'):
             item[key]=json.loads(item[key] or '[]')
+        if f.get('compact_history') is True:
+            item['actions']=json.loads(item['actions'] or '[]')
+            item['roster']=json.loads(item['roster'] or '{}')
         decoded.append(item)
     return dict(count=count, rows=decoded)
 
@@ -273,6 +284,9 @@ def explore(c, f):
     if f.get('tournament'):
         query = " FROM hands h LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.tournament=?"
         params=[f['tournament']]
+        from blind_filter import posted_bounds
+        for term,value in posted_bounds(f.get('bb_from'),f.get('bb_to')):
+            query+=' AND '+term;params.append(value)
         if f.get('seats') not in ('',None):
             query+=" AND (SELECT count(*) FROM players WHERE hand_id=h.id)=?"
             params.append(int(f['seats']))

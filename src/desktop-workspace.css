@@ -182,3 +182,18 @@
 .position-grid thead th:first-child,.stack-grid.cross-grid thead th:nth-child(2){text-align:left}
 .position-grid td .history-link{display:block;width:100%;padding-inline:0;color:inherit;text-align:right;font-variant-numeric:tabular-nums}
 .position-grid td .history-link:hover{color:white}
+.filter-bb_from select,.filter-bb_to select{width:77px;}
+.legacy-level{align-self:flex-end;height:27px;font-size:10px;}
+/* Hand lists: independent vertical scrolling and a synchronized horizontal track. */
+.hand-table-wrap{min-width:0;max-width:100%;}
+.hand-scroll-track{overflow-x:auto;overflow-y:hidden;height:14px;min-width:0;max-width:100%;scrollbar-width:auto;background:var(--nested,#192331);}
+.hand-scroll-track[hidden]{display:none;}
+.hand-table-scroll{max-height:min(58vh,520px);overflow:auto;overscroll-behavior:contain;min-width:0;max-width:100%;}
+.hand-table-scroll table{border-collapse:separate;border-spacing:0;white-space:nowrap;min-width:100%;}
+.hand-table-scroll thead th{position:sticky;top:0;z-index:2;background:var(--table-head,#202c3c)!important;}
+.hand-table-scroll .replay-start{position:sticky;left:0;z-index:3;background:var(--table-row,#151c26)!important;box-shadow:2px 0 0 var(--divider,#38485d);min-width:38px;text-align:center;}
+.hand-table-scroll tr:nth-child(even) .replay-start{background:var(--table-alt,#18212d)!important;}
+.hand-table-scroll tr:hover .replay-start{background:var(--hover,#223349)!important;}
+.hand-table-scroll thead .replay-start{z-index:4;background:var(--table-head,#202c3c)!important;}
+.hand-table-scroll .replay-start .replay-shortcut{margin:0;white-space:nowrap;align-items:center;}
+.position-hands .archive-history .hand-table-scroll{max-height:34vh;}

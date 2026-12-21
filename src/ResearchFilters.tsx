@@ -1,10 +1,11 @@
 import {LineBuilder,type Rule,describeRule,validTree} from "./LineBuilder";
 import {getLanguage} from "./i18n";
 import "./line-builder.css";
-import {useRef,useState,type Dispatch,type SetStateAction} from "react";
+import {useRef,useState,useEffect,type Dispatch,type SetStateAction} from "react";
 import {formatMessage,t} from "./i18n";
 import {handClasses} from "./RangeEditor";
 import type {Filters} from "./data";
+import {validPostedBlindRange} from "./blindFilter";
 
 const groups = [
   ["Preflop", [
@@ -30,7 +31,7 @@ const allowed:Record<string,readonly (readonly string[])[]> = Object.fromEntries
 export type Research = {tree?:Rule;holding?:string[]} & Partial<Record<
   "pre_event"|"pots"|"table_players"|"opponent"|"post_street"|"post_action"|"relative"|"outcome"|"showdown"|
   "net_min"|"net_max"|"delta_min"|"delta_max",string>>;
-const basicKeys=["position","min_bb","max_bb","buyin","date_from","date_to","level"] as const;
+const basicKeys=["position","min_bb","max_bb","buyin","date_from","date_to","level","bb_from","bb_to"] as const;
 type Basic=Omit<Filters,"research">;
 type Preset = {version?:1;stage?:"rush"|"final";basic:Partial<Basic>;research:Research;invalid?:boolean;raw?:unknown};
 type Saved = Record<string,Preset>;
@@ -53,13 +54,13 @@ export function validResearch(value:unknown):value is Research {
 }
 function validBasics(obj:unknown,complete=false):obj is Partial<Basic>{
   if(!isRecord(obj)||Object.keys(obj).some(k=>!basicKeys.includes(k as typeof basicKeys[number])))return false;
-  if(!basicKeys.every(k=>obj[k]===undefined&&!complete || typeof obj[k]==="string"&&obj[k].length<40))return false;
+  if(!basicKeys.every(k=>obj[k]===undefined&&(!complete||k==="bb_from"||k==="bb_to"||k==="level") || typeof obj[k]==="string"&&obj[k].length<40))return false;
   const x=obj as Partial<Basic>;
   if(x.date_from&&(!/^\d{4}-\d{2}-\d{2}$/.test(x.date_from)||Number.isNaN(Date.parse(x.date_from))))return false;
   if(x.date_to&&(!/^\d{4}-\d{2}-\d{2}$/.test(x.date_to)||Number.isNaN(Date.parse(x.date_to))))return false;
   if(x.date_from&&x.date_to&&x.date_from>=x.date_to)return false;
   for(const key of ["min_bb","max_bb","level"] as const)if(x[key]&&(!Number.isFinite(Number(x[key]))||Number(x[key])<0))return false;
-  return !(x.min_bb&&x.max_bb&&Number(x.min_bb)>=Number(x.max_bb));
+  return validPostedBlindRange(x)&&!(x.min_bb&&x.max_bb&&Number(x.min_bb)>=Number(x.max_bb));
 }
 
 
@@ -108,6 +109,12 @@ export function ResearchFilters({stage,draft,basics,setDraft,applied,apply,loadP
   const [presets,setPresets]=useState(getSaved),[name,setName]=useState(""),[saveError,setSaveError]=useState(false);
   const [transfer,text]=useState("");
   const panel=useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{
+    const outside=(e:PointerEvent)=>{if(panel.current?.open&&e.target instanceof Node&&!panel.current.contains(e.target))panel.current.open=false;};
+    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"&&panel.current?.open)panel.current.open=false;};
+    document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc);
+    return ()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc);};
+  },[]);
   const selected=new Set(draft.holding??[]);
   const combos=Array.from(selected).reduce((sum,h)=>sum+(h.length===2?6:h.endsWith("s")?4:12),0);
   const update=(key:string,value:string|string[])=>setDraft(prev=>{

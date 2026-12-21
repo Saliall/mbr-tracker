@@ -81,7 +81,9 @@ export function StatTooltipLayer() {
     document.addEventListener("pointerover",enter);document.addEventListener("pointerout",leave);
     document.addEventListener("focusin",enter);document.addEventListener("focusout",leave);
     document.addEventListener("keydown",esc);
-    return ()=>{document.removeEventListener("pointerover",enter);document.removeEventListener("pointerout",leave);document.removeEventListener("focusin",enter);document.removeEventListener("focusout",leave);document.removeEventListener("keydown",esc)};
+    const clear=()=>setTarget(null);
+    window.addEventListener("mbr-clear-tooltip",clear);
+    return ()=>{document.removeEventListener("pointerover",enter);document.removeEventListener("pointerout",leave);document.removeEventListener("focusin",enter);document.removeEventListener("focusout",leave);document.removeEventListener("keydown",esc);window.removeEventListener("mbr-clear-tooltip",clear)};
   },[]);
   useLayoutEffect(()=>{
     if(!target)return;

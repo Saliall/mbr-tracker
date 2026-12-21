@@ -1,3 +1,4 @@
+import {HandScroll} from "./HandScroll";
 import {t,localError} from "./i18n";
 import {RangeEditor} from "./RangeEditor";
 import {RuleFields,emptyRules,makeRules,readyRules} from "./RuleFields";
@@ -103,12 +104,12 @@ export function DecisionReview({filters,replay,analyze}:{filters:Filters;replay:
       {current?.error&&<p role="alert">{localError(current.error)}</p>}
       {current?.data&&<>
         <p>{current.data.scanned} {t("scanned ·")} {current.data.items.length} {t("candidates ·")} {current.data.scored} {t("scored ·")} {current.data.rejected} {t("archives without validated snapshots")}</p>
-        <div className="table-scroll"><table className="compact-grid"><thead><tr>{["Hand","Tournament","Buy-in","Position","Eff. BB","Decision","Observed","Modeled gap (partial USD)","Coverage"].map(s=><th key={s}>{t(s)}</th>)}</tr></thead>
-          <tbody>{current.data.items.map(r=><tr key={r.id+":"+r.index}>
-            <td><button className="history-link" onClick={()=>replay(r.id,r.action_index,r.street)}>{t("Replay")} {r.id}</button></td>
+        <HandScroll><table className="compact-grid"><thead><tr>{["Hand","Tournament","Buy-in","Position","Eff. BB","Decision","Observed","Modeled gap (partial USD)","Coverage"].map(s=><th key={s} className={s==="Hand"?"replay-start":undefined}>{t(s)}</th>)}</tr></thead>
+          <tbody>{current.data.items.map(r=><tr key={r.id+":"+r.index} onDoubleClick={()=>replay(r.id,r.action_index,r.street)}>
+            <td className="replay-start"><button className="history-link replay-shortcut" onDoubleClick={e=>e.stopPropagation()} onClick={()=>replay(r.id,r.action_index,r.street)}>{t("Replay")} {r.id}</button></td>
             <td>{r.tournament}</td><td>{r.buyin}</td><td>{r.position||"—"}</td><td>{r.effective_bb.toFixed(2)}</td><td>{t(r.street)} #{r.index+1}</td><td>{t(r.action)}</td>
             <td>{r.loss_usd===null?"—":r.loss_usd.toFixed(4)}</td><td title={r.coverage}>{r.coverage}</td>
-          </tr>)}</tbody></table></div>
+          </tr>)}</tbody></table></HandScroll>
         {!!current.data.scored&&<details><summary>{t("Scored research records and model parameters")}</summary><pre>{JSON.stringify(current.data.items.filter(r=>r.analysis),null,2)}</pre></details>}
       </>}
       </details>

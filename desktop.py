@@ -17,7 +17,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.24.2'
+UI_VERSION = '0.3.0-alpha.25'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak')
@@ -36,7 +36,11 @@ def overview(c):
             choices.append(limit_key(value))
             seen.add(number)
     choices.sort(key=lambda v: nominal(v) or 0)
+    blind_sizes={'rush':[],'final':[]}
+    for stage,bb in c.execute("SELECT DISTINCT stage,bb FROM hands WHERE stage IN ('rush','final') AND bb>0 ORDER BY stage,bb"):
+        blind_sizes[stage].append(bb)
     return dict(
+        blind_sizes=blind_sizes,
         totals=dict(c.execute('SELECT stage,count(*) FROM hands GROUP BY stage')),
         choices=choices,
         path=c.execute('PRAGMA database_list').fetchone()[2],
@@ -703,13 +707,16 @@ def cli():
     if len(sys.argv)==3 and sys.argv[1]=='--ui-update-health':
         return main(update_token=sys.argv[2])
     if len(sys.argv)==4 and sys.argv[1]=='--qt-layout-smoke':
-        from ui_layout_smoke import Layout
+        if os.environ.get('MBR_LAYOUT_ALPHA25'):
+            from alpha25_qt_smoke import Layout
+        else:
+            from ui_layout_smoke import Layout
         result=str(Path(sys.argv[2]).resolve())
         fixture=str(Path(sys.argv[3]).resolve(strict=True))
         with TemporaryDirectory(prefix='mbr-layout-isolated-',ignore_cleanup_errors=True) as isolated:
             os.environ['LOCALAPPDATA']=isolated
             counts, errors = run("import", [fixture])
-            expected = 12 if os.environ.get("MBR_LAYOUT_ALPHA242") else 5
+            expected = 15 if os.environ.get("MBR_LAYOUT_ALPHA25") else 12 if os.environ.get("MBR_LAYOUT_ALPHA242") else 5
             if errors or sum(counts.values()) != expected:
                 raise RuntimeError("Layout fixture import failed")
             if os.environ.get("MBR_LAYOUT_ALPHA24"):

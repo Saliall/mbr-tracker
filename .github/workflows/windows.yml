@@ -26,7 +26,7 @@ jobs:
         run: |
           npm ci
           npx tsc --noEmit
-          node --experimental-strip-types --test tests/ui/leak-dashboard.test.mjs
+          node --experimental-strip-types --test tests/ui/leak-dashboard.test.mjs tests/ui/profile-interaction.test.mjs
           npm run build
       - name: Compile native equity
         shell: cmd
@@ -473,6 +473,30 @@ jobs:
         with:
           name: MBRTrackerUI-alpha242-visual-evidence
           path: alpha242-evidence/**
+          if-no-files-found: warn
+      - name: Verify alpha.25 interactive profile and floating replayer
+        if: github.head_ref == 'dot/alpha25' || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        timeout-minutes: 5
+        run: |
+          New-Item -ItemType Directory -Force alpha25-evidence | Out-Null
+          python -m pip install pytest==9.2.0
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture dependencies failed' }
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-alpha25.txt'
+          python -m tools.ui_layout_fixture $fixture --alpha25
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture generation failed' }
+          $env:MBR_LAYOUT_ALPHA25='1'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          $output=Join-Path $env:GITHUB_WORKSPACE 'alpha25-evidence'
+          $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $output), ('"{0}"' -f $fixture)) -PassThru
+          if (-not $proc.WaitForExit(240000)) { $proc.Kill(); throw 'Interactive profile timeout' }
+          $report=Join-Path $output 'layout.json'
+          if (Test-Path $report) { Get-Content $report }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Interactive profile acceptance failed' }
+      - uses: actions/upload-artifact@v4
+        if: always() && (github.head_ref == 'dot/alpha25' || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        with:
+          name: MBRTrackerUI-alpha25-visual-evidence
+          path: alpha25-evidence/**
           if-no-files-found: warn
       - name: Read packaged UI version
         id: ui-version
