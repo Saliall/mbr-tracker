@@ -73,7 +73,7 @@ def test_missing_dealt_cards_are_not_backfilled_by_showdown():
         70, size=2, hero="",
     )
     frames = replay(raw)["frames"]
-    assert all(f["hero_cards"] == [] for f in frames[:-1])
+    assert all(f["hero_cards"] == [] for f in frames if f["event"]["kind"] not in ("show","collect","rake"))
     assert frames[-1]["hero_cards"] == ["As", "Ad"]
 
 
@@ -150,7 +150,10 @@ def test_exact_known_equity_is_only_visible_after_recorded_showdown():
         140, winner="V",
     )
     frames = replay(raw)["frames"]
-    assert all("known_equity" not in f and "shown_cards" not in f for f in frames[:-1])
+    first_show=next(i for i,f in enumerate(frames) if f["event"]["kind"]=="show")
+    assert all("shown_cards" not in f for f in frames[:first_show])
+    assert all("known_equity" not in f for f in frames[:-1])
+    assert frames[first_show]["shown_cards"]["V"] == ["7d", "8d"]
     assert frames[-1]["shown_cards"]["V"] == ["7d", "8d"]
     assert frames[-1]["known_equity"]["board"] == ["2c", "3s", "4d", "5c"]
     assert 0 < frames[-1]["known_equity"]["value"] < 1

@@ -1,6 +1,8 @@
 """Offline Final reports. No Tk dependency. Run python final_tables.py --help."""
 
 import argparse
+from limit_key import limit_key
+from ev_coverage import uncovered, missing_status
 from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass, fields
@@ -75,7 +77,7 @@ def _select(f, decision=False):
         if "." not in col:
             col = f"json_extract(d.value,'$.{col}')" if decision else "x." + col
         clauses.append(col + op + "?")
-        args.append(val)
+        args.append(limit_key(val) if key=="buyin" else val)
     return source + " WHERE " + " AND ".join(clauses), args
 
 
@@ -130,6 +132,7 @@ class _Totals:
         self.busted = self.hero_out = 0
         self.chips = self.n = 0
         self.ev = self.actual_bb = self.ev_bb = 0.0
+        self.missing_ev = self.not_covered = self.missing_status = 0
         self.status, self.hits, self.opps = Counter(), Counter(), Counter()
         self.sums, self.coverage = Counter(), Counter()
 
@@ -138,10 +141,13 @@ class _Totals:
         self.hero_out += hand["hero_out"]
         self.busted += hand["busted"]
         self.chips += hand["chips"]
-        self.ev += hand["chip_ev"]
+        self.missing_ev += int(hand["chip_ev"] is None)
+        if hand["chip_ev"] is not None: self.ev += hand["chip_ev"]
         self.actual_bb += hand["chips"] / hand["bb"]
-        self.ev_bb += hand["chip_ev"] / hand["bb"]
-        self.status[hand["ev_status"]] += 1
+        if hand["chip_ev"] is not None: self.ev_bb += hand["chip_ev"] / hand["bb"]
+        self.status[hand["ev_status"] or "missing_status"] += 1
+        self.not_covered += int(uncovered(hand["chip_ev"],hand["ev_status"]))
+        self.missing_status += int(missing_status(hand["ev_status"]))
         for k, (a, b) in hand["stats"].items():
             self.hits[k] += a
             self.opps[k] += b
@@ -156,12 +162,12 @@ class _Totals:
             busted=self.busted,
             hero_out=self.hero_out,
             chips=self.chips,
-            chip_ev=self.ev,
-            allin_ev_delta=self.ev - self.chips,
+            chip_ev=self.ev if not self.missing_ev else None,
+            allin_ev_delta=self.ev - self.chips if not self.missing_ev else None,
             bb100=100 * self.actual_bb / self.n if self.n else None,
-            evbb100=100 * self.ev_bb / self.n if self.n else None,
+            evbb100=100 * self.ev_bb / self.n if self.n and not self.missing_ev else None,
             ev_status=dict(self.status),
-            unresolved=self.status["partial"] + self.status["unresolved"],
+            unresolved=self.not_covered, missing_numeric=self.missing_ev, missing_status=self.missing_status,
             stats=_rates(self.hits, self.opps),
             extensions={
                 k: dict(value=self.sums.get(k), covered=self.coverage[k])

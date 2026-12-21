@@ -511,6 +511,7 @@ def actual(raw):
         lock_board=None if h.lock_board is None else list(h.lock_board),
         folded=[n for n,p in h.players.items() if p.folded],
         actions=h.actions,
+        reveals=h.reveals,
         players={
             n: dict(
                 cards=list(p.cards),

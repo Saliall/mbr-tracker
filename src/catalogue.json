@@ -1248,5 +1248,14 @@
   "No clear movement": "Нет явного изменения",
   "No clear movement: both periods contain observations, but the difference is smaller than estimated ordinary variation. This does not prove that play is unchanged.": "В обоих периодах есть наблюдения, но разница меньше оценочного обычного разброса. Это не доказывает, что игра не изменилась.",
   "Events / opportunities": "Действия / возможности",
-  "Relevant": "Релевантные"
+  "Relevant": "Релевантные",
+  "Diagnostics": "Диагностика",
+  "Incomplete data": "Неполные данные",
+  "Hidden cards": "Закрытые карты",
+  "Shows": "Показывает карты",
+  "Observed Final participation": "Наблюдаемое участие в Final",
+  "Missing numerical EV": "Нет числового EV",
+  "Missing EV status": "Нет достоверного статуса EV",
+  "Finals from partial copies": "Final в частичных копиях",
+  "Final participation with usable tournament scope; partial copies are shown in diagnostics.": "Участие в Final в пригодных для турнирной аналитики выборках; частичные копии показаны в диагностике."
 }

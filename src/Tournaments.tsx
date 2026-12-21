@@ -11,12 +11,13 @@ type TransitionData = {metrics:Metrics;days:Record<string,Metrics>;items:(Tourna
 const metricNames:Record<string,string> = {
   carry:"Average carry per covered tournament",carry_n:"Tournaments in carry sample", observed:"Observed",known:"Known results",coverage:"Result coverage %",finals:"Finals",rate:"Final / known %",
   probable:"Probable starts",stackCoverage:"Starts / Final %",terminal:"Bust observed",incomplete:"Unverified prefix",
+  observed_finals:"Observed Final participation",partial_finals:"Finals from partial copies",
   rushN:"Rush sample",rush:"Mean Rush hands",chips:"Mean chips",median_chips:"Median chips",bb:"Mean BB",
   median_bb:"Median BB",share:"Mean share %",rank:"Mean rank",
 };
 const notes:Record<string,string>={
   observed:"Tournaments with a hand in the selected archive.",
-  finals:"Tournaments with at least one recorded Final hand.",
+  finals:"Final participation with usable tournament scope; partial copies are shown in diagnostics.",
   terminal:"A zero stack was confirmed in Rush, not at Final.",
   rate:"Finals divided by tournaments with a known Rush outcome.", known:"Known outcomes are Final or a confirmed Rush bust.",
   carry:"Entry stacks plus zeros for confirmed Rush busts, divided by tournaments with usable carry data.",
@@ -77,7 +78,7 @@ export function TournamentOverview({stage,filters,openArchive}:{stage:string;fil
     <dd>{num(d.metrics[k])}{d.metrics[k]!=null&&["rate","wins_rate","top3_rate"].includes(k)?"%":""}</dd></div>)}</dl>
     {final&&Object.keys(d.placements).length>0&&<p>{t("Verified place distribution")}: {Object.entries(d.placements).map(([place,n])=>place+" → "+num(n)).join(" · ")}</p>}
     {final&&<EntryPlacements data={d.stack_places}/>}
-    <small>{t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}</small>
+    <details><summary>{t("Diagnostics")}{!!d.metrics.incomplete&&" · "+t("Incomplete data")}</summary><small>{t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")} · {t("Tournaments in carry sample")}: {num(d.metrics.carry_n)} · {t("Observed Final participation")}: {num(d.metrics.observed_finals)}</small></details>
   </section>;
 }
 
@@ -111,18 +112,19 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
   const offset = activePage*50;
   const shown = listed.slice(offset,offset+50);
   const groups=flow?[["Stage transition",["observed","finals","terminal","rate"]],
-                        ["Carry and starting stacks",units==="chips"?["carry","carry_n","chips","median_chips","share","rank"]:["carry","carry_n","bb","median_bb","share","rank"]],
+                        ["Carry and starting stacks",units==="chips"?["carry","chips","median_chips","share","rank"]:["carry","bb","median_bb","share","rank"]],
                         ["Data coverage",["known","probable","incomplete","coverage"]]] as const
-                  :[["Tournament results",["observed","known","coverage","finals","terminal","incomplete"]]] as const;
+                  :[["Tournament results",["observed","finals","terminal"]]] as const;
   const buckets=units==="chips"?d.chip_bins:d.bins;
   const visible=showTech?[...columns,...technical]:columns;
   return <div className={flow?"flow-analysis":"tournament-index"}>
     <section className="panel tournament-summary">
       <p className="analysis-note">{t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}</p>
-      {groups.map(([group,keys])=><section className="flow-metric-group" key={group} data-flow-carry={group==="Carry and starting stacks"}><h3>{t(group)}</h3>
+      {groups.filter(([group])=>group!=="Data coverage").map(([group,keys])=><section className="flow-metric-group" key={group} data-flow-carry={group==="Carry and starting stacks"}><h3>{t(group)}</h3>
         <dl className="archive-metrics">{keys.map(key=><div key={key}><dt tabIndex={0} title={t(notes[key]??"")}>{t(metricNames[key])}</dt>
           <dd>{num(d.metrics[key])}{d.metrics[key]!=null && ["rate","coverage","stackCoverage","share"].includes(key)?"%":""}</dd></div>)}</dl>
       </section>)}
+      <details className="analysis-extra"><summary>{t("Data coverage")}{!!d.metrics.incomplete&&" · "+t("Incomplete data")}</summary><dl className="archive-metrics">{["known","probable","incomplete","coverage","carry_n","observed_finals","partial_finals"].map(key=><div key={key}><dt title={t(notes[key])}>{t(metricNames[key])}</dt><dd>{num(d.metrics[key])}{key==="coverage"&&d.metrics[key]!=null?"%":""}</dd></div>)}</dl></details>
     </section>
     {flow && <section className="panel">
       <div className="flow-histogram">

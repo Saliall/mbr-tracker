@@ -210,7 +210,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
                     return <td key={stat}><button type="button" {...leakCell(leakSource(stat,cellQuery,[h,o],group==="total"?undefined:rowLabel(group)))} aria-pressed={focusStat===stat&&pick.group===group}
                       aria-label={`${statTitle(stat)} · ${rowLabel(group)} · ${compactRate(h,o)} · ${h}/${o}`} data-stat-tooltip={frequencyHelp(stat,h,o)}
                       onClick={()=>focused(stat,group)}>
-                      <strong>{compactRate(h,o)}</strong>{o>0&&<small>{fmt(h)}/{fmt(o)}{o<30?" ◦":""}</small>}
+                      <strong>{compactRate(h,o)}</strong>
                     </button></td>;
                   })}</tr>)}</tbody></table></div>
               </section>]))}

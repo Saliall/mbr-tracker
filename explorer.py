@@ -1,5 +1,7 @@
 """Read-only desktop analytics. Caller owns the SQLite snapshot."""
 from math import ceil
+from limit_key import limit_key
+from ev_coverage import sql as coverage_sql, uncovered, missing_status
 import sqlite3
 from performance_indexes import hero_ledger
 from research_filters import ACTIONS, match, raises_if_action, dealt_cards_known, showdown_bucket
@@ -29,7 +31,7 @@ def scope(f, *, batch_actions=False, session_ids=None):
         v = f.get(key)
         if v not in (None, ''):
             q += ' AND ' + expr + '?'
-            args.append(int(v) if key == 'seats' else v)
+            args.append(int(v) if key == 'seats' else limit_key(v) if key == 'buyin' else v)
     if depth := f.get("profile_depth"):
         bounds={"under10":(None,10),"mid10":(10,20),"mid20":(20,40),"over40":(40,None)}
         if not isinstance(depth,str) or depth not in bounds:
@@ -176,7 +178,7 @@ def profile_projection(positions, stats, chosen):
 
     bb100, evbb100 = weighted('rate'), weighted('adjusted')
     summary = dict(n=n, chips=total('chips'), ev=total('ev'),
-                   unresolved=sum(r['unresolved'] or 0 for r in selected), bb100=bb100, evbb100=evbb100)
+                   unresolved=sum(r['unresolved'] or 0 for r in selected), missing_numeric=sum(r['missing_numeric'] or 0 for r in selected), missing_status=sum(r['missing_status'] or 0 for r in selected), bb100=bb100, evbb100=evbb100)
     return dict(positions=list(positions.values()), stats=stats, n=n, graph=[], lines={},
                 summary=summary, volume=[], trend=None,
                 rates_ready=bool(n and bb100 is not None and evbb100 is not None))
@@ -191,16 +193,16 @@ def combined_profile(c,q,args,chosen):
          CASE WHEN count(ev)=count(*) THEN sum(ev) END,
          CASE WHEN count(net)=count(*) AND min(coalesce(bb,0))>0 THEN 100*avg(1.0*net/bb) END,
          CASE WHEN count(ev)=count(*) AND min(coalesce(bb,0))>0 THEN 100*avg(1.0*ev/bb) END,
-         sum(ev IS NULL OR ev_status IN ('partial','unresolved'))
+         sum({coverage_sql()[0]}),sum({coverage_sql()[1]}),sum({coverage_sql()[2]})
       FROM picked GROUP BY pos
       UNION ALL
-      SELECT 1,x.pos,s.stat,sum(s.hits),sum(s.opps),NULL,NULL,NULL
+      SELECT 1,x.pos,s.stat,sum(s.hits),sum(s.opps),NULL,NULL,NULL,NULL,NULL
       FROM picked x CROSS JOIN stats s{hero_ledger(c)} ON s.hand_id=x.id AND s.name='Hero'
       GROUP BY x.pos,s.stat HAVING sum(s.opps)>0""",args)
     for row in rows:
-        kind,pos,a,b,d,e,f,g=tuple(row)
+        kind,pos,a,b,d,e,f,g,m,z=tuple(row)
         if kind==0:
-            positions[pos]=dict(position=pos,n=a,chips=b,ev=d,rate=e,adjusted=f,unresolved=g,facts={},counts={})
+            positions[pos]=dict(position=pos,n=a,chips=b,ev=d,rate=e,adjusted=f,unresolved=g,missing_numeric=m,missing_status=z,facts={},counts={})
         else:
             positions[pos]['counts'][a]=[b,d]
             positions[pos]['facts'][a]=100*b/d
@@ -228,18 +230,18 @@ def combined_graph_rows(c, scope, args, breakdown, group_expr="p.position", grou
          CASE WHEN count(ev)=count(*) THEN sum(ev) END,
          CASE WHEN count(net)=count(*) AND min(coalesce(bb,0))>0 THEN 100*avg(1.0*net/bb) END,
          CASE WHEN count(ev)=count(*) AND min(coalesce(bb,0))>0 THEN 100*avg(1.0*ev/bb) END,
-         sum(ev IS NULL OR ev_status IN ('partial','unresolved'))
+         sum({coverage_sql()[0]}),sum({coverage_sql()[1]}),sum({coverage_sql()[2]})
       FROM frames GROUP BY pos
       UNION ALL
-      SELECT 1,pos,net,ev,bb,played,bucket,ev_status
+      SELECT 1,pos,net,ev,bb,played,bucket,ev_status,NULL,NULL
       FROM ({ordered})""",[*group_args,*args])
     positions={}
     for row in cursor:
         if row[0]==1:
-            return positions,(tuple(line)[1:] for line in chain((row,),cursor))
-        pos,n,chips,ev,rate,adjusted,unresolved=tuple(row)[1:]
+            return positions,(tuple(line)[1:8] for line in chain((row,),cursor))
+        pos,n,chips,ev,rate,adjusted,unresolved,missing_numeric,missing_status_count=tuple(row)[1:]
         positions[pos]=dict(position=pos,n=n,chips=chips,ev=ev,rate=rate,adjusted=adjusted,
-                            unresolved=unresolved,facts={},counts={})
+                            unresolved=unresolved,missing_numeric=missing_numeric,missing_status=missing_status_count,facts={},counts={})
     return positions, iter(())
 
 
@@ -313,12 +315,13 @@ def explore(c, f):
         return results(c,part,params,f)
     if f.get('profile_only') is True and not f.get('breakdown') and f.get('research') and not f.get('graph_only'):
         return combined_profile(c,q,args,chosen)
-    sql = '''SELECT p.position,count(*) AS n,
+    sql = f'''SELECT p.position,count(*) AS n,
         CASE WHEN count(h.net)=count(*) THEN sum(h.net) END chips,
         CASE WHEN count(h.ev)=count(*) THEN sum(h.ev) END ev,
         CASE WHEN count(h.net)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.net/h.bb) END rate,
         CASE WHEN count(h.ev)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.ev/h.bb) END adjusted,
-        sum(h.ev IS NULL OR h.ev_status IN ('partial','unresolved')) unresolved'''
+        sum({coverage_sql("h.")[0]}) unresolved,
+        sum({coverage_sql("h.")[1]}) missing_numeric,sum({coverage_sql("h.")[2]}) missing_status'''
     request=f.get('graph_range',0)
     if type(request) is not int or request not in (0,-25,-50,1000,5000,10000):
         raise ValueError('Invalid graph range')
@@ -358,6 +361,8 @@ def explore(c, f):
     sums = dict.fromkeys(lines, 0)
     line_counts = dict.fromkeys(lines, 0)
     net = ev = actual_bb = ev_bb = window_chips = window_ev = window_unresolved = 0
+    missing_ev = False
+    window_missing_numeric=window_missing_status=0
     volume = {}
     graph = [[0, 0, 0]]
     trend = [[0, 0, 0]]
@@ -382,18 +387,21 @@ def explore(c, f):
     for i, row in enumerate(frames if fused else c.execute(sql, params), 1):
         pos, a, b, blind, played = tuple(row)[:5]
         unit = 1 if f.get('chips') else blind
-        if not blind or blind < 0 or a is None or b is None:
+        if not blind or blind < 0 or a is None:
             graph, lines, split = [], {}, None
             break
         day = (played or '?')[:10]
         volume[day] = volume.get(day, 0) + 1
         window_chips += a
-        window_ev += b
-        window_unresolved += int(row[6] in (None, "partial", "unresolved"))
+        missing_ev |= b is None
+        if b is not None: window_ev += b
+        window_unresolved += int(uncovered(b,row[6]))
+        window_missing_numeric += int(b is None)
+        window_missing_status += int(missing_status(row[6]))
         actual_bb += a / blind
-        ev_bb += b / blind
+        if b is not None: ev_bb += b / blind
         net += a / unit
-        ev += b / unit
+        if b is not None: ev += b / unit
         sums[pos] += a / unit
         line_counts[pos] += 1
         if split is not None:
@@ -409,14 +417,19 @@ def explore(c, f):
                     split[k].append(v)
             for k, values in lines.items():
                 values.append(sums[k])
+    if missing_ev:
+        graph = [[n,a,None] for n,a,b in graph]
+        trend = [[n,a,None] for n,a,b in trend]
     # Missing inputs must not look like a break-even result. For a restricted
     # window, count EV coverage and chip totals from the exact visible frames.
     def recorded_total(key):
         return sum(r[key] for r in selected) if all(r[key] is not None for r in selected) else None
     summary = dict(n=window, chips=(window_chips if graph else None) if window<n else recorded_total('chips'),
-                   ev=(window_ev if graph else None) if window<n else recorded_total('ev'),
+                   ev=(window_ev if graph and not missing_ev else None) if window<n else recorded_total('ev'),
                    unresolved=(window_unresolved if graph else None) if window<n else sum(r['unresolved'] or 0 for r in selected),
-                   bb100=100*actual_bb/(window or 1) if graph else None, evbb100=100*ev_bb/(window or 1) if graph else None)
+                   missing_numeric=window_missing_numeric if window<n else sum(r['missing_numeric'] or 0 for r in selected),
+                   missing_status=window_missing_status if window<n else sum(r['missing_status'] or 0 for r in selected),
+                   bb100=100*actual_bb/(window or 1) if graph else None, evbb100=100*ev_bb/(window or 1) if graph and not missing_ev else None)
     return dict(positions=list(positions.values()), stats=stats, n=window, graph=graph, lines=lines,
                 summary=summary, volume=list(volume.values())[-45:], trend=trend if f.get("chips") else None,
                 **({"breakdown":split} if f.get("breakdown") else {}),
@@ -433,6 +446,7 @@ def observation(c, rows):
                 rush=len(rush), history='Unverified', status='Incomplete', outcome=None, reason='Missing or conflicting data')
     if c.execute("SELECT 1 FROM partial_tournaments WHERE tournament=?", (first["tournament"],)).fetchone():
         item["reason"] = "Partial database copy"
+        item["observed_final"] = bool(final)
         return item
     if not first['tournament'] or not first['buyin'] or any(not r['played'] or r['buyin'] != first['buyin'] for r in rows):
         return item
@@ -458,10 +472,11 @@ def observation(c, rows):
         return item
     last = prefix[-1]
     if not final and last['stack'] + last['net'] == 0:
-        item['outcome'] = 'Bust'
+        item.update(outcome='Bust', status='Confirmed bust', reason='Zero stack in Rush; prefix not proven')
     if any(a['played'] >= b['played'] or a['stack'] + a['net'] != b['stack']
            for a, b in zip(prefix, prefix[1:])):
         item['reason'] = 'Stack gap or tied timestamps'
+        item['history'] = 'Gap or conflict'
         return item
     # A backwards blind level is conflicting evidence, independent of seat count.
     if final and any(a['level'] and b['level'] and a['level'] > b['level']
@@ -540,11 +555,11 @@ def metrics(items):
     known = [i for i in items if i['outcome']]
     wins = sum(i['outcome'] == 'Final' for i in known)
     starts = [i for i in known if 'chips' in i]
-    usable = [i for i in known if i['status'] != 'Incomplete']
+    usable = [i for i in known if i['status'] != 'Incomplete' and i.get('history') != 'Gap or conflict']
     busts = sum(i['outcome']=='Bust' and i['status']=='Confirmed bust' for i in known)
     carried=[i['chips'] for i in starts]+[0]*busts
     finishes=[i['place'] for i in items if 'place' in i]
-    m = dict(carry=mean(carried) if carried else None,carry_n=len(carried),placements_n=len(finishes),
+    m = dict(carry=mean(carried) if carried else None,carry_n=len(carried),placements_n=len(finishes), observed_finals=sum(i.get("observed_final",False) or i.get("outcome")=="Final" for i in items), partial_finals=sum(bool(i.get("observed_final")) for i in items),
              mean_place=mean(finishes) if finishes else None,
              wins_rate=100*finishes.count(1)/len(finishes) if finishes else None,
              top3_rate=100*sum(p<=3 for p in finishes)/len(finishes) if finishes else None,observed=len(items), known=len(known), finals=wins,
@@ -605,7 +620,7 @@ def transitions(c, f):
         day = (rows[0]['played'] or '?')[:10]
         if ((f.get('date_from') and day < f['date_from']) or
                 (f.get('date_to') and day >= f['date_to']) or
-                (f.get('buyin') and rows[0]['buyin'] != f['buyin'])):
+                (f.get('buyin') and rows[0]['buyin'] != limit_key(f['buyin']))):
             continue
         item = observation(c, rows)
         items.append(item)

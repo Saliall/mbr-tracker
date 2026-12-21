@@ -38,7 +38,7 @@ const fields = (h: Hand) => [
   h.effective_bb,
   h.board.join(""),
   h.net / h.bb,
-  h.ev / h.bb,
+  h.ev==null?null:h.ev / h.bb,
   h.id,
   h.level,
   +h.buyin,
@@ -68,7 +68,7 @@ export function Hands({
       const x = fields(a)[sort.index],
         y = fields(b)[sort.index];
       return (
-        (typeof x === "string" ? x.localeCompare(String(y)) : x - Number(y)) *
+        (x==null?(y==null?0:1):y==null?-1:typeof x === "string" ? x.localeCompare(String(y)) : x - Number(y)) *
         sort.dir
       );
     });
@@ -146,11 +146,11 @@ export function Hands({
                 </td>
                 {[h.net, h.ev].map((v, i) => (
                   <td
-                    title={`${fmt(v, 2, true)} chips${i ? " · " + t(h.ev_status) : ""}`}
+                    title={`${fmt(v, 2, true)} chips${i ? " · " + t(h.ev_status??"Unknown") : ""}`}
                     key={i}
-                    className={v < 0 ? "negative" : v > 0 ? "positive" : ""}
+                    className={v!=null&&v < 0 ? "negative" : v!=null&&v > 0 ? "positive" : ""}
                   >
-                    {fmt(v / h.bb, 2, true)} BB
+                    {v==null?"—":fmt(v / h.bb, 2, true)+" BB"}
                   </td>
                 ))}
                 {all && (
@@ -158,7 +158,7 @@ export function Hands({
                     <td>{h.id}</td>
                     <td>{h.level}</td>
                     <td>${h.buyin}</td>
-                    <td>{t(h.ev_status)}</td>
+                    <td>{t(h.ev_status??"Unknown")}</td>
                   </>
                 )}
                 <td>

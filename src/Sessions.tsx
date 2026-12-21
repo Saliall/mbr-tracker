@@ -62,7 +62,7 @@ function SessionDetail({selected,gap,stage,openReplay}:{selected:Session;gap:num
       <MetricsPanel title="Tournament results" metrics={[
         ["Final / known %",percent(m?.rate)],["Mean Final starting stack (chips)",number(m?.chips,1)],
         ["Mean finishing place",number(m?.mean_place,2)],["Top three %",percent(m?.top3_rate)],["First place %",percent(m?.wins_rate)],
-      ]} footer={<>{t("Known Rush outcomes")}: {number(m?.known)}/{fmt(s.tournaments)} · {t("Known finishing places")}: {number(m?.placements_n)}/{fmt(s.tournaments)} · {t("Probable starts")}: {number(m?.probable)}</>}/>
+      ]} footer={<details><summary>{t("Diagnostics")}{m&&((m.known??0)<s.tournaments||(m.placements_n??0)<s.tournaments)&&" · "+t("Incomplete data")}</summary>{t("Known Rush outcomes")}: {number(m?.known)}/{fmt(s.tournaments)} · {t("Known finishing places")}: {number(m?.placements_n)}/{fmt(s.tournaments)} · {t("Probable starts")}: {number(m?.probable)}</details>}/>
     </div>
     <div className="session-graph-stats">
       <div className="session-graph"><SelectionGraph query={query} financial={{...selector,financial:true}} financialData={data?.finance}

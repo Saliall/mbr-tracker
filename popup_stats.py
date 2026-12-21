@@ -1,4 +1,5 @@
 """Lazy tactical reports. Every frequency reads the existing opportunity ledger."""
+from ev_coverage import sql as coverage_sql
 from performance_indexes import hero_ledger
 from research_filters import POSITION, STREETS, match, act
 
@@ -174,11 +175,11 @@ def results(c,q,args,f):
      SELECT g,count(*) hands, CASE WHEN count(net)=count(*) THEN sum(net) END net,
      CASE WHEN count(net)=count(*) AND min(coalesce(bb,0))>0 THEN 100*avg(1.0*net/bb) END bb100,
      CASE WHEN count(ev)=count(*) AND min(coalesce(bb,0))>0
-                AND sum(coalesce(ev_status,'unresolved') IN ('partial','unresolved'))=0
+                AND sum({coverage_sql()[0]})=0
            THEN 100*avg(1.0*ev/bb) END evbb100,
      sum(CASE WHEN bucket='showdown' THEN net END) showdown,
      sum(CASE WHEN bucket='non_showdown' THEN net END) non_showdown,
      sum(CASE WHEN bucket='unknown' THEN net END) unknown,
      sum(bucket='showdown') showdown_hands, sum(bucket='non_showdown') non_showdown_hands,
-     sum(bucket='unknown') unknown_hands FROM picked GROUP BY g"""
+     sum(bucket='unknown') unknown_hands,sum({coverage_sql()[0]}) unresolved,sum({coverage_sql()[1]}) missing_numeric,sum({coverage_sql()[2]}) missing_status FROM picked GROUP BY g"""
     return dict(rows={str(r["g"] or "unknown"):dict(r) for r in c.execute(sql,args)})

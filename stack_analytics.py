@@ -3,6 +3,7 @@
 All amounts are hand-start chips / recorded BB. Role-bound effective depth is
 min(Hero, unique matched opponent); ambiguity and absent data are unknown.
 """
+from ev_coverage import sql as coverage_sql
 from bisect import bisect_right
 from collections import defaultdict
 from functools import lru_cache
@@ -112,7 +113,7 @@ def totals(rows):
     n=sum(r['n'] for r in rows)
     def add(k):return sum(r[k] for r in rows) if n and all(r[k] is not None for r in rows) else None
     result=dict(n=n,net_bb=add('net_bb'),ev_bb=add('ev_bb'),showdown_bb=add('showdown_bb'),non_showdown_bb=add('non_showdown_bb'),unknown_bb=add('unknown_bb'),
-                chips=add('chips'),ev=add('ev'),unresolved=sum(r['unresolved'] for r in rows),showdown_n=sum(r['showdown_n'] for r in rows),non_showdown_n=sum(r['non_showdown_n'] for r in rows),unknown_n=sum(r['unknown_n'] for r in rows))
+                chips=add('chips'),ev=add('ev'),unresolved=sum(r['unresolved'] for r in rows),missing_numeric=sum(r['missing_numeric'] for r in rows),missing_status=sum(r['missing_status'] for r in rows),showdown_n=sum(r['showdown_n'] for r in rows),non_showdown_n=sum(r['non_showdown_n'] for r in rows),unknown_n=sum(r['unknown_n'] for r in rows))
     for output,source in (('rate','net_bb'),('adjusted','ev_bb'),('non_showdown_rate','non_showdown_bb')):
         result[output]=100*result[source]/n if n and result[source] is not None else None
     ledger=defaultdict(lambda:[0,0])
@@ -135,13 +136,13 @@ def report(c,q,args,request):
       CASE WHEN {validnet} THEN sum(CASE WHEN bucket='showdown' THEN 1.0*net/bb ELSE 0 END) END,
       CASE WHEN {validnet} THEN sum(CASE WHEN bucket='non_showdown' THEN 1.0*net/bb ELSE 0 END) END,
       CASE WHEN {validnet} THEN sum(CASE WHEN bucket='unknown' THEN 1.0*net/bb ELSE 0 END) END,
-      sum(ev IS NULL OR coalesce(ev_status,'unresolved') IN ('partial','unresolved')),
-      sum(bucket='showdown'),sum(bucket='non_showdown'),sum(bucket='unknown') FROM picked GROUP BY pos,band
-    UNION ALL SELECT 1,x.pos,x.band,s.stat,sum(s.hits),sum(s.opps),NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
+      sum({coverage_sql()[0]}),
+      sum(bucket='showdown'),sum(bucket='non_showdown'),sum(bucket='unknown'),sum({coverage_sql()[1]}),sum({coverage_sql()[2]}) FROM picked GROUP BY pos,band
+    UNION ALL SELECT 1,x.pos,x.band,s.stat,sum(s.hits),sum(s.opps),NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL
      FROM picked x CROSS JOIN stats s{hero_ledger(c)} ON s.hand_id=x.id AND s.name='Hero'
      GROUP BY x.pos,x.band,s.stat HAVING sum(s.opps)>0"""
     result={}
-    keys=('n','chips','ev','net_bb','ev_bb','showdown_bb','non_showdown_bb','unknown_bb','unresolved','showdown_n','non_showdown_n','unknown_n')
+    keys=('n','chips','ev','net_bb','ev_bb','showdown_bb','non_showdown_bb','unknown_bb','unresolved','showdown_n','non_showdown_n','unknown_n','missing_numeric','missing_status')
     for kind,pos,band,*values in c.execute(sql,[*bind,*args]):
         if kind==0:result[pos,band]={'position':pos,'band':band,**dict(zip(keys,values)), 'counts':{},'facts':{}}
         else:result[pos,band]['counts'][values[0]]=[values[1],values[2]]

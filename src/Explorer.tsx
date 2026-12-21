@@ -99,7 +99,7 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
       </button>:t(col.title)}</th>)}{openReplay && <th scope="col">{t("Replay")}</th>}</tr></thead>
     <tbody>{d.rows.map((r,i)=><tr key={r.id} onDoubleClick={()=>openReplay?.(r.id,r.stage,{query:request,index:offset+i,count:d.count})}><td><button className="history-link" onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{t(r.stage)}</td><td>{r.seats}</td><td>{r.position}</td>
       <td className="table-cards">{r.cards.length?<Cards list={r.cards}/>:"—"}</td><td className="table-cards">{r.board.length?<Cards list={r.board}/>:"—"}</td><td>{num(r.effective_bb)}</td>
-      <ResultCell field="chips" value={amount(r.net,r.bb)}/><ResultCell field="ev" value={amount(r.ev,r.bb)}/><td>{t(r.ev_status)}</td>
+      <ResultCell field="chips" value={amount(r.net,r.bb)}/><ResultCell field="ev" value={amount(r.ev,r.bb)}/><td>{t(r.ev_status??"Unknown")}</td>
       {openReplay && <td><button className="history-link replay-shortcut" aria-label={formatMessage("Replay {id}",{id:r.id})} title={t("Replay")+" "+r.id}
         onClick={()=>openReplay(r.id,r.stage,{query:request,index:offset+i,count:d.count})}><SquarePlay size={15}/></button></td>}</tr>)}</tbody></table>
       {!d.rows.length && <p className="analysis-note">{t("No recorded hands match this selection.")}</p>}
@@ -157,6 +157,7 @@ export function SelectionGraph({query,stackSpec,bandLabel,initialAxis,stackLabel
       <div className="workspace-stages" aria-label={t("Graph units")}><button aria-pressed={!chips} onClick={()=>setChips(false)}>BB</button><button aria-pressed={chips} onClick={()=>setChips(true)}>{t("Chips")}</button>{financial&&<button aria-pressed={false} onClick={()=>setUsdMode(true)}>USD</button>}</div>
       <span>{num(d?.n)} {t("hands · Known-card all-in EV")}</span>{compare&&axis==="stack"&&stackLabel&&<span className="muted">{stackLabel}</span>}
     </div>{response?.error&&<p role="alert">{response.error}</p>}
+    {!!d?.summary.unresolved&&<details className="analysis-extra"><summary>{t("Partial or unresolved EV:")}</summary>{fmt(d.summary.unresolved)} / {fmt(d.n)} · {t("Missing numerical EV")}: {fmt(d.summary.missing_numeric??0)} · {t("Missing EV status")}: {fmt(d.summary.missing_status??0)}</details>}
     <Chart key={mode} data={d??empty} units={chips?"chips":"BB"} extra={extra} range={range} onRange={setRange} comparison={compare} pending={!d&&!response?.error}/>
     {d?.breakdown?.counts.unknown? <p className="analysis-note">{t("Unclassified")}: {num(d.breakdown.counts.unknown)} {t("hands")}</p>:null}
   </div>;
@@ -329,17 +330,17 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
               <tr key={r.position}>
                 <th scope="row"><label><input type="checkbox" checked={chosen.includes(r.position)}
                   onChange={()=>{pick(toggle(chosen,r.position));select(undefined)}}/> {r.position || '—'}</label></th>
-                {cols.map(k=><ResultCell key={k} field={k} value={value(r,k)} source={r.position?leakSource(k,{...query,chosen:[r.position]},r.counts[k],r.position):undefined}
+                {cols.map(k=><ResultCell key={k} field={k} value={value(r,k)} counts={r.counts[k]} source={r.position?leakSource(k,{...query,chosen:[r.position]},r.counts[k],r.position):undefined}
                   drill={r.counts[k]?.[1]>0?()=>select({stat:k,chosen:[r.position],hits:r.counts[k][0]>0}):undefined} />)}
               </tr>)}
               {!d.positions.length && <tr><td colSpan={cols.length+1}>{t("No hands match the current filters.")}</td></tr>}
             </tbody>
             <tfoot><tr><th scope="row">{chosen.length?t("Selected total"):t("Total")}</th>{cols.map(k=>
-              <ResultCell key={k} field={k} value={total(d,k)} source={leakSource(k,query,d.stats[k])}
+              <ResultCell key={k} field={k} value={total(d,k)} counts={d.stats[k]} source={leakSource(k,query,d.stats[k])}
                 drill={d.stats[k]?.[1]>0?()=>select({stat:k,hits:d.stats[k][0]>0}):undefined} />)}</tr></tfoot>
           </table>
         </div>
-        <p className="analysis-note">{t("Known-card all-in EV. Missing values are shown as —. Totals reflect selected positions, or all positions if none are selected.")}</p>
+        <details className="analysis-extra"><summary>{t("Diagnostics")}{!!d.summary.unresolved&&" · "+t("Partial or unresolved EV:")}</summary><p>{t("Known-card all-in EV. Missing values are shown as —. Totals reflect selected positions, or all positions if none are selected.")} {fmt(d.summary.unresolved)} / {fmt(d.n)} · {t("Missing numerical EV")}: {fmt(d.summary.missing_numeric??0)} · {t("Missing EV status")}: {fmt(d.summary.missing_status??0)}</p></details>
         <details className="analysis-extra" onToggle={e=>setGraphOpen(e.currentTarget.open)}>
           <summary>{t("Results and comparison graphs")}</summary>
           {graphOpen&&<SelectionGraph query={query}/>}
@@ -358,11 +359,11 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
 }
 
 const performanceFields = new Set(['chips','ev','rate','adjusted']);
-function ResultCell({field,value,drill,source}: {field:string;value:number|null|undefined;drill?:()=>void;source?:LeakSource}) {
+function ResultCell({field,value,drill,source,counts}: {field:string;value:number|null|undefined;drill?:()=>void;source?:LeakSource;counts?:[number,number]}) {
   const performance = performanceFields.has(field);
   const tone = performance && value != null ? value>0?'positive':value<0?'negative':'' : '';
   const display=performance && value != null ? fmt(value, Number.isInteger(value)?0:2, true) : !(field in base)?frequency(value,2):num(value);
-  return <td className={tone} {...leakCell(source)} data-col-group={tableColumnGroup(field)}>{drill?<button className="history-link" data-stat-drill={field} onClick={drill}
+  return <td className={tone} {...leakCell(source)} data-stat-tooltip={counts?frequencyHelp(field,counts[0],counts[1]):undefined} data-col-group={tableColumnGroup(field)}>{drill?<button className="history-link" data-stat-drill={field} onClick={drill}
     title={formatMessage("Explore {stat} hands",{stat:t(field)})}>{display}</button>:display}</td>;
 }
 function total(d:Snapshot,key:string) {

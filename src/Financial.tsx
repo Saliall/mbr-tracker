@@ -12,7 +12,7 @@ export const usd = (cents:number|null|undefined, signed=false) => cents==null?"�
 export const roiValue = (roi:number|null|undefined) => roi==null?"—":fmt(roi,2,true)+"%";
 
 export function FinanceCoverage({data}:{data:FinancialReport}) {
-  return <span className="finance-coverage">{t("Confirmed financial results")}: {fmt(data.total.count)} / {fmt(data.known)} {t("tournaments")}</span>;
+  return <details className="finance-coverage"><summary>{t("Diagnostics")}{data.total.count<data.known&&" · "+t("Incomplete data")}</summary>{t("Confirmed financial results")}: {fmt(data.total.count)} / {fmt(data.known)} {t("tournaments")}</details>;
 }
 export function FinancialTable({data,error}:{data?:FinancialReport;error?:string}) {
   const values=(row:Amounts)=> <>

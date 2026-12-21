@@ -17,9 +17,9 @@ import {
   Info,
 } from "lucide-react";
 import type { Report, Stat } from "./data";
-export const fmt = (v: number, d = 0, sign = false) =>
-  (sign && v > 0 ? "+" : "") +
-  v.toLocaleString(locale(), {
+export const fmt = (v: number | null | undefined, d = 0, sign = false) =>
+  v == null || !Number.isFinite(v) ? "—" : v!==0&&Math.abs(v)<0.5*10**(-d) ? (v<0?"−":sign?"+":"")+"<"+(10**(-d)).toLocaleString(locale(),{maximumFractionDigits:d}) : (sign && v > 0 ? "+" : "") +
+  (v===0?0:v).toLocaleString(locale(), {
     minimumFractionDigits: d,
     maximumFractionDigits: d,
   });
@@ -74,7 +74,7 @@ export function Metrics({ data, stage = "rush", nonShowdown, roi }: { data: Pick
       {[Layers, TrendingUp, ChartNoAxesCombined, Activity, Target, Activity].map(
         (Icon, i) => {
           const series =
-            i === 0
+            (i===2||i===4)&&s.evbb100==null ? [] : i === 0
               ? data.volume
               : i===5 ? (nonShowdown??[]).map((value,index,points)=>{
                 const previous=Math.max(0,index-10);
@@ -92,9 +92,9 @@ export function Metrics({ data, stage = "rush", nonShowdown, roi }: { data: Pick
                       : i < 3
                         ? i === 1
                           ? a
-                          : b
-                        : ((i === 3 ? a : b) -
-                            points[Math.max(0, j - 10)][i === 3 ? 1 : 2]) /
+                          : b!
+                        : ((i === 3 ? a : b!) -
+                            points[Math.max(0, j - 10)][i === 3 ? 1 : 2]!) /
                           (n - points[Math.max(0, j - 10)][0] || 1),
                   );
           return (
@@ -192,15 +192,17 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
     span = data.summary.n - start || 1;
   const offset=data.graph.length-pts.length;
   const visible=extra.filter(line=>!hidden.includes(line.id??line.name)&&line.points.length===data.graph.length);
-  const vals = [...pts.flatMap((p) => [...(net ? [p[1]] : []), ...(ev ? [p[2]] : [])]),
+  const evAvailable=pts.every(p=>p[2]!=null);
+  const vals = [...pts.flatMap((p) => [...(net ? [p[1]] : []), ...(ev && evAvailable ? [p[2]!] : [])]),
     ...visible.flatMap(line=>line.points.slice(offset))];
   const low = Math.min(0, ...vals),
     high = Math.max(0, ...vals),
     delta = (high - low || 5) / 5,
     pow = 10 ** Math.floor(Math.log10(delta)),
-    step =
+    step = Math.max(monetary?.01:0,
       ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((d) => d * pow >= delta) ??
-        10) * pow;
+        10) * pow);
+  const axisDigits=monetary?2:Math.min(12,Math.max(0,Math.ceil(-Math.log10(step))+1));
   const min = Math.floor(low / step) * step,
     max = Math.ceil(high / step) * step || (!low ? step : 0);
   const y = (v: number) => 100 - (100 * (v - min)) / (max - min),
@@ -209,7 +211,7 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
     pts
       .map(
         (p, j) =>
-          `${j ? "L" : "M"}${x(p[0]).toFixed(3)},${y(p[index]).toFixed(3)}`,
+          `${j ? "L" : "M"}${x(p[0]).toFixed(3)},${y(p[index]!).toFixed(3)}`,
       )
       .join(" ");
   const position=hover===null?-1:pts.reduce((best,p,i)=>Math.abs(x(p[0])/100-hover) <
@@ -278,7 +280,7 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
             key={i}
             style={{ top: y(min + i * step) + "%" }}
           >
-            <span>{fmt(min + i * step, step < 1 ? 2 : step % 1 ? 1 : 0)}</span>
+            <span>{fmt(Number((min + i * step).toFixed(axisDigits)), axisDigits)}</span>
           </div>
         ))}
         {pts.length > 1 &&
@@ -306,7 +308,7 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
             {net && <path d={path(1) + " L100 100 H0 Z"} fill="url(#fill)" />}
             {[2, 1].map(
               (i) =>
-                (i === 1 ? net : ev) && (
+                (i === 1 ? net : ev && evAvailable) && (
                   <path
                     key={i}
                     d={path(i)}
@@ -341,10 +343,10 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
             </div>
             {[1, 2].map(
               (i) =>
-                (i === 1 ? net : ev) && (
+                (i === 1 ? net : ev && evAvailable) && (
                   <b
                     key={i}
-                    style={{ top: y(at[i]) + "%", background: graphColors[i] }}
+                    style={{ top: y(at[i]!) + "%", background: graphColors[i] }}
                   />
                 ),
             )}
@@ -373,8 +375,8 @@ export function Stats({ data, open, stage="rush",leakQuery }: { data: Pick<Repor
             const row=entries.get(key);
             return <div className="stat-summary-row" key={key}>
               <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>
-              <strong {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):"—"}</strong>
-              <small>{row?.opps?`${fmt(row.hits)}/${fmt(row.opps)}`:"—"}</small>
+              <strong data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):"—"}</strong>
+
             </div>;
           })}
         </section>)}

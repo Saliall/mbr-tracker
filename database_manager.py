@@ -33,7 +33,7 @@ def inspect_db(c, full=False):
     if any(kind not in ('table', 'index') for kind in objects.values()):
         raise ValueError('Unexpected database objects')
     for name, (columns, references) in expected_schema().items():
-        if name not in objects and (name in ('partial_tournaments', 'tournament_finance') or (name == 'final_context' and version < 4)):
+        if name not in objects and (name in ('partial_tournaments', 'tournament_finance', 'summary_diagnostics', 'audit24_state') or (name == 'final_context' and version < 4) or (name == 'pokercraft_finishes' and version < 4)):
             continue
         if (objects.get(name) != 'table' or
                 list(map(tuple, c.execute(f'PRAGMA table_info({name})'))) != columns or

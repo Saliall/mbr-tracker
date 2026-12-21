@@ -62,7 +62,9 @@ class AdapterTest(unittest.TestCase):
         # Revealed cards must not leak into earlier steps.
         run('import', [str(self.sample)])
         frames = run('replay', 'BR3')['frames']
-        self.assertTrue(all('SB' not in f.get('shown_cards', {}) for f in frames[:-1]))
+        first=next(i for i,f in enumerate(frames) if f.get('shown_cards', {}).get('SB'))
+        self.assertEqual(frames[first]['event']['kind'],'show')
+        self.assertTrue(all('SB' not in f.get('shown_cards', {}) for f in frames[:first]))
         self.assertEqual(frames[-1]['shown_cards']['SB'], ['5c'])
         self.assertEqual(frames[-1]['hero_cards'], ['As', 'Ad'])
 
