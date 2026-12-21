@@ -155,3 +155,23 @@
 .financial-results .compact-grid th[scope=row]{text-align:left;padding-left:9px}
 .finance-note{display:flex;flex-wrap:wrap;gap:3px 14px;padding-top:7px}
 .financial-graph .legend>span{display:inline-flex;align-items:center;gap:8px;font-size:12px}
+
+/* alpha.23.1: side-by-side existing results panels, only on Overview. */
+.overview-results{display:grid;grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);gap:var(--g);align-items:start;min-width:0}
+.overview-results>.tournament-overview{min-width:0;max-width:100%;padding:10px 12px}
+.overview-results>.financial-results:only-child{grid-column:1/-1}
+.overview-results .financial-results .compact-grid{min-width:0}
+.desktop-workspace .overview-results .compact-grid :is(th,td){padding-inline:6px}
+.desktop-workspace .overview-results .compact-grid thead th{white-space:normal;overflow-wrap:normal;padding-block:4px}
+.overview-results .tournament-overview header{height:auto;min-height:0;padding:0;flex-wrap:wrap;gap:4px 8px;margin-bottom:8px}
+.overview-results .archive-metrics{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px 0;padding:4px 0 7px}
+.overview-results .archive-metrics>div{padding-inline:6px}
+.overview-results .archive-metrics dt{overflow-wrap:break-word}
+.overview-results .tournament-overview>p{margin:4px 0}
+.overview-results .tournament-overview>small{display:block;color:var(--muted);margin-top:5px}
+@media(max-width:1180px){
+ .overview-results{grid-template-columns:minmax(0, 5fr) minmax(0, 3fr)}
+ .overview-results .archive-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .desktop-workspace .overview-results .compact-grid :is(th,td){padding-inline:4px}
+}
+@media(max-width:850px){.overview-results{grid-template-columns:minmax(0,1fr)}}

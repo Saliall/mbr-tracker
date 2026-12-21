@@ -1,4 +1,4 @@
-import {LeakProvider,LeakWorkspace,PinnedLeaks} from "./LeakTracker";
+import {LeakProvider,LeakWorkspace} from "./LeakTracker";
 import {StatTooltipLayer} from "./StatInfo";
 import UpdateSettings from "./UpdateSettings";
 import {t,formatMessage,localError,useLanguage,setLanguage,type Language} from "./i18n";
@@ -17,7 +17,7 @@ import { FilterBar } from "./FilterBar";
 import { researchCount } from "./ResearchFilters";
 import { GraphWorkspace, handScope, StageOverview } from "./Graphs";
 import {SessionsWorkspace} from "./Sessions";
-import { TournamentOverview, TournamentWorkspace } from "./Tournaments";
+import { TournamentWorkspace } from "./Tournaments";
 import "./desktop-workspace.css";
 
 type ImportAudit = {reclassified_existing?:number;found:number;imported:number;duplicates:number;rush:number;final:number;unknown:number;
@@ -281,11 +281,10 @@ export default function App() {
       {progress && <div className="migration"><RefreshCw className="spin" size={16}/> {t("Recalculating stored hands:")} {fmt(progress.reanalyzed ?? 0)} / {fmt(progress.total ?? 0)}.</div>}
       {data ? <div className="stack workspace-page" data-page={page}>
         {page === "Overview" && (desktop ? <>
-          <PinnedLeaks open={id=>{setLeakTarget(id);navigate("Leak Tracker")}}/>
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
-            openPositions={() => navigate("Player Profile")} />
-          {!researchFilters ? <TournamentOverview stage={stage} filters={filters} openArchive={()=>navigate("Tournaments")}/> :
-            <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
+            openPositions={() => navigate("Player Profile")} openArchive={()=>navigate("Tournaments")}
+            openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
+          {researchFilters>0 && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
 
         </> : stage === "rush" && "summary" in data ? <>
           <Metrics data={data} />

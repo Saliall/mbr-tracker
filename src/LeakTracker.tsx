@@ -8,6 +8,7 @@ import {statisticRegistry} from "./popupConfig";
 import {History,type OpenReplay} from "./Explorer";
 import type {LeakSource} from "./leakSource";
 import {fmt} from "./Analytics";
+import {pinnedPage,leakSeries,dateNumber,adjacentDates,sparkSeries} from "./leakDashboard";
 import "./leak-tracker.css";
 
 type Counts={hits:number;opps:number;hands:number;eligible_hands:number;value:number|null};
@@ -111,13 +112,41 @@ function targetText(g:Goal){return g.direction==="observe"?t("Observe only"):g.d
 function tone(g:Detail){if(g.delta==null||g.direction==="observe"||!g.current||g.current.value==null||g.baseline.value==null)return "";let score=g.delta*(g.direction==="decrease"?-1:1);if(g.direction==="range"){const distance=(v:number)=>Math.max((g.low??0)-v,v-(g.high??100),0);score=distance(g.baseline.value)-distance(g.current.value)}return score>0?"positive":score<0?"negative":""}
 function deltaText(g:Detail){return g.delta==null?"—":fmt(g.delta,2,true)+" "+t("pp")}
 function Pair({c}:{c:Counts|undefined}){return <>{frequency(c?.value)} <small>{c?fmt(c.hits)+"/"+fmt(c.opps):"—"}</small></>}
-export function PinnedLeaks({open}:{open:(id:string)=>void}){
- const [offset,setOffset]=useState(0);const ctx=useContext(LeakContext);useEffect(()=>setOffset(0),[ctx.db,ctx.version]);const r=useLeakQuery<{total:number;rows:Detail[]}>({action:"pinned",offset});
+function GoalSpark({g}:{g:Detail}){
+ const points=sparkSeries(g.points??[]);
+ if(!points.length)return null;
+ const first=dateNumber(points[0].date),span=Math.max(1,dateNumber(points.at(-1)!.date)-first);
+ const x=(date:string)=>2+96*(dateNumber(date)-first)/span,y=(value:number)=>32-30*value/100;
+ return <svg className="spark leak-spark" viewBox="0 0 100 36" preserveAspectRatio="none" role="img" aria-label={t("Tracked frequency over time")}>
+  {points.map((p,i)=>{const prev=points[i-1];return <g key={p.date}>{i>0&&p.join&&<line x1={x(prev.date)} x2={x(p.date)} y1={y(prev.v)} y2={y(p.v)} stroke="#6aaaff" strokeWidth="1.7"/>}<circle cx={x(p.date)} cy={y(p.v)} r="1.9" fill="#6aaaff"/></g>})}
+ </svg>;
+}
+function PinnedGoalCard({goal,open}:{goal:Goal;open:(id:string)=>void}){
+ const r=useLeakQuery<Detail>(goal.compatible?{action:"detail",id:goal.id,mode:"since",interval:"day"}:null);
+ const g=r?.value;const context=contextShort(goal.source);const target=goal.direction==="observe"?null:targetText(goal);
+ return <button type="button" className="panel metric leak-card" data-leak-pin={goal.id} data-stage={String(goal.source.query.stage)} onClick={()=>open(goal.id)}
+   title={[goal.name,contextText(goal.source),g?.current?frequency(g.current.value):null,target].filter(Boolean).join(" · ")}>
+  <div className="leak-card-title">{goal.name}</div>
+  <small className="leak-card-context">{context}</small>
+  <div className="leak-card-bottom">
+   <div className="leak-card-values"><div className="value">{frequency(g?.current?.value)}</div>
+    {!goal.compatible?<small>{t("Statistic definition changed")}</small>:r?.error?<small>{t("Could not load tracked goals.")}</small>:target!==null?<small className="leak-card-target" title={t("Target")+": "+target}>{target}</small>:<small>{t("Observe only")}</small>}
+   </div>
+   {g&&<GoalSpark g={g}/>}
+  </div>
+ </button>;
+}
+export function PinnedLeaks({stage,open}:{stage:"rush"|"final";open:(id:string)=>void}){
+ const [offset,setOffset]=useState(0);const ctx=useContext(LeakContext);
+ useEffect(()=>setOffset(0),[ctx.db,ctx.version,stage]);
+ const r=useLeakQuery<Goal[]>({action:"list"});
  if(r?.error)return <p className="leak-note" role="status">{t("Could not load tracked goals.")} <button className="btn" onClick={ctx.changed}>{t("Retry")}</button></p>;
- if(!r?.value||!r.value.total)return null;
- return <section className="panel leak-pinned"><header className="panelhead"><h2>{t("Pinned Leak Tracker goals")}</h2><span className="muted">{t("Experimental")}</span></header><div className="leak-pinned-grid">
-  {r.value.rows.map(g=><button key={g.id} className="leak-card" onClick={()=>open(g.id)}><b>{g.name}</b>{g.incompatible?<small>{t("Statistic definition changed")}</small>:<><small>{contextShort(g.source)}</small><span><Pair c={g.baseline}/> → <Pair c={g.current}/></span><span>{targetText(g)} · <b className={tone(g)}>{deltaText(g)}</b></span></>}</button>)}
- </div>{r.value.total>4&&<div className="leak-buttons"><button className="btn" disabled={!offset} onClick={()=>setOffset(x=>Math.max(0,x-4))}>{t("Previous")}</button><span>{offset+1}–{Math.min(offset+4,r.value.total)} / {r.value.total}</span><button className="btn" disabled={offset+4>=r.value.total} onClick={()=>setOffset(x=>x+4)}>{t("Next")}</button></div>}</section>;
+ const page=pinnedPage(r?.value??[],stage,offset);
+ if(!page.total)return null;
+ return <div className="metrics has-roi leak-pinned" aria-label={t("Pinned Leak Tracker goals")}>
+  {page.rows.map(g=><PinnedGoalCard key={g.id} goal={g} open={open}/>)}
+  {page.total>4&&<div className="leak-pagination"><button className="btn" disabled={!page.offset} onClick={()=>setOffset(page.offset-4)} aria-label={t("Previous")}>‹</button><span>{page.offset+1}–{Math.min(page.offset+4,page.total)} / {page.total}</span><button className="btn" disabled={page.offset+4>=page.total} onClick={()=>setOffset(page.offset+4)} aria-label={t("Next")}>›</button></div>}
+ </div>;
 }
 function Help(){return <details className="panel leak-help"><summary>{t("How to use Leak Tracker")}</summary><ul>
  {[ "Choose a meaningful statistic and context in the profile or popup. Right-click a frequency cell and add a personal goal.",
@@ -134,11 +163,9 @@ function Informativeness({g}:{g:Detail}){
  return <div className="leak-information"><b>{t("Sample informativeness")}: {t({none:"Not comparable",limited:"Limited",early:"Early indication",clearer:"More informative",quiet:"No clear movement"}[level]??"Limited")} <Info source={g.source}/></b><small>{t(msg[level]??msg.limited)} {g.current&&g.window&&g.window.n>0&&g.current.eligible_hands/g.window.n<.05?t("This context is infrequent in the selected hands."):""}</small><small>{t("Descriptive estimate only. Decisions may be related; not a statistical significance test.")}</small></div>
 }
 function LeakGraph({g,cumulative,mode}:{g:Detail;cumulative:boolean;mode:string}){
- const points=g.points??[];let h=0,o=0;
- const values=points.map(p=>{h+=p.hits;o+=p.opps;return {...p,v:p.opps?(cumulative?100*h/o:p.value):null,ch:h,co:o}});
+ const values=leakSeries(g.points??[],cumulative);
  const valid=values.filter(p=>p.v!==null);
  const firstDate=values[0]?.date??g.cutoff.slice(0,10),minDate=mode==="since"?g.cutoff.slice(0,firstDate.length):firstDate,lastDate=values.at(-1)?.date??minDate;
- const dateNumber=(s:string)=>Date.parse(s.replace(/\//g,"-")+(s.length===7?"-01":"")+"T00:00:00Z");
  const start=dateNumber(minDate),end=dateNumber(lastDate),span=Math.max(1,end-start);
  const x=(s:string)=>54+660*(dateNumber(s)-start)/span,y=(n:number)=>175-1.42*n;
  const target=g.direction==="range"?g.low:g.direction==="observe"?null:g.target;
@@ -148,7 +175,7 @@ function LeakGraph({g,cumulative,mode}:{g:Detail;cumulative:boolean;mode:string}
    {[0,25,50,75,100].map(v=><g key={v}><line x1="54" x2="714" y1={y(v)} y2={y(v)} stroke="#2b3849" strokeDasharray="3 4"/><text x="44" y={y(v)+4} textAnchor="end" fill="#9aaac0" fontSize="11">{v}%</text></g>)}
    {g.baseline.value!==null&&<g><line x1="54" x2="714" y1={y(g.baseline.value)} y2={y(g.baseline.value)} stroke="#96a9bc" strokeDasharray="3 5"/>{mode==="since"&&<circle cx="54" cy={y(g.baseline.value)} r="4" fill="#96a9bc"><title>{t("Fixed baseline")}: {frequency(g.baseline.value)} · {g.baseline.hits}/{g.baseline.opps}</title></circle>}</g>}
    {target!=null&&(g.direction==="range"?<rect x="54" width="660" y={y(g.high??target)} height={Math.max(1,y(target)-y(g.high??target))} fill="#2dd4bf" opacity=".14"/>:<line x1="54" x2="714" y1={y(target)} y2={y(target)} stroke="#2dd4bf" strokeDasharray="7 4"/>)}
-   {values.map((p,i)=>{const prev=values[i-1];const adjacent=prev&&(p.date.length===7?dateNumber(p.date)-dateNumber(prev.date)<=32*86400000:dateNumber(p.date)-dateNumber(prev.date)<=86400000);return p.v==null?null:<g key={p.date}>{adjacent&&prev.v!=null&&<line x1={x(prev.date)} x2={x(p.date)} y1={y(prev.v)} y2={y(p.v)} stroke="#6aaaff" strokeWidth="2"/>}<circle cx={x(p.date)} cy={y(p.v)} r="3.3" fill="#6aaaff"><title>{p.date}: {frequency(p.v)} · {cumulative?p.ch:p.hits}/{cumulative?p.co:p.opps} {t("opportunities")}; {t("Interval opportunities")}: {p.opps}</title></circle></g>})}
+   {values.map((p,i)=>{const prev=values[i-1];const adjacent=prev&&adjacentDates(prev.date,p.date);return p.v==null?null:<g key={p.date}>{adjacent&&prev.v!=null&&<line x1={x(prev.date)} x2={x(p.date)} y1={y(prev.v)} y2={y(p.v)} stroke="#6aaaff" strokeWidth="2"/>}<circle cx={x(p.date)} cy={y(p.v)} r="3.3" fill="#6aaaff"><title>{p.date}: {frequency(p.v)} · {cumulative?p.ch:p.hits}/{cumulative?p.co:p.opps} {t("opportunities")}; {t("Interval opportunities")}: {p.opps}</title></circle></g>})}
    <text x="54" y="201" fill="#9aaac0" fontSize="11">{minDate}</text><text x="714" y="201" textAnchor="end" fill="#9aaac0" fontSize="11">{lastDate}</text>
    {!valid.length&&<text x="384" y="107" textAnchor="middle" fill="#c0cbdc" fontSize="13">{t("No eligible opportunities")}</text>}
   </svg>
@@ -176,19 +203,15 @@ export function LeakWorkspace({initialId,openReplay}:{initialId?:string;openRepl
  {deleteConfirm&&<div className="leak-buttons"><b>{t("Delete this goal permanently?")}</b><button className="btn" onClick={()=>action("delete")} disabled={busy}>{t("Delete")}</button><button className="btn" onClick={()=>confirmDelete(false)}>{t("Cancel")}</button></div>}
  {editing&&<SettingsForm key={goal.id} initial={goal} onSave={v=>action("edit",v)} onCancel={()=>edit(false)} busy={busy}/>}
  {error&&<p role="alert">{error}</p>}
- <ContextPanel source={goal.source}/>{goal.comment&&<p className="leak-note"><strong>{t("Coach note")}: </strong>{goal.comment}</p>}
- <small>{t("Started")}: {goal.created_at} · {t("Tracking cutoff")}: {goal.cutoff} {goal.archived_at&&" · "+t("Archived through")+": "+goal.archived_at}</small>
  {!goal.compatible?<p role="alert">{t("Statistic definition changed. Keep this baseline or create a new goal; incompatible values are not compared.")}</p>:<>
  <div className="analysis-toolbar leak-period"><label>{t("Observation period")} <select aria-label={t("Observation period")} value={mode} onChange={e=>setMode(e.target.value)}>{[["since","Since start"],["5000","Last 5,000 hands"],["10000","Last 10,000 hands"],["20000","Last 20,000 hands"],["custom","Custom period"]].map(([v,l])=><option key={v} value={v}>{t(l)}</option>)}</select></label>
  {mode==="custom"&&<><label>{t("From")} <input type="date" aria-label={t("From")} value={dateFrom} onChange={e=>setFrom(e.target.value)}/></label><label>{t("To (incl.)")} <input type="date" aria-label={t("To (incl.)")} value={dateTo} onChange={e=>setTo(e.target.value)}/></label></>}</div>
- <small>{t("Last N uses the latest played hands of the saved stage after the cutoff, then intersects the saved game context.")}</small>
  <div className="leak-metrics"><div><small>{t("Baseline")}</small><b><Pair c={goal.baseline}/></b><small>{t("Hands")}: {fmt(goal.baseline.hands)} · {t("Relevant")}: {fmt(goal.baseline.eligible_hands)}</small></div><div><small>{t("Current")}</small><b><Pair c={g?.current}/></b><small>{g?.current?t("Hands")+": "+fmt(g.current.hands)+" · "+t("Relevant")+": "+fmt(g.current.eligible_hands):"—"}</small></div><div><small>{t("Target")}</small><b>{targetText(goal)}</b></div><div><small>{t("Change")}</small><b className={g?tone(g):""}>{g?deltaText(g):"—"}</b></div></div>
- {g?.window&&<p className="leak-note">{t("Played window")}: {g.window.first??"—"} – {g.window.last??"—"} · {fmt(g.window.n)} {t("stage hands")} · {fmt(g.current?.opps??0)} {t("relevant opportunities")}</p>}
- {g&&<Informativeness g={g}/>}
  </>}</section>
  {goal.compatible&&(!g?<p role="status">{validDate?detail?.error??t("Loading progress…"):t("Choose a valid period.")}</p>:<>
  <div className="analysis-toolbar leak-chart-controls"><button className="btn" aria-pressed={cumulative} onClick={()=>setCumulative(true)}>{t("Cumulative")}</button><button className="btn" aria-pressed={!cumulative} onClick={()=>setCumulative(false)}>{t("Separate intervals")}</button><select aria-label={t("Interval")} value={interval} onChange={e=>setInterval(e.target.value)}><option value="day">{t("Daily")}</option><option value="month">{t("Monthly")}</option></select></div>
  <LeakGraph g={g} cumulative={cumulative} mode={mode}/>
+ <section className="panel leak-secondary"><Informativeness g={g}/>{g.window&&<p className="leak-note">{t("Played window")}: {g.window.first??"—"} – {g.window.last??"—"} · {fmt(g.window.n)} {t("stage hands")} · {fmt(g.current?.opps??0)} {t("relevant opportunities")}</p>}<small>{t("Last N uses the latest played hands of the saved stage after the cutoff, then intersects the saved game context.")}</small></section>
  {g.history&&<details className="panel leak-history" open={historyOpen} onToggle={e=>setHistoryOpen(e.currentTarget.open)}><summary>{t("Relevant opportunity hands")}</summary>{historyOpen&&<History key={JSON.stringify(g.history)} query={g.history} openReplay={openReplay}/>}</details>}
- </>)}</>:<p className="empty panel">{t("Select or create a goal.")}</p>}</div></div></section>
+ </>)}<section className="panel leak-secondary leak-saved"><ContextPanel source={goal.source}/>{goal.comment&&<p className="leak-note"><strong>{t("Coach note")}: </strong>{goal.comment}</p>}<small>{t("Started")}: {goal.created_at} · {t("Tracking cutoff")}: {goal.cutoff} {goal.archived_at&&" · "+t("Archived through")+": "+goal.archived_at}</small></section></>:<p className="empty panel">{t("Select or create a goal.")}</p>}</div></div></section>
 }
