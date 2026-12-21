@@ -18,15 +18,16 @@
 .leak-history .table-scroll{min-width:0;max-width:100%;overflow:auto}
 
 /* Use the dashboard's own metric grid, card dimensions, colours and type. */
-.desktop-workspace .leak-pinned .leak-card{display:flex;flex-direction:column;justify-content:center;text-align:left;cursor:pointer;min-width:0;gap:1px}
+.desktop-workspace .leak-pinned .leak-card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:15px 14px minmax(0,1fr);align-content:start;align-items:start;justify-content:stretch;text-align:left;cursor:pointer;min-width:0;gap:1px;padding-block:8px}
 .desktop-workspace .leak-pinned .leak-card:hover{background:var(--hover);border-color:var(--divider)}
 .leak-card:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
 .leak-card-title,.leak-card-context{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
-.leak-card-title{font-weight:600}
-.leak-card-bottom{display:flex;gap:4px;width:100%;min-width:0;align-items:flex-end;justify-content:space-between}
+.leak-card-title{font-weight:600;line-height:15px}
+.leak-card-context{line-height:14px}
+.leak-card-bottom{display:flex;gap:4px;width:100%;min-width:0;min-height:0;align-self:stretch;align-items:flex-end;justify-content:space-between}
 .leak-card-values{min-width:0;flex:0 1 auto}
-.desktop-workspace .leak-card .value{margin:2px 0 0;line-height:1.08;white-space:nowrap}
-.leak-card-target{display:block;white-space:nowrap}
+.desktop-workspace .leak-card .value{margin:0;line-height:1.05;font-size:clamp(20px,1.65vw,27px);white-space:nowrap}
+.leak-card-values small{display:block;white-space:nowrap;line-height:14px}
 .desktop-workspace .leak-card .leak-spark{position:static;width:auto;min-width:20px;max-width:40%;flex:1 1 36%;height:25px;margin-bottom:2px}
 .leak-pagination{display:flex;gap:5px;align-self:center;align-items:center;justify-content:flex-start;white-space:nowrap;color:var(--muted)}
 .leak-pagination .btn{min-width:24px;padding:2px 5px}
@@ -41,3 +42,5 @@
 .leak-secondary .leak-context{margin:0 0 5px}
 .leak-chart-controls{padding:0 2px}
 .leak-graph .panelhead h3{color:var(--text);font-size:15px}
+
+.leak-goal-entry{justify-content:stretch;justify-items:start}

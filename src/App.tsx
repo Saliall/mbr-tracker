@@ -284,7 +284,7 @@ export default function App() {
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={() => navigate("Player Profile")} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
-          {researchFilters && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
+          {researchFilters>0 && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
 
         </> : stage === "rush" && "summary" in data ? <>
           <Metrics data={data} />
