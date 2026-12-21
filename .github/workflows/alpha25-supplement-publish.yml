@@ -1,0 +1,56 @@
+name: Publish verified Alpha 25 supplement (additive)
+on:
+  push:
+    branches: [dot/alpha25-supplement-publish]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: mbr-ui-alpha-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: b44cd71283768554fe2058c9d09669b918c78218
+      CI_RUN: '50821895375'
+      ORIGINAL_SHA: 2b9cee3d42faaa9943a8288a331c0209de918dbc
+      ORIGINAL_DIGEST: 7ab41eb305e5378d374c058318d7a86ea8ab79ca9d95931fc7edd29441d9b4aa
+      REVISED_DIGEST: 550c80b65d7b63baded5535de4c9030d0d5571747443cc5aa9fb2e17f0a98744
+      TAG: mbr-ui-v0.3.0-alpha.25
+    steps:
+      - name: Verify source, CI and immutable original assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/dot/alpha25" --jq .object.sha)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$ORIGINAL_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN" > run.json
+          jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .conclusion == "success" and .event == "pull_request"' run.json
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > before.json
+          jq -e --arg digest "sha256:$ORIGINAL_DIGEST" '.draft == false and .prerelease == true and any(.assets[]; .name == "MBRTrackerUI.exe" and .digest == $digest and .state == "uploaded") and ([.assets[].name | select(. == "MBRTrackerUI-alpha25-revised.exe" or . == "MBRTrackerUI-alpha25-revised.exe.sha256" or . == "alpha25-revised-metadata.json")] | length == 0)' before.json
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50821895375
+          name: MBRTrackerUI-0.3.0-alpha.25-windows
+          path: release
+      - name: Verify and add corrected variant; never replace original
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(tr -d '[:space:]' < release/MBRTrackerUI.exe.sha256)
+          test "$expected" = "$REVISED_DIGEST"
+          echo "$REVISED_DIGEST  release/MBRTrackerUI.exe" | sha256sum --check
+          mv release/MBRTrackerUI.exe release/MBRTrackerUI-alpha25-revised.exe
+          mv release/MBRTrackerUI.exe.sha256 release/MBRTrackerUI-alpha25-revised.exe.sha256
+          jq -n --arg source "$SOURCE_SHA" --arg original "$ORIGINAL_SHA" --arg digest "$REVISED_DIGEST" --arg run "$CI_RUN" '{version:"0.3.0-alpha.25",channel:"alpha",source:$source,original_source:$original,sha256:$digest,verified_ci_run:$run,install:"Manual replacement of MBRTrackerUI.exe; original updater asset and tag remain unchanged."}' > release/alpha25-revised-metadata.json
+          gh release upload "$TAG" release/MBRTrackerUI-alpha25-revised.exe release/MBRTrackerUI-alpha25-revised.exe.sha256 release/alpha25-revised-metadata.json --repo "$GITHUB_REPOSITORY"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > after.json
+          jq -e --arg old "sha256:$ORIGINAL_DIGEST" --arg new "sha256:$REVISED_DIGEST" 'any(.assets[]; .name == "MBRTrackerUI.exe" and .digest == $old and .state == "uploaded") and any(.assets[]; .name == "MBRTrackerUI-alpha25-revised.exe" and .digest == $new and .state == "uploaded")' after.json
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$ORIGINAL_SHA"
+          jq -r '.body // ""' before.json > notes.md
+          printf '\n\n## Alpha.25 — supplement (same version, manual replacement)\n\nUse **MBRTrackerUI-alpha25-revised.exe** for the corrected build: posted BB range, dismissal of unpinned panels, fixed-left replay controls and double-click hand rows. Close MBR Tracker and replace the old EXE (rename the downloaded file to MBRTrackerUI.exe). The original EXE, original checksum and tag remain available; the automatic updater still uses the original same-version asset. Verified source: %s; Windows CI: https://github.com/Saliall/mbr-tracker/actions/runs/%s. SHA-256: %s.\n' "$SOURCE_SHA" "$CI_RUN" "$REVISED_DIGEST" >> notes.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" | jq '{tag:.tag_name,target:.target_commitish,published:.published_at,draft,prerelease,url:.html_url,assets:[.assets[]|{name,digest,size,url:.browser_download_url,state}]}' 
