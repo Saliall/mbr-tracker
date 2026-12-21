@@ -1,10 +1,9 @@
-# MBR Tracker 0.3.0-alpha.23
-Experimental Leak Tracker: right-click a statistic to save a personalized goal
-with the exact game context, frozen historical sample and played-time cutoff.
-Track subsequent opportunities, frequencies and changes in percentage points;
-choose a target or observe, view intervals or cumulative progress, pin goals,
-inspect opportunities in the replayer, archive and restore. Goals are stored
-separately in the local database catalogue, bound to the registered game database.
-Help and sample guidance aid interpretation without GTO standards or automatic
-strategy evaluation. Existing alpha.22 statistics, raw histories, EV, finance,
-sessions and update mechanism remain unchanged. No new import or EV rebuild.
+# MBR Tracker 0.3.0-alpha.23.1
+
+Interface-only refinement:
+- Overview uses adjacent financial and tournament result panels, retaining the existing totals and breakdowns.
+- Pinned Leak Tracker goals use the same compact KPI grid below the ordinary KPIs; only the selected stage's pins are shown. Mini charts show actual observation periods only.
+- The detailed goal page prioritizes baseline, current, target, change and the graph; context, sample guidance and coach notes remain accessible.
+- Existing statistics, EV, financial calculations, goal storage, import, replay and updater are unchanged.
+
+Previous independent release: 0.3.0-alpha.23.

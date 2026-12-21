@@ -26,6 +26,7 @@ jobs:
         run: |
           npm ci
           npx tsc --noEmit
+          node --experimental-strip-types --test tests/ui/leak-dashboard.test.mjs
           npm run build
       - name: Compile native equity
         shell: cmd
@@ -396,6 +397,34 @@ jobs:
         with:
           name: MBRTrackerUI-alpha23-visual-evidence
           path: alpha23-evidence/**
+          if-no-files-found: warn
+      - name: Verify compact dashboard and stage-specific goals in packaged Windows UI
+        if: github.head_ref == 'dot/alpha23.1'
+        timeout-minutes: 5
+        run: |
+          python -m pip install pytest==9.2.0
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-alpha231.zip'
+          $new=Join-Path $env:RUNNER_TEMP 'mbr-alpha23-new.txt'
+          python -m tools.ui_layout_fixture $fixture --finance
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture generation failed' }
+          python -m tools.ui_layout_fixture $new --leak-new
+          if ($LASTEXITCODE -ne 0) { throw 'Leak new/old fixture generation failed' }
+          $env:MBR_LAYOUT_ALPHA231='1'
+          $env:MBR_LAYOUT_ALPHA23_NEW=$new
+          $env:QT_SCALE_FACTOR='1'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          $output=Join-Path $env:GITHUB_WORKSPACE 'alpha231-evidence'
+          New-Item -ItemType Directory -Force $output | Out-Null
+          $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $output), ('"{0}"' -f $fixture)) -PassThru
+          if (-not $proc.WaitForExit(150000)) { $proc.Kill(); throw 'Leak visual timeout' }
+          $report=Join-Path $output 'layout.json'
+          if (Test-Path $report) { Get-Content $report }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Leak visual error' }
+      - uses: actions/upload-artifact@v4
+        if: always() && github.head_ref == 'dot/alpha23.1'
+        with:
+          name: MBRTrackerUI-alpha231-visual-evidence
+          path: alpha231-evidence/**
           if-no-files-found: warn
       - name: Read packaged UI version
         id: ui-version

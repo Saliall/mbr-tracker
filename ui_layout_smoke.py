@@ -560,6 +560,82 @@ class Layout:
             js(nav("Overview"))
             click(".leak-card")
             shot("alpha23-ru",capture(".leak-workspace","document.documentElement.lang==='ru'&&e.querySelector('.leak-information')?.textContent.includes('Информативность')"))
+        if os.environ.get("MBR_LAYOUT_ALPHA231"):
+            steps.clear()
+            self.fixture=os.environ["MBR_LAYOUT_ALPHA23_NEW"]
+            resize(1342,704)
+            def capture(selector, condition="true"):
+                return expression(f"const e=document.querySelector({json.dumps(selector)});if(!e||!({condition}))return false;return {{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,text:e.textContent.slice(0,2000)}};")
+            def click(selector):
+                js(expression(f"const e=document.querySelector({json.dumps(selector)});if(!e||e.disabled)return false;e.click();return true;"))
+            def change(label,value,tag="HTMLInputElement",event="input"):
+                js(expression(f"""const e=document.querySelector('[aria-label={json.dumps(label)}]');if(!e)return false;
+                    Object.getOwnPropertyDescriptor({tag}.prototype,'value').set.call(e,{json.dumps(value)});e.dispatchEvent(new Event('{event}',{{bubbles:true}}));return true;"""))
+            def context_click(selector,wait="true"):
+                js(expression(f"""const b=document.querySelector({json.dumps(selector)});if(!b||!({wait}))return false;
+                    const r=b.getBoundingClientRect();b.dispatchEvent(new MouseEvent('contextmenu',{{bubbles:true,button:2,clientX:r.left,clientY:r.top}}));return true;"""))
+                click(".leak-menu button")
+            def save_goal(name,target=None):
+                js(expression("return !!document.querySelector('.leak-dialog [data-leak-preview]');"))
+                change("Goal name",name)
+                if target is not None:
+                    change("Direction","decrease","HTMLSelectElement","change")
+                    change("Target (%)",target)
+                click('.leak-dialog input[type="checkbox"]')
+                click('.leak-dialog button[type="submit"]')
+                js(expression("return !document.querySelector('.leak-dialog');"))
+            def card_check(name,stage_name,count,extra="true"):
+                stage_literal=json.dumps(stage_name)
+                check=f"""e.children.length==={count}&&[...e.querySelectorAll('.leak-card')].every(c=>c.dataset.stage==={stage_literal}&&Math.abs(c.getBoundingClientRect().height-e.previousElementSibling.querySelector('.metric').getBoundingClientRect().height)<=1)&&e.previousElementSibling.classList.contains('metrics')&&({extra})"""
+                shot(name,capture(".leak-pinned",check))
+            def results_shot(name,lang):
+                js(expression("""const e=document.querySelector('.overview-results');if(!e?.querySelector('.financial-results tfoot')||e.querySelectorAll(':scope > section').length!==2)return false;e.scrollIntoView({block:'center'});return true;"""))
+                shot(name,expression(f"""const e=document.querySelector('.overview-results'),f=e?.querySelector('.financial-results'),t=e?.querySelector(':scope > section:not(.financial-results)'),s=f?.querySelector('.finance-table-scroll');if(!f||!t||!s||document.documentElement.lang!=={json.dumps(lang)})return false;
+                    const fr=f.getBoundingClientRect(),tr=t.getBoundingClientRect();if(Math.abs(fr.top-tr.top)>1||fr.right>tr.left+1||s.scrollWidth>s.clientWidth+1||f.querySelectorAll('tbody tr').length!==2||!f.querySelector('tfoot').textContent.includes({json.dumps('+3,25' if lang=='ru' else '+3.25')}))return false;
+                    return {{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,financialWidth:fr.width,tournamentWidth:tr.width,tableWidth:s.clientWidth,tableScrollWidth:s.scrollWidth,text:e.textContent.slice(0,2000)}};"""))
+            js(nav("Overview"))
+            shot("alpha231-no-pins",capture(".metrics","e.children.length===7&&!document.querySelector('.leak-pinned')"))
+            results_shot("alpha231-results-rush","en")
+            js(nav("Player Profile"))
+            click('[data-popup-open="three"]')
+            change("Popup breakdown","opener","HTMLSelectElement","change")
+            js(expression("""const b=[...document.querySelectorAll('.tactical-popup [data-leak-stat="3bet"]')].find(x=>x.getAttribute('aria-label')?.includes('UTG'));if(!b)return false;
+                const r=b.getBoundingClientRect();b.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,button:2,clientX:r.left,clientY:r.top}));return true;"""))
+            click(".leak-menu button")
+            js(expression("""return document.querySelector('.leak-dialog [data-leak-preview]')?.textContent.includes('1/1');"""))
+            save_goal("UTG 3bet goal","50")
+            js(expression("""const b=[...document.querySelectorAll('.tactical-popup button')].find(x=>x.textContent==='Close');if(!b)return false;b.click();return true;"""))
+            js(nav("Overview"))
+            card_check("alpha231-one-empty","rush",1,"e.textContent.includes('UTG 3bet goal')&&e.querySelector('.value').textContent==='—'&&!e.querySelector('.leak-spark')")
+            context_click('.stats [data-leak-stat="VPIP"]')
+            save_goal("Rush VPIP watch")
+            card_check("alpha231-multiple-rush","rush",2,"e.textContent.includes('Observe only')&&e.textContent.includes('UTG 3bet goal')&&e.querySelectorAll('.leak-card-target').length===1")
+            js(stage("Final"))
+            js(nav("Overview"))
+            shot("alpha231-final-no-rush",capture(".metrics","e.children.length===7&&e.querySelector('.metric small')?.textContent.includes('Final')&&!document.querySelector('.leak-pinned')"))
+            context_click('.stats [data-leak-stat="VPIP"]')
+            save_goal("Final VPIP watch")
+            card_check("alpha231-final-only","final",1,"e.textContent.includes('Final VPIP watch')&&!e.textContent.includes('Rush VPIP watch')")
+            results_shot("alpha231-results-final","en")
+            js(stage("Rush"))
+            js(nav("Overview"))
+            card_check("alpha231-rush-restored","rush",2,"!e.textContent.includes('Final VPIP watch')")
+            click('[aria-label="Import hands"]')
+            js(expression("""const e=document.querySelector('.modalbody');if(!e||!e.textContent.includes('Imported: 3'))return false;
+                const b=document.querySelector('.overlay [aria-label="Close"]');if(!b)return false;b.click();return true;"""))
+            card_check("alpha231-rush-spark","rush",2,"[...e.querySelectorAll('.leak-card')].some(c=>c.textContent.includes('UTG 3bet goal')&&c.querySelector('.value').textContent==='50.0%'&&!!c.querySelector('.leak-spark line'))")
+            resize(1024,680)
+            card_check("alpha231-compact-window","rush",2,"e.querySelectorAll('.leak-card').length===2")
+            js(expression("""const b=[...document.querySelectorAll('.leak-card')].find(c=>c.textContent.includes('UTG 3bet goal'));if(!b)return false;b.click();return true;"""))
+            shot("alpha231-detail",capture(".leak-workspace","e.querySelector('.leak-detail h2')?.textContent.includes('UTG 3bet goal')&&e.querySelector('.leak-metrics')?.textContent.includes('1/2')&&e.querySelector('.leak-chart-baseline')?.textContent.includes('1/1')&&!!e.querySelector('.leak-plot')"))
+            js(expression("""const e=document.querySelector('.leak-graph');if(!e)return false;e.scrollIntoView({block:'center'});return true;"""))
+            shot("alpha231-detail-chart",capture(".leak-plot","e.querySelectorAll('circle').length>=3"))
+            js(nav("Settings"))
+            change("Language","ru","HTMLSelectElement","change")
+            resize(1342,704)
+            js(nav("Overview"))
+            card_check("alpha231-rush-ru","rush",2,"document.documentElement.lang==='ru'&&[...e.querySelectorAll('.value')].some(c=>c.textContent==='50,0%')")
+            results_shot("alpha231-results-ru","ru")
         timer = QTimer(window)
         timer.setInterval(100)
         phase, busy, began = 0, False, monotonic()

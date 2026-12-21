@@ -5,6 +5,8 @@ import { SelectionGraph, useQuery, type Snapshot } from "./Explorer";
 import {loadStackSpec, bandLabel, stackBasisLabel} from "./StackWorkspace";
 import type { Stage } from "./App";
 import {FinancialTable, financialScope, type FinancialReport} from "./Financial";
+import {TournamentOverview} from "./Tournaments";
+import {PinnedLeaks} from "./LeakTracker";
 import type { Filters, Report } from "./data";
 
 export function handScope(stage: Stage, filters: Filters) {
@@ -53,12 +55,17 @@ function FinalRoster({filters}:{filters:Filters}) {
   </details>;
 }
 
-export function StageOverview({stage,filters,openPositions}: {stage:Stage;filters:Filters;openPositions:()=>void}) {
+export function StageOverview({stage,filters,openPositions,openArchive,openLeak,showTournaments}: {stage:Stage;filters:Filters;openPositions:()=>void;openArchive:()=>void;openLeak:(id:string)=>void;showTournaments:boolean}) {
   const result = useQuery<Snapshot>({...handScope(stage,filters),breakdown:true});
   const snapshot = result?.value;
   const money = useQuery<FinancialReport>(financialScope(filters));
-  if (!snapshot) return <><p className="empty panel" role="status">{result?.error ?? t("Loading overview…")}</p><FinancialTable data={money?.value} error={money?.error}/></>;
-  if (!snapshot.graph.length) return <><Metrics stage={stage} data={snapshot} roi={money?.value?.total.roi??null}/><p className="empty panel">{t("Cumulative results are unavailable for this selection. Open Positions for recorded rows.")}</p><FinancialTable data={money?.value} error={money?.error}/></>;
+  const results=<div className="overview-results">
+    <FinancialTable data={money?.value} error={money?.error}/>
+    {showTournaments&&<TournamentOverview stage={stage} filters={filters} openArchive={openArchive}/>}
+  </div>;
+  const pinned=<PinnedLeaks stage={stage} open={openLeak}/>;
+  if (!snapshot) return <><p className="empty panel" role="status">{result?.error ?? t("Loading overview…")}</p>{results}</>;
+  if (!snapshot.graph.length) return <><Metrics stage={stage} data={snapshot} roi={money?.value?.total.roi??null}/>{pinned}<p className="empty panel">{t("Cumulative results are unavailable for this selection. Open Positions for recorded rows.")}</p>{results}</>;
   const stats = Object.entries(snapshot.stats).map(([stat,[hits,opps]]) => ({stat,hits,opps}));
   // Existing presentation components use this subset of the report contract.
   const data: Pick<Report,"graph"|"summary"|"volume"|"stats"> = {
@@ -66,9 +73,10 @@ export function StageOverview({stage,filters,openPositions}: {stage:Stage;filter
   };
   return <>
     <Metrics stage={stage} data={data} nonShowdown={snapshot.breakdown?.non_showdown} roi={money?.value?.total.roi??null} />
+    {pinned}
     <div className="overview-coverage">{t("Net")} <span className={resultTone(snapshot.summary.chips)}>{fmt(snapshot.summary.chips, 0, true)}</span> {t("chips · EV")} <span className={resultTone(snapshot.summary.ev)}>{fmt(snapshot.summary.ev, 2, true)}</span> {t("chips · Partial or unresolved:")} {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)}</div>
     <div className="dashboard archive-dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} stage={stage} open={openPositions} leakQuery={handScope(stage,filters)}/></div>
-    <FinancialTable data={money?.value} error={money?.error}/>
+    {results}
     {stage==="final"&&<FinalRoster filters={filters}/>}
   </>;
 }
