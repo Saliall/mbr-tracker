@@ -257,3 +257,28 @@ partial copies, and terminal Rush bust despite a gap.
 ### alpha.24.1 — mixed award ambiguity
 Synthetic four-way locked main / retained side pots: 205 main chips, 147+2 retained, Hero's actual net +76. On 40 legal rivers two remaining kings and two queens defeat the aces; 36 split the main. Exact expected main = 205 × 36/80 = 92.25, fractional observed main = 102.5. Correct fallback net = 76 + 92.25 − 102.5 = 65.75 (alpha.24 incorrectly returned +76 unresolved). Scaling contribution amounts by 101 preserves ambiguity and gives +6640.75 instead of +7676. Integer-attributable mixed cases remain 71.857142857 for both actual odd-chip directions. Full correction unchanged.
 Alpha.23.1 migration keeps the prior fractional EV when allocation is ambiguous; alpha.24 migration filters by unresolved status, EV=net, unequal live contributions and raw known-card mixed plan with nonunique retained award, then runs the existing exact evaluator for that candidate only. Separate per-hand diagnostic is stored atomically, copied with the hand and counted in local diagnostic export. No new coverage category, no change to EV denominators or to the exact equity engine. No full archive reimport.
+
+### Real archive integrity follow-up (candidate on alpha.24.2)
+
+- A supported tournament can contain a sub-cent buy-in component although the
+  full nominal buy-in is an integral number of cents. Sum exact Decimal
+  components before converting the total; do not extend payout precision or
+  round an invalid total.
+- A short transition table is not automatically Rush. Confirm its entire
+  contiguous run using the prior five-seat Rush table, chronology, stake,
+  Hero stack continuity, roster and official finish evidence, and either a
+  zero-stack terminal elimination or a verified larger Final table afterward.
+  Conflicting or missing evidence remains unknown.
+- A narrowly identified return of excess mandatory ante must reduce lifetime
+  contribution rather than the live preflop wager. Keep normal call validation.
+  Recorded replay is consistent with the distinction.
+- The additive repair marker allows one transactional, source-backed repair
+  of previously unknown stages and incomplete costs; schema backup precedes
+  migration. An absent rejected hand is recovered by reimporting its source,
+  not by creating a hand from guesses. No bulk equity recalculation.
+- Synthetic regression coverage: exact fractional costs, invalid fractional
+  totals/payouts, excess-ante refund plus independently conserved pot, strict
+  invalid-call rejection, positive and negative short-table evidence,
+  out-of-order imports, selective migration, backup, idempotency.
+- Private archive testing was performed locally only; no original histories,
+  identifiers, summaries or database are included here or in CI.
