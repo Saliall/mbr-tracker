@@ -1,4 +1,13 @@
 {
+  "Actions": "Действия",
+  "Hide empty rows": "Скрыть пустые строки",
+  "Results by position": "Результаты по позициям",
+  "Postflop lines": "Линии розыгрыша",
+  "Re-raises": "Ререйзы",
+  "Facing a re-raise": "Ответ на ререйз",
+  "First actions": "Первые действия",
+  "Re-raises & all-ins": "Ререйзы и олл-ины",
+  "Opening & defense": "Вход в игру и защита",
   "Saves the statistic, detail filters and holding. Uses the active sample.": "Сохраняются показатель, разрезы и стартовая рука. Спот применяется к текущей выборке.",
   "Apply to active sample": "Применить к текущей выборке",
   "Cannot save spot": "Не удалось сохранить спот",
