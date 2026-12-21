@@ -1,7 +1,7 @@
 import {frequency} from "./StatInfo";
 import {useEffect,useState} from "react";
 import {t,locale} from "./i18n";
-import {fmt,resultTone,Stats} from "./Analytics";
+import {fmt,resultTone,Stats,outcomeRate} from "./Analytics";
 import {type FinancialReport,usd,roiValue,FinanceCoverage} from "./Financial";
 import {History,SelectionGraph,useQuery,type OpenReplay,type Snapshot} from "./Explorer";
 import type {Stage} from "./App";
@@ -28,8 +28,8 @@ function getGap() {
   try {const v=Number(localStorage.getItem("mbr-session-gap-v1")??30);return Number.isInteger(v)&&v>=1&&v<=1440?v:30;}catch{return 30;}
 }
 type Metric=[string,string,string?,string?];
-function MetricsPanel({title,metrics,footer}:{title:string;metrics:Metric[];footer?:React.ReactNode}) {
-  return <section className="panel session-panel"><h2>{t(title)}</h2><dl className="session-metrics">
+function MetricsPanel({title,metrics,footer,className=""}:{title:string;metrics:Metric[];footer?:React.ReactNode;className?:string}) {
+  return <section className={"panel session-panel "+className}><h2>{t(title)}</h2><dl className="session-metrics">
     {metrics.map(([label,value,tone,help])=><div key={label} data-session-metric={label} title={help?t(help):undefined}><dt>{t(label)}</dt><dd className={tone}>{value}</dd></div>)}
   </dl>{footer&&<div className="session-note">{footer}</div>}</section>;
 }
@@ -42,6 +42,10 @@ function SessionDetail({selected,gap,stage,openReplay}:{selected:Session;gap:num
   const [history,showHistory]=useState(false);
   const s=data?.session??selected, money=data?.finance.total,m=data?.outcomes;
   const stats=snapshot?.value?{summary:snapshot.value.summary,stats:Object.entries(snapshot.value.stats).map(([stat,[hits,opps]])=>({stat,hits,opps}))}:undefined;
+  const snap=snapshot?.value;
+  const n=snap?.n??0;
+  const rates=[n?snap?.summary.bb100:null,n?snap?.summary.evbb100:null,
+    outcomeRate(n,snap?.breakdown?.showdown),outcomeRate(n,snap?.breakdown?.non_showdown)];
   return <div className="session-detail" data-session={s.id}>
     <header className="panel session-heading"><div><h2>{dayText(dayOf(s.start))} · {s.start.slice(11,16)}</h2>
       <span>{t(s.start_confirmed?"Tournament start":"First observed hand · provisional")}{s.end&&" · "+t("Last recorded hand")+": "+s.end.slice(0,16)}</span></div>
@@ -64,6 +68,12 @@ function SessionDetail({selected,gap,stage,openReplay}:{selected:Session;gap:num
         ["Mean finishing place",number(m?.mean_place,2)],["Top three %",percent(m?.top3_rate)],["First place %",percent(m?.wins_rate)],
       ]} footer={<details><summary>{t("Diagnostics")}{m&&((m.known??0)<s.tournaments||(m.placements_n??0)<s.tournaments)&&" · "+t("Incomplete data")}</summary>{t("Known Rush outcomes")}: {number(m?.known)}/{fmt(s.tournaments)} · {t("Known finishing places")}: {number(m?.placements_n)}/{fmt(s.tournaments)} · {t("Probable starts")}: {number(m?.probable)}</details>}/>
     </div>
+    <MetricsPanel title="Win rates · selected stage" className="session-winrates" metrics={
+      ["BB/100","EV BB/100","SD BB/100","NSD BB/100"].map((label,i)=>[label,fmt(rates[i],2,true),resultTone(rates[i]),
+        ["Big blinds won per 100 hands","All-in EV per 100 hands · preliminary",
+          "Showdown result in BB per 100 hands in the entire selection. Unclassified hands remain in the denominator.",
+          "Non-showdown result in BB per 100 hands in the entire selection. Unclassified hands remain in the denominator."][i]])
+    }/>
     <div className="session-graph-stats">
       <div className="session-graph"><SelectionGraph query={query} financial={{...selector,financial:true}} financialData={data?.finance}
         financeLabel={scopeText} resultsOnly full={snapshot?.value}/></div>

@@ -32,8 +32,11 @@ def inspect_db(c, full=False):
     objects = dict(c.execute("SELECT name,type FROM sqlite_master WHERE name NOT GLOB 'sqlite_*'"))
     if any(kind not in ('table', 'index') for kind in objects.values()):
         raise ValueError('Unexpected database objects')
+    # final_context arrived in analysis v4; pokercraft_finishes in v5.
+    # Later additive tables used the same analysis version, so only their
+    # absence is optional. Every present table still needs its exact shape.
     for name, (columns, references) in expected_schema().items():
-        if name not in objects and (name in ('partial_tournaments', 'tournament_finance', 'summary_diagnostics', 'audit24_state', 'audit241_state', 'ev_diagnostics') or (name == 'final_context' and version < 4) or (name == 'pokercraft_finishes' and version < 4)):
+        if name not in objects and (name in ('partial_tournaments', 'tournament_finance', 'summary_diagnostics', 'audit24_state', 'audit241_state', 'ev_diagnostics') or (name == 'final_context' and version < 4) or (name == 'pokercraft_finishes' and version < 5)):
             continue
         if (objects.get(name) != 'table' or
                 list(map(tuple, c.execute(f'PRAGMA table_info({name})'))) != columns or

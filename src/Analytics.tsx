@@ -26,6 +26,9 @@ export const fmt = (v: number | null | undefined, d = 0, sign = false) =>
 export const resultTone = (value: number | null | undefined) =>
   value == null || !Number.isFinite(value) || value === 0 ? "" : value > 0 ? "positive" : "negative";
 export const seriesColors={net:"#37d89b",ev:"#ff9c45",showdown:"#6aaaff",nonShowdown:"#ff656d"};
+// Shared whole-selection outcome rate, preserving the existing denominator.
+export const outcomeRate = (hands:number, points?:number[]) =>
+  hands>0&&points?.length?100*points[points.length-1]/hands:null;
 const colors = ["#6aa8ff", seriesColors.net, seriesColors.ev, seriesColors.net, seriesColors.ev, seriesColors.nonShowdown];
 function Spark({ values, index }: { values: number[]; index: number }) {
   const min = Math.min(...values),
@@ -60,7 +63,7 @@ export function Metrics({ data, stage = "rush", nonShowdown, roi }: { data: Pick
   const { graph, summary: s } = data;
   const end = graph[graph.length - 1];
   const signedValues = [null, end?.[1], end?.[2], s.bb100, s.evbb100,
-    s.n>0&&nonShowdown?.length?100*nonShowdown[nonShowdown.length-1]/s.n:null];
+    outcomeRate(s.n,nonShowdown)];
   const list = [
     fmt(s.n),
     end?fmt(end[1], 1, true):"—",
