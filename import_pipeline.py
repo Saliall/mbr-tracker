@@ -9,8 +9,9 @@ def prepare(raw):
     from store import parse, adjusted
     try:
         h=parse(raw)
-        ev=adjusted(h) if h.stage in ('rush','final') else (None,'not analyzed')
-        return h,ev,None
+        notes=[]
+        ev=adjusted(h,notes) if h.stage in ('rush','final') else (None,'not analyzed')
+        return h,(*ev,notes),None
     except (ValueError,OverflowError,KeyError,IndexError) as e:
         return None,None,str(e)
 

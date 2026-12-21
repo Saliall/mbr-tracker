@@ -6,6 +6,7 @@ The Qt application has its own Alpha update channel. The original Tk client
 import json
 import sys
 import os
+import sqlite3
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from contextlib import closing
@@ -16,7 +17,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.24'
+UI_VERSION = '0.3.0-alpha.24.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak')
@@ -75,6 +76,16 @@ def prepare(c, report):
     if store.needs_reanalysis(c):
         store.rebuild_analysis(c, progress=report)
     store.migrate_audit24(c)
+
+
+def export_diagnostics(path, diagnostics):
+    # Only aggregate counts from the active archive; no hand IDs or cards.
+    try:
+        with databases.session(lease_timeout=.35) as manager, closing(manager.connect()) as c:
+            equity={'available':True, **store.ev_diagnostic_counts(c)}
+    except (OSError,ValueError,RuntimeError,sqlite3.Error):
+        equity={'available':False}
+    return diagnostics.export(path,equity=equity)
 
 
 def cancellable_query(connection, cancelled):
@@ -571,7 +582,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 analysis.cancel(all_reads=True)
             try:
                 (analysis if tag is not None else normal).submit(
-                key, lambda cancelled: diagnostics.export(path) if kind == 'diagnostics'
+                key, lambda cancelled: export_diagnostics(path,diagnostics) if kind == 'diagnostics'
                 else run(kind, payload, emit, cancelled, audit_import=kind=='import',
                          archive_cache=archive_cache if tag is None else None,
                          import_context=import_context if kind=='import' else None,

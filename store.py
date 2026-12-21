@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS partial_tournaments(tournament TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS pokercraft_finishes(tournament TEXT PRIMARY KEY, evidence TEXT);
 CREATE INDEX IF NOT EXISTS final_filter ON final_context(participants,prior,effective_bb);
 CREATE TABLE IF NOT EXISTS audit24_state(done INTEGER PRIMARY KEY CHECK(done=1));
+CREATE TABLE IF NOT EXISTS audit241_state(done INTEGER PRIMARY KEY CHECK(done=1));
+CREATE TABLE IF NOT EXISTS ev_diagnostics(hand_id TEXT PRIMARY KEY REFERENCES hands(id) ON DELETE CASCADE,reason TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS summary_diagnostics(digest TEXT PRIMARY KEY,raw TEXT NOT NULL,reason TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS hands_buyin ON hands(buyin);
 CREATE INDEX IF NOT EXISTS hands_filter ON hands(stage,played,buyin,level);
@@ -97,8 +99,10 @@ def rebuild_analysis(c, progress=lambda n:None):
             h=parse(row['raw'])
             if h.id!=row['id'] or h.stage!=row['stage'] or h.hero.won-h.hero.paid!=row['net']:
                 raise ValueError('Stored hand failed reanalysis invariant: '+row['id'])
-            value,status=adjusted(h)
+            notes=[]
+            value,status=adjusted(h,notes)
             c.execute('UPDATE hands SET ev=?,ev_status=? WHERE id=?',(value,status,h.id))
+            save_ev_diagnostics(c,h.id,notes)
             c.execute('DELETE FROM stats WHERE hand_id=?',(h.id,))
             if h.stage=='final':
                 c.executemany('UPDATE players SET position=? WHERE hand_id=? AND name=?',
@@ -146,29 +150,47 @@ def normalize_limits(c):
         c.executemany("UPDATE hands SET buyin=? WHERE buyin=?", changes)
 
 
+def save_ev_diagnostics(c, ident, notes):
+    if notes:
+        c.execute('INSERT OR REPLACE INTO ev_diagnostics VALUES(?,?)',(ident,notes[0]))
+    else:
+        c.execute('DELETE FROM ev_diagnostics WHERE hand_id=?',(ident,))
+
+
+def ev_diagnostic_counts(c):
+    return dict(c.execute('SELECT reason,count(*) FROM ev_diagnostics GROUP BY reason'))
+
+
 def migrate_audit24(c):
-    """Additive, atomic migration; never regenerate equity tables or ledgers."""
-    if c.execute("SELECT 1 FROM audit24_state").fetchone():
+    """Atomic legacy repair and alpha.24.1 recovery; no full equity replay."""
+    if c.execute("SELECT 1 FROM audit24_state").fetchone() and c.execute("SELECT 1 FROM audit241_state").fetchone():
         with c: normalize_limits(c)
         return
-    from ev import repair_stored_mixed
+    from ev import repair_stored_mixed, recover_stored_mixed
     with c:
         c.execute('BEGIN IMMEDIATE')
-        if c.execute("SELECT 1 FROM audit24_state").fetchone(): return
+        legacy=not c.execute("SELECT 1 FROM audit24_state").fetchone()
+        recover=not c.execute("SELECT 1 FROM audit241_state").fetchone()
         normalize_limits(c)
-        # A mixed correction requires unequal contribution caps and at least
-        # three live players. Complete HU pots already used actual awards.
-        candidates=c.execute("""SELECT h.id,h.raw,h.ev,h.ev_status FROM hands h
-            WHERE h.ev_status IN ('adjusted','partial') AND h.ev IS NOT NULL
+        if not (legacy or recover): return
+        # Narrow by persisted EV/status and actual live contribution caps.
+        predicate = "h.ev_status IN ('adjusted','partial')" if legacy else "h.ev_status='unresolved' AND h.ev=h.net"
+        repair=repair_stored_mixed if legacy else recover_stored_mixed
+        candidates=c.execute(f"""SELECT h.id,h.raw,h.ev,h.ev_status,h.net FROM hands h
+            WHERE {predicate} AND h.ev IS NOT NULL
               AND (SELECT count(*) FROM players p WHERE p.hand_id=h.id AND NOT p.folded)>=3
               AND (SELECT min(paid)<max(paid) FROM players p WHERE p.hand_id=h.id AND NOT p.folded)""")
-        for ident,raw,old,status in candidates:
+        for ident,raw,old,status,net in candidates:
             h=parse(raw)
-            value,state=repair_stored_mixed(h,old,status)
+            if h.id!=ident or h.hero.won-h.hero.paid!=net:
+                raise ValueError('Stored hand failed mixed EV recovery invariant: '+ident)
+            notes=[]
+            value,state=repair(h,old,status,notes)
             if value!=old or state!=status:
                 c.execute('UPDATE hands SET ev=?,ev_status=? WHERE id=?',(value,state,ident))
-        c.execute('INSERT INTO audit24_state VALUES(1)')
-
+            save_ev_diagnostics(c,ident,notes)
+        c.execute('INSERT OR IGNORE INTO audit24_state VALUES(1)')
+        c.execute('INSERT OR IGNORE INTO audit241_state VALUES(1)')
 
 _FATAL_IMPORT_CODES = {
     sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB,
@@ -291,8 +313,10 @@ def reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishe
             if h.id!=row['id'] or h.hero.won-h.hero.paid!=row['net']:
                 raise ValueError('Stored hand failed classification invariant')
             h.stage_evidence='rush'
-            value,status=adjusted(h)
+            notes=[]
+            value,status=adjusted(h,notes)
             c.execute("UPDATE hands SET stage='rush',ev=?,ev_status=? WHERE id=?",(value,status,h.id))
+            save_ev_diagnostics(c,h.id,notes)
             c.execute('DELETE FROM stats WHERE hand_id=?',(h.id,))
             save_analysis(c,h)
             counts[reason]+=1
@@ -392,9 +416,10 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
                         h,values,error=prepared
                         if error is not None: raise ValueError(error)
                         actual=h.hero.won-h.hero.paid
-                        ev,status=values
+                        ev,status,notes=values
                         with batch.hand(h.stage):
                             c.execute('INSERT INTO hands VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(h.id,h.tournament,h.stage,h.table_size,h.date,h.buyin,h.level,h.bb,h.raw,digest,json.dumps(h.board),json.dumps(h.actions),actual,ev,status))
+                            if notes: save_ev_diagnostics(c,h.id,notes)
                             top=sorted((p.stack for p in h.players.values()),reverse=True)[:2]
                             largest,runner=(top+[0,0])[:2]
                             c.executemany('INSERT INTO players VALUES(?,?,?,?,?,?,?,?,?,?)',

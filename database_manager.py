@@ -33,7 +33,7 @@ def inspect_db(c, full=False):
     if any(kind not in ('table', 'index') for kind in objects.values()):
         raise ValueError('Unexpected database objects')
     for name, (columns, references) in expected_schema().items():
-        if name not in objects and (name in ('partial_tournaments', 'tournament_finance', 'summary_diagnostics', 'audit24_state') or (name == 'final_context' and version < 4) or (name == 'pokercraft_finishes' and version < 4)):
+        if name not in objects and (name in ('partial_tournaments', 'tournament_finance', 'summary_diagnostics', 'audit24_state', 'audit241_state', 'ev_diagnostics') or (name == 'final_context' and version < 4) or (name == 'pokercraft_finishes' and version < 4)):
             continue
         if (objects.get(name) != 'table' or
                 list(map(tuple, c.execute(f'PRAGMA table_info({name})'))) != columns or
@@ -346,7 +346,7 @@ class Manager:
                              CROSS JOIN src.hands h ON h.tournament=g.t''')
             # A matching raw history is insufficient if stored analysis differs.
             # Compare only overlapping IDs, using the hand indexes on each side.
-            for table in ('hands', 'players', 'stats', 'final_context'):
+            for table in ('hands', 'players', 'stats', 'final_context', 'ev_diagnostics'):
                 col = 'id' if table == 'hands' else 'hand_id'
                 left = f'SELECT * FROM src.{table} WHERE {col}=p.id'
                 right = f'SELECT * FROM main.{table} WHERE {col}=p.id'
@@ -359,7 +359,7 @@ class Manager:
             total = c.execute('SELECT count(*) FROM picked').fetchone()[0]
             c.execute('DELETE FROM picked WHERE EXISTS(SELECT 1 FROM main.hands h WHERE h.id=picked.id)')
             copied = c.execute('SELECT count(*) FROM picked').fetchone()[0]
-            for table in ('hands', 'players', 'stats', 'final_context'):
+            for table in ('hands', 'players', 'stats', 'final_context', 'ev_diagnostics'):
                 col = 'id' if table == 'hands' else 'hand_id'
                 c.execute(f'''INSERT INTO main.{table} SELECT s.* FROM picked p
                              CROSS JOIN src.{table} s ON p.id=s.{col}''')

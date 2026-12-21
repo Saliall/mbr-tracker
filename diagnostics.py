@@ -90,10 +90,12 @@ class Diagnostics:
                 continue
         return dict(format=1,available=self.available,version=self.version,model=self.model,events=list(events))
 
-    def export(self, target):
+    def export(self, target, *, equity=None):
         target=Path(target)
         with target.open("x",encoding="utf-8") as file:
-            json.dump(self.snapshot(),file,indent=2,allow_nan=False)
+            data=self.snapshot()
+            if equity is not None: data["equity_award_diagnostics"]=equity
+            json.dump(data,file,indent=2,allow_nan=False)
         return True
 
     def close(self):
