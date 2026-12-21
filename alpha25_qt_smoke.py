@@ -40,11 +40,11 @@ class Layout:
         def hover(selector):
             js(f"const b=document.querySelector({json.dumps(selector)});if(!b)return false;b.dispatchEvent(new PointerEvent('pointerover',{{bubbles:true,pointerType:'mouse'}}));return true;")
         def profile(name, extra="true"):
-            shot(name,"const e=document.querySelector('.interactive-profile');if(!e||!("+extra+"))return false;return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,groups:e.querySelectorAll('.profile-group-header').length,text:e.querySelector('.profile-summary')?.textContent};")
+            shot(name,"const e=document.querySelector('.interactive-profile');if(!e||!("+extra+"))return false;const right=e.querySelector('.profile-detail-pane'),left=e.querySelector('.profile-stat-pane');if(right.clientWidth<290||right.getBoundingClientRect().right>innerWidth)return false;return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,leftWidth:left.clientWidth,rightWidth:right.clientWidth,groups:e.querySelectorAll('.profile-group-header').length,text:e.querySelector('.profile-summary')?.textContent};")
         def matrix(name,selector):
             shot(name,f"""const e=document.querySelector({json.dumps(selector)});if(!e)return false;
                 const m=e.querySelector('.stat-matrix'),cells=['KK','AKs','AA','72o'].map(k=>m?.querySelector('[data-holding="'+k+'"]'));
-                if(cells.some(x=>!x))return false;
+                if(cells.some(x=>!x)||m.scrollWidth>m.clientWidth+2)return false;
                 const values=cells.map(x=>x.dataset.frequency??null),colors=cells.map(x=>getComputedStyle(x).backgroundColor);
                 if(JSON.stringify(values)!=='["0","50","100",null]'||new Set(colors).size!==4||!cells[1].dataset.statTooltip?.includes('1/2')||!cells[1].dataset.leakStat)return false;
                 return {{width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,values,colors,stat:e.querySelector('.profile-matrix-box')?.dataset.profileStat,position:e.querySelector('.profile-matrix-box')?.dataset.profilePosition,count:m.querySelectorAll('button').length}};""")
@@ -69,7 +69,11 @@ class Layout:
         click('.profile-hover [data-holding="AKs"]')
         matrix("04-pinned-rfi-utg",".profile-detail-pane")
         shot("05-pinned-hands","""const e=document.querySelector('.profile-detail-pane .profile-hand-list');
-            if(!e||e.dataset.profileHolding!=='AKs'||e.querySelectorAll('.profile-hand').length!==1||!e.querySelector('[aria-label="Replay BR102"]'))return false;return {holding:e.dataset.profileHolding,text:e.textContent.slice(0,200),actions:!!e.querySelector('.profile-action-line')};""")
+            if(!e||e.dataset.profileHolding!=='AKs'||e.querySelectorAll('.profile-hand').length!==1||!e.querySelector('[aria-label="Replay BR102"]')||e.querySelector('.profile-hand').getBoundingClientRect().bottom>innerHeight)return false;return {holding:e.dataset.profileHolding,text:e.textContent.slice(0,200),actions:!!e.querySelector('.profile-action-line')};""")
+        js("""const b=document.querySelector('.profile-detail-pane [data-holding="AKs"]');if(!b)return false;b.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:680,clientY:300}));return true;""")
+        click('.leak-menu [role="menuitem"]')
+        shot("05b-leak-context","""const e=document.querySelector('.leak-dialog [data-leak-preview]');if(!e||!e.textContent.includes('1/2'))return false;return {preview:e.textContent.slice(0,250)};""")
+        text_button('.leak-dialog button','Cancel')
         text_button('.profile-detail-pane .profile-outcomes button','Missed opportunities')
         shot("06-missed-hand","""const e=document.querySelector('.profile-detail-pane .profile-hand-list');
             if(!e||e.dataset.profileOutcome!=='missed'||e.querySelectorAll('.profile-hand').length!==1||!e.querySelector('[aria-label="Replay BR103"]'))return false;return {holding:e.dataset.profileHolding,text:e.textContent.slice(0,200)};""")
@@ -111,6 +115,11 @@ class Layout:
         replay_check("17-small-laptop","r.right<=innerWidth+1&&r.bottom<=innerHeight+1")
         click('[aria-label="Close replayer"]')
         profile("18-small-final-profile","e.querySelector('[data-profile-cell=RFI][data-profile-cell-position=BTN]')")
+        resize(1342,704)
+        click('[data-workspace="Settings"]')
+        js("""const e=document.querySelector('[aria-label="Language"]');if(!e)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,'ru');e.dispatchEvent(new Event('change',{bubbles:true}));return true;""")
+        click('[data-workspace="Player Profile"]')
+        profile("19-final-profile-ru","document.documentElement.lang==='ru'&&e.querySelector('[data-profile-cell=RFI][data-profile-cell-position=BTN]')")
 
         timer=QTimer(window)
         timer.setInterval(80)

@@ -23,7 +23,7 @@ export function FloatingReplay({children,close}:{children:ReactNode;close:()=>vo
  useEffect(()=>{
   const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
   root.current?.focus({preventScroll:true});
-  const resize=()=>setBounds(b=>clampWindow(b,innerWidth,innerHeight));
+  const resize=()=>setBounds(b=>clampWindow(b.h>innerHeight-12?{...b,h:Math.max(340,innerHeight-55),y:45}:b,innerWidth,innerHeight));
   window.addEventListener("resize",resize);
   return ()=>{window.removeEventListener("resize",resize);if(previous?.isConnected&&previous.getClientRects().length)previous.focus({preventScroll:true});};
  },[]);

@@ -53,7 +53,7 @@ function ContextControls({pick,stage,local,setLocal}:{pick:ProfilePick;stage:str
  if(axes.includes("aggressor"))options.aggressor=["Decision aggressor",positions];
  if(pick.stat.includes("direct push")){options.pusher=["Direct pusher position",positions];options.push_depth=["Direct shove effective stack",depthOptions];}
  if(spec?.controls.includes("sizing"))options.sizing=["Open size",[["small","≤2.25 BB"],["medium",">2.25–3 BB"],["large",">3 BB"]]];
- if(spec?.controls.includes("relative")){options.street=["Position street",[["flop","Flop"],["turn","Turn"],["river","River"]]];options.relative=["Relative position",[["ip","In position (IP)"],["oop","Out of position (OOP)"]]];}
+ if(spec?.controls.includes("relative")||["Flop","Turn","River","Postflop"].includes(STATS[pick.stat]?.group)){options.street=["Position street",[["flop","Flop"],["turn","Turn"],["river","River"]]];options.relative=["Relative position",[["ip","In position (IP)"],["oop","Out of position (OOP)"]]];}
  const choice=options[axis]??options.depth;
  function update(value:string){
   const next={...local};if(value)next[axis]=value;else delete next[axis];
@@ -158,24 +158,24 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
     <tbody><tr className="profile-group-header"><th colSpan={columns.length+2}>{t("Aggression")}</th></tr><tr><td colSpan={columns.length+2}><Aggression query={query} cache={cache}/></td></tr></tbody>
    </table></div>
   </div>
-  <aside className="profile-detail-pane" aria-label={t("Pinned detail")}>
+  <div role="region" className="profile-detail-pane" aria-label={t("Pinned detail")}>
    {!pinned||!matrix?<div className="profile-empty"><b>{t("Interactive detail")}</b><p>{t("Hover over a statistic to preview its matrix. Click to pin it, then choose a starting hand.")}</p><button className="btn" onClick={()=>pin({stat:"@sample"})}>{t("Hands in this selection")}</button></div>:<>
     <div className="profile-detail-head"><strong>{labelOf(pinned)}</strong><button className="btn" onClick={()=>{setPinned(undefined);setHover(undefined);setPinnedHover("");}}>{t("Close detail")}</button></div>
     <ContextControls key={labelOf(pinned)} pick={pinned} stage={stage} local={local} setLocal={v=>{setLocal(v);setHolding("");setPinnedHover("");}}/>
     {sampleMode(pinned.stat)&&<SampleResults query={matrix} cache={cache}/>}
     {!sampleMode(pinned.stat)&&<OutcomeButtons outcome={outcome} onChange={setOutcome}/>}
-    <div ref={pinnedMatrixRef} className="profile-pinned-matrix" onPointerEnter={clearHand} onPointerLeave={leaveHand}>
+    <div className="profile-drill-body"><div ref={pinnedMatrixRef} className="profile-pinned-matrix" onPointerEnter={clearHand} onPointerLeave={leaveHand}>
       <DetailMatrix matrix={matrix} pick={pinned} cache={cache} holding={holding} onHover={h=>{clearHand();setPinnedHover(h===holding?"":h);}} onChoose={h=>{setHolding(h);setPinnedHover("");}}/>
       {!!pinnedHover&&pinnedRect&&createPortal(<div className="profile-hand-popover" style={{left:Math.max(6,Math.min(innerWidth-336,pinnedRect.left-336)),top:Math.max(6,Math.min(innerHeight-330,pinnedRect.top))}} onPointerEnter={clearHand} onPointerLeave={leaveHand}>
        <ProfileHands key={JSON.stringify([matrix,pinnedHover,outcome])} preview matrix={matrix} holding={pinnedHover} outcome={outcome} cache={cache} openReplay={(id,stage,selection)=>{setHolding(pinnedHover);setPinnedHover("");openReplay(id,stage,selection);}} onPin={()=>{setHolding(pinnedHover);setPinnedHover("");}}/>
       </div>,document.querySelector(".desktop-workspace")??document.body)}
     </div>
-    {holding&&<button className="profile-holding-chip" onClick={()=>setHolding("")}>{holding} × · {t("All")}</button>}
-    <ProfileHands key={JSON.stringify([matrix,holding,outcome])} matrix={matrix} holding={holding} outcome={outcome} cache={cache} openReplay={openReplay}/>
+    <div className="profile-hand-pane">{holding&&<button className="profile-holding-chip" onClick={()=>setHolding("")}>{holding} × · {t("All")}</button>}
+    <ProfileHands key={JSON.stringify([matrix,holding,outcome])} matrix={matrix} holding={holding} outcome={outcome} cache={cache} openReplay={openReplay}/></div></div>
     {modes.length>0&&<div className="profile-extras">{modes.map(m=><button className="btn" key={m} aria-pressed={advanced===m} onClick={()=>setAdvanced(advanced===m?undefined:m)}>{t(m==="hero"?"C-Bet sizing and direct responses":m==="vs"?"Responses to opponent C-Bets":"Response after missed C-Bet OOP")}</button>)}</div>}
     {advanced&&<CBetAnalytics key={JSON.stringify([advanced,matrix])} mode={advanced} query={advancedQuery} cache={cache} openReplay={openReplay}/>}
    </>}
-  </aside>
+  </div>
   {hover&&previewMatrix&&createPortal(<div className={"profile-hover"+(hoverHand?" with-hands":"")} role="region" aria-label={t("Matrix preview")} style={{left:hover.x,top:hover.y}}
    onPointerEnter={clearGrace} onPointerLeave={leave}>
     <div className="profile-hover-main"><div className="profile-detail-head"><b>{labelOf(hover.pick)}</b><button className="btn" onClick={()=>pin(hover.pick)}>{t("Pin detail")}</button></div>

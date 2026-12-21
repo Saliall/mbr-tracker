@@ -179,7 +179,7 @@ def exercise(app, window, page, destination, version, retained):
             b.click(); return true;
         })()""",
         """(() => {
-            if (!document.querySelector('[role="dialog"] [role="status"]')?.textContent.includes('Safety copy kept')) return false;
+            if (!document.querySelector('[aria-label="Databases"] [role="status"]')?.textContent.includes('Safety copy kept')) return false;
             const b=[...document.querySelectorAll('[role="dialog"] button')].find(x=>x.textContent==='Switch');
             if (!b || b.disabled) return false;
             b.click(); return true;

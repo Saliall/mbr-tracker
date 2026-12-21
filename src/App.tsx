@@ -140,6 +140,7 @@ export default function App() {
   }
   function openReplay(id:string, handStage:string, selection?:ReplaySelection) {
     void handStage;
+    window.dispatchEvent(new Event("mbr-clear-tooltip"));
     choose({id,from:page,selection});
     setAnalysisFromReplay(false);
     open("");

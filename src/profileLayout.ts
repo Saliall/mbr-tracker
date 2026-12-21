@@ -10,9 +10,9 @@ export const profileGroups:ProfileGroup[]=[
  {title:"Responses and re-raises",stats:["3bet","4bet","Squeeze","Fold vs 3bet","Call vs 3bet","Fold vs 4bet","Call vs 4bet","Raise"],positions:true},
  {title:"Push / fold",stats:["Push","Open push","Rejam","Call push"],positions:true},
  {title:"Direct shove · two live players",stats:["Call direct push","Fold direct push","Call direct push · Cover","Call direct push · Covered","Call direct push · Equal"],positions:true},
- {title:"Flop",stats:["Flop cbet","Fold vs flop cbet","Flop donk","Flop check-raise"]},
- {title:"Turn",stats:["Turn cbet","Fold vs Turn cbet","Turn check-raise"]},
- {title:"River",stats:["River cbet","Fold vs River cbet","River check-raise","Check raise"]},
+ {title:"Flop",stats:["Flop cbet","Fold vs flop cbet","Flop donk","Flop bet","Flop raise","Flop fold facing wager","Flop check-raise"]},
+ {title:"Turn",stats:["Turn cbet","Fold vs Turn cbet","Turn bet","Turn raise","Turn fold facing wager","Turn check-raise"]},
+ {title:"River",stats:["River cbet","Fold vs River cbet","River bet","River raise","River fold facing wager","River check-raise","Check raise"]},
  {title:"Missed continuation bets",stats:["Missed Flop cbet","Delayed Turn cbet","Turn probe"]},
  {title:"Showdown",stats:["WTSD","WTSD postflop","W$SD","WWSF"]},
 ];
