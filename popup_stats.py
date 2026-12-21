@@ -38,6 +38,7 @@ OPEN_TARGET = (f"(json_extract(h.actions,'$['||{FIRST}||'][3]') + coalesce((SELE
 ROSTER = "(SELECT json_group_array(json_array(x.name,x.position,x.stack,x.paid,x.won,x.folded)) FROM players x WHERE x.hand_id=h.id)"
 PUSHER = "mbr_direct_shove(h.actions,"+ROSTER+",h.bb,'position')"
 PUSH_DEPTH = "mbr_direct_shove(h.actions,"+ROSTER+",h.bb,'depth')"
+DIRECT_SAMPLE = "EXISTS (SELECT 1 FROM stats ds WHERE ds.hand_id=h.id AND ds.name='Hero' AND ds.stat='Fold direct push' AND ds.opps>0)"
 # For these incidence metrics the relevant raise count is fixed. Select a
 # prefix, never the final aggressor of the hand. Initial opener remains a
 # separate axis and does not imply a direct response.
@@ -82,6 +83,7 @@ def contextual(query,args,f):
         if not isinstance(opener,str) or (opener not in POSITION and opener!="unknown"): raise ValueError("Invalid opener position")
         if opener=="unknown": conditions.append("coalesce("+OPENER+",'')=''")
         else: conditions.append(OPENER+"=?");args.append(opener)
+    if f.get("pusher") or f.get("push_depth"):conditions.append(DIRECT_SAMPLE)
     for key,expr,values in (("pusher",PUSHER,POSITION),("push_depth",band(PUSH_DEPTH),BANDS)):
         if value:=f.get(key):
             if not isinstance(value,str) or value not in {*values,"unknown"}:raise ValueError("Invalid shove context")
@@ -134,6 +136,8 @@ def frequencies(c,q,args,f):
         rows["total"]=dict(hands=c.execute("SELECT count(*)"+q,args).fetchone()[0],stats=total)
         return dict(rows=rows)
     dim=axis(f)
+    if f.get("popup_group") in ("pusher","push_depth"):
+        q+=" AND "+DIRECT_SAMPLE
     if f.get("popup_group")=="opener":
         # The opener expression has expensive correlated JSON. When the scope
         # has already eliminated most hands, the small join wins over materialization.

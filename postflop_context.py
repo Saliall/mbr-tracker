@@ -33,7 +33,6 @@ def contexts(raw, roster):
             # Once matched, its actor is no longer involved in active trading.
             pending = last not in active and last is not None and any(committed[n] < price for n in active)
             participants = active | ({last} if pending else set())
-            actual_participants=participants
             if st and committed[name]<price and wager_context is not None:
                 participants=wager_context
             relative = "unknown"
@@ -48,7 +47,7 @@ def contexts(raw, roster):
                                    opponents=participants-{"Hero"},legal=legal))
             acted.add(name)
             if st and kind in ("bets","raises"):
-                wager_context=actual_participants
+                wager_context=active
         if kind == "folds":
             folded.add(name)
         if kind == "return":

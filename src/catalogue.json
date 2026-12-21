@@ -1126,5 +1126,8 @@
   "Cold calls exclude previous voluntary Hero entry and closing calls. Another opponent must still be able to re-raise.": "Cold Call исключает предшествующее добровольное вложение и закрывающий колл. За Hero должен оставаться соперник с легальным ререйзом.",
   "Groups reflect the aggressor at each decision; hands can appear in more than one group.": "Разрез относится к агрессору перед каждым решением; одна раздача может попасть в несколько групп.",
   "Only direct heads-up shove reactions are shown in this breakdown.": "В разрезе только реакции на прямой пуш один на один.",
-  "Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by legal bets, raises, calls, checks and folds. Missing denominators are not 0%.": "Фактор агрессии = (ставки + рейзы) / коллы. Доля агрессивных действий — тот же числитель, делённый на все легальные ставки, рейзы, коллы, чеки и фолды. Отсутствие знаменателя — не 0%."
+  "Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by legal bets, raises, calls, checks and folds. Missing denominators are not 0%.": "Фактор агрессии = (ставки + рейзы) / коллы. Доля агрессивных действий — тот же числитель, делённый на все легальные ставки, рейзы, коллы, чеки и фолды. Отсутствие знаменателя — не 0%.",
+  "First raiser position": "Позиция первого рейзера",
+  "Facing the first raise": "Против первого рейза",
+  "Table-wide stack band applies only to applying pressure, not direct shove reactions.": "Общий диапазон стека применяется только к собственной агрессии, не к реакциям на пуш."
 }

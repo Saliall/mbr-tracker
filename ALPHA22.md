@@ -26,3 +26,11 @@ manager. Original v6 data remains unchanged by derivation except stats/context.
 Existing older historical migrations retain their prior equity-rebuild path
 where required. The original archive is private; only aggregate evidence in
 the separately delivered report. No large benchmarks or expanded campaign.
+
+Follow-up regression: a new side wager after a short all-in uses the two
+still-active players, while the raise responding to the original shove retains
+its three-way context. Direct-shove position/depth breakdown includes only
+hands with direct-shove opportunities (not a misleading count of all archive
+hands); pressure metrics keep their distinct table-wide stack band.
+A three-hand financial result check proves SD + NSD + unclassified = Net
+(40 chips, 2 BB); each category contains exactly one hand.

@@ -54,7 +54,8 @@ def test_direct_push_context_does_not_use_tablewide_effective_stack(tmp_path):
         q=dict(stage="rush",popup_stats=["Fold direct push"],popup_group="push_depth")
         r=explore(c,q)["rows"]
         assert r["under10"]["stats"]["Fold direct push"]==[1,1]
-        assert "Fold direct push" not in r["unknown"]["stats"]
+        assert "unknown" not in r
+        assert r["under10"]["hands"]==1
         assert [x["id"] for x in explore(c,dict(stage="rush",popup_scope={"push_depth":"under10"},stat="Fold direct push",hits=False,page=True))["rows"]]==["BR95"]
 
 
@@ -154,3 +155,31 @@ def test_fast_fold_at_normal_acting_position(size):
     assert parse(first).hero.stats["RFI"]==(0,1)
     assert parse(open_).hero.stats["3bet"]==parse(open_).hero.stats["Cold call"]==(0,1)
     assert parse(three).hero.stats["4bet"]==(0,1)
+
+
+def test_side_wager_after_short_shove_creates_hu_context():
+    import json
+    from postflop_context import contexts
+    # S shoves 20, B raises a new side wager to 60, Hero calls.
+    # B's raise itself responds to the three-way wager; Hero's response to
+    # the new side wager is HU trading between Hero and B.
+    roster={"Hero":["BTN",300],"S":["SB",60],"B":["BB",300]}
+    raw=json.dumps([[0,"Hero","raises",40],[0,"S","calls",40],[0,"B","calls",40],
+                    [1,"S","bets",20],[1,"B","raises",60],[1,"Hero","calls",60]])
+    meta=contexts(raw,roster)[1]
+    assert meta[1]["players"]=="multi"
+    assert meta[2]["players"]=="hu" and meta[2]["relative"]=="ip"
+
+
+def test_unclassified_result_conserves_net(tmp_path):
+    a=hand(1001,"V: raises 20 to 40\nHero: calls 20\n"+FLOP+"\nHero: checks",80,size=5)
+    b=hand(1002,"V: raises 20 to 40\nHero: calls 20\n"+FLOP+"\nHero: checks\nV: bets 20\nHero: folds\nUncalled bet (20) returned to V",80,size=5,winner="V")
+    c=hand(1003,"V: raises 20 to 40\nHero: calls 20\n"+FLOP+"\nHero: checks\nV: checks\n"+TURN+"\nHero: checks\nV: checks\n"+RIVER+"\nHero: checks\nV: checks\n*** SHOWDOWN ***",80,size=5)
+    p=tmp_path/"t.txt";p.write_text("\n".join((a,b,c)))
+    with closing(connect(":memory:")) as db:
+        assert import_paths(db,[p])==({"rush":3},[])
+        g=explore(db,dict(stage="rush",graph_only=True,breakdown=True))
+        t=explore(db,dict(stage="rush",popup_results=True,popup_group="total"))["rows"]["total"]
+        assert g["breakdown"]["counts"]==dict(showdown=1,non_showdown=1,unknown=1)
+        assert sum(g["breakdown"][x][-1] for x in ("showdown","non_showdown","unknown"))==g["graph"][-1][1]==2
+        assert t["net"]==sum(t[x] for x in ("showdown","non_showdown","unknown"))==40

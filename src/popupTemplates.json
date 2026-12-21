@@ -130,7 +130,7 @@
         "blocks": [
           {
             "kind": "rates",
-            "title": "Facing an opener",
+            "title": "Facing the first raise",
             "stats": [
               "Cold call",
               "Fold vs open"
@@ -253,7 +253,8 @@
           "position",
           "push_depth",
           "seats",
-          "pusher"
+          "pusher",
+          "depth"
         ],
         "controls": [],
         "note": "Coverage compares the two live players’ starting stacks when facing a direct shove. It does not award a bounty or measure ICM.",
@@ -481,7 +482,8 @@
           "seats",
           "position",
           "push_depth",
-          "pusher"
+          "pusher",
+          "depth"
         ],
         "controls": [],
         "note": "Coverage compares the two live players’ starting stacks when facing a direct shove. It does not award a bounty or measure ICM.",
@@ -684,7 +686,7 @@
         "blocks": [
           {
             "kind": "rates",
-            "title": "Facing an opener",
+            "title": "Facing the first raise",
             "stats": [
               "Cold call",
               "Fold vs open"

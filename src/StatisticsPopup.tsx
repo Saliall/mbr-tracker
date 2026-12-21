@@ -17,7 +17,7 @@ type Result={hands:number;net:number|null;bb100:number|null;evbb100:number|null;
 type Rows<T>={rows:Record<string,T>};
 const order=["UTG","UTG+1","MP","MP+1","HJ","CO","BTN","BTN/SB","SB","BB"];
 const depths=[["under10","<10 BB"],["mid10","10–<20 BB"],["mid20","20–<40 BB"],["over40","40+ BB"]] as const;
-const axes:Record<Axis,string>={total:"Total",position:"Hero position",depth:"Profile stack band",seats:"Players dealt in",opener:"Opener position",aggressor:"Decision aggressor",pusher:"Direct pusher position",push_depth:"Direct shove effective stack"};
+const axes:Record<Axis,string>={total:"Total",position:"Hero position",depth:"Profile stack band",seats:"Players dealt in",opener:"First raiser position",aggressor:"Decision aggressor",pusher:"Direct pusher position",push_depth:"Direct shove effective stack"};
 const resultCols=[["net","Net Chips"],["bb100","BB/100"],["evbb100","EV BB/100"],["showdown","Showdown"],["non_showdown","Non-showdown"],["unknown","Unclassified"]] as const;
 const statTitle=(id:string)=>t(statisticRegistry[id]?.label??(id==="@sample"?"Hands":id));
 const compactRate=(h:number,o:number)=>frequency(o?100*h/o:null,1,"∅");
@@ -49,7 +49,8 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   const [axis,setAxis]=useState<Axis>(start.position&&spec.axes.includes("position")?"position":spec.axes[0]);
   const [local,setLocal]=useState<PopupScope>({});
   const shoveAxis=axis==="pusher"||axis==="push_depth";
-  const keys=allKeys.filter(id=>(!shoveAxis||id.includes("direct push"))&&(!local.relative||statisticRegistry[id]?.group.toLowerCase()===local.street));
+  const pressureAxis=spec.id==="push"&&axis==="depth";
+  const keys=allKeys.filter(id=>(!shoveAxis||id.includes("direct push"))&&(!pressureAxis||!id.includes("direct push"))&&(!local.relative||statisticRegistry[id]?.group.toLowerCase()===local.street));
   const [pin,setPin]=useState(false),[wide,setWide]=useState(false);
   const [pane,setPane]=useState<"tables"|"history"|"matrix">("tables");
   const [pick,setPick]=useState({stat:start.stat&&keys.includes(start.stat)?start.stat:spec.focus,group:start.position??"total"});
@@ -127,7 +128,8 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   const focusLabel=focusIsResult?(metric==="hands"?t("Hands"):t(resultCols.find(([key])=>key===metric)?.[1]??"Hands")):statTitle(focusStat);
   const canDrill=focusIsResult?resultN>0:nOpp>0;
   const scoped:PopupScope={...scope};
-  if(pick.group!=="total"&&axis!=="total"){scoped[focusIsResult?resultAxis:axis]=pick.group;if(!focusIsResult&&axis==="aggressor")scoped.context_stat=focusStat;}
+  const selectedAxis=focusIsResult?resultAxis:axis;
+  if(pick.group!=="total"&&selectedAxis!=="total"){scoped[selectedAxis]=pick.group;if(!focusIsResult&&axis==="aggressor")scoped.context_stat=focusStat;}
   if(focusIsResult&&bucket)scoped.result=bucket;
   const selection={...query,popup_scope:scoped,...(focusIsResult?{}:{stat:focusStat,hits})};
   const matrix=usePopupQuery<StatData>("night_stat_detail",pane==="matrix"&&canDrill?
@@ -173,14 +175,14 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
         {chooser("position","Hero position",order.map(x=>[x,x]))}
         {spec.id!=="push"&&chooser("depth","Profile stack band",depths)}
         {(stage==="final"||axis==="seats")&&chooser("seats","Players dealt in",seats(stage).map(n=>[n,n==="2"?"2 · HU":n==="3"?"3 · 3-max":n]))}
-        {spec.controls.includes("opponent")&&chooser("opener","Opener position",order.map(x=>[x,x]))}
+        {spec.controls.includes("opponent")&&chooser("opener","First raiser position",order.map(x=>[x,x]))}
         {spec.controls.includes("sizing")&&chooser("sizing","Open size", [["small","≤2.25 BB"],["medium",">2.25–3 BB"],["large",">3 BB"]])}
         {spec.controls.includes("pot")&&chooser("pot","Pot type", [["unraised","Unraised"],["single","Single-raised pot"],["threebet","3-bet pot"],["fourbet","4-bet pot"]])}
         {spec.controls.includes("relative")&&<>{chooser("street","Position street",[["flop","Flop"],["turn","Turn"],["river","River"]])}
           {local.street&&chooser("relative","Relative position",[["ip","In position (IP)"],["oop","Out of position (OOP)"]])}</>}
         {Object.keys(local).length>0&&<button className="btn" onClick={()=>{setLocal({});setHand("");setPick({...pick,group:"total"});}}>{t("Reset popup filters")}</button>}
       </div>
-      <p className="popup-note">{t(spec.note)} {axis==="aggressor"&&t("Groups reflect the aggressor at each decision; hands can appear in more than one group.")} {shoveAxis&&t("Only direct heads-up shove reactions are shown in this breakdown.")} {t("Local filters intersect your current archive filters.")}</p>
+      <p className="popup-note">{t(spec.note)} {axis==="aggressor"&&t("Groups reflect the aggressor at each decision; hands can appear in more than one group.")} {shoveAxis&&t("Only direct heads-up shove reactions are shown in this breakdown.")} {pressureAxis&&t("Table-wide stack band applies only to applying pressure, not direct shove reactions.")} {t("Local filters intersect your current archive filters.")}</p>
       <div className="popup-nav" role="group" aria-label={t("Popup views")}>
         {(["tables","history","matrix"] as const).map((view,i)=><button type="button" key={view} className="btn"
           aria-pressed={pane===view} disabled={view!=="tables"&&!canDrill} onClick={()=>{setPane(view);setHand("");}}>{t(["Comparison","Hands","Matrix"][i])}</button>)}
