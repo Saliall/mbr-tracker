@@ -1,3 +1,4 @@
+import {leakCell,leakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {t,locale} from "./i18n";
 import {Explain, STATS, frequencyHelp} from "./StatInfo";
@@ -359,7 +360,7 @@ const names: Record<string, string> = {
   "4bet": "4-Bet",
 };
 const percent = (s: Stat) => (s.opps ? (100 * s.hits) / s.opps : 0);
-export function Stats({ data, open, stage="rush" }: { data: Pick<Report, "stats" | "summary">; open?: () => void; stage?:string }) {
+export function Stats({ data, open, stage="rush",leakQuery }: { data: Pick<Report, "stats" | "summary">; open?: () => void; stage?:string;leakQuery?:object }) {
   const entries = new Map(data.stats.map(x=>[x.stat,x]));
   return <section className="panel stats">
     <div className="panelhead"><h2>{t("Key stats")}</h2>{open&&<button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button>}</div>
@@ -372,7 +373,7 @@ export function Stats({ data, open, stage="rush" }: { data: Pick<Report, "stats"
             const row=entries.get(key);
             return <div className="stat-summary-row" key={key}>
               <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>
-              <strong>{row?.opps?frequency(percent(row)):"—"}</strong>
+              <strong {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):"—"}</strong>
               <small>{row?.opps?`${fmt(row.hits)}/${fmt(row.opps)}`:"—"}</small>
             </div>;
           })}

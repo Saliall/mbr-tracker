@@ -1,3 +1,4 @@
+import {leakCell,leakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {useCallback,useState} from "react";
 import {t} from "./i18n";
@@ -33,7 +34,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
     const bag=pos?rows.find(row=>row.position===pos)?.counts:d.stats;
     const [hits,opps]=bag?.[stat]??[0,0];
     const label=statName(stat);
-    return <button type="button" className={opps?"pro-value":"pro-value quiet"} data-stat-tooltip={frequencyHelp(stat,hits,opps)}
+    return <button type="button" {...leakCell(leakSource(stat,pos?{...query,chosen:[pos]}:query,[hits,opps],pos))} className={opps?"pro-value":"pro-value quiet"} data-stat-tooltip={frequencyHelp(stat,hits,opps)}
       aria-label={`${label} · ${pos??t("Total")} · ${rate(hits,opps)} · ${hits}/${opps}`}
       onClick={()=>setSpot({family:familyOf(stat),stat,position:pos})}>
       <strong>{d.n?rate(hits,opps):"—"}</strong>

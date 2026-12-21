@@ -67,7 +67,7 @@ export function StageOverview({stage,filters,openPositions}: {stage:Stage;filter
   return <>
     <Metrics stage={stage} data={data} nonShowdown={snapshot.breakdown?.non_showdown} roi={money?.value?.total.roi??null} />
     <div className="overview-coverage">{t("Net")} <span className={resultTone(snapshot.summary.chips)}>{fmt(snapshot.summary.chips, 0, true)}</span> {t("chips · EV")} <span className={resultTone(snapshot.summary.ev)}>{fmt(snapshot.summary.ev, 2, true)}</span> {t("chips · Partial or unresolved:")} {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)}</div>
-    <div className="dashboard archive-dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} stage={stage} open={openPositions} /></div>
+    <div className="dashboard archive-dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} stage={stage} open={openPositions} leakQuery={handScope(stage,filters)}/></div>
     <FinancialTable data={money?.value} error={money?.error}/>
     {stage==="final"&&<FinalRoster filters={filters}/>}
   </>;

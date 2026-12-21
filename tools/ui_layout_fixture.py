@@ -43,9 +43,24 @@ def build_finance(path):
             z.writestr("b.txt",summary(1002,payout="$0"))
             z.writestr("c.txt",summary(1003,nominal="5",cost="$2+$0.25+$2.75",payout="$7.50",date="2026/01/02 00:00:00"))
 
+def build_leak_new(path):
+    from datetime import datetime,timedelta
+    new=(datetime.now()+timedelta(days=1)).strftime("%Y/%m/%d %H:%M:%S")
+    newer=(datetime.now()+timedelta(days=2)).strftime("%Y/%m/%d %H:%M:%S")
+    a=allin(9501).replace("2026/01/01 00:00:00",new)
+    b=(walk(9502).replace("2026/01/01 00:00:00",newer)
+       .replace("UTG: folds","UTG: raises 20 to 40")
+       .replace("SB: folds\nHero collected 50 from pot",
+                "SB: folds\nHero: folds\nUncalled bet (20) returned to UTG\nUTG collected 70 from pot")
+       .replace("Total pot 50","Total pot 70"))
+    old=allin(9503).replace("2026/01/01 00:00:00","2026/01/02 00:00:00")
+    Path(path).write_text("\n".join([a,b,old]),encoding="utf-8")
+
 
 if __name__ == "__main__":
-    if "--sessions" in sys.argv[2:]:
+    if "--leak-new" in sys.argv[2:]:
+        build_leak_new(sys.argv[1])
+    elif "--sessions" in sys.argv[2:]:
         from tests.test_sessions import build_session_fixture
         build_session_fixture(sys.argv[1])
     elif "--finance" in sys.argv[2:]:

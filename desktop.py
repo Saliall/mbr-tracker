@@ -16,10 +16,10 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.22'
+UI_VERSION = '0.3.0-alpha.23'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak')
 
 
 def overview(c):
@@ -81,14 +81,14 @@ def cancellable_query(connection, cancelled):
 
 
 def mutates(kind, payload):
-    return kind == 'import' or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
+    return kind == 'import' or (kind=='leak' and payload.get('action') in ('create','edit','archive','restore','delete')) or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
 
 
 def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, audit_import=False, archive_cache=None, import_context=None, import_cancel=lambda:False):
     """Execute one command on the worker thread. Qt is imported only by main()."""
     if kind not in COMMANDS:
         raise ValueError('Unknown command')
-    if archive_cache is not None and mutates(kind, payload):
+    if archive_cache is not None and kind!="leak" and mutates(kind, payload):
         archive_cache.clear()
     if kind == 'night_range':
         from night_ranges import status
@@ -136,7 +136,11 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
             cancellable_query(c, cancelled)
         if kind == 'status':
             # Reported before any recalculation so the UI can show pending work.
-            return dict(overview(c), database=manager.get()['name'])
+            return dict(overview(c), database=manager.get()['name'],database_id=manager.get()['id'])
+        if kind == 'leak':
+            from leak_tracker import command
+            c.execute('BEGIN')
+            return command(c,manager.db,manager.get(),payload,cache=archive_cache,cancelled=cancelled)
         if kind == 'import':
             databases.summary.cache_clear()
             # store.import_paths recalculates first and reports isolated per-file errors.
@@ -172,7 +176,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
                 return explore(c, payload)
             filters = {k:v for k,v in payload.items() if k not in ('ui_shell','shell_lite')}
             return dict(snapshot(c, filters, ui_shell=payload.get('ui_shell') is True,
-                                 shell_lite=payload.get('shell_lite') is True),database=manager.get()['name'])
+                                 shell_lite=payload.get('shell_lite') is True),database=manager.get()['name'],database_id=manager.get()['id'])
 
         if archive_cache is not None and (kind in ('night_stat_detail','report') or
                 kind=='explore' and not payload.get('raw') and (not payload.get('transitions') or payload.get('transitions_summary'))):
