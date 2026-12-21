@@ -38,7 +38,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
       aria-label={`${label} · ${pos??t("Total")} · ${rate(hits,opps)} · ${hits}/${opps}`}
       onClick={()=>setSpot({family:familyOf(stat),stat,position:pos})}>
       <strong>{d.n?rate(hits,opps):"—"}</strong>
-      
+
     </button>;
   }
   function block([title,keys]:StatGroup,position=false) {

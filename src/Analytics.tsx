@@ -376,7 +376,7 @@ export function Stats({ data, open, stage="rush",leakQuery }: { data: Pick<Repor
             return <div className="stat-summary-row" key={key}>
               <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>
               <strong data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):"—"}</strong>
-              
+
             </div>;
           })}
         </section>)}
