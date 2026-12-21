@@ -4,6 +4,7 @@ import "./index.css";
 import App from "./App";
 import "./visual-polish.css";
 import "./workbench.css";
+import "./profile-overview.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -238,8 +238,7 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true}:{stage:s
   const chosen = position ? [position] : [];
   const response = useQuery<Snapshot>({...query,chosen,profile_only:true});
   const data = response?.value;
-  return <section className="pp-profile">
-    <div className="panel analysis-toolbar">
+  const controls=<div className="panel analysis-toolbar">
 
       <label>{t("Seats")} <select className="btn" aria-label={t("Profile seats")} value={seats}
         onChange={event=>{setSeats(event.target.value);setPosition('')}}>
@@ -253,9 +252,11 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true}:{stage:s
         <option value="">{t("All")}</option><option value="under10">&lt;10 BB</option><option value="mid10">10–&lt;20 BB</option>
         <option value="mid20">20–&lt;40 BB</option><option value="over40">40+ BB</option>
       </select></label>
-    </div>
+    </div>;
+  return <section className="pp-profile">
+    {!data&&controls}
     {!data&&<p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p>}
-      <PlayerProfile key={position} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
+      <PlayerProfile controls={controls} key={position} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
   </section>;
 }
 

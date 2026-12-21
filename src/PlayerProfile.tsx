@@ -1,3 +1,4 @@
+import {Layers,Shuffle,ChartNoAxesColumn,Search} from "lucide-react";
 import {axesFor,constrain,related,retarget} from "./breakdowns";
 import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
@@ -35,7 +36,7 @@ function Aggression({query,cache}:{query:ProfileQuery;cache:Map<string,unknown>}
  },[]);
  const d=usePopupQuery<ActivityRows>("night_activity",active?query:null,cache);
  return <div ref={ref} className="profile-aggression" title={t("Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by legal bets, raises, calls, checks and folds. Missing denominators are not 0%.")}>
-  {!d?.value?<span>{d?.error??t("Loading recorded action counts…")}</span>:<table><thead><tr>{["Street","Aggressive","Calls","Actions","Factor","Action share"].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
+  {!d?.value?<span>{d?.error??t("Loading recorded action counts…")}</span>:<table><thead><tr>{["Street","Aggressive","Calls","Actions","Factor","Action share"].map((k,i)=><th key={k} title={t(k)}>{i===4?"AF":i===5?"AFq":t(k)}</th>)}</tr></thead>
   <tbody>{Object.entries(d.value).map(([k,v])=><tr key={k}><th>{t(k)}</th><td>{v.aggressive}</td><td>{v.calls}</td><td>{v.actions}</td><td>{v.factor==null?"—":fmt(v.factor,2)}</td><td>{frequency(v.share===null?null:v.share*100,2)}</td></tr>)}</tbody></table>}
  </div>;
 }
@@ -198,7 +199,7 @@ export function Inspector({query,pick,change,openReplay,close,caption,hand="",mo
   </div>;
 }
 
-export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}:{data?:Snapshot;stage:string;chosen:string[];query:ProfileQuery;openReplay:OpenReplay;active?:boolean}) {
+export function PlayerProfile({controls,data:d,stage,chosen,query,openReplay,active=true}:{controls:React.ReactNode;data?:Snapshot;stage:string;chosen:string[];query:ProfileQuery;openReplay:OpenReplay;active?:boolean}) {
  const [focus,setFocus]=useState<InitialCell>();
  const shortcutsKey="mbr-study-shortcuts-v1-"+stage;
  const [shortcuts,setShortcuts]=useState(()=>loadShortcuts(shortcutsKey));
@@ -223,6 +224,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
  },[focus,active,d]);
  const [revision,bump]=useState(0);
  const pinned=focus?.pick;
+ const [hideEmpty,setHideEmpty]=useState(false);
  const [search,setSearch]=useState(""),[category,setCategory]=useState("all");
  const [favorites,setFavorites]=useState<string[]>(()=>{
   try{
@@ -254,7 +256,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
   const r=el.getBoundingClientRect();
   const x=r.right+380<innerWidth?r.right+4:Math.max(6,r.left-375);
   const y=Math.max(6,Math.min(innerHeight- Math.min(435,innerHeight-12)-6,r.top-14));
-  setHover(undefined);grace.current=setTimeout(()=>{setPreviewOutcome("hits");setHoverHand("");setHover({pick,x,y});},210);
+  setHover(undefined);grace.current=setTimeout(()=>{setPreviewOutcome("hits");setHoverHand("");setHover({pick,x,y});},550);
  }
  if(!d)return null;
  const snapshot=d;
@@ -266,7 +268,8 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
   return <button type="button" {...leakCell(leakSource(stat,request,[hits,opps],pos))} className={"profile-value"+(opps?"":" quiet")+(pinned?.stat===stat&&pinned.position===pos?" selected":"")}
    data-profile-cell={stat} data-profile-cell-position={pos??"total"} aria-label={statName(stat)+" · "+(pos??t("Total"))+" · "+rate(hits,opps)+" · "+hits+"/"+opps}
    data-stat-tooltip={frequencyHelp(stat,hits,opps)} onPointerEnter={e=>preview(pick,e.currentTarget)} onPointerLeave={leave} onFocus={e=>preview(pick,e.currentTarget)} onBlur={leave}
-   onClick={()=>pin(pick)}>{snapshot.n?rate(hits,opps):"—"}</button>;
+   style={{"--fill":(opps?100*hits/opps:0)+"%"} as React.CSSProperties}
+   onClick={()=>pin(pick)}>{opps?rate(hits,opps):"–"}</button>;
  }
  const previewMatrix=hover?cellRequest(query,hover.pick):undefined;
  const columns=rows.map(r=>r.position);
@@ -282,17 +285,35 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
    try{localStorage.setItem("mbr-ledger-favorites",JSON.stringify(next));}catch{/* session only */}
   }}>{on?"★":"☆"}</button>;
  }
- function ledger(groups:typeof profileGroups,positions:boolean){
+ const visible=(k:string)=>matches(k)&&(!hideEmpty||!!needle||category==="favorites"||!!snapshot.stats[k]?.[1]);
+ function ledger(groups:typeof profileGroups,positions:boolean,lane=""){
+
   const cols=positions?columns:[];
-  const parts=groups.map(g=>({...g,stats:g.stats.filter(k=>statisticRegistry[k]&&matches(k))})).filter(g=>g.stats.length);
-  if(!parts.length)return null;
-  return <div className="ledger-lane"><table className="profile-table">
+  const parts=groups.map(g=>({...g,stats:g.stats.filter(k=>statisticRegistry[k]&&visible(k))})).filter(g=>g.stats.length);
+  if(!parts.length&&!(lane==="opening"&&!needle))return null;
+  return <div className={"ledger-lane "+lane}>
+   {lane&&<h3>{lane==="opening"?<Layers/>:<Shuffle/>}{t(lane==="opening"?"Opening & defense":"Re-raises & all-ins")}</h3>}
+   <table className="profile-table">
    <thead><tr><th>{t("Statistic")}</th><th>{t("Total")}</th>{cols.map(pos=><th key={pos}>{pos}</th>)}</tr></thead>
    {parts.map(g=><tbody key={g.title}>
     <tr className="profile-group-header"><th colSpan={cols.length+2}>{t(g.title)}</th></tr>
     {g.stats.map(k=><tr key={k}><th scope="row">{star(k)}<button onClick={()=>pin({stat:k})}>{statName(k)}</button></th>
      <td>{cell(k)}</td>{cols.map(pos=><td key={pos}>{cell(k,pos)}</td>)}</tr>)}
    </tbody>)}
+   {lane==="opening"&&!needle&&<tbody className="position-results">
+    <tr className="profile-group-header"><th colSpan={cols.length+2}>{t("Results by position")}</th></tr>
+    {(["n","rate","adjusted"] as const).map(key=>{
+     const title=key==="n"?t("Hands"):key==="rate"?"BB/100":"EV BB/100";
+     const total={n:snapshot.n,rate:snapshot.summary.bb100,adjusted:snapshot.summary.evbb100,position:undefined};
+     return <tr key={key}><th scope="row">{title}</th>{[total,...rows].map(r=>{
+      const v=r[key],pick={stat:"@sample",position:r.position};
+      return <td key={r.position??"total"}><button aria-label={title+" · "+labelOf(pick)}
+       className={key==="n"?"":resultTone(v)} onClick={()=>pin(pick)}>
+       {key==="n"?fmt(r.n):!r.n||v==null?"–":fmt(v,2,true)}
+      </button></td>;
+     })}</tr>;
+    })}
+   </tbody>}
   </table></div>;
  }
  const pre=profileGroups.filter(g=>g.positions);
@@ -303,17 +324,36 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
   ["Fold vs C-Bet","Fold vs flop cbet","Fold vs Turn cbet","Fold vs River cbet"],
   ...[["Bet","bet"],["Raise","raise"],["Fold vs bet","fold facing wager"],["Check-raise","check-raise"]].map(([label,suffix])=>[label,...streets.map(s=>s+" "+suffix)]),
  ];
- const rest=post.map(g=>({...g,stats:g.stats.filter(k=>!patterns.some(row=>row.slice(1).includes(k)))}));
+ const extra=post.flatMap(g=>g.stats).filter(k=>!patterns.some(row=>row.slice(1).includes(k)));
+ const blocks=[
+  {title:"Postflop lines",stats:extra.filter(k=>STATS[k]?.group!=="Showdown")},
+  {title:"Showdown",stats:extra.filter(k=>STATS[k]?.group==="Showdown")}
+ ];
  const section=search?"all":category;
  const group=(title:string,stats:string[])=>({title,stats,positions:true});
- const main=section==="favorites"?[group("Favorites",favorites)]:pre;
+ const opening=[
+  group("First actions",pre.slice(0,3).flatMap(g=>g.stats)),pre[3],pre[4]
+ ];
+ const pressure=[
+  group("Re-raises",["3bet","4bet","Squeeze","Raise"]),
+  group("Facing a re-raise",pre[5].stats.filter(k=>k.includes(" vs "))),pre[6],pre[7]
+ ];
  const all=section==="all";
  return <div aria-label={t(stage==="rush"?"Rush statistics":"Final statistics")} className={"pp pro-profile interactive-profile ledger"+(pinned?" investigating":"")}>
+  <div className="profile-scope">{controls}
+   <div className="profile-summary">
+    <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})} onPointerEnter={e=>preview({stat:"@sample"},e.currentTarget)} onPointerLeave={leave}>{t("Hands")} <b>{fmt(d.n)}</b></button>
+    <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>BB/100 <b className={resultTone(d.summary.bb100)}>{!d.n||d.summary.bb100==null?"—":fmt(d.summary.bb100,2,true)}</b></button>
+    <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>EV BB/100 <b className={resultTone(d.summary.evbb100)}>{!d.n||d.summary.evbb100==null?"—":fmt(d.summary.evbb100,2,true)}</b></button>
+   </div>
+   {!!d.summary.unresolved&&<span className="profile-coverage" data-stat-tooltip={t("Partial or unresolved EV:")+" "+fmt(d.summary.unresolved)+" / "+fmt(d.n)+" · "+t("Missing numerical EV")+": "+fmt(d.summary.missing_numeric??0)+" · "+t("Missing EV status")+": "+fmt(d.summary.missing_status??0)}>{t("Partial or unresolved EV:")} {fmt(d.summary.unresolved)}</span>}
+  </div>
   <div className="profile-stat-pane">
    <div className="ledger-tools">
     {(["all","pre","post","favorites"] as const).map((id,i)=><button key={id} aria-pressed={section===id} onClick={()=>{setCategory(id);setSearch("");}}>
      {t(["All","Preflop","Postflop","Favorites"][i])}</button>)}
-    <input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder={t("Find stat")} aria-label={t("Find stat")}/>
+    <label className="stat-search"><Search size={15}/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder={t("Find stat")} aria-label={t("Find stat")}/></label>
+    <label className="hide-empty"><input type="checkbox" checked={hideEmpty} disabled={!!needle||section==="favorites"} onChange={e=>setHideEmpty(e.target.checked)}/>{t("Hide empty rows")}</label>
    </div>
    {storageError&&<span role="alert">{t("Cannot save spot")}</span>}
    {shortcuts.length>0&&<div className="spot-list">
@@ -322,27 +362,30 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
      <button aria-label={t("Delete")+" "+s.name} onClick={()=>store(shortcuts.filter((_,k)=>k!==i))}>×</button>
     </span>)}
    </div>}
-   <div className="profile-summary">
-    <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})} onPointerEnter={e=>preview({stat:"@sample"},e.currentTarget)} onPointerLeave={leave}>{t("Hands")} <b>{fmt(d.n)}</b></button>
-    <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>BB/100 <b className={resultTone(d.summary.bb100)}>{!d.n||d.summary.bb100==null?"—":fmt(d.summary.bb100,2,true)}</b></button>
-    <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>EV BB/100 <b className={resultTone(d.summary.evbb100)}>{!d.n||d.summary.evbb100==null?"—":fmt(d.summary.evbb100,2,true)}</b></button>
-   </div>
-   {!!d.summary.unresolved&&<span className="profile-coverage" data-stat-tooltip={t("Partial or unresolved EV:")+" "+fmt(d.summary.unresolved)+" / "+fmt(d.n)+" · "+t("Missing numerical EV")+": "+fmt(d.summary.missing_numeric??0)+" · "+t("Missing EV status")+": "+fmt(d.summary.missing_status??0)}>{t("Partial or unresolved EV:")} {fmt(d.summary.unresolved)}</span>}
    {!d.n&&<p>{t("No hands match the current filters.")}</p>}
    <div ref={table} className="profile-stat-scroll">
     {section==="favorites"&&!favorites.length&&<p>{t("Mark rows with ☆ to build your own table.")}</p>}
     {needle&&!profileGroups.some(g=>g.stats.some(matches))&&<p>{t("No matching stats")}</p>}
-    {section!=="post"&&ledger(main.slice(0,5),true)}
-    {section!=="post"&&ledger(main.slice(5),true)}
-    {(all||section==="post")&&<div className="post-lane">
+    {section==="favorites"&&ledger([group("Favorites",favorites)],true)}
+    {(all||section==="pre")&&ledger(opening,true,"opening")}
+    {(all||section==="pre")&&ledger(pressure,true,"pressure")}
+    {(all||section==="post")&&(!needle||post.some(g=>g.stats.some(matches)))&&<div className="post-lane">
+     <h3><ChartNoAxesColumn/>{t("Postflop")}</h3>
      {needle?ledger(post,false):<>
-      <div className="ledger-lane"><table className="profile-table street-grid">
-       <thead><tr><th>{t("Postflop")}</th>{streets.map(s=><th key={s}>{t(s)}</th>)}</tr></thead>
-       <tbody>{patterns.map(([label,...stats])=><tr key={label}>
+      <table className="profile-table street-grid">
+       <thead><tr><th>{t("Action")}</th>{streets.map(s=><th key={s}>{t(s)}</th>)}</tr></thead>
+       <tbody>{patterns.filter(row=>row.slice(1).some(visible)).map(([label,...stats])=><tr key={label}>
         <th scope="row">{t(label)}</th>{stats.map(k=><td key={k}>{star(k)}{cell(k)}</td>)}
        </tr>)}</tbody>
-      </table></div>
-      {ledger(rest,false)}
+      </table>
+      {blocks.map(g=>g.stats.some(visible)&&<section className="line-stats" key={g.title}>
+       <h4>{t(g.title)}</h4>
+       {g.stats.filter(visible).map(k=>{
+        const [h,o]=snapshot.stats[k]??[0,0];
+        return <div key={k}>{star(k)}<button onClick={()=>pin({stat:k})}>{statName(k)}</button>
+         <small>{o?fmt(h)+" / "+fmt(o):""}</small>{cell(k)}</div>;
+       })}
+      </section>)}
      </>}
      {!needle&&<details className="activity-counts" open><summary>{t("Aggression")}</summary><Aggression query={query} cache={cache}/></details>}
     </div>}
