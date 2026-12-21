@@ -1,3 +1,4 @@
+import {frequency} from "./StatInfo";
 import {useEffect,useRef,useState} from "react";
 import {t} from "./i18n";
 import {usePopupQuery} from "./popupQuery";
@@ -16,14 +17,14 @@ type Result={hands:number;net:number|null;bb100:number|null;evbb100:number|null;
 type Rows<T>={rows:Record<string,T>};
 const order=["UTG","UTG+1","MP","MP+1","HJ","CO","BTN","BTN/SB","SB","BB"];
 const depths=[["under10","<10 BB"],["mid10","10–<20 BB"],["mid20","20–<40 BB"],["over40","40+ BB"]] as const;
-const axes:Record<Axis,string>={total:"Total",position:"Hero position",depth:"Profile stack band",seats:"Players dealt in",opener:"Opener position"};
+const axes:Record<Axis,string>={total:"Total",position:"Hero position",depth:"Profile stack band",seats:"Players dealt in",opener:"First raiser position",aggressor:"Decision aggressor",pusher:"Direct pusher position",push_depth:"Direct shove effective stack"};
 const resultCols=[["net","Net Chips"],["bb100","BB/100"],["evbb100","EV BB/100"],["showdown","Showdown"],["non_showdown","Non-showdown"],["unknown","Unclassified"]] as const;
 const statTitle=(id:string)=>t(statisticRegistry[id]?.label??(id==="@sample"?"Hands":id));
-const compactRate=(h:number,o:number)=>o?(h>0&&2000*h<o?"<0.1%":fmt(100*h/o,1)+"%"):"∅";
+const compactRate=(h:number,o:number)=>frequency(o?100*h/o:null,1,"∅");
 const rowLabel=(group:string)=>group==="total"?t("Total"):depths.find(([k])=>k===group)?.[1]??(group==="unknown"?t("Unknown"):group);
 const seats=(stage:string)=>Array.from({length:stage==="final"?8:4},(_,i)=>String(i+2));
 function ranks(axis:Axis,group:string){
-  const n=axis==="position"||axis==="opener"?order.indexOf(group):axis==="depth"?depths.findIndex(([k])=>k===group):axis==="seats"?-Number(group):0;
+  const n=["position","opener","aggressor","pusher"].includes(axis)?order.indexOf(group):["depth","push_depth"].includes(axis)?depths.findIndex(([k])=>k===group):axis==="seats"?-Number(group):0;
   return group==="total"?-1000:n===-1&&axis!=="seats"?1000:n;
 }
 function mergeResults(rows:Result[]):Result {
@@ -47,7 +48,9 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   const allKeys=rateKeys(spec);
   const [axis,setAxis]=useState<Axis>(start.position&&spec.axes.includes("position")?"position":spec.axes[0]);
   const [local,setLocal]=useState<PopupScope>({});
-  const keys=allKeys.filter(id=>!local.relative||statisticRegistry[id]?.group.toLowerCase()===local.street);
+  const shoveAxis=axis==="pusher"||axis==="push_depth";
+  const pressureAxis=spec.id==="push"&&axis==="depth";
+  const keys=allKeys.filter(id=>(!shoveAxis||id.includes("direct push"))&&(!pressureAxis||!id.includes("direct push"))&&(!local.relative||statisticRegistry[id]?.group.toLowerCase()===local.street));
   const [pin,setPin]=useState(false),[wide,setWide]=useState(false);
   const [pane,setPane]=useState<"tables"|"history"|"matrix">("tables");
   const [pick,setPick]=useState({stat:start.stat&&keys.includes(start.stat)?start.stat:spec.focus,group:start.position??"total"});
@@ -86,7 +89,6 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   },[close,pane,pin]);
 
   const scope={...spec.baseScope,...local};
-  if(axis==="opener"&&!scope.opener)scope.opener="any";
   const hasScope=Object.keys(scope).length>0;
   const knownPosition=axis==="position"&&!hasScope;
   const knownTotal=axis==="total"&&!hasScope;
@@ -109,7 +111,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   const freq:Record<string,Frequency>|undefined=localRows?{total:sum(localRows),...localRows}:undefined;
   const groups=Object.keys(freq??{}).sort((a,b)=>ranks(axis,a)-ranks(axis,b)||a.localeCompare(b));
   const resultOn=spec.blocks.some(b=>b.kind==="results");
-  const resultAxis=axis==="opener"?"position":axis;
+  const resultAxis=["opener","aggressor","pusher","push_depth"].includes(axis)?"position":axis;
   const result=usePopupQuery<Rows<Result>>("explore",resultOn?{...query,popup_scope:scope,popup_results:true,popup_group:resultAxis}:null,cache);
   const byResult=result?.value?.rows??{};
   const allResults=Object.values(byResult);
@@ -126,7 +128,8 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   const focusLabel=focusIsResult?(metric==="hands"?t("Hands"):t(resultCols.find(([key])=>key===metric)?.[1]??"Hands")):statTitle(focusStat);
   const canDrill=focusIsResult?resultN>0:nOpp>0;
   const scoped:PopupScope={...scope};
-  if(pick.group!=="total"&&axis!=="total")scoped[axis]=pick.group;
+  const selectedAxis=focusIsResult?resultAxis:axis;
+  if(pick.group!=="total"&&selectedAxis!=="total"){scoped[selectedAxis]=pick.group;if(!focusIsResult&&axis==="aggressor")scoped.context_stat=focusStat;}
   if(focusIsResult&&bucket)scoped.result=bucket;
   const selection={...query,popup_scope:scoped,...(focusIsResult?{}:{stat:focusStat,hits})};
   const matrix=usePopupQuery<StatData>("night_stat_detail",pane==="matrix"&&canDrill?
@@ -170,16 +173,16 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
           {spec.axes.map(a=><option key={a} value={a}>{t(axes[a])}</option>)}
         </select></label>
         {chooser("position","Hero position",order.map(x=>[x,x]))}
-        {chooser("depth","Profile stack band",depths)}
+        {spec.id!=="push"&&chooser("depth","Profile stack band",depths)}
         {(stage==="final"||axis==="seats")&&chooser("seats","Players dealt in",seats(stage).map(n=>[n,n==="2"?"2 · HU":n==="3"?"3 · 3-max":n]))}
-        {spec.controls.includes("opponent")&&chooser("opener","Opener position",order.map(x=>[x,x]))}
+        {spec.controls.includes("opponent")&&chooser("opener","First raiser position",order.map(x=>[x,x]))}
         {spec.controls.includes("sizing")&&chooser("sizing","Open size", [["small","≤2.25 BB"],["medium",">2.25–3 BB"],["large",">3 BB"]])}
         {spec.controls.includes("pot")&&chooser("pot","Pot type", [["unraised","Unraised"],["single","Single-raised pot"],["threebet","3-bet pot"],["fourbet","4-bet pot"]])}
         {spec.controls.includes("relative")&&<>{chooser("street","Position street",[["flop","Flop"],["turn","Turn"],["river","River"]])}
           {local.street&&chooser("relative","Relative position",[["ip","In position (IP)"],["oop","Out of position (OOP)"]])}</>}
         {Object.keys(local).length>0&&<button className="btn" onClick={()=>{setLocal({});setHand("");setPick({...pick,group:"total"});}}>{t("Reset popup filters")}</button>}
       </div>
-      <p className="popup-note">{t(spec.note)} {t("Local filters intersect your current archive filters.")}</p>
+      <p className="popup-note">{t(spec.note)} {axis==="aggressor"&&t("Groups reflect the aggressor at each decision; hands can appear in more than one group.")} {shoveAxis&&t("Only direct heads-up shove reactions are shown in this breakdown.")} {pressureAxis&&t("Table-wide stack band applies only to applying pressure, not direct shove reactions.")} {t("Local filters intersect your current archive filters.")}</p>
       <div className="popup-nav" role="group" aria-label={t("Popup views")}>
         {(["tables","history","matrix"] as const).map((view,i)=><button type="button" key={view} className="btn"
           aria-pressed={pane===view} disabled={view!=="tables"&&!canDrill} onClick={()=>{setPane(view);setHand("");}}>{t(["Comparison","Hands","Matrix"][i])}</button>)}
@@ -200,7 +203,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
                   {block.stats.filter(stat=>keys.includes(stat)).map(stat=>{
                     const [h,o]=freq[group].stats[stat]??[0,0];
                     return <td key={stat}><button type="button" aria-pressed={focusStat===stat&&pick.group===group}
-                      aria-label={`${statTitle(stat)} · ${rowLabel(group)} · ${compactRate(h,o)} · ${h}/${o}`} title={frequencyHelp(stat,h,o)}
+                      aria-label={`${statTitle(stat)} · ${rowLabel(group)} · ${compactRate(h,o)} · ${h}/${o}`} data-stat-tooltip={frequencyHelp(stat,h,o)}
                       onClick={()=>focused(stat,group)}>
                       <strong>{compactRate(h,o)}</strong>{o>0&&<small>{fmt(h)}/{fmt(o)}{o<30?" ◦":""}</small>}
                     </button></td>;

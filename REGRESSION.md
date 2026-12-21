@@ -239,3 +239,11 @@ Compare PR #15 `de6395c` against `9bc7dee` using `tools/cold_queries.py` from th
 
 ## Alpha.17
 New continuation sizing/response records derive from shared action facts; existing ledger/API, parser/import, equity, classification and storage schema are preserved. See ALPHA17.md/ALPHA17_STAT_AUDIT.md for definitions, denominator / response attribution, exact sizing endpoints and limitations. Original control 3527/136 checked independently with 16 identical legacy state/analytics fingerprints and exact aggregate ledger. New event scan validated against indexed candidate and synthetic chip-accounting controls. Full release verification and paired benchmark evidence in review archive.
+
+## Alpha.22 — semantic regression
+See ALPHA22.md and tests/test_alpha22_semantics.py. Targeted controlled
+fixtures cover closing calls, pending legal re-raises, technical checks/folds,
+incomplete showdown, direct shove actor, decision aggressor grouping,
+multiway to HU trading versus pot count, normal-order fast fold and atomic
+v6 ledger replacement without equity. Existing stack tests explicitly
+distinguish absent role, ambiguity and unknown data.

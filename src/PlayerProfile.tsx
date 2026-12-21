@@ -1,3 +1,4 @@
+import {frequency} from "./StatInfo";
 import {useCallback,useState} from "react";
 import {t} from "./i18n";
 import {frequencyHelp,STATS} from "./StatInfo";
@@ -22,7 +23,7 @@ const post:StatGroup[]=[
 ];
 export const smallSample=30;
 export const statName=(key:string)=>t(STATS[key]?.label??key);
-const rate=(h:number,o:number)=>!o?"∅":h>0&&2000*h<o?"<0.1%":fmt(100*h/o,1)+"%";
+const rate=(h:number,o:number)=>frequency(o?100*h/o:null,1,"∅");
 export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snapshot;stage:string;chosen:string[];query:Record<string,unknown>;openReplay:OpenReplay}) {
   const [spot,setSpot]=useState<PopupStart>();
   const close=useCallback(()=>setSpot(undefined),[]);
@@ -32,7 +33,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
     const bag=pos?rows.find(row=>row.position===pos)?.counts:d.stats;
     const [hits,opps]=bag?.[stat]??[0,0];
     const label=statName(stat);
-    return <button type="button" className={opps?"pro-value":"pro-value quiet"} title={frequencyHelp(stat,hits,opps)}
+    return <button type="button" className={opps?"pro-value":"pro-value quiet"} data-stat-tooltip={frequencyHelp(stat,hits,opps)}
       aria-label={`${label} · ${pos??t("Total")} · ${rate(hits,opps)} · ${hits}/${opps}`}
       onClick={()=>setSpot({family:familyOf(stat),stat,position:pos})}>
       <strong>{d.n?rate(hits,opps):"—"}</strong>

@@ -347,6 +347,29 @@ jobs:
           name: MBRTrackerUI-alpha21-sessions-evidence
           path: sessions-evidence/**
           if-no-files-found: warn
+      - name: Verify behavioral-fix layout in packaged Windows UI
+        if: github.head_ref == 'dot/alpha22'
+        timeout-minutes: 3
+        run: |
+          python -m pip install pytest==9.2.0
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-alpha22.txt'
+          python -m tools.ui_layout_fixture $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture generation failed' }
+          $env:MBR_LAYOUT_ALPHA22='1'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          $output=Join-Path $env:GITHUB_WORKSPACE 'alpha22-evidence'
+          New-Item -ItemType Directory -Force $output | Out-Null
+          $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $output), ('"{0}"' -f $fixture)) -PassThru
+          if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw 'Visual timeout' }
+          $report=Join-Path $output 'layout.json'
+          if (Test-Path $report) { Get-Content $report }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Visual error' }
+      - uses: actions/upload-artifact@v4
+        if: always() && github.head_ref == 'dot/alpha22'
+        with:
+          name: MBRTrackerUI-alpha22-visual-evidence
+          path: alpha22-evidence/**
+          if-no-files-found: warn
       - name: Read packaged UI version
         id: ui-version
         run: |

@@ -220,13 +220,13 @@ def between(n, x):
     )
 
 
-def decode(actions, board, bb, players):
+def decode(actions, board, bb, players, *, allow_unknown_stack=False):
     roster = {name: row for name, *row in json.loads(players)}
     if (
         "Hero" not in roster
         or len(roster) < 2
         or not bb
-        or any(not p[1] for p in roster.values())
+        or (not allow_unknown_stack and any(not p[1] for p in roster.values()))
     ):
         raise ValueError
     paid = defaultdict(int)
@@ -293,7 +293,7 @@ def decode(actions, board, bb, players):
                 if kind == "calls":
                     roles["call" if raises else "limp"].add(name)
         pot += amount
-    return roster, lines, roles, raises, ended, exit_st, bb
+    return roster, lines, roles, raises, ended, exit_st, bb, actions
 
 
 def line_matches(n, line, bb, opponent=None):
@@ -387,7 +387,7 @@ def evaluate(n, facts):
 
 
 def evaluate_leaf(n, facts):
-    roster, lines, roles, raises, end, exit_st, bb = facts
+    roster, lines, roles, raises, end, exit_st, bb, raw = facts
     k = n["kind"]
     s = n.get("street", 0)
     if k == "line":
@@ -456,14 +456,15 @@ def evaluate_leaf(n, facts):
         return exit_st == s
     if k == "seen":
         return exit_st >= s
-    order = list(dict.fromkeys(e[0] for e in lines[s]))
-    if k == "acted":
-        return "Hero" in order
-    if "Hero" not in order or len(order) < 2 or not s:
+    from postflop_context import contexts
+    if not s:
+        if k=="acted": return any(e[0]=="Hero" for e in lines[s])
         return None
-    return k == (
-        "ip" if order[-1] == "Hero" else "oop" if order[0] == "Hero" else "middle"
-    )
+    records=[x for x in contexts(raw,roster)[s] if x["actor"]=="Hero" and x["legal"]]
+    if k=="acted": return bool(records)
+    values={x["relative"] for x in records}-{"unknown"}
+    return k in values if values else None
+
 
 
 def decisions(node, raw, stack):
@@ -526,5 +527,40 @@ def register(connection):
         except (TypeError, ValueError, KeyError, IndexError):
             return None
 
+    from postflop_context import contexts, direct_shove
+    def relative(raw, players, street, mode, position):
+        try:
+            roster={name: row for name,*row in json.loads(players)}
+            return any(x["actor"]=="Hero" and x["legal"] and (not position or x["players"]=="hu")
+                       and (not mode or x["relative"]==mode)
+                       and (not position or any(roster[n][0]==position for n in x["opponents"]))
+                       for x in contexts(raw,roster)[street])
+        except (ValueError,TypeError,KeyError,IndexError):return None
+    def shove(raw, players, bb, field):
+        try:
+            roster={name: row for name,*row in json.loads(players)}
+            n=direct_shove(raw,roster)
+            if not n:return None
+            return roster[n][0] if field=="position" else min(roster[n][1],roster["Hero"][1])/bb
+        except (ValueError,TypeError,KeyError,IndexError,ZeroDivisionError):return None
+    def aggressor(raw, players, stat):
+        counts={"3bet":1,"Squeeze":1,"Cold call":1,"Call vs open":1,"Fold vs open":1,
+                "Rejam":1,"4bet":2,"Fold vs 3bet":2,"Call vs 3bet":2,
+                "Fold vs 4bet":3,"Call vs 4bet":3,"3Bet vs Steal":1,"Fold vs Steal":1,"Call vs Steal":1}
+        target=counts.get(stat)
+        if target is None:return None
+        try:
+            roster={name: row for name,*row in json.loads(players)}
+            raises=0;last=None
+            for st,n,k,_ in json.loads(raw):
+                if st>0:break
+                if n=="Hero" and k in DECISIONS and raises==target and last!="Hero":
+                    return roster[last][0]
+                if k=="raises":raises+=1;last=n
+        except (ValueError,TypeError,KeyError,IndexError):return None
+        return None
+    connection.create_function("mbr_preflop_aggressor",3,aggressor,deterministic=True)
+    connection.create_function("mbr_relative",5,relative,deterministic=True)
+    connection.create_function("mbr_direct_shove",4,shove,deterministic=True)
     connection.create_function("mbr_decisions", 3, simple, deterministic=True)
     connection.create_function("mbr_line", 5, predicate, deterministic=True)

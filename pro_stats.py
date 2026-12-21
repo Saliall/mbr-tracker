@@ -10,7 +10,7 @@ NEW_STATS = frozenset({
 
 
 def preflop(hand, actor, action, *, first, raises, callers, voluntary, aggression, clean_open,
-            can_raise, tocall, push):
+            can_raise, tocall, push, pending_reraiser):
     p = hand.players[actor]
     raised, called, folded = (action == x for x in ("raises", "calls", "folds"))
     if first and not raises and not callers and can_raise and tocall:
@@ -18,7 +18,7 @@ def preflop(hand, actor, action, *, first, raises, callers, voluntary, aggressio
     # Iso was already written by final_facts; use precisely its convention.
     if hand.table_size != 9 and not raises and callers and can_raise:
         p.mark("Iso", raised)
-    if raises == 1 and clean_open and tocall and actor not in voluntary:
+    if raises == 1 and tocall and actor not in voluntary and pending_reraiser:
         p.mark("Cold call", called)
     if raises == 1 and clean_open and not callers and tocall and can_raise and not hand.players[aggression[-1]].allin:
         p.mark("Rejam", raised and push)

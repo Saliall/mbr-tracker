@@ -2,11 +2,10 @@
 import zipfile, sqlite3, json, os
 from pathlib import Path
 from collections import Counter
-from core import TABLE, parse, texts, hands, tournament_finish, TournamentFinish, EXTENDED_STATS
+from core import TABLE, parse, texts, hands, tournament_finish, TournamentFinish
 from decimal import Decimal, InvalidOperation
 from ev import adjusted
 import financial
-from pro_stats import NEW_STATS
 
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS hands(id TEXT PRIMARY KEY,tournament TEXT NOT NULL,stage TEXT NOT NULL,table_size INTEGER,played TEXT,buyin TEXT,level INTEGER,bb INTEGER,raw TEXT NOT NULL,digest TEXT NOT NULL,board TEXT,actions TEXT,net INTEGER,ev REAL,ev_status TEXT);
@@ -26,7 +25,7 @@ CREATE INDEX IF NOT EXISTS stats_filter ON stats(name,hand_id,stat);
 ''' + financial.SCHEMA
 def db_path():
     p=Path(os.environ.get('LOCALAPPDATA',Path.home()/'.local/share'))/'MBRTracker'; p.mkdir(parents=True,exist_ok=True); return p/'tracker.sqlite3'
-ANALYSIS_VERSION=6
+ANALYSIS_VERSION=7
 
 
 def save_analysis(c, h):
@@ -57,22 +56,31 @@ def _saved_hands(c, stages):
 def rebuild_analysis(c, progress=lambda n:None):
     """Atomic recalculation from stored original hands; no deletion/reimport."""
     if not needs_reanalysis(c): return
+    # v7 changes semantic definitions, not source data. Keep a verified v6
+    # snapshot for binary rollback, before taking the write transaction.
+    previous=c.execute('PRAGMA user_version').fetchone()[0]
+    filename=c.execute('PRAGMA database_list').fetchone()[2]
+    if previous==6 and filename and c.execute('SELECT 1 FROM hands LIMIT 1').fetchone():
+        from database_manager import snapshot
+        from uuid import uuid4
+        original=Path(filename)
+        backup=original.with_name(original.name+'.pre-alpha22-v6-'+uuid4().hex[:12]+'.sqlite3')
+        snapshot(original,backup)
     with c:
         c.execute('BEGIN IMMEDIATE')
         # Recheck after getting the writer lock (another instance might have migrated).
         if not needs_reanalysis(c): return
         previous=c.execute('PRAGMA user_version').fetchone()[0]
         if previous>=4:
-            keys=NEW_STATS | EXTENDED_STATS if previous==4 else NEW_STATS
-            total=c.execute("SELECT COUNT(*) FROM hands WHERE stage IN ('rush','final')").fetchone()[0]
-            for i,row in enumerate(_saved_hands(c,"('rush','final')"),1):
+            total=c.execute("SELECT COUNT(*) FROM hands").fetchone()[0]
+            for i,row in enumerate(_saved_hands(c,"('rush','final','unknown')"),1):
                 h=parse(row["raw"])
                 if h.stage=="unknown" and row["stage"]=="rush" and h.table_size==2:
                     h.stage_evidence="rush"
                 if h.id!=row['id'] or h.stage!=row['stage'] or h.hero.won-h.hero.paid!=row['net']:
                     raise ValueError('Stored hand failed reanalysis invariant: '+row['id'])
-                c.executemany('INSERT OR REPLACE INTO stats VALUES(?,?,?,?,?)',
-                              [(h.id,n,k,a,b) for n,p in h.players.items() for k,(a,b) in p.stats.items() if k in keys])
+                c.execute('DELETE FROM stats WHERE hand_id=?',(h.id,))
+                save_analysis(c,h)
                 if i%100==0 or i==total:
                     progress({'reanalyzed':i,'total':total})
             c.execute(f'PRAGMA user_version={ANALYSIS_VERSION}')
@@ -101,9 +109,8 @@ def rebuild_analysis(c, progress=lambda n:None):
                     h.stage_evidence="rush"
                 if h.id!=row['id'] or h.stage!='rush' or h.hero.won-h.hero.paid!=row['net']:
                     raise ValueError('Stored hand failed reanalysis invariant: '+row['id'])
-                c.executemany('INSERT OR REPLACE INTO stats VALUES(?,?,?,?,?)',
-                              [(h.id,n,k,a,b) for n,p in h.players.items() for k,(a,b) in p.stats.items()
-                               if k in NEW_STATS | EXTENDED_STATS])
+                c.execute('DELETE FROM stats WHERE hand_id=?',(h.id,))
+                save_analysis(c,h)
         c.execute(f'PRAGMA user_version={ANALYSIS_VERSION}')
 
 def connect(path=None, *, migrate=True, progress=lambda n:None):

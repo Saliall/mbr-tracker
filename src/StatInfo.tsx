@@ -1,5 +1,7 @@
 import {getLanguage} from "./i18n";
-import {useId,useState} from "react";
+import {useState,useRef,useLayoutEffect} from "react";
+import {createPortal} from "react-dom";
+import {locale} from "./i18n";
 
 type StatSpec = {group:"Preflop"|"Flop"|"Turn"|"River"|"Showdown"|"Postflop"; label:string; help:string; en:string};
 export const STATS:Record<string,StatSpec>={
@@ -39,7 +41,7 @@ const special: [string,StatSpec["group"],string,string,string][]=[
   ["Call push","Preflop","Call vs all-in raiser (legacy)","Колл / решения с суммой к коллу, когда последний рейзер был в олл-ине. Может включать мультивей.","Call / decisions with chips to call and the last raiser all-in. May include multiway pots."],
   ["Open push","Preflop","Open shove","Рейз на весь стек / первые решения в банке без лимпов и рейзов, где надо было доставить фишки и можно рейзить. Короткий легальный олл-ин тоже считается.","All-in raise / first decisions in an unlimped, unraised pot with chips to call and a legal raise. Includes a legal short all-in."],
   ["Rejam","Preflop","Rejam","Олл-ин ререйз / легальный ререйз против открытия без лимпов и промежуточного колла, если открывший ещё не в олл-ине.","All-in re-raise / legal re-raise facing a first-in open with no intervening call and an opener not already all-in."],
-  ["Cold call","Preflop","Cold Call","Колл / решения против одного опен-рейза с суммой к коллу, если игрок ещё не вкладывал фишки добровольно. Блайнды входят, оверколл возможен.","Call / faced one first-in open with chips to call and no previous voluntary investment. Includes blinds and possible overcalls."],
+  ["Cold call","Preflop","Cold Call","Колл первого рейза без прежних добровольных вложений, если за игроком остаётся соперник с легальной возможностью ререйза. Закрывающий колл не учитывается.","Call / faced the first raise before voluntarily contributing, with at least one other opponent still to act who can legally re-raise. Closing calls are excluded."],
   ["Fold vs 4bet","Preflop","Fold vs 4-Bet","Фолд / решения игрока, сделавшего 3-бет, перед прямым ответом на 4-бет с суммой к коллу.","Fold / decisions by the 3-bettor facing the 4-bet with chips to call."],
   ["Call vs 4bet","Preflop","Call vs 4-Bet","Колл / решения игрока, сделавшего 3-бет, перед прямым ответом на 4-бет с суммой к коллу.","Call / decisions by the 3-bettor facing the 4-bet with chips to call."],
   ["Call direct push","Preflop","Call direct shove","Колл / решения с суммой к коллу против последнего префлоп-рейзера в олл-ине, когда остались только он и Hero. Короткий олл-ин учитывается; принудительный блайнд — нет.","Call / decisions facing the last preflop raiser already all-in, with chips to call and only the two players still live. Includes legal short raises; excludes forced blinds."],
@@ -61,13 +63,43 @@ for(const street of ["Flop","Turn","River"] as const) {
   STATS[street+" raise"]={group:street,label:street+" Raise",help:`Рейзил на ${name} / ситуации, где был доступен рейз.`,en:"Raised / faced a wager with a legal raise."};
   STATS[street+" fold facing wager"]={group:street,label:street+" Fold vs bet",help:`Сбросил на ${name} / ситуации, где нужно было доставить фишки.`,en:"Folded / faced a wager on this street."};
 }
+export function frequency(value:number|null|undefined, digits=1, empty="—") {
+  if(value==null||!Number.isFinite(value))return empty;
+  const format=(n:number)=>n.toLocaleString(locale(),{minimumFractionDigits:digits,maximumFractionDigits:digits});
+  return value>0&&value<10**(-digits)?"<"+format(10**(-digits))+"%":format(value)+"%";
+}
 export function Explain({label,help}:{label:string;help:string}) {
-  const id=useId(),[dismissed,dismiss]=useState(false);
-  return <span className="stat-help" onMouseEnter={()=>dismiss(false)}>
-    <button className="stat-help-button" type="button" aria-describedby={id} onFocus={()=>dismiss(false)}
-      onKeyDown={e=>{if(e.key==="Escape")dismiss(true)}}>{label}</button>
-    <span id={id} role="tooltip" className="stat-help-tip" hidden={dismissed}>{help}</span>
-  </span>;
+  return <span className="stat-help"><button className="stat-help-button" type="button" data-stat-tooltip={help} aria-label={label}>{label}</button></span>;
+}
+export function StatTooltipLayer() {
+  const [target,setTarget]=useState<HTMLElement|null>(null),tip=useRef<HTMLSpanElement>(null);
+  useLayoutEffect(()=>{
+    const find=(e:Event)=>e.target instanceof Element?e.target.closest<HTMLElement>("[data-stat-tooltip]"):null;
+    const enter=(e:Event)=>{const a=find(e);if(a?.dataset.statTooltip)setTarget(a);};
+    const leave=(e:Event)=>{const a=find(e),next=(e as MouseEvent).relatedTarget;if(a&&!(next instanceof Node&&a.contains(next)))setTarget(old=>old===a?null:old);};
+    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape")setTarget(null)};
+    document.addEventListener("pointerover",enter);document.addEventListener("pointerout",leave);
+    document.addEventListener("focusin",enter);document.addEventListener("focusout",leave);
+    document.addEventListener("keydown",esc);
+    return ()=>{document.removeEventListener("pointerover",enter);document.removeEventListener("pointerout",leave);document.removeEventListener("focusin",enter);document.removeEventListener("focusout",leave);document.removeEventListener("keydown",esc)};
+  },[]);
+  useLayoutEffect(()=>{
+    if(!target)return;
+    target.setAttribute("aria-describedby","global-stat-tooltip");
+    const place=()=>{
+      if(!target.isConnected||!target.getClientRects().length){setTarget(null);return;}
+      if(!tip.current)return;
+      const r=target.getBoundingClientRect(),el=tip.current,gap=6;
+      if(r.bottom<0||r.top>innerHeight){setTarget(null);return;}
+      el.style.left=Math.max(gap,Math.min(r.left,window.innerWidth-el.offsetWidth-gap))+"px";
+      el.style.top=Math.max(gap,Math.min(r.top>=el.offsetHeight+gap?r.top-el.offsetHeight-gap:r.bottom+gap,window.innerHeight-el.offsetHeight-gap))+"px";
+    };
+    place();window.addEventListener("resize",place);window.addEventListener("scroll",place,true);
+    const observer=new MutationObserver(()=>{if(!target.isConnected||!target.getClientRects().length)setTarget(null)});
+    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
+    return ()=>{target.removeAttribute("aria-describedby");observer.disconnect();window.removeEventListener("resize",place);window.removeEventListener("scroll",place,true)};
+  },[target]);
+  return target&&createPortal(<span ref={tip} id="global-stat-tooltip" role="tooltip" className="stat-help-tip portal-tip">{target.dataset.statTooltip}</span>,document.body);
 }
 export function frequencyHelp(key:string,hits:number,opps:number,ru=getLanguage()==="ru") {
   const def=STATS[key];

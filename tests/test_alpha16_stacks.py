@@ -47,10 +47,13 @@ def test_effective_unique_role_and_same_position():
         insert(c,3,'SB',400,20,20,20,1,0,opp=[('V','BB',200)],actions=[[0,'V','raises',40],[0,'Hero','folds',0]])
         q=dict(basis='opponent',role='open',edges=[5,10,15,20]);assert select(c,q,[{'band':1}])['rows'][0]['id']=='BR1'
         assert select(c,q,[{'band':2}])['rows'][0]['id']=='BR3'
-        q=dict(basis='opponent',role='call',edges=[5,10,15,20]);assert select(c,q,[{'band':-1}])['count']==2
+        q=dict(basis='opponent',role='call',edges=[5,10,15,20]);assert select(c,q,[{'band':-3}])['count']==1
+        assert select(c,q,[{'band':-1}])['count']==0
+        d=report(c,q);assert d['excluded']==1 and d['all_hands']==3 and d['total']['n']==2
+        assert select(c,q,[])['count']==2
         q['position']='CO';assert {r['id'] for r in select(c,q,[{'band':3}])['rows']}=={'BR1','BR2'}
         q=dict(basis='opponent',role='sole',edges=[5,10,15,20]);assert select(c,q,[{'band':2}])['rows'][0]['id']=='BR3'
-        assert select(c,q,[{'band':-1}])['count']==2
+        assert select(c,q,[{'band':-3}])['count']==2
 
 
 def test_graph_scope_and_filters_consistent(tmp_path):

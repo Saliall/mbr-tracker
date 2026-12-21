@@ -324,6 +324,8 @@ def explore(c, f):
     if compare is not None:
         if f.get('graph_only') is not True:raise ValueError('Stack comparison requires a graph request')
         expr,bind=band_expr(compare)
+        if compare["basis"]=="opponent":
+            part,params=stack_filter_scope(part,params,{"spec":compare,"cells":[]})
         positions,frames=combined_graph_rows(c,part,params,bool(f.get('breakdown')),expr,bind,request)
         fused=True
     elif fused:

@@ -26,14 +26,22 @@ def selection(filters):
 
 def activity(c, filters):
     query,args=selection(filters)
-    query=query.replace(" WHERE h.stage"," JOIN json_each(h.actions) a ON 1 WHERE h.stage",1)
-    sql="""SELECT json_extract(a.value,'$[0]') st,json_extract(a.value,'$[2]') kind,count(*) n"""
-    rows=c.execute(sql+query+""" AND json_extract(a.value,'$[1]')='Hero'
-                   AND json_extract(a.value,'$[0]') BETWEEN 1 AND 3
-                   GROUP BY st,kind""",args)
-    counts={(r[0],r[1]):r[2] for r in rows}
+    from collections import Counter
+    from postflop_context import contexts
+    from popup_stats import ROSTER
+    import json
+    counts=Counter()
+    for raw,players in c.execute("SELECT h.actions,"+ROSTER+query+" AND h.board!='[]'",args):
+        try:
+            roster={name: row for name,*row in json.loads(players)}
+            for i,records in enumerate(contexts(raw,roster)):
+                if i:
+                    counts.update((i,r["kind"]) for r in records if r["actor"]=="Hero" and r["legal"])
+        except (ValueError,TypeError,KeyError,IndexError):
+            continue
     return {name: summarize({k:counts.get((i,k),0) for k in ("bets","raises","calls","checks","folds")})
             for i,name in enumerate(("Flop","Turn","River"),1)}
+
 
 
 def summarize(n):

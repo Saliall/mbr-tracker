@@ -2,8 +2,8 @@ import raw from "./popupTemplates.json";
 import {STATS} from "./StatInfo";
 import {continuationRegistry} from "./continuationRegistry";
 
-export type Axis="total"|"position"|"depth"|"seats"|"opener";
-export type PopupScope={position?:string;depth?:string;seats?:string;opener?:string;sizing?:string;direct?:boolean;blind?:boolean;pot?:string;relative?:string;street?:string;holding?:string;result?:string};
+export type Axis="total"|"position"|"depth"|"seats"|"opener"|"aggressor"|"pusher"|"push_depth";
+export type PopupScope={position?:string;depth?:string;seats?:string;opener?:string;aggressor?:string;context_stat?:string;pusher?:string;push_depth?:string;sizing?:string;direct?:boolean;blind?:boolean;pot?:string;relative?:string;street?:string;holding?:string;result?:string};
 export type CBetMode="hero"|"vs"|"missed";
 type Block={kind:"rates";title:string;stats:string[]}|{kind:"results"}|{kind:"cbet";mode:CBetMode};
 export type PopupTemplate={id:string;title:string;focus:string;axes:Axis[];controls:("opponent"|"sizing"|"pot"|"relative")[];note:string;baseScope:PopupScope;blocks:Block[]};

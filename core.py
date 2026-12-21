@@ -68,7 +68,7 @@ def parse(raw):
     if h.bb<=0: raise ValueError('invalid blind')
     street=-1; invested=defaultdict(int); price=0; last_raise=h.bb; raises=0; limpers=0; acted={}; summary=False; seen_hole=False; pot_seen=False; last_aggressor=None; preflop_aggressor=None; opener=None; cbet_seen=False; flop_bettor=None; checked=set(); sb_name=bb_name=None
     steal_events=[]; steal_open=None; continuation=None; continuation_bettor=None; continuation_seen=False
-    voluntary=set(); aggression=[]; delay=False; clean_open=False
+    voluntary=set(); aggression=[]; delay=False; clean_open=False; showdown_evidence=False
     def check_cards():
         known = list(h.board) + [c for p in h.players.values() for c in p.cards]
         if len(set(known)) != len(known): raise ValueError('duplicate card')
@@ -112,14 +112,14 @@ def parse(raw):
             if street not in (0,1,2) or not line.startswith(('*** FLOP ***','*** TURN ***','*** RIVER ***')[street]) or len(new)!=street+3 or new[:len(h.board)]!=h.board:
                 raise ValueError('invalid board transition')
             if street==1:
-                live={n for n,p in h.players.items() if not p.folded}
+                live={n for n,p in h.players.items() if not p.folded and not p.allin}
                 delay=bool(len(live)==2 and not price and preflop_aggressor in live and live.issubset(checked)
                            and all(not h.players[n].allin for n in live))
             continuation=(preflop_aggressor if street==0 else
                           continuation_bettor if continuation_bettor==last_aggressor else None)
             continuation_bettor=None; continuation_seen=False
             lock(); street+=1; h.board=new; check_cards(); invested.clear(); price=0; last_raise=h.bb; acted.clear(); checked.clear(); continue
-        if line in ('*** SHOWDOWN ***','*** SHOW DOWN ***'): lock(); continue
+        if line in ('*** SHOWDOWN ***','*** SHOW DOWN ***'): showdown_evidence=True; lock(); continue
         if (x:=re.fullmatch(r'Dealt to (.+?)(?: \[([^]]+)\])?\s*',line)):
             if x[2]: hole(x[1],x[2])
             continue
@@ -131,7 +131,7 @@ def parse(raw):
         if (x:=re.fullmatch(r'(.+) collected '+NUM+r' from pot',line)):
             h.players[x[1]].won+=integer(x[2]); h.actions.append((street,x[1],'collect',integer(x[2]))); continue
         if (x:=re.fullmatch(r'(.+): shows \[([^]]+)\].*',line)):
-            hole(x[1],x[2]); continue
+            hole(x[1],x[2]); showdown_evidence=True; continue
         if ': ' not in line: raise ValueError('unknown line: '+line[:80])
         name,action=line.split(': ',1); p=h.players[name]
         if (x:=re.fullmatch(r'posts (the ante|small blind|big blind) '+NUM,action)):
@@ -165,10 +165,19 @@ def parse(raw):
             exhausted = total-invested[name]==remaining
             if amount<last_raise and not exhausted: raise ValueError('short raise without all-in')
             push = push or exhausted
-        if not forced_fold:
+        decision = not forced_fold and bool(tocall or can_raise)
+        if decision and street>0: h.postflop_actors.add(name)
+        if decision:
             if street==0:
                 pro_stats.preflop(h,name,typ,first=name not in acted,raises=raises,callers=limpers,
-                    voluntary=voluntary,aggression=aggression,clean_open=clean_open,can_raise=can_raise,tocall=tocall,push=push)
+                    voluntary=voluntary,aggression=aggression,clean_open=clean_open,can_raise=can_raise,tocall=tocall,push=push,
+                    pending_reraiser=bool(raises==1 and any(
+                        n!=opener and n!=name and not q.folded and not q.allin
+                        and q.stack-q.paid>max(0,price-invested[n])
+                        and (n not in acted or price-acted[n]>=last_raise)
+                        and any(other!=n and not r.folded and not r.allin and r.stack-r.paid>max(0,price-invested[other]) for other,r in h.players.items())
+                        and 0<(q.seat-p.seat)%h.table_size<(h.players[opener].seat-p.seat)%h.table_size
+                        for n,q in h.players.items())))
                 if typ in ('calls','raises'):
                     voluntary.add(name)
                 if typ=='raises' and not raises:
@@ -194,7 +203,7 @@ def parse(raw):
                 if (street>1 and tocall and continuation_bettor and name!=continuation_bettor
                         and last_aggressor==continuation_bettor):
                     p.mark('Fold vs '+label+' cbet',typ=='folds')
-        if street>0:
+        if street>0 and decision:
             pro_stats.postflop(p,name,street,typ,can_raise=can_raise,price=price,tocall=tocall,first=name not in acted,
                                checked=checked,preflop_aggressor=preflop_aggressor,delay=delay)
         if h.table_size==9:
@@ -205,7 +214,7 @@ def parse(raw):
                     cbet=flop_bettor,push=push or (typ=='calls' and amount==remaining),price=price)
             if street==0 and typ=='calls': limpers+=1
             if street==1 and name==preflop_aggressor and typ=='bets': flop_bettor=name
-        elif street==0 and not forced_fold:
+        elif street==0 and decision:
             # Hand-level frequencies: only players who actually faced a decision.
             p.stats.setdefault('VPIP',(0,1)); p.stats.setdefault('PFR',(0,1))
             if typ in ('calls','raises') and amount>0:
@@ -220,7 +229,7 @@ def parse(raw):
                 p.mark('Fold vs 3bet',typ=='folds'); p.mark('Call vs 3bet',typ=='calls')
             if tocall>0 and last_aggressor and h.players[last_aggressor].allin: p.mark('Call push',typ=='calls')
             if typ=='calls': limpers+=1
-        elif street==1:
+        elif street==1 and decision:
             if name==preflop_aggressor and not cbet_seen and price==0:
                 p.mark('Flop cbet',typ=='bets'); cbet_seen=True
                 if typ=='bets': flop_bettor=name
@@ -274,14 +283,20 @@ def parse(raw):
     for st,n,typ,_ in h.actions:
         if st==0 and typ=='folds': folded_pre.add(n)
     if h.board: flop_players=set(h.players)-folded_pre
-    postflop_decisions={n for st,n,typ,_ in h.actions if st>0 and typ in ('folds','checks','calls','bets','raises')}
-    if h.table_size==9:
-        postflop_decisions=h.postflop_actors
+    live=[n for n,p in h.players.items() if not p.folded]
+    # Explicit showdown evidence, or a complete river and closed final betting.
+    # A balanced pot alone cannot establish showdown in a truncated history.
+    complete_river=len(h.board)==5 and all(
+        h.players[n].allin or (invested[n]>=price and (n in acted or sum(not h.players[q].allin for q in live)<=1))
+        for n in live)
     for n in flop_players:
-        p=h.players[n]; showdown=not p.folded and len([q for q in h.players.values() if not q.folded])>1
-        p.mark('WTSD',showdown); p.mark('WWSF',p.won>0)
-        if n in postflop_decisions: p.mark('WTSD postflop',showdown)
-        if showdown: p.mark('W$SD',p.won>0)
+        p=h.players[n]
+        showdown=False if p.folded or len(live)==1 else True if showdown_evidence or complete_river else None
+        p.mark('WWSF',p.won>0)
+        if showdown is not None:
+            p.mark('WTSD',showdown)
+            if n in h.postflop_actors: p.mark('WTSD postflop',showdown)
+            if showdown: p.mark('W$SD',p.won>0)
     return h
 
 

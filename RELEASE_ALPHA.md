@@ -1,9 +1,15 @@
-# MBR Tracker 0.3.0-alpha.21
+# MBR Tracker 0.3.0-alpha.22
 
-Added a Sessions workspace: automatically grouped tournament-start sessions
-with a configurable 30-minute gap, including sessions crossing midnight.
-The archive is grouped independently of hand filters and stage. Select a
-session to view actual financial results, volume, known tournament outcomes,
-key Rush/Final stats, BB/Chips/USD charts and session-scoped hand history/replay.
-Missing start/end evidence is labelled incomplete; duration and hourly rates
-are not invented. Existing definitions, local data and update channel remain.
+Behavioral Statistics & Context Fixes. Cold Call now requires a remaining
+legal re-raiser; grouping no longer implicitly limits the underlying sample.
+Direct shove context uses the actual heads-up pusher and starting effective
+stack. Postflop decision contexts separate active trading from pot eligibility.
+Technical actions without a decision and incomplete showdown evidence no longer
+generate false opportunities. Role-based stack analytics separate absent,
+ambiguous and unknown roles; statistic tooltips escape clipped containers,
+and small nonzero frequencies remain distinguishable from zero.
+
+Existing analysis schema v6 is recalculated atomically from stored raw hands
+to v7; no re-import or equity recomputation required. The v6 application
+cannot use a v7 database; retain a pre-upgrade backup if rollback is needed.
+The exact equity engine and updater are unchanged.

@@ -1,3 +1,4 @@
+import {frequency} from "./StatInfo";
 import {t,formatMessage,localError} from "./i18n";
 import {STATS,frequencyHelp} from "./StatInfo";
 import {Cards} from "./HandReplayer";
@@ -214,7 +215,7 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
           const rows=Object.entries(stats).filter(([k])=>group(k)===g);
           if(!rows.length) return null;
           return <div key={g}><strong>{t(g)}</strong>{rows.map(([k,[h,o]])=><div key={k} style={{display:'grid',gridTemplateColumns:'135px 60px 48px 10px 48px 58px 1fr',gap:3}}>
-            <span tabIndex={0} title={frequencyHelp(k,h,o)}>{statName(k)}</span><b>{num(100*h/o)}%</b><button title={t("Event hands")} onClick={()=>go(k,true)}>{h}</button><span>/</span><button title={t("Opportunity hands")} onClick={()=>go(k,false)}>{o}</button><button className="history-link" aria-label={'Stat detail '+k} onClick={()=>{set(false);detail(k)}}>{t("Matrix")}</button><span>{STATS[k] ? frequencyHelp(k,h,o).split("\n")[0] : definitions[k]??"—"}</span>
+            <span tabIndex={0} data-stat-tooltip={frequencyHelp(k,h,o)}>{statName(k)}</span><b>{frequency(100*h/o,2)}</b><button title={t("Event hands")} onClick={()=>go(k,true)}>{h}</button><span>/</span><button title={t("Opportunity hands")} onClick={()=>go(k,false)}>{o}</button><button className="history-link" aria-label={'Stat detail '+k} onClick={()=>{set(false);detail(k)}}>{t("Matrix")}</button><span>{STATS[k] ? frequencyHelp(k,h,o).split("\n")[0] : definitions[k]??"—"}</span>
           </div>)}</div>;
         })}
         {!Object.keys(stats).length&&t('No recorded opportunities')}
@@ -276,10 +277,10 @@ function ActivityBreakdown({query}:{query:object}) {
   },[key]);
   const current=response?.key===key?response:undefined;
   return <section className="analysis-note">
-    <p>{t("Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by recorded bets, raises, calls, checks and folds. Missing denominators are not 0%.")}</p>
+    <p>{t("Aggression factor = (bets + raises) / calls. Action share uses the same numerator divided by legal bets, raises, calls, checks and folds. Missing denominators are not 0%.")}</p>
     {!current?.data?<p>{current?.error??t("Loading recorded action counts…")}</p>:
       <table className="compact-grid"><thead><tr>{["Street","Aggressive","Calls","Actions","Factor","Action share"].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
-      <tbody>{Object.entries(current.data).map(([k,v])=><tr key={k}><th>{t(k)}</th><td>{v.aggressive}</td><td>{v.calls}</td><td>{v.actions}</td><td>{num(v.factor)}</td><td>{v.share===null?"—":num(v.share*100)+"%"}</td></tr>)}</tbody></table>}
+      <tbody>{Object.entries(current.data).map(([k,v])=><tr key={k}><th>{t(k)}</th><td>{v.aggressive}</td><td>{v.calls}</td><td>{v.actions}</td><td>{num(v.factor)}</td><td>{frequency(v.share===null?null:v.share*100,2)}</td></tr>)}</tbody></table>}
   </section>;
 }
 export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
@@ -359,7 +360,7 @@ const performanceFields = new Set(['chips','ev','rate','adjusted']);
 function ResultCell({field,value,drill}: {field:string;value:number|null|undefined;drill?:()=>void}) {
   const performance = performanceFields.has(field);
   const tone = performance && value != null ? value>0?'positive':value<0?'negative':'' : '';
-  const display=performance && value != null ? fmt(value, Number.isInteger(value)?0:2, true) : num(value);
+  const display=performance && value != null ? fmt(value, Number.isInteger(value)?0:2, true) : !(field in base)?frequency(value,2):num(value);
   return <td className={tone} data-col-group={tableColumnGroup(field)}>{drill?<button className="history-link" data-stat-drill={field} onClick={drill}
     title={formatMessage("Explore {stat} hands",{stat:t(field)})}>{display}</button>:display}</td>;
 }
