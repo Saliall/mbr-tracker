@@ -700,6 +700,11 @@ def cli():
             counts, errors = run("import", [fixture])
             if errors or sum(counts.values()) != 5:
                 raise RuntimeError("Layout fixture import failed")
+            if os.environ.get("MBR_LAYOUT_ALPHA24"):
+                # Isolated QA only: simulate legacy numeric EV absence while
+                # retaining the known actual result. Never modify a user DB.
+                with databases.session() as manager, closing(manager.connect()) as conn, conn:
+                    conn.execute("UPDATE hands SET ev=NULL WHERE id='BR2'")
             return main(soak=Layout(result))
     if len(sys.argv)==4 and sys.argv[1]=='--qt-import-smoke':
         from import_qt_smoke import exercise

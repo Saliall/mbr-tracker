@@ -644,9 +644,9 @@ class Layout:
             def click(selector):
                 js(expression(f"const e=document.querySelector({json.dumps(selector)});if(!e||e.disabled)return false;e.click();return true;"))
             js(nav("Overview"))
-            shot("alpha24-rush-dashboard",capture(".stats","e.querySelectorAll('.stat-summary-row strong').length>0&&!e.querySelector('.stat-summary-row small')&&!!e.querySelector('[data-stat-tooltip]')"))
+            shot("alpha24-rush-dashboard",capture(".stats","e.querySelectorAll('.stat-summary-row strong').length>0&&!e.querySelector('.stat-summary-row small')&&!!e.querySelector('[data-stat-tooltip]')&&[...document.querySelectorAll('.metrics .metric .value')][1]?.textContent!=='—'&&[...document.querySelectorAll('.metrics .metric .value')][2]?.textContent==='—'"))
             js(nav("Player Profile"))
-            shot("alpha24-profile",capture(".pro-profile","e.querySelectorAll('.pro-value strong').length>0&&!e.querySelector('.pro-value small')&&!!e.querySelector('[data-stat-tooltip]')"))
+            shot("alpha24-profile",capture(".pro-profile","e.querySelectorAll('.pro-value strong').length>0&&!e.querySelector('.pro-value small')&&!!e.querySelector('[data-stat-tooltip]')&&e.querySelector('.pp-summary button b')?.textContent!=='—'"))
             click('[data-popup-open="opening"]')
             shot("alpha24-popup",capture(".tactical-popup","e.querySelectorAll('.popup-table td button strong').length>0&&!e.querySelector('.popup-table td button small')&&!!e.querySelector('.popup-table [data-stat-tooltip]')"))
             js(expression("const b=[...document.querySelectorAll('.tactical-popup button')].find(x=>x.textContent==='Close');if(!b)return false;b.click();return true;"))
@@ -654,6 +654,8 @@ class Layout:
             shot("alpha24-positions",capture(".position-grid","!!e.querySelector('tbody td[data-stat-tooltip]')"))
             js(nav("Graphs"))
             shot("alpha24-chart",capture(".chart","e.querySelectorAll('.gridline span').length>1&&new Set([...e.querySelectorAll('.gridline span')].map(x=>x.textContent)).size===e.querySelectorAll('.gridline span').length"))
+            js(expression("const b=[...document.querySelectorAll('.graph-workbench button')].find(x=>x.textContent==='USD');if(!b)return false;b.click();return true;"))
+            shot("alpha24-cent-chart",capture(".chart","e.querySelector('.legend')?.textContent.includes('+0.01 USD')&&e.querySelectorAll('.gridline span').length>1&&new Set([...e.querySelectorAll('.gridline span')].map(x=>x.textContent)).size===e.querySelectorAll('.gridline span').length"))
             js(nav("Replayer"))
             for code in select_hand("BR1"):
                 js(code)

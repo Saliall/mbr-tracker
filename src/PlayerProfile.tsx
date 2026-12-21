@@ -54,7 +54,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
       <div className="pro-groups">{groups.map(group=>block(group,positions))}</div>
     </details>;
   }
-  const rates=d.rates_ready??false;
+  const rates=d.n>0&&d.summary.bb100!=null, evRate=d.n>0&&d.summary.evbb100!=null;
   // Group existing templates visually without changing their order or IDs.
   const popupTemplates=templatesFor(stage);
   const popupSections=[
@@ -67,7 +67,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
     <div className="panel pp-summary">
       <span>{t("Hands")} <b>{fmt(d.n)}</b></span>
       <span><button aria-label={t("Performance in chips")} onClick={()=>setSpot({family:"results"})}>BB/100 <b className={rates?resultTone(d.summary.bb100):""}>{rates?fmt(d.summary.bb100,2,true):"—"}</b></button></span>
-      <span title={t("All-in EV per 100 hands · preliminary")}>EV BB/100 <b className={rates?resultTone(d.summary.evbb100):""}>{rates?fmt(d.summary.evbb100,2,true):"—"}</b></span>
+      <span title={t("All-in EV per 100 hands · preliminary")}>EV BB/100 <b className={evRate?resultTone(d.summary.evbb100):""}>{evRate?fmt(d.summary.evbb100,2,true):"—"}</b></span>
       {["VPIP","PFR"].map(stat=><span key={stat}>{stat} {cell(stat)}</span>)}
     </div>
     {d.n>0&&!rates&&<p>{t("Incomplete net, EV or blind data · rates unavailable.")}</p>}

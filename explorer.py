@@ -181,7 +181,7 @@ def profile_projection(positions, stats, chosen):
                    unresolved=sum(r['unresolved'] or 0 for r in selected), missing_numeric=sum(r['missing_numeric'] or 0 for r in selected), missing_status=sum(r['missing_status'] or 0 for r in selected), bb100=bb100, evbb100=evbb100)
     return dict(positions=list(positions.values()), stats=stats, n=n, graph=[], lines={},
                 summary=summary, volume=[], trend=None,
-                rates_ready=bool(n and bb100 is not None))
+                rates_ready=bool(n and bb100 is not None and evbb100 is not None))
 
 
 def combined_profile(c,q,args,chosen):

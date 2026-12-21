@@ -37,6 +37,7 @@ def test_profile_marks_incomplete_data_without_inventing_rates(tmp_path):
         assert result["summary"]["ev"] is None
         assert result["summary"]["evbb100"] is None
         assert not result["rates_ready"]
+        assert result["summary"]["bb100"] is not None
 
 
 def test_desktop_shell_never_runs_unused_full_reports(tmp_path,monkeypatch):

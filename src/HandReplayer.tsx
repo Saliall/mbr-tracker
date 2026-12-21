@@ -36,14 +36,15 @@ export type ReplayData = {
 };
 
 const suits: Record<string, string> = { h: "♥", s: "♠", c: "♣", d: "♦" };
-export function Cards({ list }: { list: string[] }) {
+export function Cards({ list,backCount=0 }: { list: string[];backCount?:number }) {
   return (
     <div className="cards">
-      {list.length ? list.map((card, index) => (
+      {list.length || backCount ? list.map((card, index) => (
         <span key={index} className={"card " + card[1]}>
           {card[0]}<i>{suits[card[1]]}</i>
         </span>
       )) : "—"}
+      {Array.from({length:backCount},(_,i)=><span key={"back"+i} className="card card-back" aria-label={t("Hidden cards")}>•</span>)}
     </div>
   );
 }
@@ -172,7 +173,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
                 {(!p.folded || isHero || frame.shown_cards?.[name]?.length) && frame.street!=="blinds" ? (
                   <div className="hr-hole" role="group" aria-label={isHero ? t("Hero cards") : frame.shown_cards?.[name]?.length ? formatMessage("{name} shown cards",{name}) : t("Hidden cards")}>
                     {isHero ? (frame.hero_cards.length > 0 && <Cards list={frame.hero_cards} />)
-                      : frame.shown_cards?.[name]?.length ? <Cards list={frame.shown_cards[name]} /> : !p.folded ? <div className="cards" aria-label={t("Hidden cards")}><span className="card card-back">•</span><span className="card card-back">•</span></div> : null}
+                      : frame.shown_cards?.[name]?.length ? <Cards list={frame.shown_cards[name]} backCount={p.folded?0:Math.max(0,2-frame.shown_cards[name].length)} /> : !p.folded ? <Cards list={[]} backCount={2} /> : null}
                   </div>
                 ) : null}
                 <div className="hr-seat-name" title={name}><span>{position || "—"}</span><strong>{name}</strong></div>

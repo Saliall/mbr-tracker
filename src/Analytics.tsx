@@ -19,7 +19,7 @@ import {
 import type { Report, Stat } from "./data";
 export const fmt = (v: number | null | undefined, d = 0, sign = false) =>
   v == null || !Number.isFinite(v) ? "—" : v!==0&&Math.abs(v)<0.5*10**(-d) ? (v<0?"−":sign?"+":"")+"<"+(10**(-d)).toLocaleString(locale(),{maximumFractionDigits:d}) : (sign && v > 0 ? "+" : "") +
-  v.toLocaleString(locale(), {
+  (v===0?0:v).toLocaleString(locale(), {
     minimumFractionDigits: d,
     maximumFractionDigits: d,
   });

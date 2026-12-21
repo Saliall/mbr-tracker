@@ -431,8 +431,8 @@ jobs:
         timeout-minutes: 4
         run: |
           python -m pip install pytest==9.2.0
-          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-alpha24.txt'
-          python -m tools.ui_layout_fixture $fixture
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-alpha24.zip'
+          python -m tools.ui_layout_fixture $fixture --alpha24
           if ($LASTEXITCODE -ne 0) { throw 'Fixture generation failed' }
           $env:MBR_LAYOUT_ALPHA24='1'
           $env:QT_SCALE_FACTOR='1'

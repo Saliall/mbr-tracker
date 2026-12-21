@@ -43,6 +43,18 @@ def build_finance(path):
             z.writestr("b.txt",summary(1002,payout="$0"))
             z.writestr("c.txt",summary(1003,nominal="5",cost="$2+$0.25+$2.75",payout="$7.50",date="2026/01/02 00:00:00"))
 
+def build_audit24(path):
+    import tempfile
+    import zipfile
+    from tests.test_financial import summary
+    with tempfile.TemporaryDirectory() as td:
+        hands=Path(td)/"hands.txt"
+        build(hands)
+        with zipfile.ZipFile(path,"w",compression=zipfile.ZIP_DEFLATED) as z:
+            z.write(hands,"hands.txt")
+            z.writestr("cent.txt",summary(1001,payout="$1.01"))
+
+
 def build_leak_new(path):
     from datetime import datetime,timedelta
     new=(datetime.now()+timedelta(days=1)).strftime("%Y/%m/%d %H:%M:%S")
@@ -58,7 +70,9 @@ def build_leak_new(path):
 
 
 if __name__ == "__main__":
-    if "--leak-new" in sys.argv[2:]:
+    if "--alpha24" in sys.argv[2:]:
+        build_audit24(sys.argv[1])
+    elif "--leak-new" in sys.argv[2:]:
         build_leak_new(sys.argv[1])
     elif "--sessions" in sys.argv[2:]:
         from tests.test_sessions import build_session_fixture
