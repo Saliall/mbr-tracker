@@ -1,3 +1,4 @@
+import {LeakProvider,LeakWorkspace,PinnedLeaks} from "./LeakTracker";
 import {StatTooltipLayer} from "./StatInfo";
 import UpdateSettings from "./UpdateSettings";
 import {t,formatMessage,localError,useLanguage,setLanguage,type Language} from "./i18n";
@@ -33,9 +34,9 @@ const importReason:Record<string,string> = {
   sqlite_stop:"Database stopped accepting writes"
 };
 
-const workspaces = ["Overview", "Graphs", "Sessions", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Decision Review", "Settings"] as const;
+const workspaces = ["Overview", "Graphs", "Sessions", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Replayer", "Decision Analysis", "Decision Review", "Leak Tracker", "Settings"] as const;
 type Page = (typeof workspaces)[number];
-const secondaryPages: readonly Page[] = ["Tournaments", "Decision Analysis", "Decision Review"];
+const secondaryPages: readonly Page[] = ["Tournaments", "Decision Analysis", "Decision Review", "Leak Tracker"];
 const primaryPages = workspaces.filter(page => !secondaryPages.includes(page));
 export type Stage = "rush" | "final";
 
@@ -78,6 +79,7 @@ export default function App() {
   const lang=useLanguage();
   useEffect(()=>{document.documentElement.lang=lang},[lang]);
   const [page, go] = useState<Page>("Overview");
+  const [leakTarget,setLeakTarget]=useState<string>();
   const [moreOpen,setMoreOpen]=useState(false);
   const [stage, setStage] = useState<Stage>("rush");
   const [popup, open] = useState("");
@@ -223,7 +225,7 @@ export default function App() {
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
-  return (<div lang={lang} className={"desktop-workspace " + (compact ? "dense" : "") + (page==="Replayer"?" is-replayer":"")}>
+  return (<LeakProvider db={data?.database_id} refresh={refresh} blocked={!desktop||importing||!data}><div lang={lang} className={"desktop-workspace " + (compact ? "dense" : "") + (page==="Replayer"?" is-replayer":"")}>
     <StatTooltipLayer/>
     <div className="workspace-chrome">
       <div className="workspace-top">
@@ -252,14 +254,14 @@ export default function App() {
           {importer}
         </div>
       </div>
-      <div hidden={page==="Replayer"||page==="Sessions"}><FilterBar stage={stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
+      <div hidden={page==="Replayer"||page==="Sessions"||page==="Leak Tracker"}><FilterBar stage={stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
         positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
         apply={applyFilters} clear={() => {setDraft(initial);applyFilters(initial);}} /></div>
     </div>
     <main className="workspace-main">
       <div className="workspace-title">
         <h1>{t(page==="Positions"?"Positions & Stacks":page)}</h1>
-        <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" ? t("Both stages") : (page === "Decision Analysis" || page === "Decision Review") ? "Final" : stage === "rush" ? "Rush" : "Final"}</span>
+        <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" || page==="Leak Tracker" ? t("Both stages") : (page === "Decision Analysis" || page === "Decision Review") ? "Final" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? t("Local database") : t("Browser preview")}</span>
         {page!=="Sessions"&&appliedFilters.length+researchFilters > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length+researchFilters} {t("active filters")}</span>}
         {(task || loading) && <span className="workspace-busy" role="status">{task || t("Loading report…")}</span>}
@@ -279,6 +281,7 @@ export default function App() {
       {progress && <div className="migration"><RefreshCw className="spin" size={16}/> {t("Recalculating stored hands:")} {fmt(progress.reanalyzed ?? 0)} / {fmt(progress.total ?? 0)}.</div>}
       {data ? <div className="stack workspace-page" data-page={page}>
         {page === "Overview" && (desktop ? <>
+          <PinnedLeaks open={id=>{setLeakTarget(id);navigate("Leak Tracker")}}/>
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={() => navigate("Player Profile")} />
           {!researchFilters ? <TournamentOverview stage={stage} filters={filters} openArchive={()=>navigate("Tournaments")}/> :
@@ -297,6 +300,7 @@ export default function App() {
           <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
           : stage === "rush" && "summary" in data ? <div className="desktop-graph"><Chart data={data} /></div>
           : <p className="empty panel">{t("Final graphs require the desktop app.")}</p>)}
+        {showSource("Leak Tracker")&&<div hidden={page!=="Leak Tracker"}>{desktop?<LeakWorkspace key={String(data.database_id)} initialId={leakTarget} openReplay={openReplay}/>:<p className="empty panel">{t("Leak Tracker requires the desktop app.")}</p>}</div>}
         {showSource("Sessions")&&<div hidden={page!=="Sessions"}>{desktop?<SessionsWorkspace key={JSON.stringify([refresh,data.database])} stage={stage} openReplay={openReplay}/>:
           <p className="empty panel">{t("Session reports require the desktop app.")}</p>}</div>}
         {desktop&&showSource("Graphs")&&<details className="panel tracker-hands integrated-history" hidden={page!=="Graphs"} open={inspectGraph} onToggle={e=>setInspectGraph(e.currentTarget.open)}>
@@ -441,6 +445,6 @@ export default function App() {
           </div>
         </div>
       )}
-    </div>
+    </div></LeakProvider>
   );
 }

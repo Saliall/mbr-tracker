@@ -1,3 +1,4 @@
+import {leakCell,leakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {useEffect,useRef,useState} from "react";
 import {t} from "./i18n";
@@ -70,6 +71,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
     const keydown=(event:KeyboardEvent)=>{
       const element=panel.current;
       if(!element?.getClientRects().length)return;
+      if(document.querySelector(".leak-dialog,.leak-menu"))return;
       if(event.key==="Escape"){
         event.preventDefault();
         if(pane!=="tables"){setPane("tables");return;}
@@ -202,7 +204,10 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
                 <tbody>{groups.map(group=><tr key={group} data-total={group==="total"}><th scope="row">{rowLabel(group)}</th><td>{fmt(freq[group].hands)}</td>
                   {block.stats.filter(stat=>keys.includes(stat)).map(stat=>{
                     const [h,o]=freq[group].stats[stat]??[0,0];
-                    return <td key={stat}><button type="button" aria-pressed={focusStat===stat&&pick.group===group}
+                    const cellScope:PopupScope={...scope};
+                    if(group!=="total"&&axis!=="total"){cellScope[axis]=group;if(axis==="aggressor")cellScope.context_stat=stat;}
+                    const cellQuery={...query,popup_scope:cellScope,...(shoveAxis?{leak_direct_sample:true}:{})};
+                    return <td key={stat}><button type="button" {...leakCell(leakSource(stat,cellQuery,[h,o],group==="total"?undefined:rowLabel(group)))} aria-pressed={focusStat===stat&&pick.group===group}
                       aria-label={`${statTitle(stat)} · ${rowLabel(group)} · ${compactRate(h,o)} · ${h}/${o}`} data-stat-tooltip={frequencyHelp(stat,h,o)}
                       onClick={()=>focused(stat,group)}>
                       <strong>{compactRate(h,o)}</strong>{o>0&&<small>{fmt(h)}/{fmt(o)}{o<30?" ◦":""}</small>}
@@ -256,7 +261,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
           <History key={JSON.stringify(historyQuery)} query={historyQuery} openReplay={openReplay}/>
         </section>}
         {pane==="matrix"&&<section className="popup-matrix">
-          {matrix?.value?<StatMatrix data={matrix.value} distribution={focusIsResult} onHand={h=>{setHand(h);setPane("history");}}/>:
+          {matrix?.value?<StatMatrix data={matrix.value} leakQuery={{...query,popup_scope:scoped}} distribution={focusIsResult} onHand={h=>{setHand(h);setPane("history");}}/>:
             <p role={matrix?.error?"alert":"status"}>{matrix?.error??t("Loading opportunities…")}</p>}
         </section>}
       </div>

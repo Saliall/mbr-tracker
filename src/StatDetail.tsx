@@ -1,3 +1,4 @@
+import {leakCell,leakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {t,localError} from "./i18n";
 import {useEffect,useRef,useState} from "react";
@@ -39,13 +40,13 @@ export function StatDetail({stat,query,close}:{stat:string;query:object;close:()
   const body=<section className={"panel night-detail"+(pinned?" night-pinned":" modal")} role={pinned?"region":"dialog"} aria-label={t("Stat Detail")}>
     <div className="panelhead"><h2>{t("Stat Detail ·")} {t(STATS[stat]?.label??stat)}</h2><button className="btn ml-auto" onClick={()=>pin(!pinned)}>{t(pinned?"Unpin":"Pin detail")}</button><button className="btn" onClick={close}>{t("Close detail")}</button></div>
     {!data?<p role={r?.error?"alert":"status"}>{r?.error??t("Loading opportunities…")}</p>:<>
-      <StatMatrix data={data}/>
+      <StatMatrix data={data} leakQuery={query}/>
     </>}
   </section>;
   return pinned?body:<div className="overlay" onMouseDown={e=>{if(e.currentTarget===e.target)close();}}>{body}</div>;
 }
 
-export function StatMatrix({data,distribution=false,onHand}:{data:StatData;distribution?:boolean;onHand?:(hand:string)=>void}) {
+export function StatMatrix({data,distribution=false,onHand,leakQuery}:{data:StatData;distribution?:boolean;onHand?:(hand:string)=>void;leakQuery?:object}) {
   const [cell,focus]=useState("");
   const selection=cell?data.classes[cell]:undefined;
   return <>
@@ -56,7 +57,7 @@ export function StatMatrix({data,distribution=false,onHand}:{data:StatData;distr
           const x=data.classes[key];
           const n=x?100*x.hits/x.opportunities:null;
           const help=x?(distribution?`${x.hands} ${t("hands")}`:`${frequency(n)} · ${x.hits}/${x.opportunities} · ${x.hands} ${t("hands")}`):t("No known sample");
-          return <button key={key} type="button" data-stat-tooltip={help} className={x?"observed":"unobserved"} onClick={()=>{focus(key);if(x&&onHand)onHand(key);}}
+          return <button key={key} type="button" {...leakCell(!distribution&&leakQuery&&x?leakSource(data.stat,{...leakQuery,popup_scope:{...((leakQuery as {popup_scope?:object}).popup_scope??{}),holding:key}},[x.hits,x.opportunities],key):undefined)} data-stat-tooltip={help} className={x?"observed":"unobserved"} onClick={()=>{focus(key);if(x&&onHand)onHand(key);}}
             style={{"--frequency":distribution?(x?42:0):n??0} as React.CSSProperties}>{key}
           </button>;
         })}

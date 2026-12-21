@@ -43,11 +43,12 @@ export type Report = {
   totals: Record<string, number>;
   path: string;
   database?: string;
+  database_id?:number;
   needs?: boolean;
   analysis?: number;
   engine?: string;
 };
-export type DesktopWorkspace = Pick<Report,"rows"|"choices"|"totals"|"path"|"database"|"needs"|"analysis"|"engine">;
+export type DesktopWorkspace = Pick<Report,"rows"|"choices"|"totals"|"path"|"database"|"database_id"|"needs"|"analysis"|"engine">;
 export const positions = ["UTG", "CO", "BTN", "SB", "BB"];
 export const initial = {
   position: "",

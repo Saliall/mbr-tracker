@@ -42,7 +42,11 @@ def scope(f, *, batch_actions=False, session_ids=None):
     q,args=match(q,args,f.get("research"),batch_actions=batch_actions)
     q,args=contextual(q,args,f.get("popup_scope"))
     q,args=stack_filter_scope(q,args,f.get("stack_filter"))
-    return cbet_filter_scope(q,args,f.get("cbet_filter"))
+    q,args=cbet_filter_scope(q,args,f.get("cbet_filter"))
+    if f.get("leak_window") is not None or f.get("leak_direct_sample"):
+        from leak_tracker import window_scope
+        return window_scope(q,args,f)
+    return q,args
 
 
 def hand_filters(q, args, f):
