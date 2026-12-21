@@ -686,7 +686,7 @@ class Layout:
             def change(selector,value):
                 js(expression(f"const e=document.querySelector({json.dumps(selector)});if(!e)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,{json.dumps(value)});e.dispatchEvent(new Event('change',{{bubbles:true}}));return true;"))
             def rates(name,expected):
-                check=f"JSON.stringify([...e.querySelectorAll('.session-winrates dd')].map(x=>x.textContent))==={json.dumps(json.dumps(expected,separators=(',',':')))}"
+                check=f"JSON.stringify([...e.querySelectorAll('.session-winrates dd')].map(x=>x.textContent))==={json.dumps(json.dumps(expected,separators=(',',':'),ensure_ascii=False))}"
                 shot(name,capture(".session-detail",check))
             def matrix(name,zero,mid,high,absent="72o"):
                 keys=json.dumps([zero,mid,high,absent])
@@ -726,7 +726,7 @@ class Layout:
             matrix("a242-vpip-local-utg","KK","AKs","AA")
             button('.popup-head button','Close')
             change('.workspace-filters select[aria-label="Position"]','BTN')
-            click('.workspace-filters button[type="submit"]')
+            click('.filter-actions button[type="submit"]')
             js(expression("""return document.querySelector('.pp-summary')?.textContent.includes('Hands 5');"""))
             click('[data-popup-open="three"]')
             click('.tactical-popup button[data-leak-stat="3bet"][aria-label*="· Total ·"]')
