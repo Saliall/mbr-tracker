@@ -95,6 +95,11 @@ def build_alpha25(path):
                 500).replace('Hero collected 500 from pot','Hero collected 300 from pot\nS collected 200 from pot').replace('#BR9:','#BR9500:')
     with Path(path).open("a",encoding="utf-8") as handle:
         handle.write("\n"+raw)
+        # Posted blind choices intentionally differ by stage; not hardcoded in UI.
+        for ident,bb,size in ((9601,40,5),(9602,60,9)):
+            sb=bb//2
+            extra=archive({'Hero':1000,'V':1000},'Hero: folds',sb+bb,winner='V',size=size,sb=sb,bb=bb)
+            handle.write("\n"+extra.replace('#BR9:',f'#BR{ident}:'))
 
 
 if __name__ == "__main__":

@@ -40,6 +40,7 @@ export type Report = {
     missing_numeric?:number; missing_status?:number;
   };
   choices: string[];
+  blind_sizes?:Record<"rush"|"final",number[]>;
   graph: Point[];
   totals: Record<string, number>;
   path: string;
@@ -49,7 +50,7 @@ export type Report = {
   analysis?: number;
   engine?: string;
 };
-export type DesktopWorkspace = Pick<Report,"rows"|"choices"|"totals"|"path"|"database"|"database_id"|"needs"|"analysis"|"engine">;
+export type DesktopWorkspace = Pick<Report,"rows"|"choices"|"blind_sizes"|"totals"|"path"|"database"|"database_id"|"needs"|"analysis"|"engine">;
 export const positions = ["UTG", "CO", "BTN", "SB", "BB"];
 export const initial = {
   position: "",
@@ -59,6 +60,8 @@ export const initial = {
   date_from: "",
   date_to: "",
   level: "",
+  bb_from:"",
+  bb_to:"",
   research: {} as Research,
 };
 export type Filters = typeof initial;
@@ -264,6 +267,7 @@ function demoReport(f: Omit<Filters,"research">): Report {
       (!f.position || h.position === f.position) &&
       (!f.buyin || h.buyin === f.buyin) &&
       (!f.level || h.level === +f.level) &&
+      (!f.bb_from||h.bb>=+f.bb_from)&&(!f.bb_to||h.bb<=+f.bb_to)&&
       (!f.min_bb || h.effective_bb >= +f.min_bb) &&
       (!f.max_bb || h.effective_bb < +f.max_bb) &&
       (!f.date_from || h.played >= f.date_from) &&
@@ -316,6 +320,7 @@ function demoReport(f: Omit<Filters,"research">): Report {
     volume: Array.from(counts.values()).slice(-45),
     path: "Synthetic data · not saved",
     choices: buyins,
+    blind_sizes:{rush:[...new Set(samples.map(h=>h.bb))].sort((a,b)=>a-b),final:[]},
     summary: {
       n,
       chips,

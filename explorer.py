@@ -32,6 +32,9 @@ def scope(f, *, batch_actions=False, session_ids=None):
         if v not in (None, ''):
             q += ' AND ' + expr + '?'
             args.append(int(v) if key == 'seats' else limit_key(v) if key == 'buyin' else v)
+    from blind_filter import posted_bounds
+    for term,value in posted_bounds(f.get("bb_from"),f.get("bb_to")):
+        q+=" AND "+term;args.append(value)
     if depth := f.get("profile_depth"):
         bounds={"under10":(None,10),"mid10":(10,20),"mid20":(20,40),"over40":(40,None)}
         if not isinstance(depth,str) or depth not in bounds:
@@ -281,6 +284,9 @@ def explore(c, f):
     if f.get('tournament'):
         query = " FROM hands h LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero' WHERE h.tournament=?"
         params=[f['tournament']]
+        from blind_filter import posted_bounds
+        for term,value in posted_bounds(f.get('bb_from'),f.get('bb_to')):
+            query+=' AND '+term;params.append(value)
         if f.get('seats') not in ('',None):
             query+=" AND (SELECT count(*) FROM players WHERE hand_id=h.id)=?"
             params.append(int(f['seats']))

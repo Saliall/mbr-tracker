@@ -15,6 +15,7 @@ import {
 import { desktop, call, type Hand } from "./data";
 import { Cards, HandReplayer, type ReplayData } from "./HandReplayer";
 import { fmt } from "./Analytics";
+import {HandScroll} from "./HandScroll";
 export { Cards } from "./HandReplayer";
 function time(value:string) {
   const match=value.match(/^(\d{4})[/-](\d{2})[/-](\d{2}) (\d{2}:\d{2}:\d{2})$/);
@@ -99,10 +100,11 @@ export function Hands({
           </button>
         )}
       </div>
-      <div className="overflow-x-auto">
+      <HandScroll>
         <table>
           <thead>
             <tr>
+              <th className="replay-start">{t("Replay")}</th>
               {labels.map((name, index) => (
                 <th key={name}>
                   <button
@@ -127,12 +129,12 @@ export function Hands({
                   </button>
                 </th>
               ))}
-              <th />
             </tr>
           </thead>
           <tbody>
             {list.slice(offset, offset + size).map((h) => (
-              <tr key={h.id} onClick={() => play(h)}>
+              <tr key={h.id} onDoubleClick={() => play(h)}>
+                <td className="replay-start"><button className="play replay-shortcut" onClick={()=>play(h)} onDoubleClick={e=>e.stopPropagation()} aria-label={formatMessage("Replay {id}",{id:h.id})}><Play size={11} fill="currentColor"/></button></td>
                 <td className="date">{time(h.played)}</td>
                 <td>
                   <Cards list={h.cards} />
@@ -161,16 +163,11 @@ export function Hands({
                     <td>{t(h.ev_status??"Unknown")}</td>
                   </>
                 )}
-                <td>
-                  <button className="play" aria-label={formatMessage("Replay {id}",{id:h.id})}>
-                    <Play size={11} fill="currentColor" />
-                  </button>
-                </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </HandScroll>
       {!list.length && <div className="empty">{t("No matching hands")}</div>}
       {all && (
         <div className="note">

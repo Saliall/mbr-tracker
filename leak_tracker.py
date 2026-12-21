@@ -13,7 +13,7 @@ from popup_stats import DIRECT_SAMPLE
 FORMAT = 1
 SEMANTIC = "alpha22-behavior-v7"
 DATE = "%Y/%m/%d %H:%M:%S"
-KEYS = {"stage","position","min_bb","max_bb","buyin","date_from","date_to","level","research",
+KEYS = {"stage","position","min_bb","max_bb","buyin","date_from","date_to","level","bb_from","bb_to","research",
         "seats","chosen","profile_depth","popup_scope","stack_filter","cbet_filter","leak_direct_sample"}
 
 
@@ -71,6 +71,8 @@ def normalize_source(source):
         raise ValueError("Invalid tracked statistic")
     if not isinstance(expected,list) or len(expected)!=2 or any(type(x) is not int or x<0 for x in expected) or expected[0]>expected[1]:
         raise ValueError("Invalid tracked counts")
+    from blind_filter import posted_bounds
+    posted_bounds(query.get("bb_from"),query.get("bb_to"))
     derived=source.get("derived")
     if derived is not None:
         if not isinstance(derived,dict) or set(derived)!={"spec","metric","band"}:

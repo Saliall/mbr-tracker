@@ -1,3 +1,4 @@
+import {HandScroll} from "./HandScroll";
 import {t,formatMessage,localError} from "./i18n";
 import {Cards} from "./HandReplayer";
 import {useEffect,useRef,useState} from "react";
@@ -90,16 +91,16 @@ export function BulkReview({settings,replay,analyze}:Props) {
     {page&&<>
       <p>{t("Hands:")} {page.scanned} {t("scanned ·")} {t("Decisions:")} {page.candidates} {t("candidates ·")} {page.scored} {t("scored ·")} {page.unsupported} {t("unsupported decision moments ·")} {page.rejected} {t("unreadable archives")}</p>
       <p>{t("Global sort: modeled gap descending; unscored candidates last.")}</p>
-      <div className="table-scroll"><table className="compact-grid"><thead><tr>
-        <th>{t("Hand")}</th><th>{t("Hero cards")}</th><th>{t("Position")}</th><th>{t("Effective BB")}</th><th>{t("Decision")}</th><th>{t("Observed")}</th><th>{t("Alternative")}</th><th>{t("Partial USD")}</th><th>{t("Classification")}</th>{analyze&&<th>{t("Analysis")}</th>}
+      <HandScroll><table className="compact-grid"><thead><tr>
+        <th className="replay-start">{t("Hand")}</th><th>{t("Hero cards")}</th><th>{t("Position")}</th><th>{t("Effective BB")}</th><th>{t("Decision")}</th><th>{t("Observed")}</th><th>{t("Alternative")}</th><th>{t("Partial USD")}</th><th>{t("Classification")}</th>{analyze&&<th>{t("Analysis")}</th>}
       </tr></thead><tbody>
-        {page.items.map(r=><tr key={r.id+":"+r.index}>
-          <td><button className="history-link" onClick={()=>replay(r.id,r.action_index,r.street)}>{t("Open")} {r.id} {t("in replay")}</button></td>
+        {page.items.map(r=><tr key={r.id+":"+r.index} onDoubleClick={()=>replay(r.id,r.action_index,r.street)}>
+          <td className="replay-start"><button className="history-link replay-shortcut" onDoubleClick={e=>e.stopPropagation()} onClick={()=>replay(r.id,r.action_index,r.street)}>{t("Open")} {r.id} {t("in replay")}</button></td>
           <td><Cards list={(r.hero??[]).filter((x):x is string=>x!==null)}/></td><td>{r.position??"—"}</td><td>{r.effective_bb?.toFixed(1)??"—"}</td>
           <td>{t(r.street)} #{r.index+1}</td><td>{t(r.action)}</td><td>{r.alternatives?.filter(x=>x!==r.action).map(t).join(", ")??"—"}</td>
           <td>{r.loss_usd===null?"—":r.loss_usd.toFixed(4)}</td><td title={t(r.coverage)}>{t(r.classification)}</td>{analyze&&<td><button className="history-link" onClick={()=>analyze(r.id,r.action_index)}>{t("Analyze decision")}</button></td>}
         </tr>)}
-      </tbody></table></div>
+      </tbody></table></HandScroll>
       <button className="btn" disabled={busy||page.offset===0} onClick={()=>void move(page.offset-50)}>{t("Previous result page")}</button>{" "}
       <button className="btn" disabled={busy||page.next_offset===null}
         onClick={()=>{if(page.next_offset!==null)void move(page.next_offset)}}>{t("Next result page")}</button>

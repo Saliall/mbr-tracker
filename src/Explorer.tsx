@@ -4,10 +4,11 @@ import {t,formatMessage,localError} from "./i18n";
 import {STATS,frequencyHelp} from "./StatInfo";
 import {Cards} from "./HandReplayer";
 import {PlayerProfile,statName} from './PlayerProfile';
-import {useEffect, useState} from 'react';
+import {useEffect, useState, useRef} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
 import {Chart,fmt,seriesColors} from './Analytics';
 import {SquarePlay} from "lucide-react";
+import {HandScroll} from "./HandScroll";
 import {StatDetail} from "./StatDetail";
 import {FinanceCoverage, financeScopeLabel, type FinancialReport} from "./Financial";
 
@@ -52,6 +53,8 @@ const historyChoices:Record<string,[string,string[]]> = {
 const historyNumbers:Record<string,string>={net_min:"Net min",net_max:"Net max",ev_min:"EV min",ev_max:"EV max",delta_min:"Net minus EV min",delta_max:"Net minus EV max"};
 
 export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}) {
+  const handFilterPanel=useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{const outside=(e:PointerEvent)=>{if(handFilterPanel.current?.open&&e.target instanceof Node&&!handFilterPanel.current.contains(e.target))handFilterPanel.current.open=false;};const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"&&handFilterPanel.current?.open)handFilterPanel.current.open=false;};document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc);return ()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc);};},[]);
   const [offset,move]=useState(0), [raw,show]=useState(''), [search,setSearch]=useState('');
   const [sort,setSort]=useState("played"),[descending,setDescending]=useState(true);
   const [chips,setChips]=useState(()=>localStorage.getItem("mbr-history-units")!=="BB");
@@ -73,7 +76,7 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
       <button className="btn" disabled={!offset} onClick={()=>reset(offset-100)}>{t("Previous")}</button>
       <button className="btn" disabled={!d||offset+100>=d.count} onClick={()=>reset(offset+100)}>{t("Next")}</button>
     </div>
-    <details className="hand-filters"><summary>{t("Hand filters")}</summary><div className="analysis-toolbar">
+    <details className="hand-filters" ref={handFilterPanel}><summary>{t("Hand filters")}</summary><div className="analysis-toolbar">
       {Object.entries(historyChoices).map(([field,[label,values]])=><label key={field}>{t(label)} <select className="btn"
         aria-label={t(label)} disabled={field==="action"&&!advanced.street} value={advanced[field]??""}
         onChange={e=>{setAdvanced({...advanced,[field]:e.target.value});reset();}}><option value="">{t("All")}</option>
@@ -92,18 +95,18 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
     </div></details>
     {!d ? <p className="empty" role="status">{result?.error??t('Loading hands…')}</p> : <>
     {raw&&<div className="raw-history"><button className="btn" onClick={()=>show('')}>{t("Close")} {raw}</button><Raw id={raw}/></div>}
-    <div className="table-scroll"><table className="compact-grid history-grid"><thead><tr>{handColumns.map(col=><th key={t(col.title)} scope="col"
+    <HandScroll><table className="compact-grid history-grid"><thead><tr>{openReplay&&<th className="replay-start" scope="col">{t("Replay")}</th>}{handColumns.map(col=><th key={t(col.title)} scope="col"
       aria-sort={col.key===sort?(descending?"descending":"ascending"):undefined}>
       {col.key?<button onClick={()=>{setSort(col.key!);setDescending(col.key===sort?!descending:true);reset()}}>
         {t(col.title)}{(col.key==="net"||col.key==="ev")?(" · "+(chips?t("chips"):"BB")):""} {col.key===sort?(descending?"↓":"↑"):""}
-      </button>:t(col.title)}</th>)}{openReplay && <th scope="col">{t("Replay")}</th>}</tr></thead>
-    <tbody>{d.rows.map((r,i)=><tr key={r.id} onDoubleClick={()=>openReplay?.(r.id,r.stage,{query:request,index:offset+i,count:d.count})}><td><button className="history-link" onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{t(r.stage)}</td><td>{r.seats}</td><td>{r.position}</td>
+      </button>:t(col.title)}</th>)}</tr></thead>
+    <tbody>{d.rows.map((r,i)=><tr key={r.id} onDoubleClick={()=>openReplay?.(r.id,r.stage,{query:request,index:offset+i,count:d.count})}>{openReplay && <td className="replay-start"><button className="history-link replay-shortcut" aria-label={formatMessage("Replay {id}",{id:r.id})} title={t("Replay")+" "+r.id}
+        onDoubleClick={e=>e.stopPropagation()} onClick={()=>openReplay(r.id,r.stage,{query:request,index:offset+i,count:d.count})}><SquarePlay size={15}/></button></td>}<td><button className="history-link" onClick={()=>show(r.id)}>{r.id}</button></td><td>{r.tournament}</td><td>{r.played}</td><td>{t(r.stage)}</td><td>{r.seats}</td><td>{r.position}</td>
       <td className="table-cards">{r.cards.length?<Cards list={r.cards}/>:"—"}</td><td className="table-cards">{r.board.length?<Cards list={r.board}/>:"—"}</td><td>{num(r.effective_bb)}</td>
       <ResultCell field="chips" value={amount(r.net,r.bb)}/><ResultCell field="ev" value={amount(r.ev,r.bb)}/><td>{t(r.ev_status??"Unknown")}</td>
-      {openReplay && <td><button className="history-link replay-shortcut" aria-label={formatMessage("Replay {id}",{id:r.id})} title={t("Replay")+" "+r.id}
-        onClick={()=>openReplay(r.id,r.stage,{query:request,index:offset+i,count:d.count})}><SquarePlay size={15}/></button></td>}</tr>)}</tbody></table>
+</tr>)}</tbody></table>
       {!d.rows.length && <p className="analysis-note">{t("No recorded hands match this selection.")}</p>}
-    </div></>}
+    </HandScroll></>}
   </div>;
 }
 

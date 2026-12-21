@@ -514,10 +514,12 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
     publish("done",True)
     return done()
 
-def selection(position='',min_bb=None,max_bb=None,buyin='',date_from='',date_to='',level=None):
+def selection(position='',min_bb=None,max_bb=None,buyin='',date_from='',date_to='',level=None,bb_from=None,bb_to=None):
     where=["h.stage='rush'","p.name='Hero'"]; args=[]
     for cond,val in [('p.position=?',position),('p.effective_bb>=?',min_bb),('p.effective_bb<?',max_bb),('h.buyin=?',buyin),('h.played>=?',date_from),('h.played<?',date_to),('h.level=?',level)]:
         if val is not None and val!='': where.append(cond);args.append(limit_key(val) if cond=='h.buyin=?' else val)
+    from blind_filter import posted_bounds
+    for term,value in posted_bounds(bb_from,bb_to):where.append(term);args.append(value)
     return ' FROM hands h JOIN players p ON p.hand_id=h.id WHERE '+' AND '.join(where),args
 
 def report(c,**filters):

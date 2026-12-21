@@ -30,10 +30,10 @@ export function StatDetail({stat,query,close}:{stat:string;query:object;close:()
   },[stat,key]);
   useEffect(()=>{
     if(!stat)return;
-    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape")close();};
+    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!pinned)close();};
     window.addEventListener("keydown",esc);
     return()=>window.removeEventListener("keydown",esc);
-  },[stat,close]);
+  },[stat,close,pinned]);
   if(!stat)return null;
   const r=snapshot?.key===key?snapshot:undefined;
   const data=r?.data;

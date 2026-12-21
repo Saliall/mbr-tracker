@@ -72,7 +72,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
       const element=panel.current;
       if(!element?.getClientRects().length)return;
       if(document.querySelector(".leak-dialog,.leak-menu"))return;
-      if(event.key==="Escape"){
+      if(event.key==="Escape"&&!pin){
         event.preventDefault();
         if(pane!=="tables"){setPane("tables");return;}
         close();return;

@@ -28,7 +28,7 @@ export function FloatingReplay({children,close}:{children:ReactNode;close:()=>vo
   return ()=>{window.removeEventListener("resize",resize);if(previous?.isConnected&&previous.getClientRects().length)previous.focus({preventScroll:true});};
  },[]);
  return <section ref={root} tabIndex={-1} role="dialog" aria-modal={false} aria-label={t("Floating replayer")} className="floating-replayer is-replayer" style={{left:bounds.x,top:bounds.y,width:bounds.w,height:bounds.h}}
-  onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();close();}}}>
+>
   <header className="floating-replay-title"><div className="floating-drag" data-replay-drag onPointerDown={e=>begin("move",e)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>{t("Replayer")} <small>{t("Drag to move")}</small></div>
    <button className="btn" aria-label={t("Fit replayer to screen")} onClick={()=>setBounds(bounds.w>=innerWidth-14&&bounds.h>=innerHeight-14?initial():clampWindow({x:6,y:6,w:innerWidth-12,h:innerHeight-12},innerWidth,innerHeight))}>□</button>
    <button className="btn" aria-label={t("Close replayer")} onClick={close}>×</button></header>

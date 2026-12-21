@@ -1282,5 +1282,11 @@
   "Preflop by position": "Префлоп по позициям",
   "Limp & isolation": "Лимпы и изоляция",
   "Missed continuation bets": "Пропущенные контбеты",
-  "Actions · BB": "Действия · BB"
+  "Actions · BB": "Действия · BB",
+  "BB from": "BB от",
+  "BB to": "BB до",
+  "Legacy blind level": "Старый уровень",
+  "Legacy preset uses the exact original level number, not an approximate BB range.": "Старый пресет сохраняет точный номер уровня, не приблизительный диапазон BB.",
+  "Check date, stack or blind bounds": "Проверьте границы дат, стеков или BB",
+  "Horizontal hand table scroll": "Горизонтальная прокрутка раздач"
 }

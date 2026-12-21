@@ -277,3 +277,7 @@
 @media(min-width:950px) and (max-width:1060px){.interactive-profile{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);}}
 .profile-summary-value b.positive{color:var(--mint);}
 .profile-summary-value b.negative{color:var(--red);}
+.profile-hand{display:grid!important;grid-template-columns:24px minmax(0,1fr);gap:4px;}
+.profile-hand-body{min-width:0;}
+.profile-replay-start{align-self:start;position:sticky;left:0;display:grid;place-items:center;min-height:26px;width:23px;background:#1a343a;border:1px solid #355c5b;border-radius:4px;color:var(--mint);margin:0!important;}
+.profile-replay-start:hover{background:#24514a;}

@@ -111,7 +111,9 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
  useEffect(()=>()=>{clearTimeout(grace.current);clearTimeout(handGrace.current);},[]);
  useEffect(()=>{
   const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){setHover(undefined);setHoverHand("");setPinnedHover("");}};
-  window.addEventListener("keydown",key);return ()=>window.removeEventListener("keydown",key);
+  const outside=(e:PointerEvent)=>{if(e.target instanceof Element&&!e.target.closest(".profile-hover,.profile-hand-popover,.profile-pinned-matrix,[data-profile-cell]")){setHover(undefined);setHoverHand("");setPinnedHover("");}};
+  window.addEventListener("keydown",key);document.addEventListener("pointerdown",outside,true);
+  return ()=>{window.removeEventListener("keydown",key);document.removeEventListener("pointerdown",outside,true);};
  },[]);
  function pin(pick:ProfilePick,hand="",mode:Outcome="hits"){
   clearGrace();clearHand();setPinned(pick);setHolding(hand);setOutcome(mode);setLocal({});setAdvanced(undefined);setPinnedHover("");setHover(undefined);setHoverHand("");

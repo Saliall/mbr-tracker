@@ -36,7 +36,11 @@ def overview(c):
             choices.append(limit_key(value))
             seen.add(number)
     choices.sort(key=lambda v: nominal(v) or 0)
+    blind_sizes={'rush':[],'final':[]}
+    for stage,bb in c.execute("SELECT DISTINCT stage,bb FROM hands WHERE stage IN ('rush','final') AND bb>0 ORDER BY stage,bb"):
+        blind_sizes[stage].append(bb)
     return dict(
+        blind_sizes=blind_sizes,
         totals=dict(c.execute('SELECT stage,count(*) FROM hands GROUP BY stage')),
         choices=choices,
         path=c.execute('PRAGMA database_list').fetchone()[2],
@@ -712,7 +716,7 @@ def cli():
         with TemporaryDirectory(prefix='mbr-layout-isolated-',ignore_cleanup_errors=True) as isolated:
             os.environ['LOCALAPPDATA']=isolated
             counts, errors = run("import", [fixture])
-            expected = 13 if os.environ.get("MBR_LAYOUT_ALPHA25") else 12 if os.environ.get("MBR_LAYOUT_ALPHA242") else 5
+            expected = 15 if os.environ.get("MBR_LAYOUT_ALPHA25") else 12 if os.environ.get("MBR_LAYOUT_ALPHA242") else 5
             if errors or sum(counts.values()) != expected:
                 raise RuntimeError("Layout fixture import failed")
             if os.environ.get("MBR_LAYOUT_ALPHA24"):

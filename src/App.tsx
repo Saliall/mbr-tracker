@@ -82,6 +82,13 @@ export default function App() {
   const [page, go] = useState<Page>("Overview");
   const [leakTarget,setLeakTarget]=useState<string>();
   const [moreOpen,setMoreOpen]=useState(false);
+  useEffect(()=>{
+    if(!moreOpen)return;
+    const outside=(e:PointerEvent)=>{if(e.target instanceof Element&&!e.target.closest(".workspace-more"))setMoreOpen(false);};
+    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape")setMoreOpen(false);};
+    document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc);
+    return ()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc);};
+  },[moreOpen]);
   const [stage, setStage] = useState<Stage>("rush");
   const [popup, open] = useState("");
   const [filters, update] = useState(initial);
@@ -254,8 +261,8 @@ export default function App() {
           {importer}
         </div>
       </div>
-      <div hidden={page==="Sessions"||page==="Leak Tracker"}><FilterBar stage={stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
-        positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
+      <div hidden={page==="Sessions"||page==="Leak Tracker"}><FilterBar stage={finalOnly?"final":stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
+        blindSizes={(data?.blind_sizes??meta?.blind_sizes)?.[finalOnly?"final":stage]??[]} positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
         apply={applyFilters} clear={() => {setDraft(initial);applyFilters(initial);}} /></div>
     </div>
     <main className="workspace-main">

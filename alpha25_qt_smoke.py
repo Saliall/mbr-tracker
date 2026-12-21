@@ -120,6 +120,47 @@ class Layout:
         js("""const e=document.querySelector('[aria-label="Language"]');if(!e)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,'ru');e.dispatchEvent(new Event('change',{bubbles:true}));return true;""")
         click('[data-workspace="Player Profile"]')
         profile("19-final-profile-ru","document.documentElement.lang==='ru'&&e.querySelector('[data-profile-cell=RFI][data-profile-cell-position=BTN]')")
+        # Supplement: database-derived posted BB scope, safe dismissal and
+        # replay entry points in horizontally/vertically scrolled histories.
+        shot("20-final-blind-choices","""const e=document.querySelector('.filter-bb_from select');if(!e||JSON.stringify([...e.options].map(x=>x.value))!=='["","20","60"]'||document.querySelector('.filter-level'))return false;return {choices:[...e.options].map(x=>x.value)};""")
+        text_button('.workspace-stages button','Rush')
+        shot("21-rush-blind-choices","""const e=document.querySelector('.filter-bb_from select');if(!e||JSON.stringify([...e.options].map(x=>x.value))!=='["","20","40"]')return false;return {choices:[...e.options].map(x=>x.value)};""")
+        js("""for(const key of ['bb_from','bb_to']){const e=document.querySelector('.filter-'+key+' select');if(!e)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,'40');e.dispatchEvent(new Event('change',{bubbles:true}));}return true;""")
+        # React draft changes must be committed independently.
+        js("""const e=document.querySelector('.filter-bb_from select');if(!e)return false;
+            if(e.value!=='40'){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,'40');e.dispatchEvent(new Event('change',{bubbles:true}));}return true;""")
+        click('.filter-actions button[type="submit"]')
+        click('[data-workspace="Hands"]')
+        shot("22-inclusive-posted-bb","""const rows=document.querySelectorAll('.history-grid tbody tr');if(rows.length!==1||!rows[0].querySelector('td:first-child.replay-start [aria-label*="BR9601"]'))return false;return {hand:rows[0].textContent};""")
+        js("""const row=document.querySelector('.history-grid tbody tr');if(!row)return false;row.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));return true;""")
+        replay_check("23-double-click-replay","e.querySelector('.hr-blinds')?.textContent.includes('BB 40')&&document.querySelector('[data-page=Hands]')")
+        js("""const e=document.querySelector('.floating-replayer');if(!e)return false;e.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return true;""")
+        replay_check("24-replay-not-dismissed","true")
+        click('.floating-replayer [aria-label="Закрыть реплеер"]')
+        click('.filter-actions button[type="button"]')
+        click('.research-panel > summary')
+        click('.research-matrix button[aria-pressed="false"]')
+        js("""const e=document.querySelector('.research-panel');if(!e?.open||!e.querySelector('.research-matrix button[aria-pressed="true"]'))return false;document.querySelector('.workspace-title').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return true;""")
+        js("""const e=document.querySelector('.research-panel');if(e?.open)return false;e.querySelector('summary').click();return true;""")
+        js("""const e=document.querySelector('.research-panel');if(!e?.open||!e.querySelector('.research-matrix button[aria-pressed="true"]'))return false;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;""")
+        js("""const e=document.querySelector('.research-panel');if(e?.open)return false;e.querySelector('summary').click();return true;""")
+        js("""const e=document.querySelector('.research-panel');if(!e?.open||!e.querySelector('.research-matrix button[aria-pressed="true"]'))return false;e.querySelector('summary').click();return true;""")
+        shot("25-dismissed-preserved-draft","""const p=document.querySelector('.research-panel');if(p?.open||!p.querySelector('.research-matrix button[aria-pressed="true"]'))return false;return {closed:true,selected:p.querySelector('.research-matrix button[aria-pressed="true"]').textContent};""")
+        click('.research-panel > summary')
+        js("""const e=document.querySelector('.research-panel textarea[aria-label="JSON"]');if(!e)return false;e.closest('details').open=true;const item={version:1,stage:'rush',basic:{position:'',min_bb:'',max_bb:'',buyin:'',date_from:'',date_to:'',level:'7'},research:{}};
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,JSON.stringify(item));e.dispatchEvent(new Event('input',{bubbles:true}));return true;""")
+        text_button('.research-panel button','Импортировать и применить')
+        shot("26-legacy-level-preset","""const b=document.querySelector('.legacy-level');if(!b||!b.textContent.includes('7')||document.querySelector('.filter-bb_from select').value||document.querySelector('.filter-bb_to select').value)return false;return {legacy:b.textContent};""")
+        click('.filter-actions button[type="button"]')
+        js("document.querySelector('.research-panel').open=false;return true;")
+        resize(870,438)
+        js("""const wrap=document.querySelector('.archive-history .hand-table-wrap'),body=wrap?.querySelector('.hand-table-scroll'),top=wrap?.querySelector('.hand-scroll-track');
+            if(!wrap||!body||!top||top.hidden||body.scrollWidth<=body.clientWidth||body.scrollHeight<=body.clientHeight)return false;wrap.scrollIntoView({block:'start'});body.scrollTop=body.scrollHeight-body.clientHeight;top.scrollLeft=top.scrollWidth-top.clientWidth;top.dispatchEvent(new Event('scroll'));return true;""")
+        shot("27-sticky-replay-scroll","""const wrap=document.querySelector('.archive-history .hand-table-wrap'),body=wrap?.querySelector('.hand-table-scroll'),top=wrap?.querySelector('.hand-scroll-track');
+            if(!body?.scrollLeft||!body.scrollTop||top.hidden)return false;const b=body.getBoundingClientRect();
+            const row=[...body.querySelectorAll('tbody tr')].find(x=>{const r=x.getBoundingClientRect();return r.top>=b.top+20&&r.bottom<=b.bottom+1;});
+            const first=row?.querySelector('td:first-child.replay-start');if(!first||Math.abs(first.getBoundingClientRect().left-b.left)>3||Math.abs(top.scrollLeft-body.scrollLeft)>2)return false;return {scrollLeft:body.scrollLeft,scrollTop:body.scrollTop,firstLeft:first.getBoundingClientRect().left,viewportLeft:b.left,trackLeft:top.scrollLeft};""")
+
 
         timer=QTimer(window)
         timer.setInterval(80)

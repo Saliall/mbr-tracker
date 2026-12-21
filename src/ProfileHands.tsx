@@ -1,5 +1,6 @@
 import {useState} from "react";
 import {Cards} from "./HandReplayer";
+import {SquarePlay} from "lucide-react";
 import {fmt,resultTone} from "./Analytics";
 import {t} from "./i18n";
 import type {OpenReplay} from "./Explorer";
@@ -32,9 +33,10 @@ export function ProfileHands({matrix,holding,outcome,cache,openReplay,preview=fa
    {!preview&&<span className="profile-pages"><button className="btn" disabled={!offset} onClick={()=>setOffset(Math.max(0,offset-100))}>‹</button><span>{page?.count?offset+1:0}–{offset+(page?.rows.length??0)}</span><button className="btn" disabled={!page||offset+100>=page.count} onClick={()=>setOffset(offset+100)}>›</button></span>}
   </header>
   {!page?<p role={response?.error?"alert":"status"}>{response?.error??t("Loading hands…")}</p>:!page.count?<p>{t("No recorded hands match this selection.")}</p>:
-   <div className="profile-hand-scroll">{page.rows.slice(0,preview?5:100).map((row,i)=><button className="profile-hand" key={row.id} type="button" aria-label={"Replay "+row.id} onClick={()=>openReplay(row.id,row.stage,{query:request,index:offset+i,count:page.count})}>
-     <span className="profile-hand-top"><Cards list={row.cards}/><b>{row.position}</b><span className="profile-hand-id">{row.id}</span><strong className={resultTone(row.net)}>{row.net==null?"—":fmt(row.bb?row.net/row.bb:row.net,2,true)+(row.bb?" BB":" "+t("chips"))}</strong><span>▶</span></span>
+   <div className="profile-hand-scroll">{page.rows.slice(0,preview?5:100).map((row,i)=><div className="profile-hand" key={row.id} onDoubleClick={()=>openReplay(row.id,row.stage,{query:request,index:offset+i,count:page.count})}>
+    <button className="profile-replay-start replay-shortcut" type="button" aria-label={"Replay "+row.id} onClick={()=>openReplay(row.id,row.stage,{query:request,index:offset+i,count:page.count})} onDoubleClick={e=>e.stopPropagation()}><SquarePlay size={15}/></button><div className="profile-hand-body">
+     <span className="profile-hand-top"><Cards list={row.cards}/><b>{row.position}</b><span className="profile-hand-id">{row.id}</span><strong className={resultTone(row.net)}>{row.net==null?"—":fmt(row.bb?row.net/row.bb:row.net,2,true)+(row.bb?" BB":" "+t("chips"))}</strong></span>
      {[0,1,2,3].map(street=><StreetActions key={street} row={row} street={street}/>)}
-   </button>)}</div>}
+   </div></div>)}</div>}
  </section>;
 }
