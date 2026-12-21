@@ -52,13 +52,14 @@ export function StatMatrix({data,distribution=false,onHand,leakQuery}:{data:Stat
   return <>
       <details><summary>{t("Diagnostics")}{data.known_hands<data.seen&&" · "+t("Incomplete data")}</summary><p>{!distribution&&<>{data.hits}/{data.opportunities} {t("hits ·")} </>}{data.seen} {t("hands · known dealt-to-Hero hands")} {data.known_hands}/{data.seen} {t("· covered opportunities")} {data.known_opps}/{data.opportunities}</p></details>
       <p>{t("Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.")}</p>
-      <div className="night-matrix" aria-label={t("Stat matrix")}>
+      <div className="night-matrix stat-matrix" data-matrix-kind={distribution?"distribution":"frequency"} aria-label={t("Stat matrix")}>
         {handClasses.map(key=>{
           const x=data.classes[key];
-          const n=x?100*x.hits/x.opportunities:null;
-          const help=x?(distribution?`${x.hands} ${t("hands")}`:`${frequency(n)} · ${x.hits}/${x.opportunities} · ${x.hands} ${t("hands")}`):t("No known sample");
-          return <button key={key} type="button" {...leakCell(!distribution&&leakQuery&&x?leakSource(data.stat,{...leakQuery,popup_scope:{...((leakQuery as {popup_scope?:object}).popup_scope??{}),holding:key}},[x.hits,x.opportunities],key):undefined)} data-stat-tooltip={help} className={x?"observed":"unobserved"} onClick={()=>{focus(key);if(x&&onHand)onHand(key);}}
-            style={{"--frequency":distribution?(x?42:0):n??0} as React.CSSProperties}>{key}
+          const n=x&&x.opportunities>0?100*x.hits/x.opportunities:null;
+          const observed=distribution?!!x?.hands:n!==null;
+          const help=observed&&x?(distribution?`${x.hands} ${t("hands")}`:`${frequency(n)} · ${x.hits}/${x.opportunities} · ${x.hands} ${t("hands")}`):t("No known sample");
+          return <button key={key} type="button" {...leakCell(!distribution&&leakQuery&&observed&&x?leakSource(data.stat,{...leakQuery,popup_scope:{...((leakQuery as {popup_scope?:object}).popup_scope??{}),holding:key}},[x.hits,x.opportunities],key):undefined)} data-stat-tooltip={help} className={observed?"observed":"unobserved"} onClick={()=>{focus(key);if(observed&&onHand)onHand(key);}}
+            data-frequency={!distribution&&n!==null?n:undefined} style={!distribution&&n!==null?{"--frequency":n} as React.CSSProperties:undefined}>{key}
           </button>;
         })}
       </div>

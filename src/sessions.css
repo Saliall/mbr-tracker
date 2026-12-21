@@ -43,3 +43,6 @@
   .desktop-workspace:not(.is-replayer) .session-detail .stat-summary-grid section+section{border-top:0;border-left:1px solid var(--line);padding:0 0 0 7px}
   .desktop-workspace .session-detail .stat-summary-row{grid-template-columns:minmax(0,1fr) 46px 45px;gap:4px}
 }
+
+.session-winrates .session-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:730px){.session-winrates .session-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}

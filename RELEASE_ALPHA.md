@@ -1,5 +1,5 @@
-# MBR Tracker 0.3.0-alpha.24.1
-- Mixed EV: preserve fractional adjustment when integer odd-chip awards cannot be uniquely attributed.
-- Exact award attribution and full EV correction unchanged; ambiguity counted separately in local diagnostics.
-- Transactional selective recovery of affected alpha.24 hands; legacy alpha.23.1 adjustments preserved.
-- No changes to equity evaluation, preflop table, statistics, UI, finances or filters.
+# MBR Tracker 0.3.0-alpha.24.2
+- Accept supported pre-v5 archive schema before additive migration, with verified backup before schema and ledger changes; new empty databases start at the current analysis version.
+- Show session BB/100, EV BB/100, SD BB/100 and NSD BB/100 for the chosen stage.
+- Restore frequency fills in the shared analytical matrix; distinguish zero, missing and hand distributions. Existing filters, drilldowns and Leak Tracker preserved.
+- No changes to parser, classification, behavioral formulas, equity or finance.

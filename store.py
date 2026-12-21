@@ -63,15 +63,16 @@ def _saved_hands(c, stages):
 def rebuild_analysis(c, progress=lambda n:None):
     """Atomic recalculation from stored original hands; no deletion/reimport."""
     if not needs_reanalysis(c): return
-    # v7 changes semantic definitions, not source data. Keep a verified v6
-    # snapshot for binary rollback, before taking the write transaction.
+    # Prior to rebuilding any supported old ledger, create a verified
+    # snapshot. Preserve the v6 rollback filename contract.
     previous=c.execute('PRAGMA user_version').fetchone()[0]
     filename=c.execute('PRAGMA database_list').fetchone()[2]
-    if previous==6 and filename and c.execute('SELECT 1 FROM hands LIMIT 1').fetchone():
+    if filename and c.execute('SELECT 1 FROM hands LIMIT 1').fetchone():
         from database_manager import snapshot
         from uuid import uuid4
         original=Path(filename)
-        backup=original.with_name(original.name+'.pre-alpha22-v6-'+uuid4().hex[:12]+'.sqlite3')
+        label='pre-alpha22-v6' if previous==6 else f'pre-alpha24.2-analysis-v{previous}'
+        backup=original.with_name(original.name+'.'+label+'-'+uuid4().hex[:12]+'.sqlite3')
         snapshot(original,backup)
     with c:
         c.execute('BEGIN IMMEDIATE')
@@ -129,7 +130,31 @@ def connect(path=None, *, migrate=True, progress=lambda n:None):
     register(c)
     register_stack(c)
     try:
-        c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON'); c.execute('PRAGMA journal_mode=WAL'); c.executescript(SCHEMA)
+        c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON')
+        # Determine schema before any CREATE or journal-mode write. Manager
+        # validation accepts only known legacy absences; direct callers must
+        # pass that same validation before their old schema is altered.
+        from database_manager import expected_schema, inspect_db, snapshot
+        objects=dict(c.execute("SELECT name,type FROM sqlite_master WHERE name NOT GLOB 'sqlite_*'"))
+        existing={name for name,kind in objects.items() if kind=='table'}
+        fresh=not objects
+        missing=expected_schema().keys()-existing
+        if not fresh and missing:
+            version=inspect_db(c)
+            filename=c.execute('PRAGMA database_list').fetchone()[2]
+            if filename:
+                from uuid import uuid4
+                original=Path(filename)
+                backup=original.with_name(original.name+f'.pre-alpha24.2-schema-v{version}-'+uuid4().hex[:12]+'.sqlite3')
+                snapshot(original,backup)
+        c.execute('PRAGMA journal_mode=WAL')
+        # All additive table DDL commits together; current databases do not
+        # take a new write transaction merely on report/status connections.
+        if missing:
+            version_sql=f'PRAGMA user_version={ANALYSIS_VERSION};' if fresh else ''
+            c.executescript('BEGIN IMMEDIATE;\n'+SCHEMA+version_sql+'\nCOMMIT;')
+        else:
+            c.executescript(SCHEMA)
         if migrate:
             rebuild_analysis(c,progress)
             migrate_audit24(c)

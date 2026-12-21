@@ -450,6 +450,30 @@ jobs:
           name: MBRTrackerUI-alpha24-visual-evidence
           path: alpha24-evidence/**
           if-no-files-found: warn
+      - name: Verify alpha.24.2 packaged matrices and session win rates
+        if: github.head_ref == 'dot/alpha24.2'
+        timeout-minutes: 5
+        run: |
+          python -m pip install pytest==9.2.0
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-alpha242.txt'
+          python -m tools.ui_layout_fixture $fixture --alpha242
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture generation failed' }
+          $env:MBR_LAYOUT_ALPHA242='1'
+          $env:QT_SCALE_FACTOR='1'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          $output=Join-Path $env:GITHUB_WORKSPACE 'alpha242-evidence'
+          New-Item -ItemType Directory -Force $output | Out-Null
+          $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $output), ('"{0}"' -f $fixture)) -PassThru
+          if (-not $proc.WaitForExit(200000)) { $proc.Kill(); throw 'Acceptance visual timeout' }
+          $report=Join-Path $output 'layout.json'
+          if (Test-Path $report) { Get-Content $report }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Acceptance visual error' }
+      - uses: actions/upload-artifact@v4
+        if: always() && github.head_ref == 'dot/alpha24.2'
+        with:
+          name: MBRTrackerUI-alpha242-visual-evidence
+          path: alpha242-evidence/**
+          if-no-files-found: warn
       - name: Read packaged UI version
         id: ui-version
         run: |

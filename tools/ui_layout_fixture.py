@@ -69,8 +69,30 @@ def build_leak_new(path):
     Path(path).write_text("\n".join([a,b,old]),encoding="utf-8")
 
 
+def build_alpha242(path):
+    # Contrast at exactly 0%, 50%, 100%, plus unobserved classes.
+    # This is a tiny synthetic fixture, not a population or GTO range.
+    rfi_stacks=dict.fromkeys(["BTN","S","B","Hero","CO"],200)
+    three_stacks=dict.fromkeys(["Hero","S","B","U","CO"],200)
+    opened="Hero: raises 20 to 40\nCO: folds\nBTN: folds\nS: folds\nB: folds\nUncalled bet (20) returned to Hero"
+    unopened="Hero: folds\nCO: folds\nBTN: folds\nS: folds"
+    re_raised="U: raises 20 to 40\nCO: folds\nHero: raises 40 to 80\nS: folds\nB: folds\nU: folds\nUncalled bet (40) returned to Hero"
+    re_folded="U: raises 20 to 40\nCO: folds\nHero: folds\nS: folds\nB: folds\nUncalled bet (20) returned to U"
+    rows=[]
+    for i,(cards,hit) in enumerate([("[As Ad]",True),("[Ah Kh]",True),("[Ac Kc]",False),("[Ks Kd]",False)],101):
+        rows.append(archive(rfi_stacks,opened if hit else unopened,50 if hit else 30,winner="Hero" if hit else "B",size=5,hero=cards).replace("#BR9:",f"#BR{i}:"))
+    for i,(cards,hit) in enumerate([("[As Ad]",True),("[As Qd]",True),("[Ah Qc]",False),("[Qs Qd]",False)],105):
+        rows.append(archive(three_stacks,re_raised if hit else re_folded,110 if hit else 50,winner="Hero" if hit else "U",size=5,hero=cards).replace("#BR9:",f"#BR{i}:"))
+    for raw in [allin(109),allin(110).replace("5-max","9-max"),walk(111).replace("5-max","9-max")]:
+        rows.append(raw.replace("Tournament #1,","Tournament #77,").replace("Royale $1 ","Royale $2.50 "))
+    rows.append(walk(112).replace("Tournament #1,","Tournament #99,").replace("2026/01/01 00:00:00","2026/01/03 00:00:00"))
+    Path(path).write_text("\n".join(rows),encoding="utf-8")
+
+
 if __name__ == "__main__":
-    if "--alpha24" in sys.argv[2:]:
+    if "--alpha242" in sys.argv[2:]:
+        build_alpha242(sys.argv[1])
+    elif "--alpha24" in sys.argv[2:]:
         build_audit24(sys.argv[1])
     elif "--leak-new" in sys.argv[2:]:
         build_leak_new(sys.argv[1])
