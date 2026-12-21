@@ -35,7 +35,15 @@ def merge(old, new):
 
 
 def collect(records, ident, text):
-    records[ident] = merge(records.get(ident), parse_money(text))
+    cost,payout,conflict=parse_money(text)
+    from core import tournament_finish
+    evidence=tournament_finish(text)
+    prize=re.search(r"^\d+(?:st|nd|rd|th)\s*:\s*Hero,\s*\$([0-9]+(?:[.,][0-9]{1,2})?)\s*$",text,re.MULTILINE)
+    if prize and payout is not None and payout<cents(prize[1]): payout=None
+    if evidence is not None and cost is not None and Decimal(cost)/100 != evidence[1].buyin:
+        cost=None
+    records[ident] = merge(records.get(ident), (cost,payout,conflict))
+    return "; ".join(reason for value,reason in ((cost,"Missing or inconsistent buy-in components"),(payout,"Missing or malformed payout")) if value is None)
 
 
 def retain(c, records):
@@ -133,7 +141,7 @@ def report_rows(rows, filters):
         known+=1
         cost,payout=row['cost'],row['payout']
         if (row['conflict'] or cost is None or cost<=0 or payout is None or payout<0
-                or not consistent_metadata(row,meta)):
+                or not consistent_metadata(row,meta) or Decimal(cost)/100!=nominal(meta[0])):
             continue
         sums=groups.setdefault(cost,[0,0,0])
         sums[0]+=1

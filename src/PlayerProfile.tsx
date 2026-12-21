@@ -38,7 +38,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
       aria-label={`${label} · ${pos??t("Total")} · ${rate(hits,opps)} · ${hits}/${opps}`}
       onClick={()=>setSpot({family:familyOf(stat),stat,position:pos})}>
       <strong>{d.n?rate(hits,opps):"—"}</strong>
-      {opps>0&&<small>{fmt(hits)}/{fmt(opps)}{opps<smallSample?" ◦":""}</small>}
+      
     </button>;
   }
   function block([title,keys]:StatGroup,position=false) {
@@ -71,7 +71,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay}:{data:Snaps
       {["VPIP","PFR"].map(stat=><span key={stat}>{stat} {cell(stat)}</span>)}
     </div>
     {d.n>0&&!rates&&<p>{t("Incomplete net, EV or blind data · rates unavailable.")}</p>}
-    {!!d.summary.unresolved&&<p>{t("Partial or unresolved EV:")} {fmt(d.summary.unresolved)} / {fmt(d.n)}</p>}
+    {!!d.summary.unresolved&&<details><summary>{t("Partial or unresolved EV:")}</summary>{fmt(d.summary.unresolved)} / {fmt(d.n)} · {t("Missing numerical EV")}: {fmt(d.summary.missing_numeric??0)} · {t("Missing EV status")}: {fmt(d.summary.missing_status??0)}</details>}
     {!d.n&&<p>{t("No hands match the current filters.")}</p>}
     <nav className="panel popup-launcher" aria-label={t("Statistics popups")}><strong>{t("Statistics popups")}</strong>
       {popupSections.map(group=><div className="popup-launch-group" key={group.label} role="group" aria-label={t(group.label)}>

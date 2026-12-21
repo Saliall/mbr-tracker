@@ -46,6 +46,9 @@ def build_replay(raw, seats, bb, stage=None):
     paid = dict.fromkeys(names, 0)
     ante_piles = {}
     settled_layers = None
+    shown = {}
+    reveals = iter(outcome["reveals"])
+    next_reveal = next(reveals, None)
     frames, pot, street, action_count, checked = [], 0, -1, 0, 0
     start_total = sum(p["stack"] for p in players.values())
     rake = outcome["rake"]
@@ -61,11 +64,12 @@ def build_replay(raw, seats, bb, stage=None):
             event=dict(kind=kind, player=player, amount=amount),
             street=STREETS[street + 1],
             board=outcome["board"][:BOARD_COUNT[street + 1]],
-            hero_cards=hole if street >= 0 else [],
+            hero_cards=list(dict.fromkeys(hole + shown.get("Hero", []))) if street >= 0 else [],
             players={n: p.copy() for n, p in players.items()},
             pot=pot,
             action_count=action_count,
         ))
+        if shown: frames[-1]["shown_cards"] = {n:list(c) for n,c in shown.items() if n!="Hero"}
 
     def reveal(to_street):
         nonlocal street
@@ -76,8 +80,18 @@ def build_replay(raw, seats, bb, stage=None):
                     p["bet"] = 0
             add("street")
 
+    def public_reveals():
+        nonlocal next_reveal
+        while next_reveal is not None and next_reveal[0] == action_count:
+            _, st, player, visible = next_reveal
+            reveal(st)
+            shown[player] = list(visible)
+            add("show",player)
+            next_reveal = next(reveals,None)
+
     add("start")
     for action_street, name, kind, amount in outcome["actions"]:
+        public_reveals()
         reveal(action_street)
         before = pot
         if anchor := anchors.get(action_count):
@@ -144,20 +158,12 @@ def build_replay(raw, seats, bb, stage=None):
             frames[-1]["bet_fraction"] = amount / before
         if kind == "collect":
             frames[-1]["settled_layers"] = settled_layers
+    public_reveals()
     if pot != rake or any(p["stack"] != outcome["players"][n]["end"] for n, p in players.items()):
         raise ValueError("Recorded settlement does not reconcile")
     if rake:
         pot -= rake
         add("rake", amount=rake)
-    # Show recorded public reveals only at the end; never backfill earlier frames.
-    shown = {}
-    for match in re.finditer(r"^([^\n]+): shows \[([^\]\n]+)\]", raw, re.MULTILINE):
-        name = match[1]
-        if name in players:
-            shown[name] = list(dict.fromkeys(shown.get(name, []) + list(cards(match[2]))))
-    if shown.get("Hero"):
-        frames[-1]["hero_cards"] = list(dict.fromkeys(hole + shown.pop("Hero")))
-    frames[-1]["shown_cards"] = shown
     live = [n for n in names if n not in outcome["folded"]]
     board = outcome["lock_board"]
     if len(live) == 2 and "Hero" in live and board is not None and len(board) >= 3:

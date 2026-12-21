@@ -9,14 +9,14 @@ export type Hand = {
   cards: string[];
   board: string[];
   net: number;
-  ev: number;
+  ev: number | null;
   bb: number;
-  ev_status: string;
+  ev_status: string | null;
   buyin: string;
   level: number;
 };
 export type Stat = { stat: string; hits: number; opps: number };
-export type Point = [number, number, number];
+export type Point = [number, number, number | null];
 type FinalRow = {
   n: number;
   chips: number;
@@ -33,10 +33,11 @@ export type Report = {
   summary: {
     n: number;
     chips: number;
-    ev: number;
-    bb100: number;
-    evbb100: number;
+    ev: number | null;
+    bb100: number | null;
+    evbb100: number | null;
     unresolved: number | null;
+    missing_numeric?:number; missing_status?:number;
   };
   choices: string[];
   graph: Point[];
@@ -274,7 +275,7 @@ function demoReport(f: Omit<Filters,"research">): Report {
   const graph: Point[] = [[0, 0, 0]];
   rows.forEach((h, i) => {
     chips += h.net;
-    ev += h.ev;
+    ev += h.ev!;
     if ((i + 1) % Math.max(1, Math.floor(n / 900)) === 0 || i === n - 1)
       graph.push([i + 1, chips / 100, ev / 100]);
   });

@@ -247,3 +247,9 @@ incomplete showdown, direct shove actor, decision aggressor grouping,
 multiway to HU trading versus pot count, normal-order fast fold and atomic
 v6 ledger replacement without equity. Existing stack tests explicitly
 distinguish absent role, ambiguity and unknown data.
+
+## Alpha.24 targeted audit
+See ALPHA24.md and tests/test_alpha24_audit.py for the mixed odd-chip
+award regression in both directions, migration without equity regeneration,
+canonical nominal, unavailable EV, valid hands alongside damaged summaries,
+partial copies, and terminal Rush bust despite a gap.

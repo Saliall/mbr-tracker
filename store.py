@@ -1,11 +1,13 @@
 """Local SQLite storage; imports are incremental and conflict-aware."""
-import zipfile, sqlite3, json, os
+import zipfile, sqlite3, json, os, hashlib
 from pathlib import Path
 from collections import Counter
-from core import TABLE, parse, texts, hands, tournament_finish, TournamentFinish
+from core import TABLE, HAND_START, parse, texts, hands, tournament_finish, TournamentFinish
 from decimal import Decimal, InvalidOperation
 from ev import adjusted
 import financial
+from limit_key import limit_key
+from ev_coverage import sql as coverage_sql
 
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS hands(id TEXT PRIMARY KEY,tournament TEXT NOT NULL,stage TEXT NOT NULL,table_size INTEGER,played TEXT,buyin TEXT,level INTEGER,bb INTEGER,raw TEXT NOT NULL,digest TEXT NOT NULL,board TEXT,actions TEXT,net INTEGER,ev REAL,ev_status TEXT);
@@ -18,6 +20,9 @@ CREATE TABLE IF NOT EXISTS final_context(
 CREATE TABLE IF NOT EXISTS partial_tournaments(tournament TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS pokercraft_finishes(tournament TEXT PRIMARY KEY, evidence TEXT);
 CREATE INDEX IF NOT EXISTS final_filter ON final_context(participants,prior,effective_bb);
+CREATE TABLE IF NOT EXISTS audit24_state(done INTEGER PRIMARY KEY CHECK(done=1));
+CREATE TABLE IF NOT EXISTS summary_diagnostics(digest TEXT PRIMARY KEY,raw TEXT NOT NULL,reason TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS hands_buyin ON hands(buyin);
 CREATE INDEX IF NOT EXISTS hands_filter ON hands(stage,played,buyin,level);
 CREATE INDEX IF NOT EXISTS hands_by_tournament ON hands(tournament,played,id);
 CREATE INDEX IF NOT EXISTS players_filter ON players(name,position,effective_bb,hand_id);
@@ -121,10 +126,49 @@ def connect(path=None, *, migrate=True, progress=lambda n:None):
     register_stack(c)
     try:
         c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON'); c.execute('PRAGMA journal_mode=WAL'); c.executescript(SCHEMA)
-        if migrate: rebuild_analysis(c,progress)
+        if migrate:
+            rebuild_analysis(c,progress)
+            migrate_audit24(c)
         return c
     except Exception:
         c.close(); raise
+
+def normalize_limits(c):
+    # Only update representations which actually differ. Old releases can
+    # still read the same schema; preserved raw history and equity are untouched.
+    values = c.execute("SELECT DISTINCT buyin FROM hands WHERE buyin IS NOT NULL AND buyin != ''").fetchall()
+    changes = []
+    for (old,) in values:
+        try: new = limit_key(old)
+        except ValueError: continue
+        if new != old: changes.append((new, old))
+    if changes:
+        c.executemany("UPDATE hands SET buyin=? WHERE buyin=?", changes)
+
+
+def migrate_audit24(c):
+    """Additive, atomic migration; never regenerate equity tables or ledgers."""
+    if c.execute("SELECT 1 FROM audit24_state").fetchone():
+        with c: normalize_limits(c)
+        return
+    from ev import repair_stored_mixed
+    with c:
+        c.execute('BEGIN IMMEDIATE')
+        if c.execute("SELECT 1 FROM audit24_state").fetchone(): return
+        normalize_limits(c)
+        # A mixed correction requires unequal contribution caps and at least
+        # three live players. Complete HU pots already used actual awards.
+        candidates=c.execute("""SELECT h.id,h.raw,h.ev,h.ev_status FROM hands h
+            WHERE h.ev_status IN ('adjusted','partial') AND h.ev IS NOT NULL
+              AND (SELECT count(*) FROM players p WHERE p.hand_id=h.id AND NOT p.folded)>=3
+              AND (SELECT min(paid)<max(paid) FROM players p WHERE p.hand_id=h.id AND NOT p.folded)""")
+        for ident,raw,old,status in candidates:
+            h=parse(raw)
+            value,state=repair_stored_mixed(h,old,status)
+            if value!=old or state!=status:
+                c.execute('UPDATE hands SET ev=?,ev_status=? WHERE id=?',(value,state,ident))
+        c.execute('INSERT INTO audit24_state VALUES(1)')
+
 
 _FATAL_IMPORT_CODES = {
     sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB,
@@ -171,7 +215,7 @@ def retain_finishes(c, finishes, *, explicit=False):
         if not explicit and saved and saved[ident]!=value:
             value=None
             clashes+=1
-        encoded=json.dumps([str(value.buyin),value.started,value.players,value.place]) if value is not None else None
+        encoded=json.dumps([limit_key(value.buyin),value.started,value.players,value.place]) if value is not None else None
         c.execute('INSERT INTO pokercraft_finishes VALUES(?,?) ON CONFLICT(tournament) DO UPDATE SET evidence=excluded.evidence WHERE evidence IS NOT excluded.evidence',
                   (ident,encoded))
     return clashes
@@ -266,8 +310,9 @@ def import_paths(c,paths,progress=lambda n:None,*,detailed=False,batch_size=1,wo
 def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
     from import_pipeline import Batch, ordered
     rebuild_analysis(c,progress)
+    migrate_audit24(c)
     counts=Counter(); errors=[]; reason=Counter(); found_count=hand_errors=source_errors=0
-    finishes={}; money={}; summary_count=0; prior=Counter()
+    finishes={}; money={}; summary_count=0; prior=Counter(); summary_diagnostics={}
     c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_unknown(id TEXT PRIMARY KEY) WITHOUT ROWID')
     c.execute('DELETE FROM temp.ux_unknown')
     c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_finishes(tournament TEXT PRIMARY KEY) WITHOUT ROWID')
@@ -315,17 +360,21 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
         try:
             for source,txt in texts(path,lambda name,error:fail(f'{name}: {error}')):
                 if cancelled(): counts['stopped']=1; break
+                marker = HAND_START.search(txt)
+                summary_text=txt[:marker.start()] if marker and txt.lstrip().startswith("Tournament #") else txt
                 try:
-                    evidence = tournament_finish(txt)
+                    evidence = tournament_finish(summary_text)
                     if evidence:
                         summary_count+=1
-                        financial.collect(money,evidence[0],txt)
+                        issue=financial.collect(money,evidence[0],summary_text)
+                        if issue: summary_diagnostics[hashlib.sha256(summary_text.encode()).hexdigest()]=(summary_text,issue)
                         _add_finish(finishes,evidence)
-                        continue
+                        if marker is None: continue
                 except ValueError as e:
                     reason['conflicting_tournament_summary' if str(e).startswith('Conflicting') else 'invalid_tournament_summary']+=1
+                    summary_diagnostics[hashlib.sha256(summary_text.encode()).hexdigest()]=(summary_text,str(e))
                     fail(f'{source}: {e}')
-                    continue
+                    if marker is None: continue
                 found=False
                 for raw,ident,digest,prepared in ordered(c,hands(txt,include_other=True),pool):
                     if cancelled(): counts['stopped']=1; break
@@ -385,6 +434,10 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
         counts['stopped']=1
         fail(f'Import stopped; committed hands kept: {e}','sqlite_stop')
         return done()
+    if summary_diagnostics:
+        with c:
+            c.executemany('INSERT OR IGNORE INTO summary_diagnostics VALUES(?,?,?)',
+                          [(key,*value) for key,value in summary_diagnostics.items()])
     if counts['unknown'] or finishes:
         publish("classification",True)
         try:
@@ -414,12 +467,17 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
 def selection(position='',min_bb=None,max_bb=None,buyin='',date_from='',date_to='',level=None):
     where=["h.stage='rush'","p.name='Hero'"]; args=[]
     for cond,val in [('p.position=?',position),('p.effective_bb>=?',min_bb),('p.effective_bb<?',max_bb),('h.buyin=?',buyin),('h.played>=?',date_from),('h.played<?',date_to),('h.level=?',level)]:
-        if val is not None and val!='': where.append(cond);args.append(val)
+        if val is not None and val!='': where.append(cond);args.append(limit_key(val) if cond=='h.buyin=?' else val)
     return ' FROM hands h JOIN players p ON p.hand_id=h.id WHERE '+' AND '.join(where),args
 
 def report(c,**filters):
     q,args=selection(**filters)
-    row=c.execute('SELECT count(*) n,coalesce(sum(h.net),0) chips,coalesce(sum(h.ev),0) ev,coalesce(100*avg(1.0*h.net/h.bb),0) bb100,coalesce(100*avg(h.ev/h.bb),0) evbb100,sum(h.ev_status IN (\'unresolved\',\'partial\')) unresolved'+q,args).fetchone()
+    row=c.execute(f"""SELECT count(*) n,coalesce(sum(h.net),0) chips,
+        CASE WHEN count(h.ev)=count(*) THEN coalesce(sum(h.ev),0) END ev,
+        coalesce(100*avg(1.0*h.net/h.bb),0) bb100,
+        CASE WHEN count(h.ev)=count(*) THEN coalesce(100*avg(h.ev/h.bb),0) END evbb100,
+        sum({coverage_sql("h.")[0]}) unresolved,
+        sum({coverage_sql("h.")[1]}) missing_numeric,sum({coverage_sql("h.")[2]}) missing_status"""+q,args).fetchone()
     st=c.execute('SELECT s.stat,sum(s.hits) hits,sum(s.opps) opps FROM stats s JOIN (SELECT h.id'+q+') x ON s.hand_id=x.id WHERE s.name=\'Hero\' GROUP BY s.stat ORDER BY s.stat',args).fetchall()
     return dict(row),[dict(r) for r in st]
 
@@ -433,6 +491,6 @@ def graph(c,*,total=None,**filters):
     rows=c.execute('SELECT h.net*1.0/h.bb actual,h.ev/h.bb ev'+q+' ORDER BY h.played,h.id',args)
     out=[(0,0)]; a=b=0; step=max(1,total//800)
     for i,r in enumerate(rows,1):
-        a+=r[0]; b+=r[1]
+        a+=r[0]; b=b+r[1] if b is not None and r[1] is not None else None
         if i%step==0 or i==total: out.append((a,b))
     return out

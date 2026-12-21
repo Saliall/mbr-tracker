@@ -16,7 +16,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-alpha.23.1'
+UI_VERSION = '0.3.0-alpha.24'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak')
@@ -24,13 +24,15 @@ COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'databas
 
 def overview(c):
     from financial import nominal
+    from limit_key import limit_key
     choices=[row[0] for row in c.execute(
         "SELECT DISTINCT buyin FROM hands WHERE stage IN ('rush','final') ORDER BY CAST(buyin AS REAL)")]
+    choices=list(dict.fromkeys(limit_key(v) for v in choices if nominal(v) is not None))
     seen={nominal(v) for v in choices}
     for (value,) in c.execute("SELECT DISTINCT json_extract(evidence,'$[0]') FROM pokercraft_finishes WHERE evidence IS NOT NULL"):
         number=nominal(value)
         if number is not None and number not in seen:
-            choices.append(value)
+            choices.append(limit_key(value))
             seen.add(number)
     choices.sort(key=lambda v: nominal(v) or 0)
     return dict(
@@ -72,6 +74,7 @@ def prepare(c, report):
     """
     if store.needs_reanalysis(c):
         store.rebuild_analysis(c, progress=report)
+    store.migrate_audit24(c)
 
 
 def cancellable_query(connection, cancelled):

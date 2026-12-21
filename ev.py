@@ -1,5 +1,6 @@
 """Known-card all-in adjusted result with per-pot locks and coverage."""
 import ctypes, sys, os
+from math import floor, ceil
 from pathlib import Path
 from functools import lru_cache
 import preflop_table
@@ -22,20 +23,15 @@ def payout(players,board,masks,amounts):
     arr=lambda x:(ctypes.c_int*len(x))(*x)
     return library().exact_payout(len(players),arr(cards),len(board),arr([card_id(c) for c in board]),len(masks),arr(masks),arr(amounts))
 
-def adjusted(h):
-    hero=h.hero; actual=hero.won-hero.paid
-    if hero.folded: return float(actual),'actual'
-    live=[n for n,p in h.players.items() if not p.folded]
-    if len(live)<2 or not any(h.players[n].allin for n in live): return float(actual),'actual'
-    names=['Hero']+[n for n in live if n!='Hero']; players=[h.players[n] for n in names]
-    if any(len(p.cards)!=2 for p in players) or h.rake or len(h.board)!=5: return float(actual),'unresolved'
+def locked_plan(h,names):
     groups={}; unresolved=False; complete=True; guaranteed=0; last=0
+    retained=[]
     for level in sorted({p.paid for p in h.players.values() if p.paid>0}):
         low=last; last=level; amount=(level-low)*sum(p.paid>=level for p in h.players.values()); eligible={n for n in names if h.players[n].paid>=level}
         if 'Hero' not in eligible: continue
         if len(eligible)==1: guaranteed+=amount; continue
-        if not any(h.players[n].allin for n in eligible): complete=False; continue
         mask=sum(1<<i for i,n in enumerate(names) if n in eligible)
+        if not any(h.players[n].allin for n in eligible): complete=False; retained.append((mask,amount)); continue
         board_lock=None
         for board,snapshot in h.snapshots:
             if not all(snapshot[n][0]>=level and not snapshot[n][1] for n in eligible): continue
@@ -43,16 +39,65 @@ def adjusted(h):
             if any(not fold and paid>=level and n not in eligible for n,(paid,fold,_) in snapshot.items()): continue
             if sum(max(0,min(paid,level)-low) for paid,_,_ in snapshot.values())!=amount: continue
             board_lock=board; break
-        if board_lock is None: unresolved=True; complete=False; continue
-        if len(board_lock)==5: complete=False; continue
+        if board_lock is None: unresolved=True; complete=False; retained.append((mask,amount)); continue
+        if len(board_lock)==5: complete=False; retained.append((mask,amount)); continue
         masks,amounts=groups.setdefault(board_lock,([],[])); masks.append(mask); amounts.append(amount)
-    delta=0.0; expected_total=0.0; resolved=0
+    return groups,retained,guaranteed,complete,unresolved
+
+def mixed_award(h,players,corrected,retained,guaranteed):
+    def bounds(layers):
+        lo=hi=0
+        for mask,amount in layers:
+            share=payout(players,h.board,[mask],[amount])
+            if share<0: return None
+            lo+=floor(share+1e-9); hi+=ceil(share-1e-9)
+        return lo,hi
+    a,b=bounds(corrected),bounds(retained)
+    if a is None or b is None: return None
+    total=h.hero.won-guaranteed
+    low,high=max(b[0],total-a[1]),min(b[1],total-a[0])
+    return low if low == high else None
+
+def repair_stored_mixed(h,value,status):
+    """Repair only a stored mixed-pot adjustment; no runout enumeration."""
+    if value is None or status not in ('adjusted','partial') or h.hero.folded: return value,status
+    names=['Hero']+[n for n,p in h.players.items() if n!='Hero' and not p.folded]
+    players=[h.players[n] for n in names]
+    if len(players)<2 or any(len(p.cards)!=2 for p in players) or h.rake or len(h.board)!=5: return value,status
+    groups,retained,guaranteed,complete,_=locked_plan(h,names)
+    if complete or not groups: return value,status
+    corrected=[(m,a) for masks,amounts in groups.values() for m,a in zip(masks,amounts)]
+    award=mixed_award(h,players,corrected,retained,guaranteed)
+    if award is None: return float(h.hero.won-h.hero.paid),'unresolved'
+    old_observed=payout(players,h.board,[m for m,a in corrected],[a for m,a in corrected])
+    if old_observed<0: return float(h.hero.won-h.hero.paid),'unresolved'
+    # Original value was actual + expected - fractional observed.
+    change=old_observed+guaranteed+award-h.hero.won
+    return (value+change if abs(change)>1e-9 else value),status
+
+def adjusted(h):
+    hero=h.hero; actual=hero.won-hero.paid
+    if hero.folded: return float(actual),'actual'
+    live=[n for n,p in h.players.items() if not p.folded]
+    if len(live)<2 or not any(h.players[n].allin for n in live): return float(actual),'actual'
+    names=['Hero']+[n for n in live if n!='Hero']; players=[h.players[n] for n in names]
+    if any(len(p.cards)!=2 for p in players) or h.rake or len(h.board)!=5: return float(actual),'unresolved'
+    groups,retained,guaranteed,complete,unresolved=locked_plan(h,names)
+    delta=0.0; expected_total=0.0; resolved=0; corrected=[]
     for board,(masks,amounts) in groups.items():
         expected=payout(players,board,masks,amounts); observed=payout(players,h.board,masks,amounts)
-        if min(expected,observed)<0: unresolved=True; complete=False; continue
+        if min(expected,observed)<0: unresolved=True; complete=False; retained.extend(zip(masks,amounts)); continue
+        corrected.extend(zip(masks,amounts))
         delta+=expected-observed; expected_total+=expected; resolved+=1
     # If all contested winnings are covered, replace the actual collected
     # chips outright. A theoretical river split can differ from actual
     # integer odd-chip awards. Keep delta method for partially covered pots.
     if complete and resolved: delta=expected_total+guaranteed-hero.won
+    elif resolved:
+        # PokerCraft records total awards, not the pot for each award. Infer
+        # the retained integer award only when the observed totals constrain it
+        # uniquely. Never assume a clockwise or seat-based odd-chip rule.
+        retained_award = mixed_award(h,players,corrected,retained,guaranteed)
+        if retained_award is None: return float(actual),'unresolved'
+        delta=expected_total+guaranteed+retained_award-hero.won
     return float(actual)+delta,('partial' if resolved else 'unresolved') if unresolved else ('adjusted' if resolved else 'river')

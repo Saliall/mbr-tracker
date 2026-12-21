@@ -3,6 +3,7 @@
 No new persistent ledger, schema migration, raw parsing, or legacy statistic
 redefinition. Current wager attribution and original pre-bet pot are retained.
 """
+from ev_coverage import uncovered, missing_status
 from collections import defaultdict
 from functools import lru_cache
 import json
@@ -169,7 +170,7 @@ def filter_scope(q,args,spec):
 
 
 def sample():
-    return dict(hands=0,net_bb=0.,ev_bb=0.,missing_net=0,missing_ev=0)
+    return dict(hands=0,net_bb=0.,ev_bb=0.,missing_net=0,missing_ev=0,missing_numeric=0,missing_status=0)
 
 
 def blank():
@@ -181,7 +182,9 @@ def contribute(row,net,ev,blind,status):
     row["hands"]+=1
     if net is None or not blind:row["missing_net"]+=1
     else:row["net_bb"]+=net/blind
-    if ev is None or not blind or status in ("partial","unresolved",None):row["missing_ev"]+=1
+    row["missing_numeric"]+=int(ev is None)
+    row["missing_status"]+=int(missing_status(status))
+    if not blind or uncovered(ev,status):row["missing_ev"]+=1
     else:row["ev_bb"]+=ev/blind
 
 

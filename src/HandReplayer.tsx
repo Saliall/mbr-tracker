@@ -51,7 +51,7 @@ export function Cards({ list }: { list: string[] }) {
 const eventNames: Record<string, string> = {
   start: "Start of hand", "the ante": "Posts ante", "small blind": "Posts SB", "big blind": "Posts BB",
   folds: "Folds", checks: "Checks", calls: "Calls", bets: "Bets", raises: "Raises",
-  return: "Uncalled bet returned", collect: "Collects", rake: "Recorded rake",
+  return: "Uncalled bet returned", collect: "Collects", rake: "Recorded rake", show:"Shows",
 };
 
 const eventName = ({event, street}: Frame) => event.kind === "street"
@@ -169,10 +169,10 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
             return (
               <div key={seat} className="hr-seat-unit">
               <div data-replay-seat={seat} style={{left:seatX+"%",top:seatY+"%"}} className={"hr-seat" + (p.folded ? " is-folded" : "") + (active ? " is-actor" : "") + (isHero ? " is-hero" : "")}>
-                {(isHero || frame.shown_cards?.[name]?.length) ? (
-                  <div className="hr-hole" role="group" aria-label={isHero ? t("Hero cards") : formatMessage("{name} shown cards",{name})}>
+                {(!p.folded || isHero || frame.shown_cards?.[name]?.length) && frame.street!=="blinds" ? (
+                  <div className="hr-hole" role="group" aria-label={isHero ? t("Hero cards") : frame.shown_cards?.[name]?.length ? formatMessage("{name} shown cards",{name}) : t("Hidden cards")}>
                     {isHero ? (frame.hero_cards.length > 0 && <Cards list={frame.hero_cards} />)
-                      : <Cards list={frame.shown_cards?.[name] ?? []} />}
+                      : frame.shown_cards?.[name]?.length ? <Cards list={frame.shown_cards[name]} /> : !p.folded ? <div className="cards" aria-label={t("Hidden cards")}><span className="card card-back">•</span><span className="card card-back">•</span></div> : null}
                   </div>
                 ) : null}
                 <div className="hr-seat-name" title={name}><span>{position || "—"}</span><strong>{name}</strong></div>

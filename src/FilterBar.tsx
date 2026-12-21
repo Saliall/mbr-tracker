@@ -3,6 +3,7 @@ import {desktop} from "./data";
 import {t,getLanguage} from "./i18n";
 import { date,initial,type Filters } from "./data";
 
+const canonicalLimit=(value:string)=>value.replace(",",".").replace(/^0+(?=\d)/,"").replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");
 const presets = [["all","All time"],["1","Today"],["7","Last 7 days"],["30","Last 30 days"],["90","Last 90 days"],["custom","Custom range"]] as const;
 const field = [
   ["date_from","From"],["date_to","Until (excl.)"],["buyin","Buy-in"],["position","Position"],
@@ -51,7 +52,7 @@ export function FilterBar({stage,changeStage,draft, applied, choices, positionCh
           step={key==="level"?1:"any"} placeholder={t("Any")} value={draft[key]} onChange={e=>change(e.target.value)} />}
       </label>;
     })}
-    {desktop && <ResearchFilters stage={stage} draft={draft.research} basics={basics} loadPreset={(preset,nextStage)=>{const next={...initial,...preset};if(nextStage)changeStage(nextStage);setDraft(next);apply(next)}} applied={applied.research} setDraft={change=>setDraft({...draft,research:typeof change==="function"?change(draft.research):change})}
+    {desktop && <ResearchFilters stage={stage} draft={draft.research} basics={basics} loadPreset={(preset,nextStage)=>{const next={...initial,...preset};next.buyin=canonicalLimit(next.buyin);if(nextStage)changeStage(nextStage);setDraft(next);apply(next)}} applied={applied.research} setDraft={change=>setDraft({...draft,research:typeof change==="function"?change(draft.research):change})}
       apply={research=>apply({...applied,research})} />}
     <div className="filter-actions">
       <button className="btn primary" type="submit" disabled={!dirty || !!invalid || invalidResearch}>{t("Apply")}</button>

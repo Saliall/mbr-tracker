@@ -40,16 +40,19 @@ class App(tk.Tk):
         if store.needs_reanalysis(self.conn): return
         try: f=self.filters(); r,stats=store.report(self.conn,**f)
         except Exception as e: messagebox.showerror('Filters',str(e)); return
-        self.summary.set(f"Hands {r['n']:,}    Chips {r['chips']:+,}    EV {r['ev']:+,.1f}    BB/100 {r['bb100']:+.2f}    EV BB/100 {r['evbb100']:+.2f}")
+        ev = "—" if r['ev'] is None else f"{r['ev']:+,.1f}"
+        rate = "—" if r['evbb100'] is None else f"{r['evbb100']:+.2f}"
+        self.summary.set(f"Hands {r['n']:,}    Chips {r['chips']:+,}    EV {ev}    BB/100 {r['bb100']:+.2f}    EV BB/100 {rate}")
         for t in (self.st,self.ht): t.delete(*t.get_children())
         for s in stats: self.st.insert('', 'end',values=(s['stat'],f"{100*s['hits']/s['opps']:.2f}%",s['hits'],s['opps']))
-        for h in store.list_hands(self.conn,**f): self.ht.insert('','end',values=(h[0],h[1],h[2],f'{h[3]:.1f}',h[4],f'{h[5]:.1f}',h[6]))
+        for h in store.list_hands(self.conn,**f): self.ht.insert('','end',values=(h[0],h[1],h[2],f'{h[3]:.1f}',h[4],f'{h[5]:.1f}' if h[5] is not None else '—',h[6]))
         self.points=store.graph(self.conn,total=r['n'],**f); self.draw()
     def draw(self):
-        c=self.canvas;c.delete('all'); w=max(c.winfo_width(),100);h=max(c.winfo_height(),100);lo=min(0,min((min(p) for p in self.points),default=0));hi=max(0,max((max(p) for p in self.points),default=0)); span=max(hi-lo,1)
+        c=self.canvas;c.delete('all'); w=max(c.winfo_width(),100);h=max(c.winfo_height(),100);lo=min(0,min((v for p in self.points for v in p if v is not None),default=0));hi=max(0,max((v for p in self.points for v in p if v is not None),default=0)); span=max(hi-lo,1)
         y=lambda n: h-20-(n-lo)/span*(h-45); x=lambda i: 18+i/max(1,len(self.points)-1)*(w-36)
         c.create_line(18,y(0),w-18,y(0),fill='#b5b5b5'); c.create_text(20,12,text='Cumulative BB: actual (blue) / all-in adjusted (orange) — EV alpha',anchor='w',fill='#333333')
         for j,color in ((0,'#2563eb'),(1,'#e07713')):
+            if any(p[j] is None for p in self.points): continue
             xy=[v for i,p in enumerate(self.points) for v in (x(i),y(p[j]))]
             if len(xy)>2:c.create_line(*xy,fill=color,width=2)
     def start_reanalysis(self):

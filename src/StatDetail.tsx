@@ -50,7 +50,7 @@ export function StatMatrix({data,distribution=false,onHand,leakQuery}:{data:Stat
   const [cell,focus]=useState("");
   const selection=cell?data.classes[cell]:undefined;
   return <>
-      <p>{!distribution&&<>{data.hits}/{data.opportunities} {t("hits ·")} </>}{data.seen} {t("hands · known dealt-to-Hero hands")} {data.known_hands}/{data.seen} {t("· covered opportunities")} {data.known_opps}/{data.opportunities}</p>
+      <details><summary>{t("Diagnostics")}{data.known_hands<data.seen&&" · "+t("Incomplete data")}</summary><p>{!distribution&&<>{data.hits}/{data.opportunities} {t("hits ·")} </>}{data.seen} {t("hands · known dealt-to-Hero hands")} {data.known_hands}/{data.seen} {t("· covered opportunities")} {data.known_opps}/{data.opportunities}</p></details>
       <p>{t("Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.")}</p>
       <div className="night-matrix" aria-label={t("Stat matrix")}>
         {handClasses.map(key=>{

@@ -175,3 +175,7 @@
  .desktop-workspace .overview-results .compact-grid :is(th,td){padding-inline:4px}
 }
 @media(max-width:850px){.overview-results{grid-template-columns:minmax(0,1fr)}}
+
+/* Alpha.24: keep counts in existing tooltips, not a third column. */
+.desktop-workspace .stat-summary-row {grid-template-columns:minmax(0,1fr) 65px;}
+.hand-replayer .hr-hole .card.card-back {background:#26394f;border:1px solid #71869b; color:transparent;}
