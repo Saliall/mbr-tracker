@@ -1,5 +1,5 @@
 import {t,locale} from "./i18n";
-import { useState } from "react";
+import { useState,useRef,useEffect } from "react";
 import { History, useQuery, type OpenReplay } from "./Explorer";
 import { fmt } from "./Analytics";
 import type { Filters } from "./data";
@@ -95,6 +95,8 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
   const [search,setSearch] = useState("");
   const [page,setPage] = useState(0);
   const [selected,select] = useState("");
+  const history=useRef<HTMLElement>(null);
+  useEffect(()=>{if(selected)history.current?.scrollIntoView({block:"nearest"});},[selected]);
   const [sort,setSort]=useState<keyof Tournament>("day"),[descending,setDescending]=useState(true);
   const [showTech,setTech]=useState(false);
   const reset = () => {setPage(0);select("");};
@@ -150,7 +152,7 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
         </table></div>
       </details>
     </section>}
-    <section className="panel">
+    <section className="panel tournament-list">
       <div className="analysis-toolbar">
         <strong>{listed.length.toLocaleString(locale())} {t("tournaments")}</strong>
         <label>{t("Tournament ID")} <input aria-label={t("Tournament ID")} className="btn" value={search}
@@ -184,7 +186,7 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
       </table></div>
       {!shown.length && <p className="analysis-note">{t("No tournaments match this selection.")}</p>}
     </section>
-    {selected && <section className="panel tracker-hands">
+    {selected && <section ref={history} className="panel tracker-hands">
       <div className="analysis-toolbar"><strong>{t("Tournament")} {selected} {t("· all recorded hands")}</strong><button className="btn" onClick={()=>select("")}>{t("Close tournament")}</button></div>
       <History key={selected} query={{tournament:selected}} openReplay={openReplay} />
     </section>}

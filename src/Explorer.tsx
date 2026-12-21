@@ -1,3 +1,4 @@
+import {useInspect} from "./useInspect";
 import {leakCell,leakSource,type LeakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {t,formatMessage,localError} from "./i18n";
@@ -54,7 +55,7 @@ const historyNumbers:Record<string,string>={net_min:"Net min",net_max:"Net max",
 
 export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}) {
   const handFilterPanel=useRef<HTMLDetailsElement>(null);
-  useEffect(()=>{const outside=(e:PointerEvent)=>{if(handFilterPanel.current?.open&&e.target instanceof Node&&!handFilterPanel.current.contains(e.target))handFilterPanel.current.open=false;};const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"&&handFilterPanel.current?.open)handFilterPanel.current.open=false;};document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc);return ()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc);};},[]);
+  useEffect(()=>{const outside=(e:PointerEvent)=>{if(handFilterPanel.current?.open&&e.target instanceof Node&&!(e.target instanceof Element&&e.target.closest(".toggle-history"))&&!handFilterPanel.current.contains(e.target))handFilterPanel.current.open=false;};const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"&&handFilterPanel.current?.open)handFilterPanel.current.open=false;};document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc);return ()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc);};},[]);
   const [offset,move]=useState(0), [raw,show]=useState(''), [search,setSearch]=useState('');
   const [sort,setSort]=useState("played"),[descending,setDescending]=useState(true);
   const [chips,setChips]=useState(()=>localStorage.getItem("mbr-history-units")!=="BB");
@@ -68,6 +69,7 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
   return <div className="archive-history">
     <div className="analysis-toolbar">
       <strong>{t("Hands ·")} {num(d?.count)}</strong><span>{d?.count?offset+1:0}–{offset+(d?.rows.length??0)}</span>
+      <button className="btn toggle-history" onClick={()=>{if(handFilterPanel.current)handFilterPanel.current.open=!handFilterPanel.current.open;}}>{t("Hand filters")} · {Object.values(advanced).filter(Boolean).length}</button>
       <input type="search" className="btn" aria-label={t("Search hands")} placeholder={t("Hand ID, cards, position…")} value={search}
         onChange={e=>{setSearch(e.target.value);reset()}}/>
       <button className="btn" aria-pressed={chips} onClick={()=>{localStorage.setItem("mbr-history-units",chips?"BB":"chips");setChips(!chips);reset();}}>
@@ -238,12 +240,12 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true}:{stage:s
   const data = response?.value;
   return <section className="pp-profile">
     <div className="panel analysis-toolbar">
-      <strong>Hero</strong>
+
       <label>{t("Seats")} <select className="btn" aria-label={t("Profile seats")} value={seats}
         onChange={event=>{setSeats(event.target.value);setPosition('')}}>
         <option value="">{t("All")}</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
       </select></label>
-      <label>{t("Breakdown")} <select className="btn" aria-label={t("Profile position")} value={position} onChange={event=>setPosition(event.target.value)}>
+      <label>{t("Hero position")} <select className="btn" aria-label={t("Profile position")} value={position} onChange={event=>setPosition(event.target.value)}>
         <option value="">{t("All positions")}</option>
         {[...new Set([...(data?.positions.map(row=>row.position)??[]),...(position?[position]:[])])].filter(Boolean).map(pos=><option key={pos}>{pos}</option>)}
       </select></label>
@@ -252,13 +254,13 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true}:{stage:s
         <option value="mid20">20–&lt;40 BB</option><option value="over40">40+ BB</option>
       </select></label>
     </div>
-    {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
-      <PlayerProfile key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
-    </>}
+    {!data&&<p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p>}
+      <PlayerProfile key={position} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
   </section>;
 }
 
 export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
+  const inspect=useInspect();
   const [drill,select]=useState<Drill>();
   const [detail,setDetail]=useState("");
   const [chosen,pick]=useState<string[]>([]), [graphOpen,setGraphOpen]=useState(false), [seats,limit]=useState('');
@@ -285,7 +287,7 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
           <option value="">{t("All")}</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
         </select></label>
         <button className="btn" disabled={!chosen.length} onClick={()=>{pick([]);select(undefined)}}>{t("All positions")}</button>
-        {d && <><Facts stats={d.stats} select={select} detail={setDetail}/>
+        {d && <><Facts stats={d.stats} select={select} detail={stat=>inspect?inspect(stat,query):setDetail(stat)}/>
           <details className="analysis-columns"><summary>{t("Columns")}</summary><div className="panel">
             {options.map(k=><label key={k}><input type="checkbox" checked={cols.includes(k)}
               onChange={()=>{const next=toggle(cols,k);localStorage.setItem('mbr-position-columns',JSON.stringify(next));setCols(next)}}/> {t(base[k]??k)}</label>)}
@@ -304,13 +306,13 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
                 <th scope="row"><label><input type="checkbox" checked={chosen.includes(r.position)}
                   onChange={()=>{pick(toggle(chosen,r.position));select(undefined)}}/> {r.position || '—'}</label></th>
                 {cols.map(k=><ResultCell key={k} field={k} value={value(r,k)} counts={r.counts[k]} source={r.position?leakSource(k,{...query,chosen:[r.position]},r.counts[k],r.position):undefined}
-                  drill={r.counts[k]?.[1]>0?()=>select({stat:k,chosen:[r.position],hits:r.counts[k][0]>0}):undefined} />)}
+                  drill={r.counts[k]?.[1]>0?()=>{inspect?.(k,{...query,chosen:[r.position]},r.position);select({stat:k,chosen:[r.position],hits:r.counts[k][0]>0})}:undefined} />)}
               </tr>)}
               {!d.positions.length && <tr><td colSpan={cols.length+1}>{t("No hands match the current filters.")}</td></tr>}
             </tbody>
             <tfoot><tr><th scope="row">{chosen.length?t("Selected total"):t("Total")}</th>{cols.map(k=>
               <ResultCell key={k} field={k} value={total(d,k)} counts={d.stats[k]} source={leakSource(k,query,d.stats[k])}
-                drill={d.stats[k]?.[1]>0?()=>select({stat:k,hits:d.stats[k][0]>0}):undefined} />)}</tr></tfoot>
+                drill={d.stats[k]?.[1]>0?()=>{inspect?.(k,query);select({stat:k,hits:d.stats[k][0]>0})}:undefined} />)}</tr></tfoot>
           </table>
         </div>
         <details className="analysis-extra"><summary>{t("Diagnostics")}{!!d.summary.unresolved&&" · "+t("Partial or unresolved EV:")}</summary><p>{t("Known-card all-in EV. Missing values are shown as —. Totals reflect selected positions, or all positions if none are selected.")} {fmt(d.summary.unresolved)} / {fmt(d.n)} · {t("Missing numerical EV")}: {fmt(d.summary.missing_numeric??0)} · {t("Missing EV status")}: {fmt(d.summary.missing_status??0)}</p></details>

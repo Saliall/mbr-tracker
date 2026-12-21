@@ -1,3 +1,4 @@
+import {StudyArea} from "./Study";
 import {frequency} from "./StatInfo";
 import {useEffect,useState} from "react";
 import {t,locale} from "./i18n";
@@ -46,7 +47,7 @@ function SessionDetail({selected,gap,stage,openReplay}:{selected:Session;gap:num
   const n=snap?.n??0;
   const rates=[n?snap?.summary.bb100:null,n?snap?.summary.evbb100:null,
     outcomeRate(n,snap?.breakdown?.showdown),outcomeRate(n,snap?.breakdown?.non_showdown)];
-  return <div className="session-detail" data-session={s.id}>
+  return <div className="session-study"><StudyArea openReplay={openReplay} scope={JSON.stringify(query)}><div className="session-detail" data-session={s.id}>
     <header className="panel session-heading"><div><h2>{dayText(dayOf(s.start))} · {s.start.slice(11,16)}</h2>
       <span>{t(s.start_confirmed?"Tournament start":"First observed hand · provisional")}{s.end&&" · "+t("Last recorded hand")+": "+s.end.slice(0,16)}</span></div>
       {!s.timing_complete&&<span className="badge" title={t("Missing tournament starts or hand timestamps; duration and hourly rates are unavailable.")}>{t("Incomplete timing")}</span>}
@@ -77,13 +78,13 @@ function SessionDetail({selected,gap,stage,openReplay}:{selected:Session;gap:num
     <div className="session-graph-stats">
       <div className="session-graph"><SelectionGraph query={query} financial={{...selector,financial:true}} financialData={data?.finance}
         financeLabel={scopeText} resultsOnly full={snapshot?.value}/></div>
-      {stats?<Stats data={stats} stage={stage}/>:<p className="panel empty" role="status">{snapshot?.error??t("Loading report…")}</p>}
+      {stats?<Stats data={stats} stage={stage} leakQuery={query}/>:<p className="panel empty" role="status">{snapshot?.error??t("Loading report…")}</p>}
     </div>
     <details className="panel tracker-hands integrated-history session-history" open={history} onToggle={e=>showHistory(e.currentTarget.open)}>
       <summary>{t("Session hand history")} · {stage==="rush"?"Rush":"Final"}</summary>
       {history&&<History key={stage} query={query} openReplay={openReplay}/>}
     </details>
-  </div>;
+  </div></StudyArea></div>;
 }
 export function SessionsWorkspace({stage,openReplay}:{stage:Stage;openReplay:OpenReplay}) {
   const [gap,setGap]=useState(getGap),[draft,setDraft]=useState(String(gap)),[chosen,select]=useState(""),[jump,setJump]=useState(""),[notice,setNotice]=useState("");

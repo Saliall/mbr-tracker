@@ -24,3 +24,14 @@ test('posted blind choices come from archive and preserve old selected bounds; e
  assert.equal(validPostedBlindRange({bb_from:'20.5'}),false);
  assert.equal(validPostedBlindRange({level:'7'}),true);
 });
+test('BTN facing a 3-bet uses the decision aggressor and keeps sibling filters independent',async()=>{
+ const {axesFor,constrain,retarget}=await import('../../src/breakdowns.ts');
+ const fold={stat:'Fold vs 3bet',position:'BTN'};
+ assert.deepEqual(axesFor(fold),['aggressor','depth','seats']);
+ const selected=constrain({depth:'mid10'},'aggressor','SB',fold.stat);
+ assert.deepEqual(selected,{depth:'mid10',aggressor:'SB',context_stat:fold.stat});
+ assert.deepEqual(constrain(selected,'aggressor','',fold.stat),{depth:'mid10'});
+ assert.equal(retarget(selected,fold,{...fold,stat:'Call vs 3bet'}).context_stat,'Call vs 3bet');
+ assert.deepEqual(retarget(selected,fold,{stat:'RFI'}),{});
+ assert.equal(selected.context_stat,fold.stat);
+});

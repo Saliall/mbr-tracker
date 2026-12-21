@@ -84,3 +84,17 @@ def test_missing_time_and_summary_only_do_not_invent_duration(tmp_path):
         index=explore(c,{'sessions':True})
         assert index['unassigned']==1 and index['sessions'][0]['tournaments']==1
         assert index['sessions'][0]['end'] is None and index['sessions'][0]['duration'] is None
+
+
+def test_session_matrix_uses_same_membership_as_opportunity_history(tmp_path):
+    from night_stats import detail
+
+    archive = tmp_path / "session.zip"
+    build_session_fixture(archive)
+    with closing(store.connect(":memory:")) as c:
+        assert not store.import_paths(c, [archive])[1]
+        q = dict(stage="rush", session_id="1", session_gap=30, stat="@sample")
+        hands = explore(c, dict(stage="rush", session_id="1", session_gap=30, page=True))
+        assert detail(c, q)["seen"] == hands["count"] == 2
+        assert detail(c, dict(q, session_gap=31))["seen"] == 4
+        assert detail(c, dict(q, stage="final"))["seen"] == 1

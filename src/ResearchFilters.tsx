@@ -155,6 +155,14 @@ export function ResearchFilters({stage,draft,basics,setDraft,applied,apply,loadP
   const quickSets=[["Pairs",(h:string)=>h.length===2],["Suited",(h:string)=>h.endsWith("s")],["Offsuit",(h:string)=>h.endsWith("o")],["Select all hands",()=>true],["Clear matrix",()=>false]] as const;
   const draftValues=draft as Record<string,string>;
   return <div className="research-control">
+    {Object.values(presets).some(p=>!p.invalid)&&<select className="btn quick-preset" value="" aria-label={t("Saved filters")} onChange={e=>{
+      const preset=presets[e.target.value];
+      if(!preset||preset.invalid)return;
+      setName(e.target.value);loadPreset({...preset.basic,research:preset.research},preset.stage);
+    }}>
+     <option disabled value="">{t("Saved filters")}</option>
+     {Object.keys(presets).filter(k=>!presets[k].invalid).sort().map(k=><option key={k} value={k}>{k}</option>)}
+    </select>}
     <details className="research-panel" ref={panel} onKeyDown={e=>{if(e.key==="Escape"&&panel.current){e.preventDefault();panel.current.open=false;}}}><summary>{t("Advanced hand filters")}{researchCount(draft)>0&& <b> {researchCount(draft)}</b>}</summary>
       <div className="research-popup">
         <fieldset className="research-matrix-box"><legend>{t("Hero starting hands")}</legend>

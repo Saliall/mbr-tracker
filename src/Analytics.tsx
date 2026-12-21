@@ -1,3 +1,4 @@
+import {useInspect} from "./useInspect";
 import {leakCell,leakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {t,locale} from "./i18n";
@@ -366,17 +367,19 @@ const names: Record<string, string> = {
 };
 const percent = (s: Stat) => (s.opps ? (100 * s.hits) / s.opps : 0);
 export function Stats({ data, open, stage="rush",leakQuery }: { data: Pick<Report, "stats" | "summary">; open?: () => void; stage?:string;leakQuery?:object }) {
+  const inspect=useInspect();
   const entries = new Map(data.stats.map(x=>[x.stat,x]));
   return <section className="panel stats">
     <div className="panelhead"><h2>{t("Key stats")}</h2>{open&&<button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button>}</div>
     <div className="stat-summary-grid">
-      {[["Preflop",stage==="rush"?["VPIP","PFR","RFI","Open push","3bet","Cold call","Steal","Fold vs Steal"]:["VPIP","PFR","RFI","Open push","Rejam","Call direct push","Call direct push · Cover","Call direct push · Covered"]],
+      {[["Preflop",stage==="rush"?["VPIP","PFR","RFI","Open push","3bet","Fold vs 3bet","Cold call","Steal","Fold vs Steal"]:["VPIP","PFR","RFI","Open push","Rejam","Call direct push","Call direct push · Cover","Call direct push · Covered"]],
         ["Postflop",stage==="final"?["Flop cbet","Turn cbet","River cbet","Check raise"]:["Flop cbet","Fold vs flop cbet","Flop donk","Check raise"]],
         ["Showdown",["WTSD","W$SD","WWSF"]]].map(([group,keys])=><section key={String(group)}>
           <h3>{t(String(group))}</h3>
           {(keys as string[]).map(key=>{
             const row=entries.get(key);
-            return <div className="stat-summary-row" key={key}>
+            const drill=inspect&&leakQuery?()=>inspect(key,leakQuery):undefined;
+            return <div className="stat-summary-row" key={key} onClick={drill} data-study={drill?key:undefined}>
               <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>
               <strong data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):"—"}</strong>
 

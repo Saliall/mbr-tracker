@@ -1,3 +1,4 @@
+import {Inspector} from "./PlayerProfile";
 import {createContext,useContext,useEffect,useState,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {t,localError,getLanguage} from "./i18n";
@@ -186,6 +187,7 @@ function LeakGraph({g,cumulative,mode}:{g:Detail;cumulative:boolean;mode:string}
 export function LeakWorkspace({initialId,openReplay}:{initialId?:string;openReplay:OpenReplay}){
  const ctx=useContext(LeakContext);
  const list=useLeakQuery<Goal[]>({action:"list"});
+ const [matrixKey,showMatrix]=useState("");
  const [selected,select]=useState(initialId??""),[archive,setArchive]=useState(false),[mode,setMode]=useState("since"),[dateFrom,setFrom]=useState(""),[dateTo,setTo]=useState(""),[interval,setInterval]=useState("day"),[cumulative,setCumulative]=useState(true),[editing,edit]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[deleteConfirm,confirmDelete]=useState(false),[historyOpen,setHistoryOpen]=useState(false);
  useEffect(()=>{if(initialId)select(initialId)},[initialId]);
  const goals=list?.value??[];const items=goals.filter(g=>archive?!!g.archived_at:!g.archived_at);
@@ -212,6 +214,11 @@ export function LeakWorkspace({initialId,openReplay}:{initialId?:string;openRepl
  <div className="analysis-toolbar leak-chart-controls"><button className="btn" aria-pressed={cumulative} onClick={()=>setCumulative(true)}>{t("Cumulative")}</button><button className="btn" aria-pressed={!cumulative} onClick={()=>setCumulative(false)}>{t("Separate intervals")}</button><select aria-label={t("Interval")} value={interval} onChange={e=>setInterval(e.target.value)}><option value="day">{t("Daily")}</option><option value="month">{t("Monthly")}</option></select></div>
  <LeakGraph g={g} cumulative={cumulative} mode={mode}/>
  <section className="panel leak-secondary"><Informativeness g={g}/>{g.window&&<p className="leak-note">{t("Played window")}: {g.window.first??"—"} – {g.window.last??"—"} · {fmt(g.window.n)} {t("stage hands")} · {fmt(g.current?.opps??0)} {t("relevant opportunities")}</p>}<small>{t("Last N uses the latest played hands of the saved stage after the cutoff, then intersects the saved game context.")}</small></section>
+ {g.history&&!goal.source.derived&&<div className="leak-matrix">
+  <button className="btn" aria-pressed={matrixKey===goal.id} onClick={()=>showMatrix(matrixKey===goal.id?"":goal.id)}>{t("Open current matrix")}</button>
+  {matrixKey===goal.id&&<Inspector key={JSON.stringify(g.history)} query={{...g.history}} pick={{stat:goal.source.stat}} mode="opportunities"
+    caption={goal.name} change={()=>{}} close={()=>showMatrix("")} openReplay={openReplay}/>}
+ </div>}
  {g.history&&<details className="panel leak-history" open={historyOpen} onToggle={e=>setHistoryOpen(e.currentTarget.open)}><summary>{t("Relevant opportunity hands")}</summary>{historyOpen&&<History key={JSON.stringify(g.history)} query={g.history} openReplay={openReplay}/>}</details>}
  </>)}<section className="panel leak-secondary leak-saved"><ContextPanel source={goal.source}/>{goal.comment&&<p className="leak-note"><strong>{t("Coach note")}: </strong>{goal.comment}</p>}<small>{t("Started")}: {goal.created_at} · {t("Tracking cutoff")}: {goal.cutoff} {goal.archived_at&&" · "+t("Archived through")+": "+goal.archived_at}</small></section></>:<p className="empty panel">{t("Select or create a goal.")}</p>}</div></div></section>
 }

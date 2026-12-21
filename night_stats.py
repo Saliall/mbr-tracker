@@ -13,8 +13,12 @@ def dealt_label(a,b):
     return label((IDS[a],IDS[b]))
 
 
-def selection(filters):
-    query,args=scope(filters)
+def selection(filters, c=None):
+    session_ids=None
+    if "session_id" in filters:
+        import sessions_analytics as sessions
+        session_ids=sessions.ids(sessions.resolve(c,filters["session_id"],filters.get("session_gap",30)))
+    query,args=scope(filters,session_ids=session_ids)
     chosen=filters.get("chosen",[])
     if not isinstance(chosen,list) or len(chosen)>12:
         raise ValueError("Invalid selected positions")
@@ -25,7 +29,7 @@ def selection(filters):
 
 
 def activity(c, filters):
-    query,args=selection(filters)
+    query,args=selection(filters,c)
     from collections import Counter
     from postflop_context import contexts
     from popup_stats import ROSTER
@@ -59,7 +63,7 @@ def detail(c, filters):
     if filters.get("cbet_filter") is not None:
         from cbet_stats import register
         register(c)
-    query,args=selection(filters)
+    query,args=selection(filters,c)
     ledger = hero_ledger(c)
     # Broad matrices read the original deal text. Sequential access avoids
     # a random seek per hand in position/chronological index order.
