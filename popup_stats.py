@@ -35,11 +35,19 @@ RESPONSE = (f"(SELECT min(rx.key) FROM json_each(h.actions) rx WHERE rx.key>{FIR
 OPEN_TARGET = (f"(json_extract(h.actions,'$['||{FIRST}||'][3]') + coalesce((SELECT sum({act('ps',3)}) FROM json_each(h.actions) ps "
                f"WHERE ps.key<{FIRST} AND {act('ps',1)}={ACTOR} AND {act('ps',2)} IN ('small blind','big blind')),0))")
 
+ROSTER = "(SELECT json_group_array(json_array(x.name,x.position,x.stack,x.paid,x.won,x.folded)) FROM players x WHERE x.hand_id=h.id)"
+PUSHER = "mbr_direct_shove(h.actions,"+ROSTER+",h.bb,'position')"
+PUSH_DEPTH = "mbr_direct_shove(h.actions,"+ROSTER+",h.bb,'depth')"
+# For these incidence metrics the relevant raise count is fixed. Select a
+# prefix, never the final aggressor of the hand. Initial opener remains a
+# separate axis and does not imply a direct response.
+AGGRESSOR = "mbr_preflop_aggressor(h.actions,"+ROSTER+",s.stat)"
+
 
 def contextual(query,args,f):
     if not f:
         return query,args
-    if not isinstance(f,dict) or set(f)-{"position","depth","seats","opener","sizing","direct","blind","pot","relative","street","holding","result"}:
+    if not isinstance(f,dict) or set(f)-{"position","depth","seats","opener","sizing","direct","blind","pot","relative","street","holding","result","pusher","push_depth","aggressor","context_stat"}:
         raise ValueError("Invalid popup filter")
     args=list(args)
     conditions=[]
@@ -58,7 +66,7 @@ def contextual(query,args,f):
         if depth=="unknown": conditions.append("p.effective_bb IS NULL")
         else: conditions.append(band("p.effective_bb")+"=?");args.append(depth)
     opener,sizing=f.get("opener"),f.get("sizing")
-    if opener or sizing or f.get("direct") is True:
+    if sizing or f.get("direct") is True:
         conditions.extend([ACTOR+"!='Hero'", f"{RESPONSE} IS NOT NULL",
             f"NOT EXISTS (SELECT 1 FROM json_each(h.actions) cp WHERE {act('cp',0)}=0 AND {act('cp',2)}='calls' AND cp.key<{FIRST})",
             f"NOT EXISTS (SELECT 1 FROM json_each(h.actions) rp WHERE {act('rp',0)}=0 AND {act('rp',2)}='raises' "
@@ -66,14 +74,25 @@ def contextual(query,args,f):
         if f.get("direct") is True:
             conditions.append(f"NOT EXISTS (SELECT 1 FROM json_each(h.actions) cc WHERE {act('cc',0)}=0 AND {act('cc',2)}='calls' "
                               f"AND cc.key>{FIRST} AND cc.key<{RESPONSE})")
-        if opener and opener!="any":
-            if not isinstance(opener,str) or (opener not in POSITION and opener!="unknown"): raise ValueError("Invalid opener position")
-            if opener=="unknown": conditions.append("coalesce("+OPENER+",'')=''")
-            else: conditions.append(OPENER+"=?");args.append(opener)
         if sizing:
             ops={"small":"<=2.25","medium":">2.25 AND 1.0*"+OPEN_TARGET+"/h.bb<=3","large":">3"}
             if not isinstance(sizing,str) or sizing not in ops: raise ValueError("Invalid opening size")
             conditions.extend(["h.bb>0","1.0*"+OPEN_TARGET+"/h.bb"+ops[sizing]])
+    if opener and opener!="any":
+        if not isinstance(opener,str) or (opener not in POSITION and opener!="unknown"): raise ValueError("Invalid opener position")
+        if opener=="unknown": conditions.append("coalesce("+OPENER+",'')=''")
+        else: conditions.append(OPENER+"=?");args.append(opener)
+    for key,expr,values in (("pusher",PUSHER,POSITION),("push_depth",band(PUSH_DEPTH),BANDS)):
+        if value:=f.get(key):
+            if not isinstance(value,str) or value not in {*values,"unknown"}:raise ValueError("Invalid shove context")
+            if value=="unknown":conditions.append(f"coalesce({expr},'')=''")
+            else:conditions.append(expr+"=?");args.append(value)
+    if value:=f.get("aggressor"):
+        stat=f.get("context_stat")
+        if not isinstance(value,str) or value not in POSITION|{"unknown"} or not isinstance(stat,str):
+            raise ValueError("Invalid decision aggressor context")
+        conditions.append("coalesce(mbr_preflop_aggressor(h.actions,"+ROSTER+",?),'unknown')=?")
+        args.extend([stat,value])
     if value:=f.get("result"):
         if value not in BUCKETS: raise ValueError("Invalid result category")
         x=result_case("pw")
@@ -91,7 +110,7 @@ def contextual(query,args,f):
 def axis(f):
     dim=f.get("popup_group","position")
     mapping={"position":"p.position","seats":SEATS,"depth":band("p.effective_bb"),
-             "opener":OPENER,"total":"'total'"}
+             "opener":OPENER,"pusher":PUSHER,"push_depth":band(PUSH_DEPTH),"total":"'total'"}
     if not isinstance(dim,str) or dim not in mapping: raise ValueError("Invalid popup breakdown")
     return mapping[dim]
 
@@ -100,6 +119,20 @@ def frequencies(c,q,args,f):
     fields=f["popup_stats"]
     if not isinstance(fields,list) or not fields or len(fields)>24 or any(not isinstance(s,str) or not 1<=len(s)<=80 for s in fields):
         raise ValueError("Invalid popup statistics")
+    if f.get("popup_group")=="aggressor":
+        select=q.replace(" WHERE h.stage",f" CROSS JOIN stats s{hero_ledger(c)} ON s.hand_id=h.id AND s.name='Hero' WHERE h.stage",1)
+        slots=",".join("?" for _ in fields)
+        sql=f"WITH picked AS MATERIALIZED (SELECT {AGGRESSOR} g,s.stat,s.hits,s.opps,h.id"+select+f" AND s.stat IN ({slots}) AND s.opps>0) SELECT g,stat,sum(hits),sum(opps),count(DISTINCT id) FROM picked GROUP BY g,stat UNION ALL SELECT g,NULL,0,0,count(DISTINCT id) FROM picked GROUP BY g"
+        rows={}
+        total={}
+        for g,stat,hits,opps,n in c.execute(sql,[*args,*fields]):
+            group=rows.setdefault(str(g or "unknown"),dict(hands=0,stats={}))
+            if stat is None:
+                group["hands"]=n;continue
+            group["stats"][stat]=[hits,opps]
+            pair=total.setdefault(stat,[0,0]);pair[0]+=hits;pair[1]+=opps
+        rows["total"]=dict(hands=c.execute("SELECT count(*)"+q,args).fetchone()[0],stats=total)
+        return dict(rows=rows)
     dim=axis(f)
     if f.get("popup_group")=="opener":
         # The opener expression has expensive correlated JSON. When the scope

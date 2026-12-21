@@ -1098,3 +1098,5 @@ pre {
 .import-strip { display:flex; align-items:center; gap:12px; padding: 8px 12px; background:#142a2a; border: 1px solid #335c57; border-radius: 6px; margin:4px 0; }
 .import-info {display:flex; flex-direction:column; gap:3px; font-size:12px;}
 .import-info span {color:var(--muted,#aec4c1);}
+
+.stat-help-tip.portal-tip{display:block;position:fixed;inset:auto;z-index:100000;pointer-events:none;max-width:calc(100vw - 12px);max-height:calc(100vh - 12px);overflow-wrap:anywhere;box-sizing:border-box}

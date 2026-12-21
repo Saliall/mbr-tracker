@@ -1,3 +1,4 @@
+import {frequency} from "./StatInfo";
 import {useState} from "react";
 import {t} from "./i18n";
 import {fmt} from "./Analytics";
@@ -15,7 +16,7 @@ type ResultSample={hands:number;net_bb:number|null;bb100:number|null;evbb100:num
 type CBetRow=ResultSample&{outcomes:Record<string,ResultSample>;opportunities:number;bets:number;responses:number;fold:number;call:number;raise:number};
 type Report={rows:Record<string,CBetRow>;examined:number;unknown:number};
 type Reaction=keyof typeof actionLabels;
-const pct=(h:number,o:number)=>o?fmt(100*h/o,1)+"%":"∅";
+const pct=(h:number,o:number)=>frequency(o?100*h/o:null,1,"∅");
 
 export function CBetAnalytics({mode,query,cache,openReplay}:{mode:CBetMode;query:Record<string,unknown>;cache:Map<string,unknown>;openReplay:OpenReplay}){
   const [street,setStreet]=useState(1),[relative,setRelative]=useState(""),[players,setPlayers]=useState("");
@@ -39,14 +40,14 @@ export function CBetAnalytics({mode,query,cache,openReplay}:{mode:CBetMode;query
   const selected=active&&report?.value?.rows[active.band];
   const result=selected&&(active?.reaction==="sample"?selected:selected.outcomes[active!.reaction]);
   function select(band:string,reaction:Reaction){setDrill({band,reaction,matrix:false});setDrillKey(sourceKey);setHolding("");}
-  const rateButton=(n:number,d:number,band:string,reaction:Reaction)=><button type="button" disabled={!d||!n} aria-label={t(actionLabels[reaction])+" · "+band+" · "+n+"/"+d} data-stat-id={continuationId(mode,reaction as "fold"|"call"|"raise")} title={fmt(n)+"/"+fmt(d)+" "+t("Direct responses")} onClick={()=>select(band,reaction)}><strong>{pct(n,d)}</strong><small>{fmt(n)}/{fmt(d)}</small></button>;
+  const rateButton=(n:number,d:number,band:string,reaction:Reaction)=><button type="button" disabled={!d||!n} aria-label={t(actionLabels[reaction])+" · "+band+" · "+n+"/"+d} data-stat-id={continuationId(mode,reaction as "fold"|"call"|"raise")} data-stat-tooltip={fmt(n)+"/"+fmt(d)+" "+t("Direct responses")} onClick={()=>select(band,reaction)}><strong>{pct(n,d)}</strong><small>{fmt(n)}/{fmt(d)}</small></button>;
   return <section className="cbet-block" aria-label={t(title)} data-cbet-mode={mode}>
     <h3>{t(title)}</h3>
     <div className="cbet-controls">
       <label>{t("Street")} <select aria-label={t("C-Bet street")} className="btn" value={street} onChange={e=>set(()=>setStreet(Number(e.target.value)))}>{["Flop","Turn","River"].map((x,i)=><option value={i+1} key={x}>{t(x)}</option>)}</select></label>
       {mode!=="missed"&&<label>{t("Event position")} <select aria-label={t("C-Bet event position")} className="btn" value={relative} onChange={e=>set(()=>setRelative(e.target.value))}>{[["","All"],["ip","In position (IP)"],["oop","Out of position (OOP)"],["middle","Middle position"],["unknown","Unknown"]].map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}</select></label>}
-      {ownsStack&&<label title={stackBasisLabel(stackSpec)}>{t("Saved stack band")} <select aria-label={t("C-Bet stack band")} className="btn" value={stackBand} onChange={e=>set(()=>setStackBand(e.target.value))}><option value="">{t("All")}</option>{[-1,...Array.from({length:stackSpec.edges.length+1},(_,i)=>i)].map(i=><option key={i} value={i}>{bandLabel(i,stackSpec.edges)}</option>)}</select></label>}
-      <label>{t("Live at street start")} <select aria-label={t("C-Bet players")} className="btn" value={players} onChange={e=>set(()=>setPlayers(e.target.value))}>{[["","All"],["hu","Heads-up"],["multi","Multiway"]].map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}</select></label>
+      {ownsStack&&<label title={stackBasisLabel(stackSpec)}>{t("Saved stack band")} <select aria-label={t("C-Bet stack band")} className="btn" value={stackBand} onChange={e=>set(()=>setStackBand(e.target.value))}><option value="">{t("All")}</option>{[...(stackSpec.basis==="opponent"?[-3]:[]),-1,...Array.from({length:stackSpec.edges.length+1},(_,i)=>i)].map(i=><option key={i} value={i}>{bandLabel(i,stackSpec.edges)}</option>)}</select></label>}
+      <label>{t("Active trading context")} <select aria-label={t("C-Bet players")} className="btn" value={players} onChange={e=>set(()=>setPlayers(e.target.value))}>{[["","All"],["hu","Heads-up"],["multi","Multiway"]].map(([id,label])=><option key={id} value={id}>{t(label)}</option>)}</select></label>
     </div>
     {ownsStack&&stackBand!==""&&<p className="popup-note">{stackBasisLabel(stackSpec)} · {t("Saved stack band intersects global filters.")}</p>}
     <p className="popup-note">{t(mode==="hero"?"Each opponent directly facing Hero's original C-Bet counts once. After a raise, later decisions are excluded.":"One direct Hero response to the original bet; decisions after an intervening raise are excluded.")} {t("Sizing = chips added / pot immediately before the bet, including antes. Financial results are descriptive, not causal.")}</p>
@@ -54,7 +55,7 @@ export function CBetAnalytics({mode,query,cache,openReplay}:{mode:CBetMode;query
       {mode==="hero"&&<div className="cbet-summary"><span>{t("Eligible C-Bet frequency")} <b>{pct(sample.bets,sample.opportunities)}</b> · {fmt(sample.bets)}/{fmt(sample.opportunities)}</span><button className="btn" disabled={!sample.opportunities} onClick={()=>select("total","sample")}>{t("Opportunity hands")}</button><button className="btn" disabled={!sample.bets} onClick={()=>select("total","bet")}>{t("Event hands")}</button></div>}
       <div className="popup-table cbet-table"><table><thead><tr><th>{t("Bet / pot")}</th><th>{t("Hands")}</th>{mode==="hero"&&<><th>{t("Bets")}</th><th>{t("Share of bets")}</th></>}<th>{t("Direct responses")}</th>{actions.map(a=><th key={a}>{t(actionLabels[a])}</th>)}<th>Net BB</th><th>BB/100</th><th>EV BB/100</th></tr></thead>
       <tbody>{bands.map(([key,label])=>{const row=report!.value!.rows[key];return <tr key={key} data-cbet-band={key}><th>{t(label)}</th><td><button type="button" disabled={!row.hands} onClick={()=>select(key,"sample")}>{fmt(row.hands)}</button></td>{mode==="hero"&&<><td><button type="button" disabled={!row.bets} onClick={()=>select(key,"bet")}>{fmt(row.bets)}</button></td><td>{pct(row.bets,sample.bets)}</td></>}<td><button type="button" disabled={!row.responses} onClick={()=>select(key,"response")}>{fmt(row.responses)}</button></td>{actions.map(a=><td key={a}>{rateButton(row[a],row.responses,key,a)}</td>)}{[row.net_bb,row.bb100,row.evbb100].map((n,i)=><td key={i}>{n===null?"—":fmt(n,2,true)}</td>)}</tr>})}</tbody></table></div>
-      <p className="popup-note">{t("Hands are distinct. Opponent responses may outnumber hands in multiway pots.")} {mode==="hero"&&t("Total Hero sample includes checks; size rows include bets only.")} · {t("Unusable action records")}: {fmt(report!.value!.unknown)} / {fmt(report!.value!.examined)}</p>
+      <p className="popup-note">{t("Hands are distinct. Opponent responses may outnumber hands in multiway pots.")} {mode==="hero"&&t("Total Hero sample includes legal non-bet decisions; size rows include bets only.")} · {t("Unusable action records")}: {fmt(report!.value!.unknown)} / {fmt(report!.value!.examined)}</p>
       {active&&<div className="cbet-drill"><div className="analysis-toolbar"><b>{t(actionLabels[active.reaction])} · {t(bands.find(([b])=>b===active.band)?.[1]??"Total")}</b>
         <button className="btn" aria-pressed={!active.matrix} onClick={()=>{setDrill({...active,matrix:false});setHolding("");}}>{t("Hands")}</button>
         <button className="btn" aria-pressed={active.matrix} onClick={()=>setDrill({...active,matrix:true})}>{t("Matrix")}</button>

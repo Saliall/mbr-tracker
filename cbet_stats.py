@@ -42,9 +42,11 @@ def options(value, drill=False):
 def facts(actions, board, bb, roster_json):
     """Eligible records from action prefix. Position is observed street action
     order, known only if every actionable street-start player acted."""
-    roster, lines, _, raises, _, _, _ = decode(actions,board,bb,roster_json)
+    roster, lines, _, raises, _, _, _, _ = decode(actions,board,bb,roster_json)
     if not raises:
         return []
+    from postflop_context import contexts
+    context=contexts(actions,roster)
     paid=defaultdict(int)
     folded=set()
     # Existing shared decode provides amounts, raise-to and pot before action.
@@ -61,13 +63,7 @@ def facts(actions, board, bb, roster_json):
         if not events:
             continue
         live=set(roster)-folded
-        active={n for n in live if roster[n][1]>paid[n]}
-        order=list(dict.fromkeys(e[0] for e in lines[st] if e[0] in active))
-        if set(order)!=active or "Hero" not in active or len(active)<2:
-            relative="unknown"
-        else:
-            relative="oop" if order[0]=="Hero" else "ip" if order[-1]=="Hero" else "middle"
-        meta=dict(street=st,relative=relative,players="hu" if len(live)==2 else "multi")
+        context_iter=iter(context[st])
         price=0
         last=None
         cbetter=None
@@ -85,14 +81,18 @@ def facts(actions, board, bb, roster_json):
                     price=max(price,a)
                 continue
             actor, kind, _, added, target, pot=next(line_iter)
+            meta=next(context_iter)
+            meta={k:v for k,v in meta.items() if k in ("relative","players")}
+            meta["street"]=st
+            relative=meta["relative"]
             if (n,k,a)!=(actor,kind,added):
                 raise ValueError("Action facts mismatch")
             remaining=roster[n][1]-paid[n]
             can_bet=remaining>0 and any(q!=n and q not in folded and roster[q][1]>paid[q] for q in live)
-            if st and n==contender and not price and can_bet and not cbet_recorded and k in ("checks","bets"):
+            if st and n==contender and not price and can_bet and not cbet_recorded and k in ("checks","bets","folds"):
                 cbet_recorded=True
                 if n=="Hero":
-                    records.append(dict(meta,mode="hero",kind="opportunity",band=sizing(added,pot) if k=="bets" else "total",action="bet" if k=="bets" else "check"))
+                    records.append(dict(meta,mode="hero",kind="opportunity",band=sizing(added,pot) if k=="bets" else "total",action="bet" if k=="bets" else "check" if k=="checks" else "fold"))
                     missed=k=="checks" and relative=="oop"
                 if k=="bets":
                     cbetter=n

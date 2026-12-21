@@ -1,3 +1,4 @@
+import {frequency} from "./StatInfo";
 import {t,locale} from "./i18n";
 import {Explain, STATS, frequencyHelp} from "./StatInfo";
 import { useState, useEffect, useRef } from "react";
@@ -371,7 +372,7 @@ export function Stats({ data, open, stage="rush" }: { data: Pick<Report, "stats"
             const row=entries.get(key);
             return <div className="stat-summary-row" key={key}>
               <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>
-              <strong>{row?.opps?fmt(percent(row),1)+"%":"—"}</strong>
+              <strong>{row?.opps?frequency(percent(row)):"—"}</strong>
               <small>{row?.opps?`${fmt(row.hits)}/${fmt(row.opps)}`:"—"}</small>
             </div>;
           })}
@@ -420,7 +421,7 @@ export function StatTable({ data }: { data: Report }) {
           {list.map((r) => (
             <tr key={r[0]}>
               {r.map((v, i) => (
-                <td key={i}>{i === 1 ? (r[3] ? fmt(+v, 1) + "%" : "—") : v}</td>
+                <td key={i}>{i === 1 ? (r[3] ? frequency(+v) : "—") : v}</td>
               ))}
             </tr>
           ))}

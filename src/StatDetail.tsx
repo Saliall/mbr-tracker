@@ -1,3 +1,4 @@
+import {frequency} from "./StatInfo";
 import {t,localError} from "./i18n";
 import {useEffect,useRef,useState} from "react";
 import {call} from "./data";
@@ -54,9 +55,9 @@ export function StatMatrix({data,distribution=false,onHand}:{data:StatData;distr
         {handClasses.map(key=>{
           const x=data.classes[key];
           const n=x?100*x.hits/x.opportunities:null;
-          return <button key={key} type="button" className={x?"observed":"unobserved"} onClick={()=>{focus(key);if(x&&onHand)onHand(key);}}
+          const help=x?(distribution?`${x.hands} ${t("hands")}`:`${frequency(n)} · ${x.hits}/${x.opportunities} · ${x.hands} ${t("hands")}`):t("No known sample");
+          return <button key={key} type="button" data-stat-tooltip={help} className={x?"observed":"unobserved"} onClick={()=>{focus(key);if(x&&onHand)onHand(key);}}
             style={{"--frequency":distribution?(x?42:0):n??0} as React.CSSProperties}>{key}
-            <span className="night-tip" role="tooltip">{x?(distribution?`${x.hands} ${t("hands")}`:`${n?.toFixed(1)}% · ${x.hits}/${x.opportunities} · ${x.hands} ${t("hands")}`):t("No known sample")}</span>
           </button>;
         })}
       </div>

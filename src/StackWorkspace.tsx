@@ -1,3 +1,4 @@
+import {frequency} from "./StatInfo";
 import {useEffect,useMemo,useState} from "react";
 import {t} from "./i18n";
 import {fmt} from "./Analytics";
@@ -11,7 +12,7 @@ type Mode="positions"|"stacks"|"cross";
 type Spec={basis:"hero"|"opponent";edges:number[];role?:string;position?:string;street?:number};
 type Cell={band:number;position?:string};
 type Row={position:string;band:number;n:number;share?:number;net_bb:number|null;ev_bb:number|null;rate:number|null;adjusted:number|null;showdown_bb:number|null;non_showdown_bb:number|null;non_showdown_rate:number|null;unknown_bb:number|null;showdown_n:number;non_showdown_n:number;unknown_n:number;unresolved:number;counts:Record<string,[number,number]>;facts:Record<string,number>};
-type Report={rows:Row[];total:Row};
+type Report={rows:Row[];total:Row;all_hands:number;excluded:number};
 const KEY="mbr-stack-settings-alpha16-v1";
 const posOrder=["UTG","UTG+1","MP","MP+1","HJ","CO","BTN","BTN/SB","SB","BB",""];
 const roles:Record<string,string>={sole:"Sole dealt opponent",first:"First raiser",open:"Open raiser",limp:"Limper",call:"Caller", "3bet":"3-bettor","4bet":"4-bettor",last:"Last preflop aggressor",push:"All-in player",reply:"All-in caller",aggressor:"Postflop aggressor"};
@@ -25,7 +26,7 @@ export function loadStackSpec(stage:string):Spec{
  return {basis:"opponent",edges:x.edges,role:x.role,position:x.position??"",street:x.street??0};}catch{return fallback;}
 }
 export function stackBasisLabel(spec:Spec){return spec.basis==="hero"?t("Hero starting stack"):`${t("Role-bound effective stack")} · ${t(roles[spec.role??"sole"])}${spec.position?` · ${spec.position}`:""}${['push','reply','aggressor'].includes(spec.role??'')?` · ${t(['Preflop','Flop','Turn','River'][spec.street??0])}`:""}`;}
-export function bandLabel(b:number,edges:number[]){if(b===-1)return t("Unknown");if(b===0)return `<${fmt(edges[0],2).replace(/[.,]00$/,"")} BB`;if(b===edges.length)return `${fmt(edges[b-1],2).replace(/[.,]00$/,"")}+ BB`;return `${fmt(edges[b-1],2).replace(/[.,]00$/,"")}–<${fmt(edges[b],2).replace(/[.,]00$/,"")} BB`;}
+export function bandLabel(b:number,edges:number[]){if(b===-3)return t("Ambiguous opponent");if(b===-1)return t("Unknown stack");if(b===0)return `<${fmt(edges[0],2).replace(/[.,]00$/,"")} BB`;if(b===edges.length)return `${fmt(edges[b-1],2).replace(/[.,]00$/,"")}+ BB`;return `${fmt(edges[b-1],2).replace(/[.,]00$/,"")}–<${fmt(edges[b],2).replace(/[.,]00$/,"")} BB`;}
 const cellKey=(c:Cell)=>JSON.stringify([c.position??null,c.band]);
 const outcomeKeys=["net_bb","ev_bb","showdown_bb","non_showdown_bb","unknown_bb"] as const;
 function aggregate(rows:Row[]):Row{
@@ -45,9 +46,9 @@ function ValueCell({r,k,total,act}:{r:Row;k:string;total:number;act?:()=>void}){
  const known=resultColumns.some(([s])=>s===k);
  const v=k==='share'?total?100*r.n/total:null:known?r[k as keyof Row] as number|null:r.facts[k];
  const count=r.counts[k];const tone=performance.has(k)&&v!=null?v>0?'positive':v<0?'negative':'' : '';
- const text=v==null?'—':fmt(v,k==='n'||k==='unresolved'?0:2,performance.has(k));
+ const text=!known?frequency(v,2):v==null?'—':fmt(v,k==='n'||k==='unresolved'?0:2,performance.has(k));
  const title=count?.[1]?frequencyHelp(k,count[0],count[1]):k==='unknown_bb'?`${r.unknown_n} ${t("Unclassified").toLowerCase()} ${t("hands")}`:undefined;
- return <td className={tone} title={title} data-col-group={tableColumnGroup(k)}>{act?<button className="history-link" onClick={act}>{text}</button>:text}</td>;
+ return <td className={tone} data-stat-tooltip={title} data-col-group={tableColumnGroup(k)}>{act?<button className="history-link" onClick={act}>{text}</button>:text}</td>;
 }
 function StackWorkspace({stage,filters,openReplay,mode}:{stage:string;filters:Filters;openReplay:OpenReplay;mode:"stacks"|"cross"}){
  const [spec,setSpec]=useState<Spec>(()=>loadStackSpec(stage));const [draft,setDraft]=useState(()=>spec.edges.join(", ")); const [fault,setFault]=useState(false);
@@ -64,15 +65,15 @@ function StackWorkspace({stage,filters,openReplay,mode}:{stage:string;filters:Fi
  const rows=useMemo(()=>{
   if(!d)return [];
   const positions=mode==='cross'?[...new Set(d.rows.map(r=>r.position))]:[''];const result:Row[]=[];
-  for(const p of positions){for(let b=0;b<=spec.edges.length;b++)result.push(d.rows.find(r=>r.band===b&&r.position===p)??emptyRow(p,b));const unknown=d.rows.find(r=>r.position===p&&r.band===-1);if(unknown)result.push(unknown);}
+  for(const p of positions){for(let b=0;b<=spec.edges.length;b++)result.push(d.rows.find(r=>r.band===b&&r.position===p)??emptyRow(p,b));for(const b of [-3,-1]){const unknown=d.rows.find(r=>r.position===p&&r.band===b);if(unknown)result.push(unknown);}}
   const natural=(a:Row,b:Row)=>(posOrder.indexOf(a.position)-posOrder.indexOf(b.position))||((a.band<0?99:a.band)-(b.band<0?99:b.band));
   return result.filter(r=>mode!=="cross"||showEmpty||r.n>0).sort((a,b)=>{if(sort==='band'||sort==='position')return (asc?1:-1)*natural(a,b);const x=(a[sort as keyof Row]??a.facts[sort]) as number|undefined,y=(b[sort as keyof Row]??b.facts[sort]) as number|undefined;return (x==null?Number(y!=null):y==null?-1:(asc?1:-1)*(x-y))||natural(a,b);});
  },[d,spec.edges,mode,sort,asc,showEmpty]);
  const makeCell=(r:Row):Cell=>mode==='cross'?{position:r.position,band:r.band}:{band:r.band};
  const chosenRows=selection.length?rows.filter(r=>selection.some(c=>cellKey(c)===cellKey(makeCell(r)))):d?.rows??[];
  const total=aggregate(chosenRows),all=d?.total.n??0;const statOptions=[...new Set([...defaultStats,...(d?.rows??[]).flatMap(r=>Object.keys(r.counts))])].sort();
- const selectedQuery={...scope,...(selection.length?{stack_filter:{spec,cells:selection}}:{})};
- const history={...scope,...((drill?.cells??selection).length?{stack_filter:{spec,cells:drill?.cells??selection}}:{}),...(drill?{stat:drill.stat,hits:drill.hits}:{})};
+ const selectedQuery={...scope,stack_filter:{spec,cells:selection}};
+ const history={...scope,stack_filter:{spec,cells:drill?.cells??selection},...(drill?{stat:drill.stat,hits:drill.hits}:{})};
  return <><section className="panel position-view stack-view">
  <div className="analysis-toolbar stack-options">
    <label>{t("Stack basis")} <select className="btn" aria-label={t("Stack basis")} value={spec.basis} onChange={e=>update(e.target.value==='hero'?{basis:'hero',edges:spec.edges}:{basis:'opponent',edges:spec.edges,role:'sole',position:'',street:0})}><option value="hero">{t("Hero starting stack")}</option><option value="opponent">{t("Role-bound effective stack")}</option></select></label>
@@ -83,14 +84,14 @@ function StackWorkspace({stage,filters,openReplay,mode}:{stage:string;filters:Fi
    <button className="btn" disabled={!selection.length} onClick={()=>{setPicked({token,cells:[]});setDrill(undefined)}}>{t("All stack cells")}</button>{mode==='cross'&&<label><input type="checkbox" checked={showEmpty} onChange={e=>{setShowEmpty(e.target.checked);setPicked({token,cells:[]});setDrill(undefined)}}/> {t("Show empty cells")}</label>}
    <details className="analysis-columns"><summary>{t("Columns")}</summary><div className="panel">{statOptions.map(k=><label key={k}><input type="checkbox" checked={cols.includes(k)} onChange={()=>setCols(prev=>prev.includes(k)?prev.filter(x=>x!==k):[...prev,k])}/> {statName(k)}</label>)}</div></details>
  </div>
- <div className="analysis-toolbar stack-boundaries"><label>{t("Stack boundaries (BB)")} <input className="btn" aria-label={t("Stack boundaries (BB)")} value={draft} onChange={e=>{setDraft(e.target.value);setFault(false)}} onKeyDown={e=>{if(e.key==='Enter')saveEdges()}}/></label><button className="btn" onClick={saveEdges}>{t("Apply boundaries")}</button><button className="btn" onClick={()=>{const edges=defaultEdges(stage);update({...spec,edges});setDraft(edges.join(", "))}}>{t("Default boundaries")}</button><span className="muted">{num(total.n)} / {num(all)} {t("hands")}</span>{d&&d.rows.some(r=>r.band===-1&&r.n>0)&&<span className="muted">{t("Unknown stack")}: {num(d.rows.filter(r=>r.band===-1).reduce((n,r)=>n+r.n,0))}</span>}</div>
+ <div className="analysis-toolbar stack-boundaries"><label>{t("Stack boundaries (BB)")} <input className="btn" aria-label={t("Stack boundaries (BB)")} value={draft} onChange={e=>{setDraft(e.target.value);setFault(false)}} onKeyDown={e=>{if(e.key==='Enter')saveEdges()}}/></label><button className="btn" onClick={saveEdges}>{t("Apply boundaries")}</button><button className="btn" onClick={()=>{const edges=defaultEdges(stage);update({...spec,edges});setDraft(edges.join(", "))}}>{t("Default boundaries")}</button><span className="muted">{num(total.n)} / {num(all)} {t("hands")} · {t("Relevant sample")}: {num(all)} / {num(d?.all_hands)}</span>{d&&d.rows.some(r=>r.band===-1&&r.n>0)&&<span className="muted">{t("Unknown stack")}: {num(d.rows.filter(r=>r.band===-1).reduce((n,r)=>n+r.n,0))}</span>}</div>
  {fault&&<p role="alert" className="analysis-note">{t("Enter 1–12 strictly increasing positive BB boundaries, separated by spaces or commas.")}</p>}
- <p className="analysis-note">{t(spec.basis==='hero'?"Hand-start Hero stack divided by the recorded BB, before antes and blinds.":"Effective stack is min(Hero, one uniquely matched opponent) at hand start. No match or multiple matches are unknown.")}</p>
+ <p className="analysis-note">{t(spec.basis==='hero'?"Hand-start Hero stack divided by the recorded BB, before antes and blinds.":"Effective stack is min(Hero, one uniquely matched opponent) at hand start. No matching role is excluded; multiple matches are ambiguous.")}</p>
  {(filters.min_bb||filters.max_bb)&&<p className="analysis-note">{t("Global effective BB limits retain the existing table-wide definition and intersect this stack basis.")}</p>}
  {!d?<p className="empty" role="status">{response?.error??t("Loading stack analytics…")}</p>:<div className="table-scroll stack-scroll"><table className={`position-grid compact-grid stack-grid ${mode==="cross"?"cross-grid":""}`}><thead><tr>{mode==='cross'&&<th><button onClick={()=>sortBy('position')}>{t("Position")}</button></th>}<th><button onClick={()=>sortBy('band')}>{t("Stack band")} {sort==='band'?(asc?'↑':'↓'):''}</button></th>{resultColumns.map(([k,label])=><th key={k} data-col-group={tableColumnGroup(k)}><button title={t(label)} onClick={()=>sortBy(k)}>{t(shortHeaders[k]??label)} {sort===k?(asc?'↑':'↓'):''}</button></th>)}{cols.map(k=><th key={k} data-col-group={tableColumnGroup(k)}><button onClick={()=>sortBy(k)}>{statName(k)} % {sort===k?(asc?'↑':'↓'):''}</button></th>)}</tr></thead>
  <tbody>{rows.map(r=>{const cell=makeCell(r);return <tr key={cellKey(cell)} className={selection.some(c=>cellKey(c)===cellKey(cell))?'stack-selected':''}>{mode==='cross'&&<th scope="row">{r.position||'—'}</th>}<th scope="row"><label><input type="checkbox" aria-label={`${r.position} ${bandLabel(r.band,spec.edges)}`} checked={selection.some(c=>cellKey(c)===cellKey(cell))} onChange={()=>toggle(cell)}/><button className="history-link" onClick={()=>{setHistoryOpen(true);setPicked({token,cells:[cell]});setDrill(undefined)}}>{bandLabel(r.band,spec.edges)}</button></label></th>{resultColumns.map(([k])=><ValueCell key={k} r={r} k={k} total={all} act={r.n&&k==='n'?()=>{setHistoryOpen(true);setPicked({token,cells:[cell]});setDrill(undefined)}:undefined}/>)}{cols.map(k=><ValueCell key={k} r={r} k={k} total={all} act={r.counts[k]?.[1]?()=>{setHistoryOpen(true);setDrill({stat:k,hits:r.counts[k][0]>0,cells:[cell]})}:undefined}/>)}</tr>})}</tbody>
  <tfoot><tr>{mode==='cross'&&<th>—</th>}<th>{t(selection.length?"Selected total":"Total")}</th>{resultColumns.map(([k])=><ValueCell key={k} r={total} k={k} total={all}/>)}{cols.map(k=><ValueCell key={k} r={total} k={k} total={all} act={total.counts[k]?.[1]?()=>{setHistoryOpen(true);setDrill({stat:k,hits:total.counts[k][0]>0,cells:selection})}:undefined}/>)}</tr></tfoot></table></div>}
- <p className="analysis-note">{t("Unknown stack is a separate band. Showdown + non-showdown + unclassified equals Net; rates use all hands in the cell. EV includes stored values; partial / unresolved coverage is separate.")}</p>
+ <p className="analysis-note">{t("Unknown stack and ambiguous opponent are separate bands. Showdown + non-showdown + unclassified equals Net; rates use all hands in the cell. EV includes stored values; partial / unresolved coverage is separate.")}</p>
  <details className="analysis-extra" onToggle={e=>setGraphOpen(e.currentTarget.open)}><summary>{t("Results and comparison graphs")}</summary>{graphOpen&&<SelectionGraph query={selectedQuery} stackSpec={spec} bandLabel={b=>bandLabel(b,spec.edges)} stackLabel={stackBasisLabel(spec)}/>}</details>
  </section>{d&&<details className="panel tracker-hands position-hands" open={historyOpen} onToggle={e=>setHistoryOpen(e.currentTarget.open)}><summary>{t("Hands in this selection")}</summary>{drill&&<div className="analysis-toolbar"><strong>{t("Hand list only:")} {statName(drill.stat)}</strong><button className="btn" aria-pressed={drill.hits} onClick={()=>setDrill({...drill,hits:true})}>{t("Events")}</button><button className="btn" aria-pressed={!drill.hits} onClick={()=>setDrill({...drill,hits:false})}>{t("Opportunities")}</button><button className="btn" onClick={()=>setDrill(undefined)}>{t("Close drill")}</button></div>}{historyOpen&&<History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>}</details>}</>;
 }

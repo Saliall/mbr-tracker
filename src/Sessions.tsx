@@ -1,3 +1,4 @@
+import {frequency} from "./StatInfo";
 import {useEffect,useState} from "react";
 import {t,locale} from "./i18n";
 import {fmt,resultTone,Stats} from "./Analytics";
@@ -16,7 +17,7 @@ type Detail={session:Session;finance:FinancialReport;outcomes:Record<string,numb
 const scopeText="Entire session · all tournament IDs";
 const duration=(seconds:number|null)=>seconds===null?"—":Math.floor(seconds/3600)+":"+String(Math.floor(seconds%3600/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
 const number=(n?:number|null,d=0)=>n==null?"—":fmt(n,d);
-const percent=(n?:number|null)=>n==null?"—":fmt(n,1)+"%";
+const percent=(n?:number|null)=>frequency(n);
 const dayOf=(stamp:string)=>stamp.slice(0,10).replace(/\//g,"-");
 const dayText=(day:string)=>new Date(day+"T12:00:00").toLocaleDateString(locale(),{day:"numeric",month:"short",year:"numeric"});
 function heading(day:string) {

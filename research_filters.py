@@ -172,20 +172,20 @@ def match(q, base_args, f, *, batch_actions=False):
                f" AND {act('ofl',1)}=op.name AND {act('ofl',2)}='folds')")
     op=f.get("opponent")
     relative=f.get("relative")
-    if op or relative:
-        parts.append(f"(SELECT count(*) FROM players op WHERE {live})=1")
-    if op:
+    if relative or (op and st):
+        if relative and (relative not in ("ip","oop") or not st):
+            raise ValueError("Choose a postflop street for relative position")
+        if op and (not isinstance(op,str) or op not in POSITION):
+            raise ValueError("Invalid opponent position")
+        roster="(SELECT json_group_array(json_array(x.name,x.position,x.stack,x.paid,x.won,x.folded)) FROM players x WHERE x.hand_id=h.id)"
+        parts.append("mbr_relative(h.actions,"+roster+",?,?,?)=1")
+        args.extend([st,relative or "",op or ""])
+    elif op:
         if not isinstance(op,str) or op not in POSITION:
             raise ValueError("Invalid opponent position")
+        parts.append(f"(SELECT count(*) FROM players op WHERE {live})=1")
         parts.append(f"EXISTS (SELECT 1 FROM players op WHERE {live} AND op.position=?)")
         args.append(op)
-    if relative:
-        if relative not in ("ip","oop") or not st:
-            raise ValueError("Choose a postflop street for relative position")
-        def first(actor):
-            return (f"(SELECT min(ax.key) FROM {FROM_ACTIONS} ax WHERE {act('ax',0)}={st} "
-                    f"AND {act('ax',2)} IN ('bets','checks','calls','raises','folds') AND {act('ax',1)}{actor})")
-        parts.append(first("='Hero'")+(">" if relative=="ip" else "<")+first("<>'Hero'"))
 
     if outcome:=f.get("outcome"):
         if outcome not in ("won","lost","flat"):

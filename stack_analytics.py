@@ -51,20 +51,23 @@ def bucket(value,bb,edges):
 
 def effective_bucket(spec,raw,board,bb,players):
     try:
-        if not bb or bb<=0 or not players:return -1
+        if not players:return -1
+        roster={name: row for name,*row in json.loads(players)}
+        # A missing role is excluded; multiple role actors remain an explicit
+        # ambiguity. Unknown stack/position is not proof of no match.
         if spec["role"]=="sole":
-            roster={name: row for name,*row in json.loads(players)}
-            if "Hero" not in roster or len(roster)!=2:return -1
             candidates=set(roster)-{"Hero"}
+            if len(candidates)>1:return -3
         else:
-            roster,_,roles,_,_,_,_=decode(raw,board,bb,players)
+            _,_,roles,_,_,_,_,_=decode(raw,board,bb or 1,players,allow_unknown_stack=True)
             candidates=roles[role_key(spec["role"],spec.get("street",0))]-{"Hero"}
+            if spec["role"] in ("push","reply") and any(not row[1] for row in roster.values()):return -1
         position=spec.get("position")
         if position:
-            # Missing position could still be the explicitly requested actor.
             if any(not roster[n][0] for n in candidates):return -1
             candidates={n for n in candidates if roster[n][0]==position}
-        if len(candidates)!=1:return -1
+        if not candidates:return -2
+        if len(candidates)>1:return -3
         opponent=roster[next(iter(candidates))][1];hero=roster["Hero"][1]
         if not hero or not opponent or hero<=0 or opponent<=0:return -1
         return bucket(min(hero,opponent),bb,spec["edges"])
@@ -81,13 +84,15 @@ def filter_scope(q,args,selection):
     if selection is None:return q,args
     if not isinstance(selection,dict) or set(selection)!={"spec","cells"}:raise ValueError("Invalid stack selection")
     spec=validate_spec(selection["spec"]);cells=selection["cells"]
-    if not isinstance(cells,list) or not cells or len(cells)>144:raise ValueError("Invalid stack selection")
+    if not isinstance(cells,list) or len(cells)>144:raise ValueError("Invalid stack selection")
     expr,bind=band_expr(spec);params=list(args)+bind
+    if not cells:
+        return (q,args) if spec["basis"]=="hero" else (q+f" AND {expr}!=-2",params)
     cross=None;unique=[]
     for cell in cells:
         if not isinstance(cell,dict) or set(cell) not in ({"band"},{"band","position"}):raise ValueError("Invalid stack cell")
         band=cell["band"]
-        if type(band) is not int or not -1<=band<=len(spec["edges"]):raise ValueError("Invalid stack band")
+        if type(band) is not int or not (band in (-3,-1) or 0<=band<=len(spec["edges"])):raise ValueError("Invalid stack band")
         is_cross="position" in cell
         if cross is not None and cross!=is_cross:raise ValueError("Mixed stack selection dimensions")
         cross=is_cross
@@ -140,8 +145,9 @@ def report(c,q,args,request):
     for kind,pos,band,*values in c.execute(sql,[*bind,*args]):
         if kind==0:result[pos,band]={'position':pos,'band':band,**dict(zip(keys,values)), 'counts':{},'facts':{}}
         else:result[pos,band]['counts'][values[0]]=[values[1],values[2]]
-    rows=list(result.values());total=totals(rows)
+    excluded=sum(r["n"] for r in result.values() if r["band"]==-2)
+    rows=[r for r in result.values() if r["band"]!=-2];total=totals(rows)
     for r in rows:
         for k,v in totals([r]).items():r[k]=v
         r['share']=100*r['n']/total['n'] if total['n'] else None
-    return dict(rows=rows,total=total)
+    return dict(rows=rows,total=total,all_hands=total["n"]+excluded,excluded=excluded)

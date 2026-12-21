@@ -125,7 +125,7 @@
           "opponent",
           "sizing"
         ],
-        "note": "Cold calls exclude previous voluntary Hero entry. A call may be available where a raise is not.",
+        "note": "Cold calls exclude previous voluntary Hero entry and closing calls. Another opponent must still be able to re-raise.",
         "baseScope": {},
         "blocks": [
           {
@@ -153,7 +153,8 @@
         "axes": [
           "position",
           "opener",
-          "depth"
+          "depth",
+          "aggressor"
         ],
         "controls": [
           "opponent",
@@ -188,7 +189,8 @@
         "focus": "Fold vs 3bet",
         "axes": [
           "position",
-          "depth"
+          "depth",
+          "aggressor"
         ],
         "controls": [],
         "note": "The 3-Bet and 4-Bet response rows use distinct decision populations.",
@@ -249,8 +251,9 @@
         "focus": "Call direct push",
         "axes": [
           "position",
-          "depth",
-          "seats"
+          "push_depth",
+          "seats",
+          "pusher"
         ],
         "controls": [],
         "note": "Coverage compares the two live players’ starting stacks when facing a direct shove. It does not award a bounty or measure ICM.",
@@ -477,7 +480,8 @@
         "axes": [
           "seats",
           "position",
-          "depth"
+          "push_depth",
+          "pusher"
         ],
         "controls": [],
         "note": "Coverage compares the two live players’ starting stacks when facing a direct shove. It does not award a bounty or measure ICM.",
@@ -597,7 +601,8 @@
         "axes": [
           "position",
           "depth",
-          "seats"
+          "seats",
+          "aggressor"
         ],
         "controls": [],
         "note": "The 3-Bet and 4-Bet response rows use distinct decision populations.",
@@ -630,7 +635,8 @@
           "position",
           "opener",
           "depth",
-          "seats"
+          "seats",
+          "aggressor"
         ],
         "controls": [
           "opponent",
@@ -673,7 +679,7 @@
           "opponent",
           "sizing"
         ],
-        "note": "Cold calls exclude previous voluntary Hero entry. A call may be available where a raise is not.",
+        "note": "Cold calls exclude previous voluntary Hero entry and closing calls. Another opponent must still be able to re-raise.",
         "baseScope": {},
         "blocks": [
           {

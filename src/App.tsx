@@ -1,3 +1,4 @@
+import {StatTooltipLayer} from "./StatInfo";
 import UpdateSettings from "./UpdateSettings";
 import {t,formatMessage,localError,useLanguage,setLanguage,type Language} from "./i18n";
 import { DatabaseManager } from "./DatabaseManager";
@@ -223,6 +224,7 @@ export default function App() {
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
   return (<div lang={lang} className={"desktop-workspace " + (compact ? "dense" : "") + (page==="Replayer"?" is-replayer":"")}>
+    <StatTooltipLayer/>
     <div className="workspace-chrome">
       <div className="workspace-top">
         <button className="workspace-brand" onClick={() => navigate("Overview")} aria-label={t("MBR Tracker home")}>
