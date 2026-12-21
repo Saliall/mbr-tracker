@@ -52,7 +52,7 @@ class Layout:
             shot(name,"""const e=document.querySelector('.floating-replayer'),r=e?.getBoundingClientRect(),table=e?.querySelector('.hr-arena');
                 if(!r||!table||!("""+extra+"""))return false;
                 return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,rect:{x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom},seats:e.querySelectorAll('[data-replay-seat]').length,blinds:e.querySelector('.hr-blinds')?.textContent,odds:e.querySelector('.hr-decision-center')?.dataset.odds??null,call:e.querySelector('.hr-decision-center')?.dataset.call??null,source:document.querySelector('.workspace-page')?.dataset.page};""")
-        resize(1342,704)
+        resize(1028,704)
         click('[data-workspace="Player Profile"]')
         profile("01-rush-profile","!document.querySelector('[data-workspace=Replayer]') && !e.querySelector('.popup-launcher') && e.querySelector('[data-profile-cell=RFI][data-profile-cell-position=UTG]')")
         # Rapid crossings below the debounce interval: only the last scope

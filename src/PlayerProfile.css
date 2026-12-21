@@ -272,3 +272,8 @@
 @container(max-width:485px){.profile-drill-body{grid-template-columns:minmax(0,1fr);}.profile-hand-pane .profile-hand-scroll{max-height:190px;}}
 @media(max-width:1060px){.interactive-profile{grid-template-columns:minmax(0,1.18fr) minmax(300px,1fr);}}
 @media(max-width:720px){.interactive-profile{grid-template-columns:minmax(0,1fr);}}
+/* At 1024 logical px prioritize enough width for side-by-side matrix and
+   compact history; the positional table retains its own horizontal scroll. */
+@media(min-width:950px) and (max-width:1060px){.interactive-profile{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);}}
+.profile-summary-value b.positive{color:var(--mint);}
+.profile-summary-value b.negative{color:var(--red);}
