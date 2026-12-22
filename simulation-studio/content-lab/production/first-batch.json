@@ -1,0 +1,1536 @@
+{
+  "format": "simulation-studio",
+  "version": 1,
+  "name": "KINETORY • First production",
+  "scenarios": [
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "BREAK THE GRID",
+      "seed": 31914,
+      "seconds": 14,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "counter": false,
+      "sound": true,
+      "audio": {
+        "kind": "CLICK",
+        "volume": 0.45
+      },
+      "objects": [
+        {
+          "id": 1,
+          "kind": "LINE",
+          "x": 540,
+          "y": 1680,
+          "w": 1010,
+          "angle": 0,
+          "thickness": 24,
+          "color": "#758EA3",
+          "restitution": 1,
+          "sound": false
+        },
+        {
+          "id": 2,
+          "kind": "LINE",
+          "x": 540,
+          "y": 320,
+          "w": 1010,
+          "angle": 0,
+          "thickness": 24,
+          "color": "#758EA3",
+          "restitution": 1,
+          "sound": false
+        },
+        {
+          "id": 10,
+          "kind": "BALL",
+          "x": 165,
+          "y": 1450,
+          "radius": 42,
+          "vy": -405,
+          "vx": 0,
+          "restitution": 1,
+          "color": "#52F5CA",
+          "audio": {
+            "kind": "NOTE",
+            "volume": 0.35
+          }
+        },
+        {
+          "id": 100,
+          "kind": "RECT",
+          "x": 165,
+          "y": 1250,
+          "w": 190,
+          "h": 90,
+          "color": "#52F5CA",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 101,
+          "kind": "RECT",
+          "x": 165,
+          "y": 1030,
+          "w": 190,
+          "h": 90,
+          "color": "#52F5CA",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 102,
+          "kind": "RECT",
+          "x": 165,
+          "y": 810,
+          "w": 190,
+          "h": 90,
+          "color": "#52F5CA",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 103,
+          "kind": "RECT",
+          "x": 165,
+          "y": 590,
+          "w": 190,
+          "h": 90,
+          "color": "#52F5CA",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 11,
+          "kind": "BALL",
+          "x": 415,
+          "y": 1450,
+          "radius": 42,
+          "vy": -445,
+          "vx": 0,
+          "restitution": 1,
+          "color": "#FFD166",
+          "audio": {
+            "kind": "NOTE",
+            "volume": 0.35
+          }
+        },
+        {
+          "id": 104,
+          "kind": "RECT",
+          "x": 415,
+          "y": 1250,
+          "w": 190,
+          "h": 90,
+          "color": "#FFD166",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 105,
+          "kind": "RECT",
+          "x": 415,
+          "y": 1030,
+          "w": 190,
+          "h": 90,
+          "color": "#FFD166",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 106,
+          "kind": "RECT",
+          "x": 415,
+          "y": 810,
+          "w": 190,
+          "h": 90,
+          "color": "#FFD166",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 107,
+          "kind": "RECT",
+          "x": 415,
+          "y": 590,
+          "w": 190,
+          "h": 90,
+          "color": "#FFD166",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 12,
+          "kind": "BALL",
+          "x": 665,
+          "y": 1450,
+          "radius": 42,
+          "vy": -485,
+          "vx": 0,
+          "restitution": 1,
+          "color": "#F472B6",
+          "audio": {
+            "kind": "NOTE",
+            "volume": 0.35
+          }
+        },
+        {
+          "id": 108,
+          "kind": "RECT",
+          "x": 665,
+          "y": 1250,
+          "w": 190,
+          "h": 90,
+          "color": "#F472B6",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 109,
+          "kind": "RECT",
+          "x": 665,
+          "y": 1030,
+          "w": 190,
+          "h": 90,
+          "color": "#F472B6",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 110,
+          "kind": "RECT",
+          "x": 665,
+          "y": 810,
+          "w": 190,
+          "h": 90,
+          "color": "#F472B6",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 111,
+          "kind": "RECT",
+          "x": 665,
+          "y": 590,
+          "w": 190,
+          "h": 90,
+          "color": "#F472B6",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 13,
+          "kind": "BALL",
+          "x": 915,
+          "y": 1450,
+          "radius": 42,
+          "vy": -525,
+          "vx": 0,
+          "restitution": 1,
+          "color": "#6AB8FF",
+          "audio": {
+            "kind": "NOTE",
+            "volume": 0.35
+          }
+        },
+        {
+          "id": 112,
+          "kind": "RECT",
+          "x": 915,
+          "y": 1250,
+          "w": 190,
+          "h": 90,
+          "color": "#6AB8FF",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 113,
+          "kind": "RECT",
+          "x": 915,
+          "y": 1030,
+          "w": 190,
+          "h": 90,
+          "color": "#6AB8FF",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 114,
+          "kind": "RECT",
+          "x": 915,
+          "y": 810,
+          "w": 190,
+          "h": 90,
+          "color": "#6AB8FF",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 115,
+          "kind": "RECT",
+          "x": 915,
+          "y": 590,
+          "w": 190,
+          "h": 90,
+          "color": "#6AB8FF",
+          "health": 12,
+          "restitution": 1,
+          "mechanics": {
+            "destructible": true,
+            "damage": 100
+          },
+          "style": {
+            "stroke": 4,
+            "outline": "#EDF7F3"
+          },
+          "sound": true
+        },
+        {
+          "id": 400,
+          "kind": "LINE",
+          "x": 290,
+          "y": 1000,
+          "w": 1320,
+          "angle": 90,
+          "thickness": 8,
+          "color": "#364956",
+          "restitution": 1,
+          "sound": false,
+          "collision": false
+        },
+        {
+          "id": 401,
+          "kind": "LINE",
+          "x": 540,
+          "y": 1000,
+          "w": 1320,
+          "angle": 90,
+          "thickness": 8,
+          "color": "#364956",
+          "restitution": 1,
+          "sound": false,
+          "collision": false
+        },
+        {
+          "id": 402,
+          "kind": "LINE",
+          "x": 790,
+          "y": 1000,
+          "w": 1320,
+          "angle": 90,
+          "thickness": 8,
+          "color": "#364956",
+          "restitution": 1,
+          "sound": false,
+          "collision": false
+        }
+      ],
+      "rules": [],
+      "captions": [
+        {
+          "text": "BREAK THE GRID",
+          "x": 540,
+          "y": 180,
+          "size": 82,
+          "color": "#E8F7F1"
+        },
+        {
+          "text": "16 BLOCKS",
+          "x": 540,
+          "y": 1800,
+          "size": 52,
+          "color": "#52F5CA"
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "SPEED GATE RACE",
+      "seed": 49902,
+      "seconds": 15,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "counter": false,
+      "sound": true,
+      "audio": {
+        "kind": "CLICK",
+        "volume": 0.45
+      },
+      "objects": [
+        {
+          "id": 1,
+          "kind": "LINE",
+          "x": 40,
+          "y": 1000,
+          "w": 1290,
+          "angle": 90,
+          "thickness": 16,
+          "color": "#678796",
+          "restitution": 1,
+          "sound": false,
+          "collision": false
+        },
+        {
+          "id": 2,
+          "kind": "LINE",
+          "x": 1040,
+          "y": 1000,
+          "w": 1290,
+          "angle": 90,
+          "thickness": 16,
+          "color": "#678796",
+          "restitution": 1,
+          "sound": false,
+          "collision": false
+        },
+        {
+          "id": 3,
+          "kind": "LINE",
+          "x": 290,
+          "y": 1000,
+          "w": 1290,
+          "angle": 90,
+          "thickness": 12,
+          "color": "#4B6875",
+          "restitution": 1,
+          "sound": false,
+          "collision": false
+        },
+        {
+          "id": 4,
+          "kind": "LINE",
+          "x": 540,
+          "y": 1000,
+          "w": 1290,
+          "angle": 90,
+          "thickness": 12,
+          "color": "#4B6875",
+          "restitution": 1,
+          "sound": false,
+          "collision": false
+        },
+        {
+          "id": 5,
+          "kind": "LINE",
+          "x": 790,
+          "y": 1000,
+          "w": 1290,
+          "angle": 90,
+          "thickness": 12,
+          "color": "#4B6875",
+          "restitution": 1,
+          "sound": false,
+          "collision": false
+        },
+        {
+          "id": 10,
+          "kind": "BALL",
+          "x": 165,
+          "y": 400,
+          "radius": 50,
+          "vx": 0,
+          "vy": 96,
+          "color": "#52F5CA",
+          "restitution": 1,
+          "collision": false
+        },
+        {
+          "id": 30,
+          "kind": "ZONE",
+          "x": 165,
+          "y": 900,
+          "radius": 94,
+          "mechanics": {
+            "speedFactor": 1.5
+          },
+          "color": "#52F5CA",
+          "style": {
+            "opacity": 0.32
+          }
+        },
+        {
+          "id": 50,
+          "kind": "RECT",
+          "x": 165,
+          "y": 1680,
+          "w": 172,
+          "h": 32,
+          "color": "#52F5CA",
+          "collision": false
+        },
+        {
+          "id": 100,
+          "kind": "RECT",
+          "x": 85,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 101,
+          "kind": "RECT",
+          "x": 125,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 102,
+          "kind": "RECT",
+          "x": 165,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 103,
+          "kind": "RECT",
+          "x": 205,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 104,
+          "kind": "RECT",
+          "x": 245,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 105,
+          "kind": "RECT",
+          "x": 85,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 106,
+          "kind": "RECT",
+          "x": 125,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 107,
+          "kind": "RECT",
+          "x": 165,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 108,
+          "kind": "RECT",
+          "x": 205,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 109,
+          "kind": "RECT",
+          "x": 245,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 11,
+          "kind": "BALL",
+          "x": 415,
+          "y": 400,
+          "radius": 50,
+          "vx": 0,
+          "vy": 128,
+          "color": "#FFD166",
+          "restitution": 1,
+          "collision": false
+        },
+        {
+          "id": 31,
+          "kind": "ZONE",
+          "x": 415,
+          "y": 700,
+          "radius": 94,
+          "mechanics": {
+            "speedFactor": 0.65
+          },
+          "color": "#FF6370",
+          "style": {
+            "opacity": 0.32
+          }
+        },
+        {
+          "id": 51,
+          "kind": "RECT",
+          "x": 415,
+          "y": 1680,
+          "w": 172,
+          "h": 32,
+          "color": "#FFD166",
+          "collision": false
+        },
+        {
+          "id": 110,
+          "kind": "RECT",
+          "x": 335,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 111,
+          "kind": "RECT",
+          "x": 375,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 112,
+          "kind": "RECT",
+          "x": 415,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 113,
+          "kind": "RECT",
+          "x": 455,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 114,
+          "kind": "RECT",
+          "x": 495,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 115,
+          "kind": "RECT",
+          "x": 335,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 116,
+          "kind": "RECT",
+          "x": 375,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 117,
+          "kind": "RECT",
+          "x": 415,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 118,
+          "kind": "RECT",
+          "x": 455,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 119,
+          "kind": "RECT",
+          "x": 495,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 12,
+          "kind": "BALL",
+          "x": 665,
+          "y": 400,
+          "radius": 50,
+          "vx": 0,
+          "vy": 110,
+          "color": "#F472B6",
+          "restitution": 1,
+          "collision": false
+        },
+        {
+          "id": 32,
+          "kind": "ZONE",
+          "x": 665,
+          "y": 1150,
+          "radius": 94,
+          "mechanics": {
+            "speedFactor": 1.12
+          },
+          "color": "#52F5CA",
+          "style": {
+            "opacity": 0.32
+          }
+        },
+        {
+          "id": 52,
+          "kind": "RECT",
+          "x": 665,
+          "y": 1680,
+          "w": 172,
+          "h": 32,
+          "color": "#F472B6",
+          "collision": false
+        },
+        {
+          "id": 120,
+          "kind": "RECT",
+          "x": 585,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 121,
+          "kind": "RECT",
+          "x": 625,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 122,
+          "kind": "RECT",
+          "x": 665,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 123,
+          "kind": "RECT",
+          "x": 705,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 124,
+          "kind": "RECT",
+          "x": 745,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 125,
+          "kind": "RECT",
+          "x": 585,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 126,
+          "kind": "RECT",
+          "x": 625,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 127,
+          "kind": "RECT",
+          "x": 665,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 128,
+          "kind": "RECT",
+          "x": 705,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 129,
+          "kind": "RECT",
+          "x": 745,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 13,
+          "kind": "BALL",
+          "x": 915,
+          "y": 400,
+          "radius": 50,
+          "vx": 0,
+          "vy": 145,
+          "color": "#6AB8FF",
+          "restitution": 1,
+          "collision": false
+        },
+        {
+          "id": 33,
+          "kind": "ZONE",
+          "x": 915,
+          "y": 1150,
+          "radius": 94,
+          "mechanics": {
+            "speedFactor": 0.85
+          },
+          "color": "#FF6370",
+          "style": {
+            "opacity": 0.32
+          }
+        },
+        {
+          "id": 53,
+          "kind": "RECT",
+          "x": 915,
+          "y": 1680,
+          "w": 172,
+          "h": 32,
+          "color": "#6AB8FF",
+          "collision": false
+        },
+        {
+          "id": 130,
+          "kind": "RECT",
+          "x": 835,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 131,
+          "kind": "RECT",
+          "x": 875,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 132,
+          "kind": "RECT",
+          "x": 915,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 133,
+          "kind": "RECT",
+          "x": 955,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 134,
+          "kind": "RECT",
+          "x": 995,
+          "y": 1540,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 135,
+          "kind": "RECT",
+          "x": 835,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 136,
+          "kind": "RECT",
+          "x": 875,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 137,
+          "kind": "RECT",
+          "x": 915,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        },
+        {
+          "id": 138,
+          "kind": "RECT",
+          "x": 955,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#EAF8F2",
+          "collision": false
+        },
+        {
+          "id": 139,
+          "kind": "RECT",
+          "x": 995,
+          "y": 1562,
+          "w": 39,
+          "h": 21,
+          "color": "#334955",
+          "collision": false
+        }
+      ],
+      "rules": [
+        {
+          "name": "Finish stop 0",
+          "trigger": "ENTER",
+          "source": "#10",
+          "target": "event",
+          "x": 165,
+          "y": 1680,
+          "radius": 80,
+          "repeat": 1,
+          "action": "SPEED",
+          "a": 0
+        },
+        {
+          "name": "Finish count 0",
+          "trigger": "ENTER",
+          "source": "#10",
+          "target": "event",
+          "x": 165,
+          "y": 1680,
+          "radius": 80,
+          "repeat": 1,
+          "action": "COUNTER",
+          "a": 1
+        },
+        {
+          "name": "Gate tone 0",
+          "trigger": "ENTER",
+          "source": "#10",
+          "target": "event",
+          "x": 165,
+          "y": 900,
+          "radius": 94,
+          "repeat": 1,
+          "action": "SOUND",
+          "a": 0.6,
+          "audio": {
+            "kind": "BELL",
+            "volume": 0.6
+          }
+        },
+        {
+          "name": "Finish stop 1",
+          "trigger": "ENTER",
+          "source": "#11",
+          "target": "event",
+          "x": 415,
+          "y": 1680,
+          "radius": 80,
+          "repeat": 1,
+          "action": "SPEED",
+          "a": 0
+        },
+        {
+          "name": "Finish count 1",
+          "trigger": "ENTER",
+          "source": "#11",
+          "target": "event",
+          "x": 415,
+          "y": 1680,
+          "radius": 80,
+          "repeat": 1,
+          "action": "COUNTER",
+          "a": 1
+        },
+        {
+          "name": "Gate tone 1",
+          "trigger": "ENTER",
+          "source": "#11",
+          "target": "event",
+          "x": 415,
+          "y": 700,
+          "radius": 94,
+          "repeat": 1,
+          "action": "SOUND",
+          "a": 0.6,
+          "audio": {
+            "kind": "BELL",
+            "volume": 0.6
+          }
+        },
+        {
+          "name": "Finish stop 2",
+          "trigger": "ENTER",
+          "source": "#12",
+          "target": "event",
+          "x": 665,
+          "y": 1680,
+          "radius": 80,
+          "repeat": 1,
+          "action": "SPEED",
+          "a": 0
+        },
+        {
+          "name": "Finish count 2",
+          "trigger": "ENTER",
+          "source": "#12",
+          "target": "event",
+          "x": 665,
+          "y": 1680,
+          "radius": 80,
+          "repeat": 1,
+          "action": "COUNTER",
+          "a": 1
+        },
+        {
+          "name": "Gate tone 2",
+          "trigger": "ENTER",
+          "source": "#12",
+          "target": "event",
+          "x": 665,
+          "y": 1150,
+          "radius": 94,
+          "repeat": 1,
+          "action": "SOUND",
+          "a": 0.6,
+          "audio": {
+            "kind": "BELL",
+            "volume": 0.6
+          }
+        },
+        {
+          "name": "Finish stop 3",
+          "trigger": "ENTER",
+          "source": "#13",
+          "target": "event",
+          "x": 915,
+          "y": 1680,
+          "radius": 80,
+          "repeat": 1,
+          "action": "SPEED",
+          "a": 0
+        },
+        {
+          "name": "Finish count 3",
+          "trigger": "ENTER",
+          "source": "#13",
+          "target": "event",
+          "x": 915,
+          "y": 1680,
+          "radius": 80,
+          "repeat": 1,
+          "action": "COUNTER",
+          "a": 1
+        },
+        {
+          "name": "Gate tone 3",
+          "trigger": "ENTER",
+          "source": "#13",
+          "target": "event",
+          "x": 915,
+          "y": 1150,
+          "radius": 94,
+          "repeat": 1,
+          "action": "SOUND",
+          "a": 0.6,
+          "audio": {
+            "kind": "BELL",
+            "volume": 0.6
+          }
+        }
+      ],
+      "captions": [
+        {
+          "text": "SPEED GATE RACE",
+          "x": 540,
+          "y": 160,
+          "size": 80,
+          "color": "#E8F7F1"
+        },
+        {
+          "text": "FINISHED {counter}/4",
+          "x": 540,
+          "y": 1820,
+          "size": 62,
+          "color": "#52F5CA"
+        },
+        {
+          "text": "FINISH",
+          "x": 540,
+          "y": 1490,
+          "size": 44,
+          "color": "#E8F7F1"
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "NEON RESERVOIR",
+      "seed": 71021,
+      "seconds": 14,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "counter": false,
+      "sound": true,
+      "audio": {
+        "kind": "CLICK",
+        "volume": 0.45
+      },
+      "objects": [
+        {
+          "id": 1,
+          "kind": "LINE",
+          "x": 540,
+          "y": 1680,
+          "w": 980,
+          "angle": 0,
+          "thickness": 24,
+          "color": "#6D93A7",
+          "restitution": 1,
+          "sound": false
+        },
+        {
+          "id": 2,
+          "kind": "LINE",
+          "x": 540,
+          "y": 300,
+          "w": 980,
+          "angle": 0,
+          "thickness": 18,
+          "color": "#6D93A7",
+          "restitution": 1,
+          "sound": false
+        },
+        {
+          "id": 3,
+          "kind": "LINE",
+          "x": 60,
+          "y": 990,
+          "w": 1380,
+          "angle": 90,
+          "thickness": 22,
+          "color": "#6D93A7",
+          "restitution": 1,
+          "sound": false
+        },
+        {
+          "id": 4,
+          "kind": "LINE",
+          "x": 1020,
+          "y": 990,
+          "w": 1380,
+          "angle": 90,
+          "thickness": 22,
+          "color": "#6D93A7",
+          "restitution": 1,
+          "sound": false
+        },
+        {
+          "id": 10,
+          "kind": "GENERATOR",
+          "x": 220,
+          "y": 390,
+          "radius": 54,
+          "angle": 90,
+          "spawnSpeed": 180,
+          "color": "#52F5CA",
+          "mechanics": {
+            "quantity": 1,
+            "interval": 1.28,
+            "limit": 9,
+            "particleRadius": 40,
+            "particles": false
+          },
+          "audio": {
+            "kind": "CLICK",
+            "volume": 0.25
+          }
+        },
+        {
+          "id": 30,
+          "kind": "BALL",
+          "x": 220,
+          "y": 580,
+          "radius": 40,
+          "vy": 185,
+          "vx": -25,
+          "color": "#52F5CA",
+          "restitution": 0.95
+        },
+        {
+          "id": 11,
+          "kind": "GENERATOR",
+          "x": 540,
+          "y": 390,
+          "radius": 54,
+          "angle": 90,
+          "spawnSpeed": 180,
+          "color": "#FFD166",
+          "mechanics": {
+            "quantity": 1,
+            "interval": 1.28,
+            "limit": 9,
+            "particleRadius": 40,
+            "particles": false
+          },
+          "audio": {
+            "kind": "CLICK",
+            "volume": 0.25
+          }
+        },
+        {
+          "id": 31,
+          "kind": "BALL",
+          "x": 540,
+          "y": 580,
+          "radius": 40,
+          "vy": 185,
+          "vx": 0,
+          "color": "#FFD166",
+          "restitution": 0.95
+        },
+        {
+          "id": 12,
+          "kind": "GENERATOR",
+          "x": 860,
+          "y": 390,
+          "radius": 54,
+          "angle": 90,
+          "spawnSpeed": 180,
+          "color": "#F472B6",
+          "mechanics": {
+            "quantity": 1,
+            "interval": 1.28,
+            "limit": 9,
+            "particleRadius": 40,
+            "particles": false
+          },
+          "audio": {
+            "kind": "CLICK",
+            "volume": 0.25
+          }
+        },
+        {
+          "id": 32,
+          "kind": "BALL",
+          "x": 860,
+          "y": 580,
+          "radius": 40,
+          "vy": 185,
+          "vx": 25,
+          "color": "#F472B6",
+          "restitution": 0.95
+        },
+        {
+          "id": 50,
+          "kind": "LINE",
+          "x": 255,
+          "y": 780,
+          "w": 260,
+          "angle": 32,
+          "thickness": 22,
+          "color": "#D8E9E8",
+          "restitution": 1,
+          "sound": false
+        },
+        {
+          "id": 51,
+          "kind": "LINE",
+          "x": 825,
+          "y": 780,
+          "w": 260,
+          "angle": -32,
+          "thickness": 22,
+          "color": "#D8E9E8",
+          "restitution": 1,
+          "sound": false
+        },
+        {
+          "id": 52,
+          "kind": "LINE",
+          "x": 540,
+          "y": 1050,
+          "w": 300,
+          "angle": 18,
+          "thickness": 22,
+          "color": "#D8E9E8",
+          "restitution": 1,
+          "sound": false
+        },
+        {
+          "id": 53,
+          "kind": "LINE",
+          "x": 270,
+          "y": 1300,
+          "w": 235,
+          "angle": -28,
+          "thickness": 22,
+          "color": "#D8E9E8",
+          "restitution": 1,
+          "sound": false
+        },
+        {
+          "id": 54,
+          "kind": "LINE",
+          "x": 810,
+          "y": 1300,
+          "w": 235,
+          "angle": 28,
+          "thickness": 22,
+          "color": "#D8E9E8",
+          "restitution": 1,
+          "sound": false
+        }
+      ],
+      "rules": [],
+      "captions": [
+        {
+          "text": "NEON RESERVOIR",
+          "x": 540,
+          "y": 160,
+          "size": 80,
+          "color": "#E8F7F1"
+        },
+        {
+          "text": "{balls} / 30",
+          "x": 540,
+          "y": 1810,
+          "size": 68,
+          "color": "#52F5CA"
+        }
+      ]
+    }
+  ]
+}

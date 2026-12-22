@@ -1,0 +1,9 @@
+{
+  "format":"simulation-studio","version":1,"name":"Rising Multiplication","seed":59,"gravity":-280,"seconds":18,"fps":60,
+  "background":"#130D2B","backgroundStyle":{"gradient":true,"second":"#242A56"},"counterColor":"#E0E7FF",
+  "objects":[
+    {"id":1,"kind":"RING","mode":"KINEMATIC","x":540,"y":1000,"radius":430,"gap":36,"angle":270,"rotation":65,"thickness":17,"replaceOnExit":true,"spawn":2,"spawnSpeed":560,"color":"#C4B5FD","style":{"halo":8,"glow":"#818CF8"}},
+    {"id":2,"kind":"BALL","x":510,"y":970,"radius":16,"vx":300,"vy":-560,"color":"#F9A8D4","style":{"cycle":true,"trail":0.5,"impact":true},"audio":{"kind":"NOTE","volume":0.45}}
+  ],
+  "captions":[{"text":"ESCAPE ×2","y":220,"size":73}]
+}

@@ -1,0 +1,233 @@
+[
+  {
+    "input_sha256": "b3d88cc1cb4c156cae4ba4a7b2788e4c2f65a234e659820c9a9c0abe02470bfe",
+    "accepted_sha256": "c485980a2969fed157daade1ef5745577e47c54b6fcaeae47d79bd4e2f8a93fe",
+    "quality_lock_sha256": "5e6eb9bf86e40ab2f3478d36dceb1f530b37ba03548377dbc5a9a3b2573f2dcf",
+    "elapsed_s": 22.077121610000063,
+    "counts": {
+      "PASS": 2,
+      "REVIEW": 1,
+      "FAIL": 0
+    },
+    "scenarios": [
+      {
+        "id": "break-grid-001",
+        "name": "BREAK THE GRID",
+        "status": "PASS",
+        "fingerprint": "3153785103663102476",
+        "nonpass_checks": [],
+        "metrics": {
+          "median_coverage_fraction": 0.08339506172839506,
+          "median_mobile_coverage_fraction": 0.010640432098765432,
+          "median_bbox_fraction": 0.6887962962962964,
+          "median_mobile_overlap_fraction": 0.0,
+          "median_body_overlap_fraction": 0.0,
+          "median_visible_count": 13,
+          "median_visible_mobile_count": 4,
+          "median_mobile_median_equivalent_diameter_px": 83.83485126686931,
+          "median_contrast_mean": 7.526524078456957,
+          "median_mobile_contrast_mean": 10.55690752913915,
+          "median_beam_coverage_fraction": 0.0,
+          "peak_offscreen_fraction": 0.0,
+          "peak_collisions_per_second": 8,
+          "peak_visual_cost_heuristic": 41,
+          "first_meaningful_action_s": 0.0,
+          "max_idle_s": 0,
+          "sampled_visible_displacement_px": 25058.59616666663,
+          "sampled_state_changes": 0,
+          "peak_balls": 4,
+          "peak_objects": 25,
+          "goal_reached_s": 9.458333333333334,
+          "post_goal_idle_s": 0,
+          "progress_bins": 8
+        }
+      },
+      {
+        "id": "speed-gate-race-001",
+        "name": "SPEED GATE RACE",
+        "status": "PASS",
+        "fingerprint": "-9133335977799055398",
+        "nonpass_checks": [],
+        "metrics": {
+          "median_coverage_fraction": 0.08695216049382716,
+          "median_mobile_coverage_fraction": 0.01511574074074074,
+          "median_bbox_fraction": 0.6585185185185185,
+          "median_mobile_overlap_fraction": 0.0,
+          "median_body_overlap_fraction": 0.00415363135016128,
+          "median_visible_count": 57.0,
+          "median_visible_mobile_count": 4.0,
+          "median_mobile_median_equivalent_diameter_px": 100.0128484917785,
+          "median_contrast_mean": 6.726048554037027,
+          "median_mobile_contrast_mean": 10.554780775410956,
+          "median_beam_coverage_fraction": 0.0,
+          "peak_offscreen_fraction": 0.0,
+          "peak_collisions_per_second": 0,
+          "peak_visual_cost_heuristic": 57,
+          "first_meaningful_action_s": 0.0,
+          "max_idle_s": 1.375,
+          "sampled_visible_displacement_px": 4801.439166666487,
+          "sampled_state_changes": 0,
+          "peak_balls": 4,
+          "peak_objects": 57,
+          "goal_reached_s": 12.875,
+          "post_goal_idle_s": 1.375
+        }
+      },
+      {
+        "id": "neon-reservoir-001",
+        "name": "NEON RESERVOIR",
+        "status": "REVIEW",
+        "fingerprint": "-564935833309139066",
+        "nonpass_checks": [
+          {
+            "id": "audio_density_review",
+            "status": "REVIEW",
+            "actual": 71,
+            "threshold": 32,
+            "detail": "Potential sonic clutter; listen to final render"
+          },
+          {
+            "id": "profile_gate",
+            "status": "REVIEW",
+            "actual": "REVIEW",
+            "threshold": "PASS",
+            "detail": "Profile-specific measured decision"
+          }
+        ],
+        "metrics": {
+          "median_coverage_fraction": 0.11158179012345679,
+          "median_mobile_coverage_fraction": 0.044313271604938274,
+          "median_bbox_fraction": 0.6778549382716049,
+          "median_mobile_overlap_fraction": 0.0,
+          "median_body_overlap_fraction": 0.010508617065994152,
+          "median_visible_count": 39,
+          "median_visible_mobile_count": 27,
+          "median_mobile_median_equivalent_diameter_px": 65.71779466584124,
+          "median_contrast_mean": 9.116244674381436,
+          "median_mobile_contrast_mean": 11.146615876053477,
+          "median_beam_coverage_fraction": 0.0,
+          "peak_offscreen_fraction": 0.0,
+          "peak_collisions_per_second": 92,
+          "peak_visual_cost_heuristic": 57,
+          "first_meaningful_action_s": 0.0,
+          "max_idle_s": 0,
+          "sampled_visible_displacement_px": 61750.280369865555,
+          "sampled_state_changes": 0,
+          "peak_balls": 45,
+          "peak_objects": 57,
+          "goal_reached_s": 12.0,
+          "post_goal_idle_s": 0,
+          "progress_bins": 12
+        }
+      }
+    ]
+  },
+  {
+    "input_sha256": "b2b7c5a9d1d981e65b0910afd0accb561c0ea0e006346d7d15f32322d533a366",
+    "accepted_sha256": "50f3782384d0e781b655ab66b24956f9c823a7b2c2352c8fc4a7420f3eb814ea",
+    "quality_lock_sha256": "5e6eb9bf86e40ab2f3478d36dceb1f530b37ba03548377dbc5a9a3b2573f2dcf",
+    "elapsed_s": 16.24897458099997,
+    "counts": {
+      "PASS": 3,
+      "REVIEW": 0,
+      "FAIL": 0
+    },
+    "scenarios": [
+      {
+        "id": "break-grid-001",
+        "name": "BREAK THE GRID",
+        "status": "PASS",
+        "fingerprint": "3153785103663102476",
+        "nonpass_checks": [],
+        "metrics": {
+          "median_coverage_fraction": 0.08339506172839506,
+          "median_mobile_coverage_fraction": 0.010640432098765432,
+          "median_bbox_fraction": 0.6887962962962964,
+          "median_mobile_overlap_fraction": 0.0,
+          "median_body_overlap_fraction": 0.0,
+          "median_visible_count": 13,
+          "median_visible_mobile_count": 4,
+          "median_mobile_median_equivalent_diameter_px": 83.83485126686931,
+          "median_contrast_mean": 7.526524078456957,
+          "median_mobile_contrast_mean": 10.55690752913915,
+          "median_beam_coverage_fraction": 0.0,
+          "peak_offscreen_fraction": 0.0,
+          "peak_collisions_per_second": 8,
+          "peak_visual_cost_heuristic": 41,
+          "first_meaningful_action_s": 0.0,
+          "max_idle_s": 0,
+          "sampled_visible_displacement_px": 25058.59616666663,
+          "sampled_state_changes": 0,
+          "peak_balls": 4,
+          "peak_objects": 25,
+          "goal_reached_s": 9.458333333333334,
+          "post_goal_idle_s": 0,
+          "progress_bins": 8
+        }
+      },
+      {
+        "id": "speed-gate-race-001",
+        "name": "SPEED GATE RACE",
+        "status": "PASS",
+        "fingerprint": "-9133335977799055398",
+        "nonpass_checks": [],
+        "metrics": {
+          "median_coverage_fraction": 0.08695216049382716,
+          "median_mobile_coverage_fraction": 0.01511574074074074,
+          "median_bbox_fraction": 0.6585185185185185,
+          "median_mobile_overlap_fraction": 0.0,
+          "median_body_overlap_fraction": 0.00415363135016128,
+          "median_visible_count": 57.0,
+          "median_visible_mobile_count": 4.0,
+          "median_mobile_median_equivalent_diameter_px": 100.0128484917785,
+          "median_contrast_mean": 6.726048554037027,
+          "median_mobile_contrast_mean": 10.554780775410956,
+          "median_beam_coverage_fraction": 0.0,
+          "peak_offscreen_fraction": 0.0,
+          "peak_collisions_per_second": 0,
+          "peak_visual_cost_heuristic": 57,
+          "first_meaningful_action_s": 0.0,
+          "max_idle_s": 1.375,
+          "sampled_visible_displacement_px": 4801.439166666487,
+          "sampled_state_changes": 0,
+          "peak_balls": 4,
+          "peak_objects": 57,
+          "goal_reached_s": 12.875,
+          "post_goal_idle_s": 1.375
+        }
+      },
+      {
+        "id": "neon-reservoir-001",
+        "name": "NEON RESERVOIR",
+        "status": "PASS",
+        "fingerprint": "-5292132907983534692",
+        "nonpass_checks": [],
+        "metrics": {
+          "median_coverage_fraction": 0.1103858024691358,
+          "median_mobile_coverage_fraction": 0.04334104938271605,
+          "median_bbox_fraction": 0.6778549382716049,
+          "median_mobile_overlap_fraction": 0.0,
+          "median_body_overlap_fraction": 0.010297350457017185,
+          "median_visible_count": 30,
+          "median_visible_mobile_count": 18,
+          "median_mobile_median_equivalent_diameter_px": 79.72459976267007,
+          "median_contrast_mean": 9.098625189756321,
+          "median_mobile_contrast_mean": 11.14762508541519,
+          "median_beam_coverage_fraction": 0.0,
+          "peak_offscreen_fraction": 0.0,
+          "peak_collisions_per_second": 38,
+          "peak_visual_cost_heuristic": 42,
+          "first_meaningful_action_s": 0.0,
+          "max_idle_s": 0,
+          "sampled_visible_displacement_px": 32888.64229169968,
+          "sampled_state_changes": 0,
+          "peak_balls": 30,
+          "peak_objects": 42,
+          "goal_reached_s": 11.625,
+          "post_goal_idle_s": 0,
+          "progress_bins": 9
+        }
+      }
+    ]
+  }
+]

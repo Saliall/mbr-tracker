@@ -1,0 +1,134 @@
+name: Simulation Studio Android
+on:
+  push:
+    branches: [dot/simulation-studio]
+    paths: ['simulation-studio/**', '.github/workflows/simulation-studio.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 12266719
+          packages: "platform-tools build-tools;34.0.0 platforms;android-34"
+          log-accepted-android-sdk-licenses: "false"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/simulation-studio-debug.keystore
+          key: simulation-studio-debug-key-v1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51013081122
+          name: SimulationStudio-0.1.0-apk
+          path: simulation-studio/build/legacy
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51016600869
+          name: SimulationStudio-0.2.0-apk
+          path: simulation-studio/build/legacy
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51020630088
+          name: SimulationStudio-0.3.0-apk
+          path: simulation-studio/build/legacy
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51021194326
+          name: SimulationStudio-0.4.0-apk
+          path: simulation-studio/build/legacy
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51022562242
+          name: SimulationStudio-0.5.0-apk
+          path: simulation-studio/build/legacy
+      - name: Build APK and test core
+        env:
+          SIM_REQUIRE_EXISTING_KEY: '1'
+        run: bash simulation-studio/build.sh
+      - name: Verify preserved 0.1.0 and signer compatibility
+        run: |
+          set -euo pipefail
+          cd simulation-studio/build
+          echo "81746671e5cf07d3e9fbcf7e869ce53253443a759f21b5d1d17bffa763ba7c38  legacy/SimulationStudio-0.1.0.apk" | sha256sum --check
+          old=$("$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs legacy/SimulationStudio-0.1.0.apk | grep "certificate SHA-256 digest:")
+          new=$("$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs KINETORY-0.6.0.apk | grep "certificate SHA-256 digest:")
+          test "$old" = "$new"
+          echo "SIGNER_MATCH $new"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KINETORY-0.6.0-apk
+          path: |
+            simulation-studio/build/KINETORY-0.6.0.apk
+            simulation-studio/build/KINETORY-0.6.0.apk.sha256
+          if-no-files-found: error
+      - name: Free disposable runner disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android emulator export smoke
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          disk-size: 4096M
+          ram-size: 2048M
+          emulator-boot-timeout: 240
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-snapshot
+          disable-animations: true
+          script: bash simulation-studio/smoke.sh
+      - name: Verify produced media independently
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          cd simulation-studio
+          python3 verify_export.py | tee build/evidence/ffprobe.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: KINETORY-0.6.0-evidence
+          path: simulation-studio/build/evidence/
+          if-no-files-found: warn
+
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: KINETORY-0.6.0-summary
+          path: |
+            simulation-studio/build/evidence/upgrade.txt
+            simulation-studio/build/evidence/instrumentation.txt
+            simulation-studio/build/evidence/generation-metrics.txt
+            simulation-studio/build/evidence/generation-grid.png
+            simulation-studio/build/evidence/generation-export.png
+            simulation-studio/build/evidence/generation-similar.png
+            simulation-studio/build/evidence/ffprobe.txt
+            simulation-studio/build/evidence/generation/generation-benchmark.json
+            simulation-studio/build/evidence/generation/generation-independent.json
+            simulation-studio/build/evidence/generation/frames/**/contact.png
+            simulation-studio/build/evidence/failure-logcat.txt
+            simulation-studio/build/evidence/failure.png
+          if-no-files-found: warn

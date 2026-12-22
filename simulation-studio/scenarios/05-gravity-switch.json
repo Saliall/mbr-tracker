@@ -1,0 +1,15 @@
+{
+  "format":"simulation-studio","version":1,"name":"Gravity Switch","seed":"9223372036854775807","gravity":660,"seconds":16,"fps":60,
+  "counter":false,"background":"#101523","objects":[
+    {"id":1,"kind":"RING","x":540,"y":960,"radius":430,"gap":0,"thickness":16,"color":"#CBD5E1","restitution":1},
+    {"id":2,"kind":"BALL","group":"riders","x":490,"y":770,"radius":29,"vx":350,"vy":-180,"color":"#FBBF24","style":{"trail":1.4,"impact":true},"restitution":1},
+    {"id":3,"kind":"BALL","group":"riders","x":580,"y":1040,"radius":31,"vx":-250,"vy":320,"color":"#2DD4BF","restitution":1,"style":{"trail":1.4}}
+  ],
+  "rules":[
+    {"trigger":"TIME","period":4,"action":"GRAVITY","a":-660},
+    {"trigger":"TIME","period":8,"action":"GRAVITY","a":0},
+    {"trigger":"TIME","period":12,"action":"GRAVITY","a":660},
+    {"trigger":"TIME","period":8,"action":"COLOR","target":"@riders","color":"#A78BFA"}
+  ],
+  "captions":[{"text":"GRAVITY SWITCH","y":250,"size":74},{"text":"g = {gravity} px/s²","y":1580,"size":52}]
+}

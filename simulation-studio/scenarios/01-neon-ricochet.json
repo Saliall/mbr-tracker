@@ -1,0 +1,14 @@
+{
+  "format":"simulation-studio","version":1,"name":"Neon Ricochet — 2s demo",
+  "seed":715,"gravity":260,"background":"#0C1022","backgroundStyle":{"gradient":true,"second":"#2D1748"},"counter":false,"seconds":2,"fps":60,
+  "objects":[
+    {"id":1,"kind":"LINE","name":"Floor","x":540,"y":1100,"w":820,"thickness":18,"color":"#94A3B8","restitution":1,"style":{"halo":8,"glow":"#7DD3FC"}},
+    {"id":2,"kind":"LINE","x":110,"y":875,"w":450,"angle":90,"color":"#A78BFA","restitution":1},
+    {"id":3,"kind":"LINE","x":970,"y":875,"w":450,"angle":90,"color":"#A78BFA","restitution":1},
+    {"id":4,"kind":"BALL","x":540,"y":520,"radius":35,"vx":180,"vy":970,"color":"#2DD4BF","restitution":1,
+      "style":{"gradient":true,"second":"#F9A8D4","stroke":3,"halo":12,"glow":"#22D3EE","trail":1.3,"fade":2,"impact":true},
+      "audio":{"kind":"NOTE","volume":0.65,"pitch":1.2}}
+  ],
+  "rules":[{"name":"Hit counter","trigger":"COLLISION","source":"#4","other":"#1","action":"COUNTER","a":1}],
+  "captions":[{"text":"NEON RICOCHET","y":260,"size":72},{"text":"HITS: {counter}","y":1510,"size":49,"color":"#A5F3FC"}]
+}

@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0",
+  "description": "Conservative first-pass engineering heuristics, not retention or virality predictions. Thresholds not fitted to publication outcomes.",
+  "common": {
+    "min_duration_s": 8, "max_duration_s": 20, "max_sample_gap_s": 0.26,
+    "max_frame_gap_s": 1.05, "max_first_action_s": 3, "max_idle_s": 4,
+    "min_coverage_fraction": 0.018, "min_bbox_fraction": 0.08,
+    "min_mobile_diameter_px": 24, "min_contrast": 1.6,
+    "max_offscreen_fraction": 0.5, "max_offscreen_seconds": 1.5,
+    "max_mobile_overlap": 0.60, "max_overlap_seconds": 2,
+    "max_collisions_per_second": 120, "review_audio_per_second": 32, "max_audio_per_second": 80,
+    "review_visual_cost": 1500, "max_visual_cost": 2000, "max_peak_objects": 250,
+    "min_motion_px_per_second": 12, "min_turn_deg_per_second": 4,
+    "min_goal_time_fraction": 0.25, "max_post_goal_idle_s": 3
+  },
+  "profiles": {
+    "destruction": {"goal_type":"destroy","min_goal_fraction":0.5,"min_active_progress_bins":3},
+    "escape": {"goal_type":"escape","min_goal_fraction":0.5,"min_active_progress_bins":1},
+    "multiplication": {"goal_type":"multiply","min_growth_factor":2,"min_active_progress_bins":3},
+    "versus": {"goal_type":"counter","min_counter_change":1},
+    "race": {"goal_type":"finish_line","min_racers":2,"min_crossing_fraction":0.5},
+    "chain": {"goal_type":"event_count","event":"RULE_EXECUTE","min_active_progress_bins":3},
+    "optics": {"goal_type":"event_count","event":"OPTICAL","min_active_progress_bins":3,"min_beam_coverage":0.001},
+    "loop": {"goal_type":"loop","max_position_seam_px":30,"max_angle_seam_deg":12,"max_velocity_seam_px_s":60}
+  }
+}

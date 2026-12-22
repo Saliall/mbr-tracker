@@ -1,0 +1,19 @@
+{
+  "format":"simulation-studio","version":1,"name":"Color Chain","seed":210,"nextId":50,"gravity":0,"seconds":15,"fps":30,
+  "background":"#111827","counter":false,"sound":true,"audio":{"kind":"CLICK","volume":0.45,"pitch":1.1},
+  "objects":[
+    {"id":1,"kind":"RING","mode":"KINEMATIC","radius":440,"thickness":18,"gap":0,"angle":0,"rotation":-20,"color":"#94A3B8","restitution":1},
+    {"id":2,"kind":"POLYGON","mode":"KINEMATIC","name":"Rotating hub","group":"hub","x":540,"y":960,"radius":110,"sides":5,"rotation":100,"color":"#60A5FA","style":{"gradient":true,"second":"#F472B6","stroke":4,"opacity":0.85}},
+    {"id":3,"kind":"BALL","group":"chain","x":540,"y":620,"radius":25,"vx":0,"vy":-0.0,"mass":0.8,"gravityScale":1,"color":"#FBBF24","style":{"trail":0.8,"impact":true}},
+    {"id":4,"kind":"BALL","group":"chain","x":730,"y":1040,"radius":21,"vx":-430,"vy":-120,"color":"#67E8F9","style":{"trail":0.8,"impact":true}}
+  ],
+  "rules":[
+    {"name":"Kick","trigger":"START","action":"SPEED","target":"#3","a":670},
+    {"name":"Aim","trigger":"START","action":"DIRECTION","target":"#3","a":90},
+    {"name":"Color on collision","trigger":"COLLISION","source":"@chain","other":"*","first":"SPEED_ABOVE","threshold1":100,"second":"COUNT_BELOW","threshold2":40,"any":false,"chance":0.65,"repeat":25,"delay":0.02,"action":"COLOR","color":"#A78BFA"},
+    {"name":"Duplicate","trigger":"COLLISION","source":"@chain","other":"#2","first":"COUNT_BELOW","threshold1":18,"chance":0.5,"repeat":8,"action":"MULTIPLY","a":1},
+    {"name":"Count milestone","trigger":"COUNT","source":"BALL","countThreshold":7,"action":"SOUND","a":0.5,"audio":{"kind":"NOTE"}},
+    {"name":"End","trigger":"TIME","period":14,"action":"STOP"}
+  ],
+  "captions":[{"text":"COLOR CHAIN","y":250,"size":80},{"text":"{balls} BALLS · {time}s","x":540,"y":1590,"size":46,"align":1,"color":"#BFDBFE"}]
+}

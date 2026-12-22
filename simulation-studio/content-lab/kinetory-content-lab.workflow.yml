@@ -1,0 +1,46 @@
+name: KINETORY Content Lab
+on:
+  push:
+    branches: [dot/simulation-studio]
+    paths:
+      - 'simulation-studio/content-lab/**'
+      - 'simulation-studio/validator/com/**'
+      - 'simulation-studio/build_validator.sh'
+      - '.github/workflows/kinetory-content-lab.yml'
+  workflow_dispatch:
+    inputs:
+      package:
+        description: JSON under simulation-studio/content-lab/production
+        required: false
+        default: content-lab/production/first-batch.json
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      QUALITY_LOCK_SHA256: '544e9b0f83a0983c3634681c7ed56fb1462aae38030e0214ba2c7e55f6a0fd3c'
+      PACKAGE: ${{ inputs.package || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Benchmark and locked production gate
+        run: |
+          cd simulation-studio
+          mkdir -p build/evidence
+          bash build_validator.sh
+          python3 content-lab/test_pipeline.py
+          python3 content-lab/test_quality.py --output build/evidence/content-lab-benchmark.json
+          bash content-lab/ci_check.sh "$PACKAGE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: KINETORY-content-lab
+          path: |
+            simulation-studio/build/evidence/content-lab/
+            simulation-studio/build/evidence/content-lab-benchmark.json
+          if-no-files-found: warn

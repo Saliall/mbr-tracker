@@ -1,0 +1,20 @@
+{
+  "format":"simulation-studio","version":1,"name":"Speed Gates","seed":12,"gravity":450,"seconds":14,"counter":false,
+  "background":"#101D29","objects":[
+    {"id":1,"kind":"BALL","group":"runner","x":305,"y":380,"radius":25,"vx":70,"vy":400,"color":"#F9A8D4","style":{"trail":1.25,"impact":true}},
+    {"id":2,"kind":"LINE","x":170,"y":1000,"w":1260,"angle":90,"color":"#64748B"},
+    {"id":3,"kind":"LINE","x":910,"y":1000,"w":1260,"angle":90,"color":"#64748B"},
+    {"id":4,"kind":"LINE","x":370,"y":660,"w":430,"angle":25,"color":"#CBD5E1"},
+    {"id":5,"kind":"LINE","x":720,"y":1000,"w":390,"angle":-28,"color":"#CBD5E1"},
+    {"id":6,"kind":"LINE","x":370,"y":1240,"w":430,"angle":25,"color":"#CBD5E1"},
+    {"id":7,"kind":"LINE","x":540,"y":1650,"w":740,"color":"#CBD5E1"},
+    {"id":8,"kind":"ZONE","x":590,"y":900,"radius":170,"mechanics":{"speedFactor":1.6},"color":"#22C55E","style":{"opacity":0.25}},
+    {"id":9,"kind":"ZONE","x":540,"y":1460,"radius":150,"mechanics":{"speedFactor":0.5},"color":"#F97316","style":{"opacity":0.25}}
+  ],
+  "rules":[
+    {"trigger":"ENTER","source":"@runner","x":590,"y":900,"radius":170,"action":"COLOR","color":"#22C55E"},
+    {"trigger":"EXIT","source":"@runner","x":590,"y":900,"radius":170,"action":"SOUND","a":0.45,"audio":{"kind":"BELL"}},
+    {"trigger":"ENTER","source":"@runner","x":540,"y":1460,"radius":170,"action":"COUNTER","a":1}
+  ],
+  "captions":[{"text":"SPEED GATES","y":240,"size":68},{"text":"FINISH: {counter}","y":1770,"size":44}]
+}

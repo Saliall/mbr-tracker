@@ -1,0 +1,1154 @@
+{
+  "format": "simulation-studio",
+  "version": 1,
+  "name": "KINETORY • десять сцен",
+  "scenarios": [
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Neon Ricochet — corrected trajectory",
+      "seed": 715,
+      "gravity": 260,
+      "background": "#0C1022",
+      "backgroundStyle": {
+        "gradient": true,
+        "second": "#2D1748"
+      },
+      "counter": false,
+      "seconds": 2,
+      "fps": 60,
+      "objects": [
+        {
+          "id": 1,
+          "kind": "LINE",
+          "name": "Floor",
+          "x": 540,
+          "y": 1100,
+          "w": 820,
+          "thickness": 18,
+          "color": "#94A3B8",
+          "restitution": 1,
+          "style": {
+            "halo": 8,
+            "glow": "#7DD3FC"
+          }
+        },
+        {
+          "id": 2,
+          "kind": "LINE",
+          "x": 110,
+          "y": 875,
+          "w": 450,
+          "angle": 90,
+          "color": "#A78BFA",
+          "restitution": 1
+        },
+        {
+          "id": 3,
+          "kind": "LINE",
+          "x": 970,
+          "y": 875,
+          "w": 450,
+          "angle": 90,
+          "color": "#A78BFA",
+          "restitution": 1
+        },
+        {
+          "id": 4,
+          "kind": "BALL",
+          "x": 540,
+          "y": 520,
+          "radius": 35,
+          "vx": 120,
+          "vy": 520,
+          "color": "#2DD4BF",
+          "restitution": 1,
+          "style": {
+            "gradient": true,
+            "second": "#F9A8D4",
+            "stroke": 3,
+            "halo": 12,
+            "glow": "#22D3EE",
+            "trail": 1.3,
+            "fade": 2,
+            "impact": true
+          },
+          "audio": {
+            "kind": "NOTE",
+            "volume": 0.65,
+            "pitch": 1.2
+          }
+        }
+      ],
+      "rules": [
+        {
+          "name": "Hit counter",
+          "trigger": "COLLISION",
+          "source": "#4",
+          "other": "#1",
+          "action": "COUNTER",
+          "a": 1
+        }
+      ],
+      "captions": [
+        {
+          "text": "NEON RICOCHET",
+          "y": 260,
+          "size": 72
+        },
+        {
+          "text": "HITS: {counter}",
+          "y": 1510,
+          "size": 49,
+          "color": "#A5F3FC"
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Particle Fountain",
+      "seed": 811,
+      "gravity": 380,
+      "seconds": 12,
+      "fps": 60,
+      "counter": false,
+      "background": "#080F1E",
+      "backgroundStyle": {
+        "gradient": true,
+        "second": "#152D47"
+      },
+      "objects": [
+        {
+          "id": 1,
+          "kind": "GENERATOR",
+          "x": 540,
+          "y": 1420,
+          "angle": -90,
+          "spawnSpeed": 880,
+          "color": "#60A5FA",
+          "group": "stream",
+          "mechanics": {
+            "quantity": 2,
+            "interval": 0.16,
+            "limit": 160,
+            "particles": true,
+            "particleRadius": 8
+          },
+          "style": {
+            "trail": 0.8,
+            "fade": 1.6,
+            "cycle": true
+          }
+        },
+        {
+          "id": 2,
+          "kind": "FIELD",
+          "x": 540,
+          "y": 690,
+          "radius": 320,
+          "angle": 0,
+          "mechanics": {
+            "field": "DIRECTIONAL",
+            "strength": 280
+          },
+          "style": {
+            "opacity": 0.15
+          },
+          "color": "#818CF8"
+        },
+        {
+          "id": 3,
+          "kind": "ZONE",
+          "x": 540,
+          "y": 1110,
+          "radius": 140,
+          "mechanics": {
+            "speedFactor": 1.3
+          },
+          "style": {
+            "opacity": 0.25
+          },
+          "color": "#F8B4D9"
+        }
+      ],
+      "captions": [
+        {
+          "text": "PARTICLE FOUNTAIN",
+          "y": 265,
+          "size": 68
+        },
+        {
+          "text": "{balls} PARTICLES / {time}s",
+          "y": 1650,
+          "size": 44,
+          "color": "#93C5FD"
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "TIMER",
+          "period": 1,
+          "action": "SOUND",
+          "a": 0.3,
+          "audio": {
+            "kind": "BELL",
+            "volume": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Prism Room",
+      "seed": 902,
+      "gravity": 0,
+      "seconds": 12,
+      "counter": false,
+      "background": "#0D1124",
+      "backgroundStyle": {
+        "gradient": true,
+        "second": "#25123D"
+      },
+      "objects": [
+        {
+          "id": 1,
+          "kind": "LASER",
+          "x": 120,
+          "y": 850,
+          "angle": 0,
+          "color": "#55FFDF",
+          "mechanics": {
+            "bounces": 20
+          },
+          "style": {
+            "halo": 12
+          }
+        },
+        {
+          "id": 2,
+          "kind": "LINE",
+          "x": 470,
+          "y": 850,
+          "w": 480,
+          "angle": 45,
+          "color": "#F59E0B",
+          "mechanics": {
+            "optic": "SPLIT",
+            "splitAngle": 30
+          },
+          "style": {
+            "halo": 10
+          }
+        },
+        {
+          "id": 3,
+          "kind": "LINE",
+          "x": 540,
+          "y": 460,
+          "w": 850,
+          "color": "#9CA3AF",
+          "mechanics": {
+            "optic": "REFLECT"
+          }
+        },
+        {
+          "id": 4,
+          "kind": "LINE",
+          "x": 540,
+          "y": 1430,
+          "w": 850,
+          "color": "#9CA3AF",
+          "mechanics": {
+            "optic": "REFLECT"
+          }
+        },
+        {
+          "id": 5,
+          "kind": "LINE",
+          "x": 935,
+          "y": 950,
+          "w": 920,
+          "angle": 90,
+          "color": "#9CA3AF",
+          "mechanics": {
+            "optic": "REFLECT"
+          }
+        },
+        {
+          "id": 6,
+          "kind": "ARC",
+          "mode": "KINEMATIC",
+          "x": 740,
+          "y": 920,
+          "radius": 140,
+          "angle": 150,
+          "sweep": 240,
+          "rotation": 24,
+          "color": "#C4B5FD",
+          "mechanics": {
+            "optic": "REFLECT"
+          }
+        },
+        {
+          "id": 7,
+          "kind": "RECT",
+          "x": 210,
+          "y": 1230,
+          "w": 125,
+          "h": 180,
+          "color": "#475569",
+          "mechanics": {
+            "optic": "ABSORB"
+          }
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "COLLISION",
+          "source": "#1",
+          "other": "#2",
+          "action": "SOUND",
+          "a": 0.25,
+          "delay": 0.1,
+          "audio": {
+            "kind": "BELL"
+          }
+        }
+      ],
+      "captions": [
+        {
+          "text": "PRISM ROOM",
+          "y": 280,
+          "size": 80
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Portal Loop",
+      "seed": 931,
+      "gravity": 530,
+      "seconds": 15,
+      "counter": false,
+      "background": "#0B1428",
+      "objects": [
+        {
+          "id": 10,
+          "kind": "PORTAL",
+          "name": "Entrance",
+          "x": 540,
+          "y": 1260,
+          "angle": 90,
+          "radius": 110,
+          "color": "#2DD4BF",
+          "mechanics": {
+            "portalTarget": 11
+          },
+          "style": {
+            "halo": 12
+          }
+        },
+        {
+          "id": 11,
+          "kind": "PORTAL",
+          "name": "Exit",
+          "x": 540,
+          "y": 510,
+          "radius": 80,
+          "angle": 90,
+          "color": "#C084FC",
+          "mechanics": {
+            "portalTarget": 10
+          },
+          "style": {
+            "halo": 12
+          }
+        },
+        {
+          "id": 20,
+          "kind": "BALL",
+          "x": 540,
+          "y": 755,
+          "radius": 28,
+          "vx": 0,
+          "vy": 240,
+          "color": "#FDE68A",
+          "style": {
+            "trail": 1,
+            "impact": true
+          },
+          "audio": {
+            "kind": "WOOD"
+          }
+        },
+        {
+          "id": 21,
+          "kind": "BALL",
+          "x": 565,
+          "y": 930,
+          "radius": 19,
+          "vx": 0,
+          "vy": 120,
+          "color": "#F472B6",
+          "style": {
+            "trail": 0.8
+          }
+        },
+        {
+          "id": 30,
+          "kind": "ZONE",
+          "x": 540,
+          "y": 1040,
+          "radius": 110,
+          "color": "#60A5FA",
+          "mechanics": {
+            "speedFactor": 0.9
+          },
+          "style": {
+            "opacity": 0.2
+          }
+        },
+        {
+          "id": 40,
+          "kind": "LINE",
+          "x": 540,
+          "y": 1500,
+          "w": 760,
+          "color": "#64748B"
+        }
+      ],
+      "captions": [
+        {
+          "text": "PORTAL LOOP",
+          "y": 270,
+          "size": 75
+        },
+        {
+          "text": "{time}s",
+          "y": 1650,
+          "size": 48
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Gravity Switch",
+      "seed": "9223372036854775807",
+      "gravity": 660,
+      "seconds": 16,
+      "fps": 60,
+      "counter": false,
+      "background": "#101523",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "RING",
+          "x": 540,
+          "y": 960,
+          "radius": 430,
+          "gap": 0,
+          "thickness": 16,
+          "color": "#CBD5E1",
+          "restitution": 1
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "group": "riders",
+          "x": 490,
+          "y": 770,
+          "radius": 29,
+          "vx": 350,
+          "vy": -180,
+          "color": "#FBBF24",
+          "style": {
+            "trail": 1.4,
+            "impact": true
+          },
+          "restitution": 1
+        },
+        {
+          "id": 3,
+          "kind": "BALL",
+          "group": "riders",
+          "x": 580,
+          "y": 1040,
+          "radius": 31,
+          "vx": -250,
+          "vy": 320,
+          "color": "#2DD4BF",
+          "restitution": 1,
+          "style": {
+            "trail": 1.4
+          }
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "TIME",
+          "period": 4,
+          "action": "GRAVITY",
+          "a": -660
+        },
+        {
+          "trigger": "TIME",
+          "period": 8,
+          "action": "GRAVITY",
+          "a": 0
+        },
+        {
+          "trigger": "TIME",
+          "period": 12,
+          "action": "GRAVITY",
+          "a": 660
+        },
+        {
+          "trigger": "TIME",
+          "period": 8,
+          "action": "COLOR",
+          "target": "@riders",
+          "color": "#A78BFA"
+        }
+      ],
+      "captions": [
+        {
+          "text": "GRAVITY SWITCH",
+          "y": 250,
+          "size": 74
+        },
+        {
+          "text": "g = {gravity} px/s²",
+          "y": 1580,
+          "size": 52
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Break the Wall",
+      "seed": 120,
+      "gravity": 0,
+      "seconds": 14,
+      "counter": false,
+      "background": "#151627",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "GENERATOR",
+          "x": 540,
+          "y": 1440,
+          "angle": -90,
+          "spawnSpeed": 1100,
+          "color": "#67E8F9",
+          "mechanics": {
+            "interval": 0.34,
+            "limit": 45,
+            "particleRadius": 21
+          },
+          "style": {
+            "trail": 0.5
+          }
+        },
+        {
+          "id": 2,
+          "kind": "RECT",
+          "group": "blocks",
+          "health": 30,
+          "x": 340,
+          "y": 840,
+          "w": 130,
+          "h": 84,
+          "color": "#F59E0B",
+          "mechanics": {
+            "destructible": true,
+            "damage": 65
+          },
+          "style": {
+            "impact": true,
+            "stroke": 3
+          }
+        },
+        {
+          "id": 3,
+          "kind": "RECT",
+          "group": "blocks",
+          "health": 30,
+          "x": 540,
+          "y": 840,
+          "w": 130,
+          "h": 84,
+          "color": "#F97316",
+          "mechanics": {
+            "destructible": true,
+            "damage": 65
+          },
+          "style": {
+            "impact": true,
+            "stroke": 3
+          }
+        },
+        {
+          "id": 4,
+          "kind": "RECT",
+          "group": "blocks",
+          "health": 30,
+          "x": 740,
+          "y": 840,
+          "w": 130,
+          "h": 84,
+          "color": "#F59E0B",
+          "mechanics": {
+            "destructible": true,
+            "damage": 65
+          },
+          "style": {
+            "impact": true,
+            "stroke": 3
+          }
+        },
+        {
+          "id": 5,
+          "kind": "RECT",
+          "group": "blocks",
+          "health": 30,
+          "x": 440,
+          "y": 710,
+          "w": 130,
+          "h": 84,
+          "color": "#FB7185",
+          "mechanics": {
+            "destructible": true,
+            "damage": 65
+          }
+        },
+        {
+          "id": 6,
+          "kind": "RECT",
+          "group": "blocks",
+          "health": 30,
+          "x": 640,
+          "y": 710,
+          "w": 130,
+          "h": 84,
+          "color": "#FB7185",
+          "mechanics": {
+            "destructible": true,
+            "damage": 65
+          }
+        },
+        {
+          "id": 7,
+          "kind": "LINE",
+          "x": 540,
+          "y": 535,
+          "w": 760,
+          "color": "#64748B"
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "COLLISION",
+          "source": "BALL",
+          "other": "@blocks",
+          "first": "STRENGTH_ABOVE",
+          "threshold1": 0.1,
+          "action": "COUNTER",
+          "a": 1
+        }
+      ],
+      "captions": [
+        {
+          "text": "BREAK THE WALL",
+          "y": 260,
+          "size": 72
+        },
+        {
+          "text": "HITS {counter}",
+          "y": 1770,
+          "size": 46
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Orbital Pair",
+      "seed": 31,
+      "gravity": 0,
+      "seconds": 15,
+      "counter": false,
+      "background": "#090C1B",
+      "backgroundStyle": {
+        "gradient": true,
+        "second": "#17284F"
+      },
+      "objects": [
+        {
+          "id": 1,
+          "kind": "FIELD",
+          "x": 540,
+          "y": 960,
+          "radius": 450,
+          "mechanics": {
+            "strength": 650
+          },
+          "color": "#93C5FD",
+          "style": {
+            "opacity": 0.1
+          }
+        },
+        {
+          "id": 2,
+          "kind": "FIELD",
+          "x": 690,
+          "y": 960,
+          "radius": 140,
+          "mechanics": {
+            "strength": -1200
+          },
+          "color": "#FB923C",
+          "style": {
+            "opacity": 0.35
+          }
+        },
+        {
+          "id": 3,
+          "kind": "RING",
+          "radius": 455,
+          "gap": 0,
+          "thickness": 12,
+          "color": "#334155"
+        },
+        {
+          "id": 4,
+          "kind": "BALL",
+          "x": 540,
+          "y": 650,
+          "radius": 20,
+          "vx": 340,
+          "vy": 0,
+          "color": "#67E8F9",
+          "style": {
+            "trail": 2,
+            "cycle": true
+          }
+        },
+        {
+          "id": 5,
+          "kind": "BALL",
+          "x": 540,
+          "y": 1240,
+          "radius": 26,
+          "vx": -390,
+          "vy": 0,
+          "color": "#FB7185",
+          "style": {
+            "trail": 2,
+            "cycle": true
+          }
+        },
+        {
+          "id": 6,
+          "kind": "POLYGON",
+          "mode": "KINEMATIC",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "sides": 6,
+          "rotation": 45,
+          "color": "#1E3A8A",
+          "style": {
+            "stroke": 5,
+            "outline": "#60A5FA"
+          }
+        }
+      ],
+      "captions": [
+        {
+          "text": "ORBITAL PAIR",
+          "y": 290,
+          "size": 80
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Rising Multiplication",
+      "seed": 59,
+      "gravity": -280,
+      "seconds": 18,
+      "fps": 60,
+      "background": "#130D2B",
+      "backgroundStyle": {
+        "gradient": true,
+        "second": "#242A56"
+      },
+      "counterColor": "#E0E7FF",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "RING",
+          "mode": "KINEMATIC",
+          "x": 540,
+          "y": 1000,
+          "radius": 430,
+          "gap": 36,
+          "angle": 270,
+          "rotation": 65,
+          "thickness": 17,
+          "replaceOnExit": true,
+          "spawn": 2,
+          "spawnSpeed": 560,
+          "color": "#C4B5FD",
+          "style": {
+            "halo": 8,
+            "glow": "#818CF8"
+          }
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 510,
+          "y": 970,
+          "radius": 16,
+          "vx": 300,
+          "vy": -560,
+          "color": "#F9A8D4",
+          "style": {
+            "cycle": true,
+            "trail": 0.5,
+            "impact": true
+          },
+          "audio": {
+            "kind": "NOTE",
+            "volume": 0.45
+          }
+        }
+      ],
+      "captions": [
+        {
+          "text": "ESCAPE ×2",
+          "y": 220,
+          "size": 73
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Speed Gates",
+      "seed": 12,
+      "gravity": 450,
+      "seconds": 14,
+      "counter": false,
+      "background": "#101D29",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "group": "runner",
+          "x": 305,
+          "y": 380,
+          "radius": 25,
+          "vx": 70,
+          "vy": 400,
+          "color": "#F9A8D4",
+          "style": {
+            "trail": 1.25,
+            "impact": true
+          }
+        },
+        {
+          "id": 2,
+          "kind": "LINE",
+          "x": 170,
+          "y": 1000,
+          "w": 1260,
+          "angle": 90,
+          "color": "#64748B"
+        },
+        {
+          "id": 3,
+          "kind": "LINE",
+          "x": 910,
+          "y": 1000,
+          "w": 1260,
+          "angle": 90,
+          "color": "#64748B"
+        },
+        {
+          "id": 4,
+          "kind": "LINE",
+          "x": 370,
+          "y": 660,
+          "w": 430,
+          "angle": 25,
+          "color": "#CBD5E1"
+        },
+        {
+          "id": 5,
+          "kind": "LINE",
+          "x": 720,
+          "y": 1000,
+          "w": 390,
+          "angle": -28,
+          "color": "#CBD5E1"
+        },
+        {
+          "id": 6,
+          "kind": "LINE",
+          "x": 370,
+          "y": 1240,
+          "w": 430,
+          "angle": 25,
+          "color": "#CBD5E1"
+        },
+        {
+          "id": 7,
+          "kind": "LINE",
+          "x": 540,
+          "y": 1650,
+          "w": 740,
+          "color": "#CBD5E1"
+        },
+        {
+          "id": 8,
+          "kind": "ZONE",
+          "x": 590,
+          "y": 900,
+          "radius": 170,
+          "mechanics": {
+            "speedFactor": 1.6
+          },
+          "color": "#22C55E",
+          "style": {
+            "opacity": 0.25
+          }
+        },
+        {
+          "id": 9,
+          "kind": "ZONE",
+          "x": 540,
+          "y": 1460,
+          "radius": 150,
+          "mechanics": {
+            "speedFactor": 0.5
+          },
+          "color": "#F97316",
+          "style": {
+            "opacity": 0.25
+          }
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "ENTER",
+          "source": "@runner",
+          "x": 590,
+          "y": 900,
+          "radius": 170,
+          "action": "COLOR",
+          "color": "#22C55E"
+        },
+        {
+          "trigger": "EXIT",
+          "source": "@runner",
+          "x": 590,
+          "y": 900,
+          "radius": 170,
+          "action": "SOUND",
+          "a": 0.45,
+          "audio": {
+            "kind": "BELL"
+          }
+        },
+        {
+          "trigger": "ENTER",
+          "source": "@runner",
+          "x": 540,
+          "y": 1460,
+          "radius": 170,
+          "action": "COUNTER",
+          "a": 1
+        }
+      ],
+      "captions": [
+        {
+          "text": "SPEED GATES",
+          "y": 240,
+          "size": 68
+        },
+        {
+          "text": "FINISH: {counter}",
+          "y": 1770,
+          "size": 44
+        }
+      ]
+    },
+    {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Color Chain",
+      "seed": 210,
+      "nextId": 50,
+      "gravity": 0,
+      "seconds": 15,
+      "fps": 30,
+      "background": "#111827",
+      "counter": false,
+      "sound": true,
+      "audio": {
+        "kind": "CLICK",
+        "volume": 0.45,
+        "pitch": 1.1
+      },
+      "objects": [
+        {
+          "id": 1,
+          "kind": "RING",
+          "mode": "KINEMATIC",
+          "radius": 440,
+          "thickness": 18,
+          "gap": 0,
+          "angle": 0,
+          "rotation": -20,
+          "color": "#94A3B8",
+          "restitution": 1
+        },
+        {
+          "id": 2,
+          "kind": "POLYGON",
+          "mode": "KINEMATIC",
+          "name": "Rotating hub",
+          "group": "hub",
+          "x": 540,
+          "y": 960,
+          "radius": 110,
+          "sides": 5,
+          "rotation": 100,
+          "color": "#60A5FA",
+          "style": {
+            "gradient": true,
+            "second": "#F472B6",
+            "stroke": 4,
+            "opacity": 0.85
+          }
+        },
+        {
+          "id": 3,
+          "kind": "BALL",
+          "group": "chain",
+          "x": 540,
+          "y": 620,
+          "radius": 25,
+          "vx": 0,
+          "vy": -0.0,
+          "mass": 0.8,
+          "gravityScale": 1,
+          "color": "#FBBF24",
+          "style": {
+            "trail": 0.8,
+            "impact": true
+          }
+        },
+        {
+          "id": 4,
+          "kind": "BALL",
+          "group": "chain",
+          "x": 730,
+          "y": 1040,
+          "radius": 21,
+          "vx": -430,
+          "vy": -120,
+          "color": "#67E8F9",
+          "style": {
+            "trail": 0.8,
+            "impact": true
+          }
+        }
+      ],
+      "rules": [
+        {
+          "name": "Kick",
+          "trigger": "START",
+          "action": "SPEED",
+          "target": "#3",
+          "a": 670
+        },
+        {
+          "name": "Aim",
+          "trigger": "START",
+          "action": "DIRECTION",
+          "target": "#3",
+          "a": 90
+        },
+        {
+          "name": "Color on collision",
+          "trigger": "COLLISION",
+          "source": "@chain",
+          "other": "*",
+          "first": "SPEED_ABOVE",
+          "threshold1": 100,
+          "second": "COUNT_BELOW",
+          "threshold2": 40,
+          "any": false,
+          "chance": 0.65,
+          "repeat": 25,
+          "delay": 0.02,
+          "action": "COLOR",
+          "color": "#A78BFA"
+        },
+        {
+          "name": "Duplicate",
+          "trigger": "COLLISION",
+          "source": "@chain",
+          "other": "#2",
+          "first": "COUNT_BELOW",
+          "threshold1": 18,
+          "chance": 0.5,
+          "repeat": 8,
+          "action": "MULTIPLY",
+          "a": 1
+        },
+        {
+          "name": "Count milestone",
+          "trigger": "COUNT",
+          "source": "BALL",
+          "countThreshold": 7,
+          "action": "SOUND",
+          "a": 0.5,
+          "audio": {
+            "kind": "NOTE"
+          }
+        },
+        {
+          "name": "End",
+          "trigger": "TIME",
+          "period": 14,
+          "action": "STOP"
+        }
+      ],
+      "captions": [
+        {
+          "text": "COLOR CHAIN",
+          "y": 250,
+          "size": 80
+        },
+        {
+          "text": "{balls} BALLS · {time}s",
+          "x": 540,
+          "y": 1590,
+          "size": 46,
+          "align": 1,
+          "color": "#BFDBFE"
+        }
+      ]
+    }
+  ]
+}

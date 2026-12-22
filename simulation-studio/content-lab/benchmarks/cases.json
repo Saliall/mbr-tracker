@@ -1,0 +1,1734 @@
+[
+  {
+    "id": "empty",
+    "split": "calibration",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Empty",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [],
+      "rules": []
+    },
+    "meta": {
+      "id": "empty",
+      "profile": "chain",
+      "goal": {
+        "type": "event_count",
+        "event": "RULE_EXECUTE",
+        "min_count": 4
+      }
+    },
+    "expected": "FAIL",
+    "check": "first_action"
+  },
+  {
+    "id": "tiny",
+    "split": "calibration",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Tiny",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 270,
+          "y": 240,
+          "radius": 6,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 100
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 810,
+          "y": 190,
+          "radius": 6,
+          "color": "#FF8CC7",
+          "mode": "KINEMATIC",
+          "vy": 86
+        }
+      ],
+      "rules": []
+    },
+    "meta": {
+      "id": "tiny",
+      "profile": "race",
+      "goal": {
+        "type": "finish_line",
+        "ids": [
+          1,
+          2
+        ],
+        "axis": "y",
+        "direction": "gte",
+        "value": 1050,
+        "min_finishers": 2
+      }
+    },
+    "expected": "FAIL",
+    "check": "mobile_size"
+  },
+  {
+    "id": "idle",
+    "split": "calibration",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Idle",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 350,
+          "y": 400,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC"
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 730,
+          "y": 800,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC"
+        }
+      ],
+      "rules": []
+    },
+    "meta": {
+      "id": "idle",
+      "profile": "chain",
+      "goal": {
+        "type": "event_count",
+        "event": "RULE_EXECUTE",
+        "min_count": 4
+      }
+    },
+    "expected": "FAIL",
+    "check": "idle"
+  },
+  {
+    "id": "early_stop",
+    "split": "calibration",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Stop",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 270,
+          "y": 240,
+          "radius": 88,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 100
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 810,
+          "y": 190,
+          "radius": 88,
+          "color": "#FF8CC7",
+          "mode": "KINEMATIC",
+          "vy": 86
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "TIME",
+          "period": 1,
+          "action": "STOP"
+        }
+      ]
+    },
+    "meta": {
+      "id": "early_stop",
+      "profile": "race",
+      "goal": {
+        "type": "finish_line",
+        "ids": [
+          1,
+          2
+        ],
+        "axis": "y",
+        "direction": "gte",
+        "value": 1050,
+        "min_finishers": 2
+      }
+    },
+    "expected": "FAIL",
+    "check": "duration_completed"
+  },
+  {
+    "id": "offscreen",
+    "split": "calibration",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Lost",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 270,
+          "y": 400,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vx": -500
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 810,
+          "y": 900,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vx": 500
+        }
+      ],
+      "rules": []
+    },
+    "meta": {
+      "id": "offscreen",
+      "profile": "chain",
+      "goal": {
+        "type": "event_count",
+        "event": "RULE_EXECUTE",
+        "min_count": 4
+      }
+    },
+    "expected": "FAIL",
+    "check": "offscreen"
+  },
+  {
+    "id": "unreachable",
+    "split": "calibration",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Never finish",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 270,
+          "y": 240,
+          "radius": 88,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 100
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 810,
+          "y": 190,
+          "radius": 88,
+          "color": "#FF8CC7",
+          "mode": "KINEMATIC",
+          "vy": 86
+        }
+      ],
+      "rules": []
+    },
+    "meta": {
+      "id": "unreachable",
+      "profile": "race",
+      "goal": {
+        "type": "finish_line",
+        "ids": [
+          1,
+          2
+        ],
+        "axis": "y",
+        "direction": "gte",
+        "value": 1890,
+        "min_finishers": 2
+      }
+    },
+    "expected": "FAIL",
+    "check": "goal_achieved"
+  },
+  {
+    "id": "race-good",
+    "split": "calibration",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Visible race",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 270,
+          "y": 240,
+          "radius": 88,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 100
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 810,
+          "y": 190,
+          "radius": 88,
+          "color": "#FF8CC7",
+          "mode": "KINEMATIC",
+          "vy": 86
+        }
+      ],
+      "rules": []
+    },
+    "meta": {
+      "id": "race-good",
+      "profile": "race",
+      "goal": {
+        "type": "finish_line",
+        "ids": [
+          1,
+          2
+        ],
+        "axis": "y",
+        "direction": "gte",
+        "value": 1050,
+        "min_finishers": 2
+      }
+    },
+    "expected": "PASS",
+    "check": "goal_achieved"
+  },
+  {
+    "id": "cluster",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Stack",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "rotation": 16
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "rotation": 16
+        },
+        {
+          "id": 3,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "rotation": 16
+        },
+        {
+          "id": 4,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "rotation": 16
+        },
+        {
+          "id": 5,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "rotation": 16
+        },
+        {
+          "id": 6,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "rotation": 16
+        },
+        {
+          "id": 7,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "rotation": 16
+        },
+        {
+          "id": 8,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "rotation": 16
+        },
+        {
+          "id": 9,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "rotation": 16
+        },
+        {
+          "id": 10,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "rotation": 16
+        }
+      ],
+      "rules": []
+    },
+    "meta": {
+      "id": "cluster",
+      "profile": "chain",
+      "goal": {
+        "type": "event_count",
+        "event": "RULE_EXECUTE",
+        "min_count": 4
+      }
+    },
+    "expected": "FAIL",
+    "check": "cluster"
+  },
+  {
+    "id": "growth",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Unchecked growth",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC"
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "TIMER",
+          "target": "BALL",
+          "period": 0.25,
+          "action": "MULTIPLY",
+          "a": 3
+        }
+      ]
+    },
+    "meta": {
+      "id": "growth",
+      "profile": "multiplication",
+      "goal": {
+        "type": "multiply",
+        "min_balls": 100
+      }
+    },
+    "expected": "FAIL",
+    "check": "capacity"
+  },
+  {
+    "id": "early_destruction",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "All gone",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "RECT",
+          "x": 350,
+          "y": 870,
+          "w": 120,
+          "h": 110,
+          "color": "#FFAA55",
+          "health": 5
+        },
+        {
+          "id": 2,
+          "kind": "RECT",
+          "x": 500,
+          "y": 1020,
+          "w": 120,
+          "h": 110,
+          "color": "#FFAA55",
+          "health": 5
+        },
+        {
+          "id": 3,
+          "kind": "RECT",
+          "x": 650,
+          "y": 1170,
+          "w": 120,
+          "h": 110,
+          "color": "#FFAA55",
+          "health": 5
+        },
+        {
+          "id": 4,
+          "kind": "RECT",
+          "x": 800,
+          "y": 1320,
+          "w": 120,
+          "h": 110,
+          "color": "#FFAA55",
+          "health": 5
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "TIME",
+          "period": 1,
+          "action": "DAMAGE",
+          "target": "RECT",
+          "a": 100
+        }
+      ]
+    },
+    "meta": {
+      "id": "early_destruction",
+      "profile": "destruction",
+      "goal": {
+        "type": "destroy",
+        "ids": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "min_fraction": 1
+      }
+    },
+    "expected": "FAIL",
+    "check": "idle"
+  },
+  {
+    "id": "meaningless_motion",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "No chain",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 300,
+          "y": 330,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vx": 80,
+          "vy": 30
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 600,
+          "y": 900,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vx": -20,
+          "vy": 50
+        }
+      ],
+      "rules": []
+    },
+    "meta": {
+      "id": "meaningless_motion",
+      "profile": "chain",
+      "goal": {
+        "type": "event_count",
+        "event": "RULE_EXECUTE",
+        "min_count": 4
+      }
+    },
+    "expected": "FAIL",
+    "check": "goal_achieved"
+  },
+  {
+    "id": "gravity_change",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Unseen gravity",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 8,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC"
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "TIME",
+          "period": 6,
+          "action": "GRAVITY",
+          "a": 1000
+        }
+      ]
+    },
+    "meta": {
+      "id": "gravity_change",
+      "profile": "chain",
+      "goal": {
+        "type": "event_count",
+        "event": "RULE_EXECUTE",
+        "min_count": 1
+      }
+    },
+    "expected": "FAIL",
+    "check": "mobile_size"
+  },
+  {
+    "id": "collision_storm",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Storm",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 540,
+          "y": 960,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 3,
+          "kind": "BALL",
+          "x": 543,
+          "y": 960,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 4,
+          "kind": "BALL",
+          "x": 546,
+          "y": 960,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 5,
+          "kind": "BALL",
+          "x": 549,
+          "y": 960,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 6,
+          "kind": "BALL",
+          "x": 552,
+          "y": 960,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 7,
+          "kind": "BALL",
+          "x": 555,
+          "y": 960,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 8,
+          "kind": "BALL",
+          "x": 558,
+          "y": 960,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 9,
+          "kind": "BALL",
+          "x": 540,
+          "y": 963,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 10,
+          "kind": "BALL",
+          "x": 543,
+          "y": 963,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 11,
+          "kind": "BALL",
+          "x": 546,
+          "y": 963,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 12,
+          "kind": "BALL",
+          "x": 549,
+          "y": 963,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 13,
+          "kind": "BALL",
+          "x": 552,
+          "y": 963,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 14,
+          "kind": "BALL",
+          "x": 555,
+          "y": 963,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 15,
+          "kind": "BALL",
+          "x": 558,
+          "y": 963,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 16,
+          "kind": "BALL",
+          "x": 540,
+          "y": 966,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 17,
+          "kind": "BALL",
+          "x": 543,
+          "y": 966,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 18,
+          "kind": "BALL",
+          "x": 546,
+          "y": 966,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 19,
+          "kind": "BALL",
+          "x": 549,
+          "y": 966,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 20,
+          "kind": "BALL",
+          "x": 552,
+          "y": 966,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 21,
+          "kind": "BALL",
+          "x": 555,
+          "y": 966,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 22,
+          "kind": "BALL",
+          "x": 558,
+          "y": 966,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 23,
+          "kind": "BALL",
+          "x": 540,
+          "y": 969,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 24,
+          "kind": "BALL",
+          "x": 543,
+          "y": 969,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 25,
+          "kind": "BALL",
+          "x": 546,
+          "y": 969,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 26,
+          "kind": "BALL",
+          "x": 549,
+          "y": 969,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 27,
+          "kind": "BALL",
+          "x": 552,
+          "y": 969,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 28,
+          "kind": "BALL",
+          "x": 555,
+          "y": 969,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 29,
+          "kind": "BALL",
+          "x": 558,
+          "y": 969,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 30,
+          "kind": "BALL",
+          "x": 540,
+          "y": 972,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 31,
+          "kind": "BALL",
+          "x": 543,
+          "y": 972,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 32,
+          "kind": "BALL",
+          "x": 546,
+          "y": 972,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 33,
+          "kind": "BALL",
+          "x": 549,
+          "y": 972,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 34,
+          "kind": "BALL",
+          "x": 552,
+          "y": 972,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 35,
+          "kind": "BALL",
+          "x": 555,
+          "y": 972,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 36,
+          "kind": "BALL",
+          "x": 558,
+          "y": 972,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 37,
+          "kind": "BALL",
+          "x": 540,
+          "y": 975,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 38,
+          "kind": "BALL",
+          "x": 543,
+          "y": 975,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": -300,
+          "vy": 200
+        },
+        {
+          "id": 39,
+          "kind": "BALL",
+          "x": 546,
+          "y": 975,
+          "radius": 12,
+          "mode": "DYNAMIC",
+          "color": "#FFAA55",
+          "vx": 300,
+          "vy": 200
+        },
+        {
+          "id": 1,
+          "kind": "RING",
+          "radius": 120,
+          "x": 540,
+          "y": 960,
+          "thickness": 12,
+          "gap": 0,
+          "color": "#52F5CA"
+        }
+      ],
+      "rules": []
+    },
+    "meta": {
+      "id": "collision_storm",
+      "profile": "chain",
+      "goal": {
+        "type": "event_count",
+        "event": "RULE_EXECUTE",
+        "min_count": 4
+      }
+    },
+    "expected": "FAIL",
+    "check": "collisions"
+  },
+  {
+    "id": "destruction-good",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Staged destruction",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "RECT",
+          "x": 320,
+          "y": 730,
+          "w": 150,
+          "h": 160,
+          "color": "#FFAA55",
+          "health": 5
+        },
+        {
+          "id": 2,
+          "kind": "RECT",
+          "x": 470,
+          "y": 960,
+          "w": 150,
+          "h": 160,
+          "color": "#FFAA55",
+          "health": 5
+        },
+        {
+          "id": 3,
+          "kind": "RECT",
+          "x": 620,
+          "y": 1190,
+          "w": 150,
+          "h": 160,
+          "color": "#FFAA55",
+          "health": 5
+        },
+        {
+          "id": 4,
+          "kind": "RECT",
+          "x": 770,
+          "y": 1420,
+          "w": 150,
+          "h": 160,
+          "color": "#FFAA55",
+          "health": 5
+        },
+        {
+          "id": 9,
+          "kind": "RING",
+          "mode": "KINEMATIC",
+          "x": 540,
+          "y": 960,
+          "radius": 410,
+          "gap": 75,
+          "thickness": 22,
+          "rotation": 29,
+          "color": "#52F5CA"
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "TIME",
+          "period": 2,
+          "action": "DAMAGE",
+          "target": "#1",
+          "a": 100
+        },
+        {
+          "trigger": "TIME",
+          "period": 5,
+          "action": "DAMAGE",
+          "target": "#2",
+          "a": 100
+        },
+        {
+          "trigger": "TIME",
+          "period": 8,
+          "action": "DAMAGE",
+          "target": "#3",
+          "a": 100
+        },
+        {
+          "trigger": "TIME",
+          "period": 11,
+          "action": "DAMAGE",
+          "target": "#4",
+          "a": 100
+        }
+      ]
+    },
+    "meta": {
+      "id": "destruction-good",
+      "profile": "destruction",
+      "goal": {
+        "type": "destroy",
+        "ids": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "min_fraction": 1
+      }
+    },
+    "expected": "PASS",
+    "check": "goal_achieved"
+  },
+  {
+    "id": "loop-good",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Seam",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "POLYGON",
+          "mode": "KINEMATIC",
+          "x": 540,
+          "y": 960,
+          "radius": 290,
+          "sides": 5,
+          "rotation": 30,
+          "color": "#52F5CA"
+        }
+      ],
+      "rules": []
+    },
+    "meta": {
+      "id": "loop-good",
+      "profile": "loop",
+      "goal": {
+        "type": "loop",
+        "ids": [
+          1
+        ]
+      }
+    },
+    "expected": "PASS",
+    "check": "loop_state"
+  },
+  {
+    "id": "escape-control",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Open arc escape",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "RING",
+          "radius": 320,
+          "x": 300,
+          "y": 960,
+          "thickness": 24,
+          "gap": 100,
+          "color": "#52F5CA"
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 300,
+          "y": 960,
+          "radius": 60,
+          "color": "#52F5CA",
+          "mode": "DYNAMIC",
+          "vx": 60
+        }
+      ],
+      "rules": []
+    },
+    "meta": {
+      "id": "escape-control",
+      "profile": "escape",
+      "goal": {
+        "type": "escape",
+        "ids": [
+          2
+        ],
+        "min_fraction": 1
+      }
+    },
+    "expected": "PASS",
+    "check": "goal_achieved"
+  },
+  {
+    "id": "multiplication-control",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Measured cloning",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 200,
+          "y": 300,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 25
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 470,
+          "y": 650,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 25
+        },
+        {
+          "id": 3,
+          "kind": "BALL",
+          "x": 740,
+          "y": 1000,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 25
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "TIME",
+          "period": 2,
+          "action": "MULTIPLY",
+          "target": "#1",
+          "a": 1
+        },
+        {
+          "trigger": "TIME",
+          "period": 5,
+          "action": "MULTIPLY",
+          "target": "#2",
+          "a": 1
+        },
+        {
+          "trigger": "TIME",
+          "period": 8,
+          "action": "MULTIPLY",
+          "target": "#3",
+          "a": 1
+        }
+      ]
+    },
+    "meta": {
+      "id": "multiplication-control",
+      "profile": "multiplication",
+      "goal": {
+        "type": "multiply",
+        "min_balls": 6
+      }
+    },
+    "expected": "PASS",
+    "check": "goal_achieved"
+  },
+  {
+    "id": "chain-control",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Count cascade",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "RING",
+          "mode": "KINEMATIC",
+          "x": 540,
+          "y": 960,
+          "radius": 390,
+          "gap": 50,
+          "thickness": 26,
+          "rotation": 35,
+          "color": "#52F5CA"
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 540,
+          "y": 700,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 5
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "COUNT",
+          "countThreshold": 1,
+          "delay": 2.5,
+          "repeat": 1,
+          "action": "CREATE",
+          "kind": "BALL",
+          "a": 1,
+          "b": 0,
+          "x": 370,
+          "y": 1020,
+          "color": "#FF8CC7"
+        },
+        {
+          "trigger": "COUNT",
+          "countThreshold": 2,
+          "delay": 2.5,
+          "repeat": 1,
+          "action": "CREATE",
+          "kind": "BALL",
+          "a": 1,
+          "b": 0,
+          "x": 560,
+          "y": 1020,
+          "color": "#FF8CC7"
+        },
+        {
+          "trigger": "COUNT",
+          "countThreshold": 3,
+          "delay": 2.5,
+          "repeat": 1,
+          "action": "CREATE",
+          "kind": "BALL",
+          "a": 1,
+          "b": 0,
+          "x": 750,
+          "y": 1020,
+          "color": "#FF8CC7"
+        }
+      ]
+    },
+    "meta": {
+      "id": "chain-control",
+      "profile": "chain",
+      "goal": {
+        "type": "event_count",
+        "event": "RULE_EXECUTE",
+        "min_count": 3
+      }
+    },
+    "expected": "PASS",
+    "check": "chain_causality",
+    "known_mismatch": {
+      "actual": "FAIL",
+      "check": "progress_distribution",
+      "reason": "COUNT source wildcard includes rotor; initial parallel firings cluster in two time bins. Original expectation retained."
+    }
+  },
+  {
+    "id": "versus-review",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Counter alone",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 320,
+          "y": 500,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 45
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 750,
+          "y": 500,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 65
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "TIMER",
+          "target": "*",
+          "period": 1,
+          "action": "COUNTER",
+          "a": 1
+        }
+      ]
+    },
+    "meta": {
+      "id": "versus-review",
+      "profile": "versus",
+      "goal": {
+        "type": "counter",
+        "min_value": 6
+      }
+    },
+    "expected": "REVIEW",
+    "check": "winner",
+    "known_mismatch": {
+      "actual": "FAIL",
+      "check": "visible_coverage",
+      "reason": "Actual schematic pixel coverage is below threshold, in addition to unknown winner. Original expectation retained."
+    }
+  },
+  {
+    "id": "chain-causal-good",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Sequential ball-only cascade",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "RING",
+          "mode": "KINEMATIC",
+          "x": 540,
+          "y": 960,
+          "radius": 390,
+          "gap": 50,
+          "thickness": 26,
+          "rotation": 35,
+          "color": "#52F5CA"
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 540,
+          "y": 700,
+          "radius": 75,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 5
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "COUNT",
+          "countThreshold": 1,
+          "delay": 2.5,
+          "repeat": 1,
+          "action": "CREATE",
+          "kind": "BALL",
+          "a": 1,
+          "b": 0,
+          "x": 370,
+          "y": 1020,
+          "color": "#FF8CC7",
+          "source": "BALL"
+        },
+        {
+          "trigger": "COUNT",
+          "countThreshold": 2,
+          "delay": 2.5,
+          "repeat": 1,
+          "action": "CREATE",
+          "kind": "BALL",
+          "a": 1,
+          "b": 0,
+          "x": 560,
+          "y": 1020,
+          "color": "#FF8CC7",
+          "source": "BALL"
+        },
+        {
+          "trigger": "COUNT",
+          "countThreshold": 3,
+          "delay": 2.5,
+          "repeat": 1,
+          "action": "CREATE",
+          "kind": "BALL",
+          "a": 1,
+          "b": 0,
+          "x": 750,
+          "y": 1020,
+          "color": "#FF8CC7",
+          "source": "BALL"
+        }
+      ]
+    },
+    "meta": {
+      "id": "chain-causal-good",
+      "profile": "chain",
+      "goal": {
+        "type": "event_count",
+        "event": "RULE_EXECUTE",
+        "min_count": 3
+      }
+    },
+    "expected": "PASS",
+    "check": "chain_causality"
+  },
+  {
+    "id": "versus-review-readable",
+    "split": "holdout",
+    "scene": {
+      "format": "simulation-studio",
+      "version": 1,
+      "name": "Readable counter alone",
+      "seed": 701,
+      "seconds": 12,
+      "fps": 30,
+      "gravity": 0,
+      "background": "#101319",
+      "objects": [
+        {
+          "id": 1,
+          "kind": "BALL",
+          "x": 320,
+          "y": 500,
+          "radius": 105,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 45
+        },
+        {
+          "id": 2,
+          "kind": "BALL",
+          "x": 750,
+          "y": 500,
+          "radius": 105,
+          "color": "#52F5CA",
+          "mode": "KINEMATIC",
+          "vy": 65
+        }
+      ],
+      "rules": [
+        {
+          "trigger": "TIMER",
+          "target": "*",
+          "period": 1,
+          "action": "COUNTER",
+          "a": 1
+        }
+      ]
+    },
+    "meta": {
+      "id": "versus-review-readable",
+      "profile": "versus",
+      "goal": {
+        "type": "counter",
+        "min_value": 6
+      }
+    },
+    "expected": "REVIEW",
+    "check": "winner"
+  }
+]

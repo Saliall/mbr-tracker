@@ -1,0 +1,107 @@
+{
+  "format": "simulation-studio",
+  "version": 1,
+  "name": "cluster",
+  "seconds": 5,
+  "gravity": 0,
+  "counter": false,
+  "objects": [
+    {
+      "id": 1,
+      "kind": "BALL",
+      "x": 547,
+      "y": 962,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 2,
+      "kind": "BALL",
+      "x": 549,
+      "y": 964,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 3,
+      "kind": "BALL",
+      "x": 551,
+      "y": 966,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 4,
+      "kind": "BALL",
+      "x": 553,
+      "y": 968,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 5,
+      "kind": "BALL",
+      "x": 555,
+      "y": 970,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 6,
+      "kind": "BALL",
+      "x": 557,
+      "y": 972,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 7,
+      "kind": "BALL",
+      "x": 559,
+      "y": 974,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 8,
+      "kind": "BALL",
+      "x": 561,
+      "y": 976,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 9,
+      "kind": "BALL",
+      "x": 563,
+      "y": 978,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 10,
+      "kind": "BALL",
+      "x": 565,
+      "y": 980,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 11,
+      "kind": "BALL",
+      "x": 567,
+      "y": 982,
+      "radius": 15,
+      "collision": false
+    },
+    {
+      "id": 12,
+      "kind": "BALL",
+      "x": 569,
+      "y": 984,
+      "radius": 15,
+      "collision": false
+    }
+  ],
+  "rules": []
+}

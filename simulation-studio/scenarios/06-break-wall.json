@@ -1,0 +1,14 @@
+{
+  "format":"simulation-studio","version":1,"name":"Break the Wall","seed":120,"gravity":0,"seconds":14,"counter":false,"background":"#151627",
+  "objects":[
+    {"id":1,"kind":"GENERATOR","x":540,"y":1440,"angle":-90,"spawnSpeed":1100,"color":"#67E8F9","mechanics":{"interval":0.34,"limit":45,"particleRadius":21},"style":{"trail":0.5}},
+    {"id":2,"kind":"RECT","group":"blocks","health":30,"x":340,"y":840,"w":130,"h":84,"color":"#F59E0B","mechanics":{"destructible":true,"damage":65},"style":{"impact":true,"stroke":3}},
+    {"id":3,"kind":"RECT","group":"blocks","health":30,"x":540,"y":840,"w":130,"h":84,"color":"#F97316","mechanics":{"destructible":true,"damage":65},"style":{"impact":true,"stroke":3}},
+    {"id":4,"kind":"RECT","group":"blocks","health":30,"x":740,"y":840,"w":130,"h":84,"color":"#F59E0B","mechanics":{"destructible":true,"damage":65},"style":{"impact":true,"stroke":3}},
+    {"id":5,"kind":"RECT","group":"blocks","health":30,"x":440,"y":710,"w":130,"h":84,"color":"#FB7185","mechanics":{"destructible":true,"damage":65}},
+    {"id":6,"kind":"RECT","group":"blocks","health":30,"x":640,"y":710,"w":130,"h":84,"color":"#FB7185","mechanics":{"destructible":true,"damage":65}},
+    {"id":7,"kind":"LINE","x":540,"y":535,"w":760,"color":"#64748B"}
+  ],
+  "rules":[{"trigger":"COLLISION","source":"BALL","other":"@blocks","first":"STRENGTH_ABOVE","threshold1":0.1,"action":"COUNTER","a":1}],
+  "captions":[{"text":"BREAK THE WALL","y":260,"size":72},{"text":"HITS {counter}","y":1770,"size":46}]
+}

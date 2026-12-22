@@ -1,0 +1,12 @@
+{
+  "format":"simulation-studio","version":1,"name":"Portal Loop","seed":931,"gravity":530,"seconds":15,"counter":false,"background":"#0B1428",
+  "objects":[
+    {"id":10,"kind":"PORTAL","name":"Entrance","x":540,"y":1260,"angle":90,"radius":110,"color":"#2DD4BF","mechanics":{"portalTarget":11},"style":{"halo":12}},
+    {"id":11,"kind":"PORTAL","name":"Exit","x":540,"y":510,"radius":80,"angle":90,"color":"#C084FC","mechanics":{"portalTarget":10},"style":{"halo":12}},
+    {"id":20,"kind":"BALL","x":540,"y":755,"radius":28,"vx":0,"vy":240,"color":"#FDE68A","style":{"trail":1,"impact":true},"audio":{"kind":"WOOD"}},
+    {"id":21,"kind":"BALL","x":565,"y":930,"radius":19,"vx":0,"vy":120,"color":"#F472B6","style":{"trail":0.8}},
+    {"id":30,"kind":"ZONE","x":540,"y":1040,"radius":110,"color":"#60A5FA","mechanics":{"speedFactor":0.9},"style":{"opacity":0.2}},
+    {"id":40,"kind":"LINE","x":540,"y":1500,"w":760,"color":"#64748B"}
+  ],
+  "captions":[{"text":"PORTAL LOOP","y":270,"size":75},{"text":"{time}s","y":1650,"size":48}]
+}

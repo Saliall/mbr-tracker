@@ -1,0 +1,27 @@
+{
+  "format": "simulation-studio",
+  "version": 1,
+  "name": "runaway-growth",
+  "seconds": 5,
+  "gravity": 0,
+  "counter": false,
+  "objects": [
+    {
+      "id": 1,
+      "kind": "BALL",
+      "x": 540,
+      "y": 960,
+      "radius": 15,
+      "collision": false
+    }
+  ],
+  "rules": [
+    {
+      "trigger": "TIMER",
+      "period": 0.1,
+      "action": "MULTIPLY",
+      "target": "BALL",
+      "a": 3
+    }
+  ]
+}

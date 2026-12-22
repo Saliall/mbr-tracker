@@ -1,0 +1,19 @@
+{
+  "format": "simulation-studio",
+  "version": 1,
+  "name": "escape",
+  "seconds": 5,
+  "gravity": 0,
+  "counter": false,
+  "objects": [
+    {
+      "id": 1,
+      "kind": "BALL",
+      "x": 540,
+      "y": 960,
+      "radius": 15,
+      "vx": 1000
+    }
+  ],
+  "rules": []
+}

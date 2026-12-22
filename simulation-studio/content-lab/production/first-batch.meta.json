@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "index": 1,
+      "id": "break-grid-001",
+      "profile": "destruction",
+      "goal": {
+        "type": "destroy",
+        "ids": [
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          112,
+          113,
+          114,
+          115
+        ],
+        "min_fraction": 1
+      }
+    },
+    {
+      "index": 2,
+      "id": "speed-gate-race-001",
+      "profile": "race",
+      "goal": {
+        "type": "finish_line",
+        "ids": [
+          10,
+          11,
+          12,
+          13
+        ],
+        "axis": "y",
+        "direction": "gte",
+        "value": 1540,
+        "min_finishers": 4
+      }
+    },
+    {
+      "index": 3,
+      "id": "neon-reservoir-001",
+      "profile": "multiplication",
+      "goal": {
+        "type": "multiply",
+        "min_balls": 30
+      }
+    }
+  ]
+}

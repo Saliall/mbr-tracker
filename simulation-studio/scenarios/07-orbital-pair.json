@@ -1,0 +1,13 @@
+{
+  "format":"simulation-studio","version":1,"name":"Orbital Pair","seed":31,"gravity":0,"seconds":15,"counter":false,
+  "background":"#090C1B","backgroundStyle":{"gradient":true,"second":"#17284F"},
+  "objects":[
+    {"id":1,"kind":"FIELD","x":540,"y":960,"radius":450,"mechanics":{"strength":650},"color":"#93C5FD","style":{"opacity":0.10}},
+    {"id":2,"kind":"FIELD","x":690,"y":960,"radius":140,"mechanics":{"strength":-1200},"color":"#FB923C","style":{"opacity":0.35}},
+    {"id":3,"kind":"RING","radius":455,"gap":0,"thickness":12,"color":"#334155"},
+    {"id":4,"kind":"BALL","x":540,"y":650,"radius":20,"vx":340,"vy":0,"color":"#67E8F9","style":{"trail":2,"cycle":true}},
+    {"id":5,"kind":"BALL","x":540,"y":1240,"radius":26,"vx":-390,"vy":0,"color":"#FB7185","style":{"trail":2,"cycle":true}},
+    {"id":6,"kind":"POLYGON","mode":"KINEMATIC","x":540,"y":960,"radius":75,"sides":6,"rotation":45,"color":"#1E3A8A","style":{"stroke":5,"outline":"#60A5FA"}}
+  ],
+  "captions":[{"text":"ORBITAL PAIR","y":290,"size":80}]
+}

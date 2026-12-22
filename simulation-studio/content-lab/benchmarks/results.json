@@ -1,0 +1,889 @@
+[
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "empty",
+    "split": "calibration",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "first_action",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 5.2195767860000615,
+    "failed_or_review": [
+      {
+        "id": "visible_coverage",
+        "status": "FAIL",
+        "actual": 0.0,
+        "threshold": 0.018,
+        "detail": "Schematic visible geometry pixel union, labels and effects excluded"
+      },
+      {
+        "id": "composition_extent",
+        "status": "FAIL",
+        "actual": 0.0,
+        "threshold": 0.08,
+        "detail": "Schematic enclosing rectangle; diagnostic proxy"
+      },
+      {
+        "id": "contrast",
+        "status": "REVIEW",
+        "actual": null,
+        "threshold": 1.6,
+        "detail": "Schematic geometry/background contrast ratio; measurement unavailable"
+      },
+      {
+        "id": "first_action",
+        "status": "FAIL",
+        "actual": null,
+        "threshold": 3,
+        "detail": "Sampled visible activity begins"
+      },
+      {
+        "id": "idle",
+        "status": "FAIL",
+        "actual": 12.0,
+        "threshold": 4,
+        "detail": "Longest sampled interval without visible state change"
+      },
+      {
+        "id": "chain_causality",
+        "status": "REVIEW",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Causally triggered rule executions, excluding independent TIME/TIMER/START events; does not prove a visually meaningful causal chain"
+      },
+      {
+        "id": "goal_events",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Exact count of declared engine trace events"
+      },
+      {
+        "id": "goal_achieved",
+        "status": "FAIL",
+        "actual": false,
+        "threshold": true,
+        "detail": "Declared measurable objective"
+      },
+      {
+        "id": "progress_distribution",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 3,
+        "detail": "Distinct one-second bins containing goal-progress events"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "tiny",
+    "split": "calibration",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "mobile_size",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 2.103222712000047,
+    "failed_or_review": [
+      {
+        "id": "visible_coverage",
+        "status": "FAIL",
+        "actual": 8.487654320987654e-05,
+        "threshold": 0.018,
+        "detail": "Schematic visible geometry pixel union, labels and effects excluded"
+      },
+      {
+        "id": "composition_extent",
+        "status": "FAIL",
+        "actual": 0.03833333333333333,
+        "threshold": 0.08,
+        "detail": "Schematic enclosing rectangle; diagnostic proxy"
+      },
+      {
+        "id": "mobile_size",
+        "status": "FAIL",
+        "actual": 11.941642642883693,
+        "threshold": 24,
+        "detail": "Median visible mobile equivalent-area diameter in 1080px canvas"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "idle",
+    "split": "calibration",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "idle",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 1.217984261999959,
+    "failed_or_review": [
+      {
+        "id": "visible_coverage",
+        "status": "FAIL",
+        "actual": 0.016882716049382716,
+        "threshold": 0.018,
+        "detail": "Schematic visible geometry pixel union, labels and effects excluded"
+      },
+      {
+        "id": "first_action",
+        "status": "FAIL",
+        "actual": null,
+        "threshold": 3,
+        "detail": "Sampled visible activity begins"
+      },
+      {
+        "id": "idle",
+        "status": "FAIL",
+        "actual": 12.0,
+        "threshold": 4,
+        "detail": "Longest sampled interval without visible state change"
+      },
+      {
+        "id": "chain_causality",
+        "status": "REVIEW",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Causally triggered rule executions, excluding independent TIME/TIMER/START events; does not prove a visually meaningful causal chain"
+      },
+      {
+        "id": "goal_events",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Exact count of declared engine trace events"
+      },
+      {
+        "id": "goal_achieved",
+        "status": "FAIL",
+        "actual": false,
+        "threshold": true,
+        "detail": "Declared measurable objective"
+      },
+      {
+        "id": "progress_distribution",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 3,
+        "detail": "Distinct one-second bins containing goal-progress events"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "early_stop",
+    "split": "calibration",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "duration_completed",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 0.869505710999988,
+    "failed_or_review": [
+      {
+        "id": "duration_completed",
+        "status": "FAIL",
+        "actual": 1.0,
+        "threshold": 12.0,
+        "detail": "Simulation must complete requested duration"
+      },
+      {
+        "id": "composition_extent",
+        "status": "FAIL",
+        "actual": 0.07941743827160494,
+        "threshold": 0.08,
+        "detail": "Schematic enclosing rectangle; diagnostic proxy"
+      },
+      {
+        "id": "goal_racers",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 2,
+        "detail": "Unique sampled finish-line crossings"
+      },
+      {
+        "id": "goal_achieved",
+        "status": "FAIL",
+        "actual": false,
+        "threshold": true,
+        "detail": "Declared measurable objective"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "offscreen",
+    "split": "calibration",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "offscreen",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 1.3913385370000242,
+    "failed_or_review": [
+      {
+        "id": "visible_coverage",
+        "status": "FAIL",
+        "actual": 0.0,
+        "threshold": 0.018,
+        "detail": "Schematic visible geometry pixel union, labels and effects excluded"
+      },
+      {
+        "id": "composition_extent",
+        "status": "FAIL",
+        "actual": 0.0,
+        "threshold": 0.08,
+        "detail": "Schematic enclosing rectangle; diagnostic proxy"
+      },
+      {
+        "id": "offscreen",
+        "status": "FAIL",
+        "actual": 11.25,
+        "threshold": 1.5,
+        "detail": "Sustained fraction of mobile bodies outside conservative bounds"
+      },
+      {
+        "id": "idle",
+        "status": "FAIL",
+        "actual": 11.25,
+        "threshold": 4,
+        "detail": "Longest sampled interval without visible state change"
+      },
+      {
+        "id": "chain_causality",
+        "status": "REVIEW",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Causally triggered rule executions, excluding independent TIME/TIMER/START events; does not prove a visually meaningful causal chain"
+      },
+      {
+        "id": "goal_events",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Exact count of declared engine trace events"
+      },
+      {
+        "id": "goal_achieved",
+        "status": "FAIL",
+        "actual": false,
+        "threshold": true,
+        "detail": "Declared measurable objective"
+      },
+      {
+        "id": "progress_distribution",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 3,
+        "detail": "Distinct one-second bins containing goal-progress events"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "unreachable",
+    "split": "calibration",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "goal_achieved",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 2.7827774610000233,
+    "failed_or_review": [
+      {
+        "id": "goal_racers",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 2,
+        "detail": "Unique sampled finish-line crossings"
+      },
+      {
+        "id": "goal_achieved",
+        "status": "FAIL",
+        "actual": false,
+        "threshold": true,
+        "detail": "Declared measurable objective"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": true,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "race-good",
+    "split": "calibration",
+    "expected": "PASS",
+    "status": "PASS",
+    "required_check": "goal_achieved",
+    "required_check_status": "PASS",
+    "matched": true,
+    "elapsed_s": 2.3271532750000006,
+    "failed_or_review": []
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "cluster",
+    "split": "holdout",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "cluster",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 2.2110806680000223,
+    "failed_or_review": [
+      {
+        "id": "visible_coverage",
+        "status": "FAIL",
+        "actual": 0.00849537037037037,
+        "threshold": 0.018,
+        "detail": "Schematic visible geometry pixel union, labels and effects excluded"
+      },
+      {
+        "id": "composition_extent",
+        "status": "FAIL",
+        "actual": 0.010563271604938272,
+        "threshold": 0.08,
+        "detail": "Schematic enclosing rectangle; diagnostic proxy"
+      },
+      {
+        "id": "overlap",
+        "status": "FAIL",
+        "actual": 12.0,
+        "threshold": 2,
+        "detail": "Duration proxy of severe mobile pixel overlap"
+      },
+      {
+        "id": "cluster",
+        "status": "FAIL",
+        "actual": 12.0,
+        "threshold": 2,
+        "detail": "Sustained ball cluster in diagnostic grid"
+      },
+      {
+        "id": "chain_causality",
+        "status": "REVIEW",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Causally triggered rule executions, excluding independent TIME/TIMER/START events; does not prove a visually meaningful causal chain"
+      },
+      {
+        "id": "goal_events",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Exact count of declared engine trace events"
+      },
+      {
+        "id": "goal_achieved",
+        "status": "FAIL",
+        "actual": false,
+        "threshold": true,
+        "detail": "Declared measurable objective"
+      },
+      {
+        "id": "progress_distribution",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 3,
+        "detail": "Distinct one-second bins containing goal-progress events"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "growth",
+    "split": "holdout",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "capacity",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 5.7410319300000765,
+    "failed_or_review": [
+      {
+        "id": "capacity",
+        "status": "FAIL",
+        "actual": {
+          "body_capacity": 8524,
+          "rule_action_budget": 45
+        },
+        "threshold": {},
+        "detail": "Runtime capacity or execution limits reached"
+      },
+      {
+        "id": "overlap",
+        "status": "FAIL",
+        "actual": 11.0,
+        "threshold": 2,
+        "detail": "Duration proxy of severe mobile pixel overlap"
+      },
+      {
+        "id": "idle",
+        "status": "FAIL",
+        "actual": 11.0,
+        "threshold": 4,
+        "detail": "Longest sampled interval without visible state change"
+      },
+      {
+        "id": "post_goal_idle",
+        "status": "FAIL",
+        "actual": 11.0,
+        "threshold": 3,
+        "detail": "Idle tail after declared payoff"
+      },
+      {
+        "id": "early_goal",
+        "status": "FAIL",
+        "actual": 1.0,
+        "threshold": 3.0,
+        "detail": "Objective reached very early; verify remaining action is meaningful"
+      },
+      {
+        "id": "progress_distribution",
+        "status": "FAIL",
+        "actual": 2,
+        "threshold": 3,
+        "detail": "Distinct one-second bins containing goal-progress events"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "early_destruction",
+    "split": "holdout",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "idle",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 1.6641706020000129,
+    "failed_or_review": [
+      {
+        "id": "visible_coverage",
+        "status": "FAIL",
+        "actual": 0.0,
+        "threshold": 0.018,
+        "detail": "Schematic visible geometry pixel union, labels and effects excluded"
+      },
+      {
+        "id": "composition_extent",
+        "status": "FAIL",
+        "actual": 0.0,
+        "threshold": 0.08,
+        "detail": "Schematic enclosing rectangle; diagnostic proxy"
+      },
+      {
+        "id": "idle",
+        "status": "FAIL",
+        "actual": 11.0,
+        "threshold": 4,
+        "detail": "Longest sampled interval without visible state change"
+      },
+      {
+        "id": "post_goal_idle",
+        "status": "FAIL",
+        "actual": 11.0,
+        "threshold": 3,
+        "detail": "Idle tail after declared payoff"
+      },
+      {
+        "id": "early_goal",
+        "status": "FAIL",
+        "actual": 1.0,
+        "threshold": 3.0,
+        "detail": "Objective reached very early; verify remaining action is meaningful"
+      },
+      {
+        "id": "progress_distribution",
+        "status": "FAIL",
+        "actual": 1,
+        "threshold": 3,
+        "detail": "Distinct one-second bins containing goal-progress events"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "meaningless_motion",
+    "split": "holdout",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "goal_achieved",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 2.7244903099999647,
+    "failed_or_review": [
+      {
+        "id": "visible_coverage",
+        "status": "FAIL",
+        "actual": 0.016875,
+        "threshold": 0.018,
+        "detail": "Schematic visible geometry pixel union, labels and effects excluded"
+      },
+      {
+        "id": "chain_causality",
+        "status": "REVIEW",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Causally triggered rule executions, excluding independent TIME/TIMER/START events; does not prove a visually meaningful causal chain"
+      },
+      {
+        "id": "goal_events",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Exact count of declared engine trace events"
+      },
+      {
+        "id": "goal_achieved",
+        "status": "FAIL",
+        "actual": false,
+        "threshold": true,
+        "detail": "Declared measurable objective"
+      },
+      {
+        "id": "progress_distribution",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 3,
+        "detail": "Distinct one-second bins containing goal-progress events"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "gravity_change",
+    "split": "holdout",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "mobile_size",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 2.1667816750000384,
+    "failed_or_review": [
+      {
+        "id": "visible_coverage",
+        "status": "FAIL",
+        "actual": 7.716049382716049e-05,
+        "threshold": 0.018,
+        "detail": "Schematic visible geometry pixel union, labels and effects excluded"
+      },
+      {
+        "id": "composition_extent",
+        "status": "FAIL",
+        "actual": 9.259259259259259e-05,
+        "threshold": 0.08,
+        "detail": "Schematic enclosing rectangle; diagnostic proxy"
+      },
+      {
+        "id": "mobile_size",
+        "status": "FAIL",
+        "actual": 14.27299292922217,
+        "threshold": 24,
+        "detail": "Median visible mobile equivalent-area diameter in 1080px canvas"
+      },
+      {
+        "id": "first_action",
+        "status": "FAIL",
+        "actual": 5.875,
+        "threshold": 3,
+        "detail": "Sampled visible activity begins"
+      },
+      {
+        "id": "idle",
+        "status": "FAIL",
+        "actual": 6.0,
+        "threshold": 4,
+        "detail": "Longest sampled interval without visible state change"
+      },
+      {
+        "id": "chain_causality",
+        "status": "REVIEW",
+        "actual": 0,
+        "threshold": 1,
+        "detail": "Causally triggered rule executions, excluding independent TIME/TIMER/START events; does not prove a visually meaningful causal chain"
+      },
+      {
+        "id": "post_goal_idle",
+        "status": "FAIL",
+        "actual": 6.0,
+        "threshold": 3,
+        "detail": "Idle tail after declared payoff"
+      },
+      {
+        "id": "progress_distribution",
+        "status": "FAIL",
+        "actual": 1,
+        "threshold": 3,
+        "detail": "Distinct one-second bins containing goal-progress events"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "collision_storm",
+    "split": "holdout",
+    "expected": "FAIL",
+    "status": "FAIL",
+    "required_check": "collisions",
+    "required_check_status": "FAIL",
+    "matched": true,
+    "elapsed_s": 1.9946099019999792,
+    "failed_or_review": [
+      {
+        "id": "visible_coverage",
+        "status": "FAIL",
+        "actual": 0.012430555555555556,
+        "threshold": 0.018,
+        "detail": "Schematic visible geometry pixel union, labels and effects excluded"
+      },
+      {
+        "id": "composition_extent",
+        "status": "FAIL",
+        "actual": 0.030625,
+        "threshold": 0.08,
+        "detail": "Schematic enclosing rectangle; diagnostic proxy"
+      },
+      {
+        "id": "mobile_size",
+        "status": "FAIL",
+        "actual": 23.883285285767386,
+        "threshold": 24,
+        "detail": "Median visible mobile equivalent-area diameter in 1080px canvas"
+      },
+      {
+        "id": "collisions",
+        "status": "FAIL",
+        "actual": 836,
+        "threshold": 120,
+        "detail": "Exact collision count in aligned one-second bins"
+      },
+      {
+        "id": "audio_density",
+        "status": "FAIL",
+        "actual": 752,
+        "threshold": 80,
+        "detail": "Candidate audio-event density"
+      },
+      {
+        "id": "audio_density_review",
+        "status": "REVIEW",
+        "actual": 752,
+        "threshold": 32,
+        "detail": "Potential sonic clutter; listen to final render"
+      },
+      {
+        "id": "chain_causality",
+        "status": "REVIEW",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Causally triggered rule executions, excluding independent TIME/TIMER/START events; does not prove a visually meaningful causal chain"
+      },
+      {
+        "id": "goal_events",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 4,
+        "detail": "Exact count of declared engine trace events"
+      },
+      {
+        "id": "goal_achieved",
+        "status": "FAIL",
+        "actual": false,
+        "threshold": true,
+        "detail": "Declared measurable objective"
+      },
+      {
+        "id": "progress_distribution",
+        "status": "FAIL",
+        "actual": 0,
+        "threshold": 3,
+        "detail": "Distinct one-second bins containing goal-progress events"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": true,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "destruction-good",
+    "split": "holdout",
+    "expected": "PASS",
+    "status": "PASS",
+    "required_check": "goal_achieved",
+    "required_check_status": "PASS",
+    "matched": true,
+    "elapsed_s": 2.351419359999909,
+    "failed_or_review": []
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "loop-good",
+    "split": "holdout",
+    "expected": "PASS",
+    "status": "PASS",
+    "required_check": "loop_state",
+    "required_check_status": "PASS",
+    "matched": true,
+    "elapsed_s": 1.2328661550000106,
+    "failed_or_review": []
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "escape-control",
+    "split": "holdout",
+    "expected": "PASS",
+    "status": "PASS",
+    "required_check": "goal_achieved",
+    "required_check_status": "PASS",
+    "matched": true,
+    "elapsed_s": 1.5947089180000376,
+    "failed_or_review": []
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "multiplication-control",
+    "split": "holdout",
+    "expected": "PASS",
+    "status": "PASS",
+    "required_check": "goal_achieved",
+    "required_check_status": "PASS",
+    "matched": true,
+    "elapsed_s": 1.6358753739999656,
+    "failed_or_review": []
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": {
+      "actual": "FAIL",
+      "check": "progress_distribution",
+      "reason": "COUNT source wildcard includes rotor; initial parallel firings cluster in two time bins. Original expectation retained."
+    },
+    "id": "chain-control",
+    "split": "holdout",
+    "expected": "PASS",
+    "status": "FAIL",
+    "required_check": "chain_causality",
+    "required_check_status": "PASS",
+    "matched": false,
+    "elapsed_s": 3.7723607830000674,
+    "failed_or_review": [
+      {
+        "id": "progress_distribution",
+        "status": "FAIL",
+        "actual": 2,
+        "threshold": 3,
+        "detail": "Distinct one-second bins containing goal-progress events"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": {
+      "actual": "FAIL",
+      "check": "visible_coverage",
+      "reason": "Actual schematic pixel coverage is below threshold, in addition to unknown winner. Original expectation retained."
+    },
+    "id": "versus-review",
+    "split": "holdout",
+    "expected": "REVIEW",
+    "status": "FAIL",
+    "required_check": "winner",
+    "required_check_status": "REVIEW",
+    "matched": false,
+    "elapsed_s": 2.7098398690000067,
+    "failed_or_review": [
+      {
+        "id": "visible_coverage",
+        "status": "FAIL",
+        "actual": 0.016936728395061728,
+        "threshold": 0.018,
+        "detail": "Schematic visible geometry pixel union, labels and effects excluded"
+      },
+      {
+        "id": "composition_extent",
+        "status": "FAIL",
+        "actual": 0.07608024691358024,
+        "threshold": 0.08,
+        "detail": "Schematic enclosing rectangle; diagnostic proxy"
+      },
+      {
+        "id": "winner",
+        "status": "REVIEW",
+        "actual": null,
+        "threshold": "explicit opposing-team outcome",
+        "detail": "Counter alone cannot establish winner or readable team progress"
+      }
+    ]
+  },
+  {
+    "content_vs_plain_identical": true,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "chain-causal-good",
+    "split": "holdout",
+    "expected": "PASS",
+    "status": "PASS",
+    "required_check": "chain_causality",
+    "required_check_status": "PASS",
+    "matched": true,
+    "elapsed_s": 1.9268749039999875,
+    "failed_or_review": []
+  },
+  {
+    "content_vs_plain_identical": null,
+    "regression_ok": true,
+    "known_mismatch": null,
+    "id": "versus-review-readable",
+    "split": "holdout",
+    "expected": "REVIEW",
+    "status": "REVIEW",
+    "required_check": "winner",
+    "required_check_status": "REVIEW",
+    "matched": true,
+    "elapsed_s": 2.1091697690000046,
+    "failed_or_review": [
+      {
+        "id": "winner",
+        "status": "REVIEW",
+        "actual": null,
+        "threshold": "explicit opposing-team outcome",
+        "detail": "Counter alone cannot establish winner or readable team progress"
+      }
+    ]
+  }
+]

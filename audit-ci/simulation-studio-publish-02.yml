@@ -1,0 +1,58 @@
+name: Publish verified Simulation Studio 0.2.0
+on:
+  push:
+    branches: [dot/simulation-studio]
+    paths: ['.github/workflows/simulation-studio-publish-02.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OLD_SHA: 4e654689e6f4a77a098db08117cf54ec5f7d33f9
+      NEW_SHA: 7052d19f16675bde3fc45f5518832a6f7dbe53c5
+      OLD_HASH: 81746671e5cf07d3e9fbcf7e869ce53253443a759f21b5d1d17bffa763ba7c38
+      NEW_HASH: 65b559a9e0713e1303503b40dfa18ff68c361706dc3a1ce28f265743846c9620
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/157505881364" --jq .conclusion | grep -Fx success
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51016600869" --jq .head_sha | grep -Fx "$NEW_SHA"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51013081122
+          name: SimulationStudio-0.1.0-apk
+          path: release-old
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51016600869
+          name: SimulationStudio-0.2.0-apk
+          path: release-new
+      - name: Create exact tags and publish verified assets
+        run: |
+          set -euo pipefail
+          echo "$OLD_HASH  release-old/SimulationStudio-0.1.0.apk" | sha256sum -c
+          echo "$NEW_HASH  release-new/SimulationStudio-0.2.0.apk" | sha256sum -c
+          for version in 0.1.0 0.2.0; do
+            tag=simulation-studio-v$version
+            if [[ "$version" = 0.1.0 ]]; then sha=$OLD_SHA; hash=$OLD_HASH; dir=release-old; else sha=$NEW_SHA; hash=$NEW_HASH; dir=release-new; fi
+            if git ls-remote --tags origin "refs/tags/$tag" | grep -q .; then
+              test "$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)" = "$sha"
+            else
+              git tag "$tag" "$sha"
+              git push origin "refs/tags/$tag"
+            fi
+            if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release create "$tag" "$dir/SimulationStudio-$version.apk" "$dir/SimulationStudio-$version.apk.sha256" --verify-tag --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --title "Simulation Studio $version (Android)" --notes "Independent Simulation Studio build. Verified APK; not a Desert Ninja update."
+            fi
+            actual=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq ".assets[]|select(.name==\"SimulationStudio-$version.apk\")|.digest")
+            test "$actual" = "sha256:$hash"
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '{tag:.tag_name,assets:[.assets[]|{name,digest,url:.browser_download_url,state}],prerelease,draft}'
+          done
