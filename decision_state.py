@@ -512,6 +512,7 @@ def actual(raw):
         folded=[n for n,p in h.players.items() if p.folded],
         actions=h.actions,
         reveals=h.reveals,
+        ante_refunds=h.ante_refunds,
         players={
             n: dict(
                 cards=list(p.cards),

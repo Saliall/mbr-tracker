@@ -71,16 +71,16 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
             <table><thead><tr>{['Database','File size','Rush','Final','Tournaments','History','Schema'].map(x=><th key={x}>{t(x)}</th>)}</tr></thead>
               <tbody>{files.map(f=><tr key={f.id}>
                 <td><button className={'btn '+(key===f.id?'selected':'')} onClick={()=>{reset(); select(f.id)}}>{f.active?'✓ ':''}{f.name}</button></td>
-                {f.error ? <td colSpan={6}>{f.error}</td> : <><td>{f.size.toLocaleString(locale())} {t("B")}</td><td>{f.rush}</td><td>{f.final}</td><td>{f.tournaments}</td>
+                {f.error ? <td colSpan={6}>{localError(f.error)}</td> : <><td>{f.size.toLocaleString(locale())} {t("B")}</td><td>{f.rush}</td><td>{f.final}</td><td>{f.tournaments}</td>
                   <td>{f.start?.slice(0,10) ?? '—'} – {f.end?.slice(0,10) ?? '—'}</td><td>{f.version}</td></>}
               </tr>)}</tbody>
             </table>
           </div>
           {!!recovery.length && <section aria-label={t("Archive recovery")}>
             <h3>{t("Archive recovery")}</h3>
-            <p>{t("A safety copy remains after an interrupted removal. Recovering verifies it and creates a separate database. Your active database and the safety copy stay unchanged.")}</p>
+            <p>{t("An interrupted operation or a missing catalogue can leave a disconnected database. Recovery verifies it and creates a separate entry without switching databases or overwriting its source.")}</p>
             {recovery.map(item=><button type="button" className="btn" key={item.token}
-              onClick={()=>{reset();setToken(item.token);setForm('recover_copy')}}>{t("Recover")} {item.name}…</button>)}
+              onClick={()=>{reset();setToken(item.token);setForm('recover_copy')}}>{t("Recover")} {t(item.name)}…</button>)}
           </section>}
           <p style={{overflowWrap:'anywhere',marginBlock:12}}>{selected?.path}</p>
           <div className="flex flex-wrap gap-2">
@@ -93,7 +93,7 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
               onClick={()=>{reset(); setForm('copy');load([''])}}>{t("Copy from active…")}</button>
           </div>
           {form && form!=='copy' && <form className="mt-4" onSubmit={e=>{e.preventDefault();perform(form)}}>
-            <p>{form==='remove' ? `${selected?.owned?'Permanently delete file':'Unregister only, keep file'}: type “${selected?.name}” to confirm.` : form==='classify_copy' ? t("A new verified copy will be created. Only proven stages will change. The original and active database will stay as they are.") : t("Enter a unique display name.")}</p>
+            <p>{form==='remove' ? formatMessage(selected?.owned?"Permanently delete this database file? Enter its exact name: {name}":"Remove this entry without deleting its file? Enter its exact name: {name}",{name:selected?.name}) : form==='classify_copy' ? t("A new verified copy will be created. Only proven stages will change. The original and active database will stay as they are.") : t("Enter a unique display name.")}</p>
             {form==='classify_copy' && <label style={{display:'block',marginBlock:'8px'}}><input type="checkbox" checked={withSummaries}
               onChange={event=>setWithSummaries(event.target.checked)} /> {t("Use original PokerCraft tournament summaries (optional)")}</label>}
             <input className="btn" required maxLength={100} value={name} onChange={e=>edit(e.target.value)} placeholder={t("Database name")}/>{' '}
@@ -106,7 +106,7 @@ export function DatabaseManager({ disabled,onActiveChange }: { disabled:boolean;
             <button className="btn" disabled={history.length<2} onClick={()=>load(history.slice(0,-1))}>{t("Previous")}</button>{' '}
             <button className="btn" disabled={rows.length<=100} onClick={()=>load([...history,rows[99].id])}>{t("Next")}</button>
             <div style={{maxHeight:'22vh',overflow:'auto',marginBlock:12}}>
-              {!rows.length && !busy && 'No matching hands'}
+              {!rows.length && !busy && t("No matching hands")}
               {rows.slice(0,100).map(r=><label key={r.id} style={{display:'block'}}>
                 <input type="checkbox" checked={ids.includes(r.id)} onChange={e=>pick(e.target.checked?[...ids,r.id]:ids.filter(i=>i!==r.id))}/> {r.id} {t("· Tournament")} {r.tournament} · {r.stage} · {r.played}
               </label>)}

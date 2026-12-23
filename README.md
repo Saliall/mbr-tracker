@@ -1,54 +1,37 @@
-# MBR Rush Tracker
+# MBR Tracker
 
-Development alpha: offline, post-session Mystery Battle Royale hand analysis. Direct PokerCraft TXT/ZIP import; no conversion, live HUD, poker client integration or remote hand data.
+Локальный Windows-трекер для **послесессионного** разбора Mystery Battle Royale: Rush и Final, профиль игрока, матрицы частот с переходом к конкретным раздачам и реплееру, сессии, турниры и цели Leak Tracker. Клиент покер-рума не подключается. Это не HUD и не подсказчик во время игры.
 
-## Development
-Python 3.12+ and a C++17 compiler. Linux: compile with g++ -O3 -std=c++17 -shared -fPIC equity.cpp -o equity.so. Windows (x64 developer prompt): cl /O2 /std:c++17 /LD equity.cpp /Fe:equity.dll. Run python -m unittest -v test_core; start python app.py.
+### Начало работы на Windows
 
-The SQLite database lives outside the application. Do not commit any private hand histories or databases. Only synthetic tests are included.
+1. Сохраните предоставленный **MBRTrackerUI.exe** в свою папку и запустите его. Для готовой сборки не нужны Python, Node или установка второго трекера. Закрытый RC не скачивает обновления из публичного Alpha-канала. Оставьте предыдущий EXE и резервную копию данных.
+2. При первом запуске создаётся пустая база **Main**. Если у вас уже есть файл базы, откройте **Базы**: «Открыть» регистрирует файл на месте, «Восстановить» создаёт отдельную копию. Выберите запись и нажмите «Переключиться». Проверьте имя активной базы до импорта.
+3. **Импорт раздач** принимает исходные TXT или содержащие их ZIP. Используйте только свои архивы, обработка которых разрешена. Офлайн-режим сам по себе не означает разрешения рума: например, [политика сети GGPoker](https://legal.ggpoker.com/network/security-ecology-policy/) отдельно ограничивает сторонний импорт и преобразование историй PokerCraft. Не используйте приложение в нарушение применимых правил.
+4. После импорта сверьте число найденных, сохранённых и отклонённых раздач, дубликатов, проблем источников и прочитанных турнирных отчётов. Для денежных результатов и мест нужны корректные турнирные сведения; отсутствие выплаты не означает нулевой выигрыш. Не удаляйте исходники при ошибках. Импорт можно отменить и повторить: завершённые пакеты сохраняются, совпадающие раздачи не добавляются дважды. При конфликте ID проверьте диагностику, а не исправляйте исходные файлы вслепую.
+5. Выберите **Rush** или **Final**. В профиле наведите курсор на показатель для матрицы или нажмите для закрепления; из класса стартовых рук откройте выборку и реплеер. Если выборка пуста, проверьте стадию и фильтры. Отсутствие наблюдений не равно 0%; отсутствие числового EV не отменяет фактического результата. Раздачи без достаточных оснований для классификации остаются отдельно, а не назначаются произвольной стадии.
 
-## Alpha scope
-- Native parser, original IDs and raw actions, strict chip accounting, incremental imports.
-- Hero statistics and opportunity counts; effective stack filter is min(starting stack, largest opponent starting stack), not pair-specific.
-- Exact known-card board enumeration with pot layers; adjusted EV is a preliminary model, not decision EV.
-- 5-max Rush only; other table sizes are stored but excluded from Rush reports.
-- Validation on a private reference sample: 2319 Rush hands, +26568 chips, 22.6289 BB/100. EV 14.9236 BB/100 vs H2N 15.4: discrepancy is open. Do not treat alpha statistics as fully validated.
-- No ICM, bounty EV, range analysis, or real-time advice.
+### Данные, резервирование и восстановление
 
-## Quality checks and profiling
+- Управляемые базы и каталог находятся в `%LOCALAPPDATA%\MBRTracker`; открытый внешний файл остаётся по исходному пути. Не удаляйте эту папку при ошибке запуска. Если диск отключён, подключите его или переключитесь на доступную базу в менеджере.
+- Для отдельной базы: **Базы → Резервная копия** создаёт проверенный самостоятельный SQLite-файл (включая зафиксированные изменения WAL), не перезаписывая существующий файл. Восстановление не подменяет активную базу. Если после прерванной операции менеджер предлагает найденную копию, восстановите её под новым именем и проверьте данные перед переключением.
+- **Резервная копия одной базы не равна резервной копии всего профиля**. Для переноса всех настроек, каталога и целей сначала закройте приложение, затем сохраните всю папку MBRTracker и отдельно внешние базы. Не копируйте только активный sqlite3-файл работающего приложения в обход менеджера.
+- При обращении за помощью достаточно версии, последовательности действий, текста ошибки и при необходимости **Настройки → Локальная диагностика**. Не публикуйте приватные архивы, базы и имена игроков.
 
-Development-only dependencies do not ship with the EXE:
+### Разработка
+
+Python 3.12+, Node/npm и компилятор C++17. Релизный интерфейс: `desktop.py` (PySide6); `app.py` — прежний Tk-клиент. Из корня репозитория:
+
 ```sh
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt -r requirements-build.txt PySide6==6.12.1
+# Linux:
+g++ -O3 -std=c++17 -shared -fPIC equity.cpp -o equity.so
+# Windows, x64 Developer Command Prompt:
+# cl /O2 /std:c++17 /LD equity.cpp /Fe:equity.dll
+npm ci
+npm run build
+python desktop.py
 python -m ruff check .
-python -m ruff check --select E9,F tests tools
 python -m pytest --benchmark-disable
-python -m pytest --benchmark-only --benchmark-json=benchmark.json
-python tools/profile_import.py private/PokerCraft_hands.zip
 ```
 
-Compile native equity first as described above. The profiler imports into a
-fresh temporary disk database and reports aggregate counts, stats and cumulative
-timings; `--output private/import.prof` optionally saves a local profile.
-Synthetic benchmarks cover parsing, exact preflop EV and 300-hand in-memory
-SQLite import; compare runs on equivalent hardware. GitHub Actions checks
-correctness and attaches synthetic benchmark JSON before EXE packaging.
-See [AGENTS.md](AGENTS.md) for development rules and
-[REGRESSION.md](REGRESSION.md) for H2N3 reference results and open discrepancies.
-
-## What's new in alpha.2
-
-- Faster exact equity: rank-mask lookups and shared board state. No sampling
-  or change to the set of enumerated cards.
-- VPIP/PFR use preflop action opportunities; BB walks and other no-action
-  hands are excluded. WTSD still includes preflop all-in runouts; the new
-  WTSD postflop row only includes hands with a postflop action.
-- Fully adjusted pots use actual integer awards to avoid odd-chip residuals.
-  Multiway lock interpretation and the H2N3 EV discrepancy remain open.
-- Existing Rush hands are recalculated once after updating. Wait until
-  recalculation finishes; no need to import the files again. Raw histories
-  and net chip results are retained. The updater keeps a pre-update DB backup.
-
-## Alpha.2.1 candidate
-- Integrates independent audit patches 01, 03 and 04 with exceptions for real PokerCraft forced blind folds, short calls and ante returns. Exact preflop suit-symmetry enumeration; no Monte Carlo. Strict alternative EV lock policy (02) intentionally remains out of production pending hand-level H2N comparison.
-- Static update manifest avoids GitHub REST API rate limits. Alpha.2 users affected by 403 must install this version manually once; existing database stays outside the EXE. The stored analysis is recalculated atomically. Retain the previous executable and database backup.
+Методики и ограничения: [словарь статистики](STAT_DEFINITIONS.md), [проверки и расхождения](REGRESSION.md), [правила разработки](AGENTS.md). Исходные ID и история действий сохраняются. All-in EV по известным картам не является оценкой альтернативного решения или ICM/bounty EV.

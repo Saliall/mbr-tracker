@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS pokercraft_finishes(tournament TEXT PRIMARY KEY, evid
 CREATE INDEX IF NOT EXISTS final_filter ON final_context(participants,prior,effective_bb);
 CREATE TABLE IF NOT EXISTS audit24_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS audit241_state(done INTEGER PRIMARY KEY CHECK(done=1));
+CREATE TABLE IF NOT EXISTS audit_real_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS ev_diagnostics(hand_id TEXT PRIMARY KEY REFERENCES hands(id) ON DELETE CASCADE,reason TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS summary_diagnostics(digest TEXT PRIMARY KEY,raw TEXT NOT NULL,reason TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS hands_buyin ON hands(buyin);
@@ -83,7 +84,7 @@ def rebuild_analysis(c, progress=lambda n:None):
             total=c.execute("SELECT COUNT(*) FROM hands").fetchone()[0]
             for i,row in enumerate(_saved_hands(c,"('rush','final','unknown')"),1):
                 h=parse(row["raw"])
-                if h.stage=="unknown" and row["stage"]=="rush" and h.table_size==2:
+                if h.stage=="unknown" and row["stage"]=="rush" and h.table_size in (2,3,4):
                     h.stage_evidence="rush"
                 if h.id!=row['id'] or h.stage!=row['stage'] or h.hero.won-h.hero.paid!=row['net']:
                     raise ValueError('Stored hand failed reanalysis invariant: '+row['id'])
@@ -115,7 +116,7 @@ def rebuild_analysis(c, progress=lambda n:None):
             # recalculating chip results or counting the old opportunities twice.
             for row in _saved_hands(c,"('rush')"):
                 h=parse(row["raw"])
-                if h.stage=="unknown" and h.table_size==2:
+                if h.stage=="unknown" and h.table_size in (2,3,4):
                     h.stage_evidence="rush"
                 if h.id!=row['id'] or h.stage!='rush' or h.hero.won-h.hero.paid!=row['net']:
                     raise ValueError('Stored hand failed reanalysis invariant: '+row['id'])
@@ -158,6 +159,7 @@ def connect(path=None, *, migrate=True, progress=lambda n:None):
         if migrate:
             rebuild_analysis(c,progress)
             migrate_audit24(c)
+            migrate_real_integrity(c,progress)
         return c
     except Exception:
         c.close(); raise
@@ -165,7 +167,22 @@ def connect(path=None, *, migrate=True, progress=lambda n:None):
 def normalize_limits(c):
     # Only update representations which actually differ. Old releases can
     # still read the same schema; preserved raw history and equity are untouched.
-    values = c.execute("SELECT DISTINCT buyin FROM hands WHERE buyin IS NOT NULL AND buyin != ''").fetchall()
+    # Called even on repeated interactive reads to detect legacy writers.
+    # DISTINCT alone walks one index entry per hand. Seek to each next raw
+    # key in the existing hands_buyin index instead. With unusually many
+    # denominations, switch to a sequential DISTINCT for the remaining tail.
+    # Both paths share a single SQLite snapshot; 64 is not a buy-in limit.
+    values = c.execute("""
+        WITH RECURSIVE levels(value,n) AS (
+            SELECT (SELECT min(buyin) FROM hands WHERE buyin>''),1
+            UNION ALL
+            SELECT (SELECT min(buyin) FROM hands WHERE buyin>levels.value), n+1
+              FROM levels WHERE value IS NOT NULL AND n<64
+        )
+        SELECT value FROM levels WHERE value IS NOT NULL
+        UNION ALL
+        SELECT DISTINCT buyin FROM hands WHERE buyin>(SELECT value FROM levels WHERE n=64)
+    """).fetchall()
     changes = []
     for (old,) in values:
         try: new = limit_key(old)
@@ -276,10 +293,53 @@ def _neighbor(c,h,direction):
                      (h.tournament,h.date)).fetchall()
 
 
+def classify_short_chain(c,h,finishes):
+    """Short transition tables need chronological, stack and official finish evidence."""
+    if h.table_size not in (2,3,4) or not finishes or not (evidence:=finishes.get(h.tournament)):
+        return None
+    if evidence.players!=18 or evidence.buyin!=Decimal(h.buyin):
+        return None
+    if c.execute("SELECT 1 FROM partial_tournaments WHERE tournament=?",(h.tournament,)).fetchone():
+        return None
+    rows=c.execute("""SELECT h.id,h.stage,h.table_size,h.buyin,h.played,h.net,h.raw,p.stack,
+                      (SELECT count(*) FROM players WHERE hand_id=h.id) AS seats
+                      FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero'
+                      WHERE h.tournament=? ORDER BY h.played,h.id""",(h.tournament,)).fetchall()
+    i=next((i for i,r in enumerate(rows) if r['id']==h.id),None)
+    if i is None: return None
+    lo=hi=i
+    while lo and rows[lo-1]['table_size'] in (2,3,4): lo-=1
+    while hi+1<len(rows) and rows[hi+1]['table_size'] in (2,3,4): hi+=1
+    if not lo or any(r['stage']=='final' for r in rows[:lo]): return None
+    prev=rows[lo-1]; following=rows[hi+1] if hi+1<len(rows) else None
+    if prev['stage']!='rush' or prev['table_size']!=5 or evidence.started>prev['played']: return None
+    chain=rows[lo-1:hi+2]
+    def label(r):
+        m=TABLE.fullmatch(r['raw'].splitlines()[1])
+        return m[1] if m else None
+    if any(r['buyin']!=h.buyin for r in chain): return None
+    if any(a['played']>=b['played'] or a['stack']+a['net']!=b['stack'] for a,b in zip(chain,chain[1:])): return None
+    group=rows[lo:hi+1]
+    if any(not 2<=r['seats']<=r['table_size'] or r['stage'] not in ('unknown','rush')
+           or label(r)!=h.table_label for r in group): return None
+    if label(prev)==h.table_label: return None
+    # Guard explicit in-hand finish evidence as well, including other run members.
+    if any((p:=parse(r['raw']).finish_place) is not None and p!=evidence.place for r in group): return None
+    if following is None:
+        if rows[hi]['stack']+rows[hi]['net']==0 and 10<=evidence.place<=18:
+            return 'rush_verified_by_tournament_summary'
+    elif (following['stage']=='final' and following['table_size']==9
+          and following['seats']>max(r['seats'] for r in group)
+          and label(following)!=h.table_label and 1<=evidence.place<=9):
+        return 'rush_short_chain_before_final'
+    return None
+
+
 def classify_boundary(c,h,finishes=None):
     """Infer only well-supported Rush continuity; absence of Final alone never proves it."""
-    if h.stage!='unknown' or h.table_size!=2 or len(h.players)!=2:
-        return None
+    if h.stage!='unknown': return None
+    if chain:=classify_short_chain(c,h,finishes): return chain
+    if h.table_size!=2 or len(h.players)!=2: return None
     if c.execute("SELECT 1 FROM partial_tournaments WHERE tournament=?",(h.tournament,)).fetchone():
         return None
     if c.execute("SELECT 1 FROM hands WHERE tournament=? AND played=? AND id!=? LIMIT 1",
@@ -321,33 +381,58 @@ def classify_boundary(c,h,finishes=None):
 
 
 def reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishes=None, prior=None):
-    """Call on an explicit detached copy, or only on this import's new inserts."""
-    counts=Counter()
+    """Call on an explicit detached copy, or only on this import's touched tournaments."""
     with c:
         c.execute('BEGIN IMMEDIATE')
-        if new_only:
-            rows=c.execute("SELECT h.id,h.raw,h.net,1 AS new FROM temp.ux_unknown p JOIN hands h ON h.id=p.id WHERE h.stage='unknown' UNION ALL "
-                           "SELECT h.id,h.raw,h.net,0 FROM temp.ux_finishes f JOIN hands h ON h.tournament=f.tournament "
-                           "WHERE h.stage='unknown' AND NOT EXISTS(SELECT 1 FROM temp.ux_unknown p WHERE p.id=h.id)")
-        else:
-            rows=_saved_hands(c,"('unknown')")
-        for row in rows:
-            h=parse(row['raw'])
-            reason=classify_boundary(c,h,finishes if finishes is not None else saved_tournament_finish(c,h.tournament))
-            if not reason: continue
-            if h.id!=row['id'] or h.hero.won-h.hero.paid!=row['net']:
-                raise ValueError('Stored hand failed classification invariant')
-            h.stage_evidence='rush'
-            notes=[]
-            value,status=adjusted(h,notes)
-            c.execute("UPDATE hands SET stage='rush',ev=?,ev_status=? WHERE id=?",(value,status,h.id))
-            save_ev_diagnostics(c,h.id,notes)
-            c.execute('DELETE FROM stats WHERE hand_id=?',(h.id,))
-            save_analysis(c,h)
-            counts[reason]+=1
-            if prior is not None and not row["new"]: prior[reason]+=1
-            if sum(counts.values())%25==0: progress({'classified':sum(counts.values())})
+        return _reclassify_unknown(c,progress,new_only=new_only,finishes=finishes,prior=prior)
+
+
+def _reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishes=None, prior=None):
+    counts=Counter()
+    if new_only:
+        rows=c.execute("SELECT h.id,h.raw,h.net,EXISTS(SELECT 1 FROM temp.ux_unknown p WHERE p.id=h.id) AS new "
+                       "FROM temp.ux_finishes f JOIN hands h ON h.tournament=f.tournament WHERE h.stage='unknown'").fetchall()
+    else:
+        rows=_saved_hands(c,"('unknown')")
+    for row in rows:
+        h=parse(row['raw'])
+        reason=classify_boundary(c,h,finishes if finishes is not None else saved_tournament_finish(c,h.tournament))
+        if not reason: continue
+        if h.id!=row['id'] or h.hero.won-h.hero.paid!=row['net']:
+            raise ValueError('Stored hand failed classification invariant')
+        h.stage_evidence='rush'
+        notes=[]
+        value,status=adjusted(h,notes)
+        c.execute("UPDATE hands SET stage='rush',ev=?,ev_status=? WHERE id=?",(value,status,h.id))
+        save_ev_diagnostics(c,h.id,notes)
+        c.execute('DELETE FROM stats WHERE hand_id=?',(h.id,))
+        save_analysis(c,h)
+        counts[reason]+=1
+        if prior is not None and not row["new"]: prior[reason]+=1
+        if sum(counts.values())%25==0: progress({'classified':sum(counts.values())})
     return dict(counts)
+
+def migrate_real_integrity(c,progress=lambda n:None):
+    """Repair only source-supported gaps. The additive schema snapshot precedes this transaction."""
+    if c.execute('SELECT 1 FROM audit_real_state').fetchone(): return
+    with c:
+        c.execute('BEGIN IMMEDIATE')
+        if c.execute('SELECT 1 FROM audit_real_state').fetchone(): return
+        for raw,reason in c.execute("SELECT raw,reason FROM summary_diagnostics WHERE reason LIKE '%Missing or inconsistent buy-in components%'").fetchall():
+            try: evidence=tournament_finish(raw)
+            except ValueError: continue
+            if evidence is None: continue
+            ident,finish=evidence
+            if saved_tournament_finish(c,ident).get(ident)!=finish: continue
+            row=c.execute('SELECT cost,payout,conflict FROM tournament_finance WHERE tournament=?',(ident,)).fetchone()
+            if row is None or row['cost'] is not None or row['conflict']: continue
+            recovered={}
+            financial.collect(recovered,ident,raw)
+            cost,payout,conflict=recovered[ident]
+            if cost is not None and payout is not None and payout==row['payout'] and not conflict:
+                financial.retain(c,recovered)
+        _reclassify_unknown(c,progress)
+        c.execute('INSERT INTO audit_real_state VALUES(1)')
 
 
 def import_paths(c,paths,progress=lambda n:None,*,detailed=False,batch_size=1,workers=1,cancelled=lambda:False):
@@ -360,8 +445,9 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
     from import_pipeline import Batch, ordered
     rebuild_analysis(c,progress)
     migrate_audit24(c)
+    migrate_real_integrity(c,progress)
     counts=Counter(); errors=[]; reason=Counter(); found_count=hand_errors=source_errors=0
-    finishes={}; money={}; summary_count=0; prior=Counter(); summary_diagnostics={}
+    touched=set(); finishes={}; money={}; summary_count=0; prior=Counter(); summary_diagnostics={}
     c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_unknown(id TEXT PRIMARY KEY) WITHOUT ROWID')
     c.execute('DELETE FROM temp.ux_unknown')
     c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_finishes(tournament TEXT PRIMARY KEY) WITHOUT ROWID')
@@ -452,6 +538,7 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
                                   p.paid,p.won,json.dumps(p.cards),int(p.folded)) for n,p in h.players.items()))
                             if h.stage in ('rush','final'): save_analysis(c,h)
                             else: c.execute('INSERT INTO temp.ux_unknown VALUES(?)',(h.id,))
+                        touched.add(h.tournament)
                         publish(force=batch_size>1 and not batch.pending and found_count==batch_size)
                     except (ValueError,OverflowError,KeyError,IndexError,sqlite3.Error) as e:
                         if isinstance(e,sqlite3.Error) and (getattr(e,'sqlite_errorcode',0)&0xff) in _FATAL_IMPORT_CODES:
@@ -488,14 +575,16 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
         with c:
             c.executemany('INSERT OR IGNORE INTO summary_diagnostics VALUES(?,?,?)',
                           [(key,*value) for key,value in summary_diagnostics.items()])
-    if counts['unknown'] or finishes:
+    if touched or finishes:
         publish("classification",True)
         try:
             if finishes:
                 with c:
                     clashes=retain_finishes(c,finishes)
                     financial.retain(c,money)
-                    c.executemany('INSERT INTO temp.ux_finishes VALUES(?)',[(ident,) for ident in finishes])
+            with c:
+                c.executemany('INSERT OR IGNORE INTO temp.ux_finishes VALUES(?)',[(ident,) for ident in touched|finishes.keys()])
+            if finishes:
                 for _ in range(clashes):
                     reason['conflicting_tournament_summary']+=1
                     fail('Conflicting PokerCraft tournament summaries across imports')

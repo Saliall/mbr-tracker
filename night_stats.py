@@ -1,16 +1,7 @@
 """Read-only statistics on the canonical Hero/stage/filter scope."""
 from explorer import STAGE_SCOPE, scope
 from performance_indexes import hero_ledger
-from functools import lru_cache
-from re import compile, MULTILINE
-
-DEALT=compile(r"^Dealt to Hero \[([2-9TJQKA][cdhs])[ \t]+([2-9TJQKA][cdhs])\][ \t]*\r?$",MULTILINE)
-
-
-@lru_cache(maxsize=2652)
-def dealt_label(a,b):
-    from night_ranges import IDS, label
-    return label((IDS[a],IDS[b]))
+from dealt_holding import holding
 
 
 def selection(filters):
@@ -77,11 +68,9 @@ def detail(c, filters):
         seen+=1
         hits+=h
         opps+=o
-        start=raw.find("\nDealt to Hero [")+1
-        m=DEALT.match(raw,start) or DEALT.search(raw)
-        if not m or m[1]==m[2]:
+        category=holding(raw)
+        if category is None:
             continue
-        category=dealt_label(m[1],m[2])
         known_hands+=1
         known_opps+=o
         known_hits+=h

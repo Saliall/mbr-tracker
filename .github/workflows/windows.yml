@@ -101,7 +101,7 @@ jobs:
             $env:TMP = $originalTmp
           }
       - name: Exercise actual packaged import, navigation, cancellation and resume
-        if: startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: startsWith(github.head_ref, 'dot/alpha18') || github.head_ref == 'dot/closed-beta-rc' || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 7
         run: |
           New-Item -ItemType Directory -Force update-evidence | Out-Null
@@ -250,7 +250,7 @@ jobs:
           Pop-Location
           python -m tools.windows_update_smoke dist/MBRTrackerUI.exe dist/MBRUpdateFixture.exe update-evidence
       - uses: actions/upload-artifact@v4
-        if: always() && (startsWith(github.head_ref, 'dot/alpha18') || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        if: always() && (startsWith(github.head_ref, 'dot/alpha18') || github.head_ref == 'dot/closed-beta-rc' || github.ref == 'refs/heads/release/mbr-ui-alpha')
         with:
           name: MBRTrackerUI-update-evidence
           if-no-files-found: warn
@@ -451,7 +451,7 @@ jobs:
           path: alpha24-evidence/**
           if-no-files-found: warn
       - name: Verify alpha.24.2 packaged matrices and session win rates
-        if: github.head_ref == 'dot/alpha24.2'
+        if: github.head_ref == 'dot/alpha24.2' || github.head_ref == 'dot/closed-beta-rc'
         timeout-minutes: 5
         run: |
           python -m pip install pytest==9.2.0
@@ -469,13 +469,13 @@ jobs:
           if (Test-Path $report) { Get-Content $report }
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Acceptance visual error' }
       - uses: actions/upload-artifact@v4
-        if: always() && github.head_ref == 'dot/alpha24.2'
+        if: always() && (github.head_ref == 'dot/alpha24.2' || github.head_ref == 'dot/closed-beta-rc')
         with:
           name: MBRTrackerUI-alpha242-visual-evidence
           path: alpha242-evidence/**
           if-no-files-found: warn
       - name: Verify alpha.25 interactive profile and floating replayer
-        if: github.head_ref == 'dot/alpha25' || github.ref == 'refs/heads/release/mbr-ui-alpha'
+        if: github.head_ref == 'dot/alpha25' || github.head_ref == 'dot/closed-beta-rc' || github.ref == 'refs/heads/release/mbr-ui-alpha'
         timeout-minutes: 5
         run: |
           New-Item -ItemType Directory -Force alpha25-evidence | Out-Null
@@ -493,7 +493,7 @@ jobs:
           if (Test-Path $report) { Get-Content $report }
           if ($proc.ExitCode -ne 0 -or -not (Test-Path $report)) { throw 'Interactive profile acceptance failed' }
       - uses: actions/upload-artifact@v4
-        if: always() && (github.head_ref == 'dot/alpha25' || github.ref == 'refs/heads/release/mbr-ui-alpha')
+        if: always() && (github.head_ref == 'dot/alpha25' || github.head_ref == 'dot/closed-beta-rc' || github.ref == 'refs/heads/release/mbr-ui-alpha')
         with:
           name: MBRTrackerUI-alpha25-visual-evidence
           path: alpha25-evidence/**
@@ -639,3 +639,33 @@ jobs:
           test -s RELEASE_ALPHA.md
           gh release create "$tag" release/MBRTrackerUI.exe release/MBRTrackerUI.exe.sha256 release/metadata.json             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease --title "MBR Tracker $VERSION (Windows Alpha)" --notes-file RELEASE_ALPHA.md
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+
+  closed-beta-draft:
+    # The RC is not a public release or part of the Alpha updater channel.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'dot/closed-beta-rc' && github.event.pull_request.head.repo.full_name == 'Saliall/mbr-tracker' && github.repository == 'Saliall/mbr-tracker'
+    needs: [build, ui]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MBRTrackerUI-0.3.0-beta.1-rc.1-windows
+          path: candidate
+      - name: Create a closed-beta draft for the repository owner
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(tr -d '[:space:]' < candidate/MBRTrackerUI.exe.sha256)
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          echo "$expected  candidate/MBRTrackerUI.exe" | sha256sum --check
+          tag="mbr-ui-v0.3.0-beta.1-rc.1"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Draft/tag already exists; refusing to replace assets or move tag. Use the exact CI artifact.'
+            exit 0
+          fi
+          gh release create "$tag" candidate/MBRTrackerUI.exe candidate/MBRTrackerUI.exe.sha256 --repo "$GITHUB_REPOSITORY" --target "$HEAD_SHA" --draft --prerelease --title 'MBR Tracker 0.3.0-beta.1-rc.1 (closed beta candidate)' --notes 'Closed-beta candidate for repository owner testing. Not published to the public Alpha channel. Manual install; preserve existing databases and settings.'

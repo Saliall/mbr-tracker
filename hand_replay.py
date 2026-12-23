@@ -140,7 +140,10 @@ def build_replay(raw, seats, bb, stage=None):
             paid[name] += amount
         elif kind == "return":
             p["stack"] += amount
-            p["bet"] = max(0, p["bet"] - amount)
+            if action_count in outcome["ante_refunds"]:
+                ante_piles[name] -= amount
+            else:
+                p["bet"] = max(0, p["bet"] - amount)
             p["all_in"] = False
             pot -= amount
             paid[name] -= amount

@@ -1,3 +1,4 @@
+import {workspaceScope} from "./profileNavigation";
 import {LeakProvider,LeakWorkspace} from "./LeakTracker";
 import {StatTooltipLayer} from "./StatInfo";
 import UpdateSettings from "./UpdateSettings";
@@ -208,7 +209,10 @@ export default function App() {
             ? [formatMessage("Found: {found} · Imported: {imported}",audit),
                formatMessage("rush: {rush} · final: {final} · Unknown stage: {unknown} · duplicates: {duplicates}",audit),
                formatMessage("Rejected hands: {rejected} · Source issues: {sources}",{rejected:audit.hand_errors,sources:audit.source_errors}),
-               audit.tournament_summaries ? formatMessage("Tournament summaries read: {count}",{count:audit.tournament_summaries}) : "",
+               formatMessage("Tournament summaries read: {count}",{count:audit.tournament_summaries??0}),
+               audit.imported>0 && !audit.tournament_summaries ? t("No tournament summaries in this import. Hand statistics are available; tournament payouts require matching summaries.") : "",
+               !audit.found && !audit.tournament_summaries && !audit.stopped && !audit.hand_errors && !audit.source_errors ? t("No recognizable hands or summaries in the selected files. Choose original TXT files or a ZIP containing them.") : "",
+               audit.hand_errors || audit.source_errors ? t("Keep the original files. Review the reasons below before retrying; matching hands already saved will not be added twice.") : "",
                audit.reclassified_existing ? formatMessage("Previously imported hands reclassified: {count}",{count:audit.reclassified_existing}) : "",
                audit.stopped ? t("Import stopped. Hands already saved are kept; the archive was not fully read.") : "",
                ...Object.entries(audit.reasons).map(([k,v])=>`${t(importReason[k]??k)}: ${v}`)]
@@ -224,9 +228,10 @@ export default function App() {
     }
   }
   const close = () => open("");
-  const appliedFilters = Object.entries(baseFilters).filter(([,value])=>value);
   const researchFilters=researchCount(filters.research);
-  const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
+  const scope=workspaceScope(page,baseFilters,researchFilters);
+  const labels:Record<string,string>={date_from:"From",date_to:"Until (excl.)",buyin:"Buy-in",position:"Position",min_bb:"Min eff. BB",max_bb:"Max BB (excl.)",level:"Legacy blind level",bb_from:"BB from",bb_to:"BB to"};
+  const scopeDescription=[...scope.fields.map(([key,value])=>t(labels[key]??key)+": "+value),...(scope.handFilters?[t("Advanced hand filters")+": "+scope.handFilters]:[])].join(" · ");
 
   const importer = <button className="btn primary" aria-label={t("Import hands")} title={t("Import hands")} disabled={!!task||importing} onClick={() => execute("import")}><Upload /> {t("Import hands")}</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
@@ -270,7 +275,9 @@ export default function App() {
         <h1>{t(page==="Positions"?"Positions & Stacks":page)}</h1>
         <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" || page==="Leak Tracker" ? t("Both stages") : (page === "Decision Analysis" || page === "Decision Review") ? "Final" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? t("Local database") : t("Browser preview")}</span>
-        {page!=="Sessions"&&appliedFilters.length+researchFilters > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length+researchFilters} {t("active filters")}</span>}
+        {scope.count>0&&<span className="workspace-scope" title={scopeDescription}>{scope.count} {t("active filters")}</span>}
+        {(page==="Tournaments"||page==="Rush → Final")&&<span className="workspace-scope" title={t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}>{t("Period and buy-in only")}</span>}
+        {page==="Leak Tracker"&&<span className="workspace-scope">{t("Saved goal filters")}</span>}
         {(task || loading) && <span className="workspace-busy" role="status">{task || t("Loading report…")}</span>}
       </div>
       {importing && <div className="import-strip" role="status" data-importing="true">
@@ -288,6 +295,10 @@ export default function App() {
       {progress && <div className="migration"><RefreshCw className="spin" size={16}/> {t("Recalculating stored hands:")} {fmt(progress.reanalyzed ?? 0)} / {fmt(progress.total ?? 0)}.</div>}
       {data ? <div className="stack workspace-page" data-page={page}>
         {page === "Overview" && (desktop ? <>
+          {!Object.values(data.totals).some(n=>n>0) && !importing && <section className="panel analysis-toolbar" role="status" data-first-archive="true">
+            <strong>{t("No hands in this database yet.")}</strong>
+            <p>{t("Choose your own permitted TXT or ZIP hand histories. Add tournament summaries for payouts and places. Already have a database? Use Databases → Open or Restore.")}</p>
+          </section>}
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={() => navigate("Player Profile")} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
@@ -342,7 +353,7 @@ export default function App() {
                 <div>
                   <Database />
                   <div>
-                    <h2>{desktop ? "Local database" : "Demo database"}</h2>
+                    <h2>{t(desktop ? "Local database" : "Demo database")}</h2>
                     <p>{data.path}</p>
                     <p>
                       Rush {fmt(data.totals.rush || 0)} · Final{" "}
@@ -422,7 +433,7 @@ export default function App() {
                 )}
               </section>}
       </div> : current?.error && <section className="panel analysis-toolbar" role="alert">
-        <p>{localError(current.error)}</p><button className="btn" onClick={refreshArchive}>{t("Retry")}</button>
+        <p>{localError(current.error)}</p><p>{t("If the database was moved or its drive is disconnected, reconnect it or switch databases using Databases. Do not delete the data folder.")}</p><button className="btn" onClick={refreshArchive}>{t("Retry")}</button>
       </section>}
     </main>
       {(popup === "import" || popup === "demo") && (

@@ -52,6 +52,7 @@ class Hand:
     decisions: list = field(default_factory=list)
     snapshots: list = field(default_factory=list)
     reveals: list = field(default_factory=list)
+    ante_refunds: list = field(default_factory=list)
     pot: int = 0
     rake: int = 0
     table_label: str = ''
@@ -62,13 +63,23 @@ class Hand:
     @property
     def hero(self): return self.players['Hero']
 
+def forced_ante_refund(street, name, amount, antes, paid, stacks, acted, folded=()):
+    """A narrowly identified forced-post refund, not a live wager return."""
+    opponents = [n for n in stacks if n != name]
+    return (street == 0 and not acted and not folded and len(opponents)==1
+            and all(paid[n] == stacks[n] == antes[n] for n in opponents)
+            and paid[name] < stacks[name] and paid[name] > antes[name]
+            and amount != paid[name]-antes[name]
+            and amount > 0 and amount == antes[name] - max(antes[n] for n in opponents))
+
+
 def parse(raw):
     lines=raw.strip().splitlines(); m=HEADER.fullmatch(lines[0]); t=TABLE.fullmatch(lines[1]) if len(lines)>1 else None
     if not m or not t: raise ValueError('unsupported header/table')
     h=Hand('BR'+m[1],m[2],limit_key(m[3]),*[integer(m[i]) for i in range(4,8)],m[8],int(t[2]),int(t[3]),raw.strip())
     h.table_label=t[1]
     if h.bb<=0: raise ValueError('invalid blind')
-    street=-1; invested=defaultdict(int); price=0; last_raise=h.bb; raises=0; limpers=0; acted={}; summary=False; seen_hole=False; pot_seen=False; last_aggressor=None; preflop_aggressor=None; opener=None; cbet_seen=False; flop_bettor=None; checked=set(); sb_name=bb_name=None
+    street=-1; antes=defaultdict(int); invested=defaultdict(int); price=0; last_raise=h.bb; raises=0; limpers=0; acted={}; summary=False; seen_hole=False; pot_seen=False; last_aggressor=None; preflop_aggressor=None; opener=None; cbet_seen=False; flop_bettor=None; checked=set(); sb_name=bb_name=None
     steal_events=[]; steal_open=None; continuation=None; continuation_bettor=None; continuation_seen=False
     voluntary=set(); aggression=[]; delay=False; clean_open=False; showdown_evidence=False
     def check_cards():
@@ -129,7 +140,15 @@ def parse(raw):
             p=h.players[x[2]]; amount=integer(x[1])
             # PokerCraft may return excess mandatory ante as well as a blind.
             if amount<=0 or amount>p.paid: raise ValueError('invalid return')
-            p.paid-=amount; invested[x[2]]-=amount; h.actions.append((street,x[2],'return',amount)); continue
+            if forced_ante_refund(street, x[2], amount, antes, {n:q.paid for n,q in h.players.items()},
+                                  {n:q.stack for n,q in h.players.items()}, acted,
+                                  [n for n,q in h.players.items() if q.folded]):
+                antes[x[2]]-=amount
+                h.ante_refunds.append(len(h.actions))
+            else:
+                invested[x[2]]-=amount
+            p.paid-=amount
+            h.actions.append((street,x[2],'return',amount)); continue
         if (x:=re.fullmatch(r'(.+) collected '+NUM+r' from pot',line)):
             h.players[x[1]].won+=integer(x[2]); h.actions.append((street,x[1],'collect',integer(x[2]))); continue
         if (x:=re.fullmatch(r'(.+): shows \[([^]]+)\].*',line)):
@@ -139,6 +158,7 @@ def parse(raw):
         if (x:=re.fullmatch(r'posts (the ante|small blind|big blind) '+NUM,action)):
             typ=x[1]; amount=integer(x[2]); p.paid+=amount
             if typ!='the ante': invested[name]+=amount
+            else: antes[name]+=amount
             if typ=='small blind': sb_name=name
             if typ=='big blind': bb_name=name
             p.allin=p.paid==p.stack; h.actions.append((street,name,typ,amount)); continue
