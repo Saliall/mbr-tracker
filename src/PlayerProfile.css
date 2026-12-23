@@ -281,3 +281,13 @@
 .profile-hand-body{min-width:0;}
 .profile-replay-start{align-self:start;position:sticky;left:0;display:grid;place-items:center;min-height:26px;width:23px;background:#1a343a;border:1px solid #355c5b;border-radius:4px;color:var(--mint);margin:0!important;}
 .profile-replay-start:hover{background:#24514a;}
+
+/* Searching affects only the index on the left, never the pinned study sample. */
+.profile-stat-find{margin-left:auto;max-width:100%;display:flex;align-items:center}
+.profile-stat-find input{width:clamp(115px,12vw,180px);max-width:100%;min-height:25px;padding:2px 6px;background:var(--panel,#151e2b);color:var(--text);border:1px solid var(--profile-line);border-radius:3px;font:inherit}
+.profile-stat-find input:focus-visible,.stat-matrix button:focus-visible{outline:2px solid var(--mint,#2dd4bf);outline-offset:-2px}
+.profile-search-empty,.profile-empty-hands{padding:7px;white-space:normal;color:var(--secondary)}
+.profile-empty-hands p{margin:0 0 5px}
+.profile-list-label{font-size:10px;font-weight:650;color:var(--secondary)}
+.profile-hover[data-preview-side=left]:not([data-preview-stacked=true]){flex-direction:row-reverse}
+.profile-hover[data-preview-stacked=true]{flex-direction:column}

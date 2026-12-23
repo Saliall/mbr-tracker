@@ -1,3 +1,4 @@
+import {workspaceScope} from "./profileNavigation";
 import {LeakProvider,LeakWorkspace} from "./LeakTracker";
 import {StatTooltipLayer} from "./StatInfo";
 import UpdateSettings from "./UpdateSettings";
@@ -224,9 +225,10 @@ export default function App() {
     }
   }
   const close = () => open("");
-  const appliedFilters = Object.entries(baseFilters).filter(([,value])=>value);
   const researchFilters=researchCount(filters.research);
-  const scopeDescription = appliedFilters.map(([key,value])=>key.replace(/_/g," ") + ": " + value).join(" · ");
+  const scope=workspaceScope(page,baseFilters,researchFilters);
+  const labels:Record<string,string>={date_from:"From",date_to:"Until (excl.)",buyin:"Buy-in",position:"Position",min_bb:"Min eff. BB",max_bb:"Max BB (excl.)",level:"Legacy blind level",bb_from:"BB from",bb_to:"BB to"};
+  const scopeDescription=[...scope.fields.map(([key,value])=>t(labels[key]??key)+": "+value),...(scope.handFilters?[t("Advanced hand filters")+": "+scope.handFilters]:[])].join(" · ");
 
   const importer = <button className="btn primary" aria-label={t("Import hands")} title={t("Import hands")} disabled={!!task||importing} onClick={() => execute("import")}><Upload /> {t("Import hands")}</button>;
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
@@ -270,7 +272,9 @@ export default function App() {
         <h1>{t(page==="Positions"?"Positions & Stacks":page)}</h1>
         <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" || page==="Leak Tracker" ? t("Both stages") : (page === "Decision Analysis" || page === "Decision Review") ? "Final" : stage === "rush" ? "Rush" : "Final"}</span>
         <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? t("Local database") : t("Browser preview")}</span>
-        {page!=="Sessions"&&appliedFilters.length+researchFilters > 0 && <span className="workspace-scope" title={scopeDescription}>{appliedFilters.length+researchFilters} {t("active filters")}</span>}
+        {scope.count>0&&<span className="workspace-scope" title={scopeDescription}>{scope.count} {t("active filters")}</span>}
+        {(page==="Tournaments"||page==="Rush → Final")&&<span className="workspace-scope" title={t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}>{t("Period and buy-in only")}</span>}
+        {page==="Leak Tracker"&&<span className="workspace-scope">{t("Saved goal filters")}</span>}
         {(task || loading) && <span className="workspace-busy" role="status">{task || t("Loading report…")}</span>}
       </div>
       {importing && <div className="import-strip" role="status" data-importing="true">

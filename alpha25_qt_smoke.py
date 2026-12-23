@@ -62,14 +62,35 @@ class Layout:
             if(!sels.every(s=>document.querySelector(s)))return false;
             window.a25Rapid=true;sels.forEach((s,i)=>setTimeout(()=>document.querySelector(s)?.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'})),i*25));return true;""")
         matrix("02-hover-rfi-utg",".profile-hover")
+        # A DOM click skips hit testing. Verify the source is physically reachable
+        # while its hover preview is open before pinning the drilldown.
+        js("""const b=document.querySelector('[data-profile-cell=RFI][data-profile-cell-position=UTG]'),r=b?.getBoundingClientRect();
+            if(!r)return false;const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!hit&&b.contains(hit);""")
         hover('.profile-hover [data-holding="AKs"]')
         shot("03-hover-hand-preview","""const e=document.querySelector('.profile-hover-hands .profile-hand-list');
             if(!e||e.dataset.profileHolding!=='AKs'||e.querySelectorAll('.profile-hand').length!==1||!e.querySelector('[aria-label="Replay BR102"]')||e.querySelector('[aria-label="Replay BR103"]'))return false;
             return {hands:e.querySelectorAll('.profile-hand').length,holding:e.dataset.profileHolding,text:e.textContent.slice(0,200)};""")
+        # Empty classes must immediately dismiss a previously observed hover list;
+        # the matrix remains open and no lookup for the empty class is necessary.
+        hover('.profile-hover [data-holding="72o"]')
+        js("return !!document.querySelector('.profile-hover .stat-matrix')&&!document.querySelector('.profile-hover-hands');")
+        hover('.profile-hover [data-holding="AKs"]')
         click('.profile-hover [data-holding="AKs"]')
         matrix("04-pinned-rfi-utg",".profile-detail-pane")
         shot("05-pinned-hands","""const e=document.querySelector('.profile-detail-pane .profile-hand-list');
             if(!e||e.dataset.profileHolding!=='AKs'||e.querySelectorAll('.profile-hand').length!==1||!e.querySelector('[aria-label="Replay BR102"]')||e.querySelector('.profile-hand').getBoundingClientRect().bottom>innerHeight)return false;return {holding:e.dataset.profileHolding,text:e.textContent.slice(0,200),actions:!!e.querySelector('.profile-action-line')};""")
+        # Navigate a known 0% hand as distinct from a class without observations.
+        click('.profile-detail-pane [data-holding="KK"]')
+        text_button('.profile-hand-pane button','Show all opportunities')
+        shot("05a-zero-opportunities-list","""const h=document.querySelector('.profile-hand-pane .profile-hand-list'),m=document.querySelector('.profile-pinned-matrix [data-holding="KK"]');
+            if(h?.dataset.profileOutcome!=='opportunities'||h.dataset.profileHolding!=='KK'||!h.querySelector('.profile-hand')||m?.dataset.frequency!=='0')return false;
+            return {holding:h.dataset.profileHolding,outcome:h.dataset.profileOutcome,hands:h.querySelectorAll('.profile-hand').length};""")
+        hover('.profile-pinned-matrix [data-holding="AA"]')
+        js("return !!document.querySelector('.profile-hand-popover .profile-hand-list[data-profile-holding=AA] .profile-hand');")
+        hover('.profile-pinned-matrix [data-holding="72o"]')
+        js("return !document.querySelector('.profile-hand-popover')&&!!document.querySelector('.profile-hand-pane [data-profile-holding=KK] .profile-hand');")
+        text_button('.profile-detail-pane .profile-outcomes button','Event hands')
+        click('.profile-detail-pane [data-holding="AKs"]')
         js("""const b=document.querySelector('.profile-detail-pane [data-holding="AKs"]');if(!b)return false;b.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:680,clientY:300}));return true;""")
         click('.leak-menu [role="menuitem"]')
         shot("05b-leak-context","""const e=document.querySelector('.leak-dialog [data-leak-preview]');if(!e||!e.textContent.includes('1/2'))return false;return {preview:e.textContent.slice(0,250)};""")
