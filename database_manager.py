@@ -126,9 +126,18 @@ def session(*, lease_timeout=0):
                     manager.finish_removed(committed=False)
                     raise
         except BaseException:
-            # SQLite COMMIT itself can fail (e.g. FULL or IOERR).
+            # sqlite's context has rolled the catalogue back, including failed
+            # COMMIT. Never remove registered files even on ambiguous I/O errors.
             if manager is not None:
                 manager.finish_removed(committed=False)
+                try:
+                    # An interrupted local copy can be recovered later. Only clean
+                    # after successful exclusive re-admission, not on catalogue I/O errors.
+                    with db:
+                        db.execute('BEGIN IMMEDIATE')
+                        manager.discard_unregistered_creations()
+                except (sqlite3.Error, OSError):
+                    pass
             raise
         if manager is not None:
             manager.finish_removed(committed=True)
@@ -156,6 +165,7 @@ class Manager:
     def __init__(self, db, root):
         self.db, self.root = db, root
         self.removed = []
+        self.created = []
 
     def get(self, key=None):
         row = self.db.execute('SELECT * FROM files WHERE active=1' if key is None else
@@ -188,11 +198,37 @@ class Manager:
         path = folder / (uuid.uuid4().hex + '.sqlite3')
         key = self.register(name, path, True)
         if source is None:
+            # Reserve exclusively before SQLite opens the path. Track only a file
+            # this transaction actually created, never an attached or preexisting DB.
+            path.touch(exist_ok=False)
+            self.created.append((path, path.stat()))
             with closing(store.connect(path)):
                 pass
         else:
             snapshot(source, path)
+            self.created.append((path, path.stat()))
         return key
+
+    def discard_unregistered_creations(self):
+        if not self.created:
+            return
+        has_files = self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='files'").fetchone()
+        for path, original in self.created:
+            if has_files and self.db.execute('SELECT 1 FROM files WHERE path=?', (str(path),)).fetchone():
+                continue
+            # A different process/file, live sidecars or uncertain identity:
+            # retain it. Recovery explicitly offers verified orphan copies.
+            if not original.st_ino or not path.is_file() or path.is_symlink():
+                continue
+            if not os.path.samestat(original, path.stat()):
+                continue
+            if any(Path(str(path)+suffix).exists() for suffix in ('-wal','-shm','-journal')):
+                continue
+            try:
+                path.unlink()
+            except OSError:
+                # The file might be open in another process. Never force removal.
+                continue
 
     def attach(self, name, path):
         path = Path(path).resolve(strict=True)
@@ -257,12 +293,17 @@ class Manager:
             sync_directory(path.parent)
 
     def _recovery_source(self, token):
-        if not isinstance(token, str) or not re.fullmatch(r"\.mbr-retained-[0-9a-f]{32}\.sqlite3", token):
+        if not isinstance(token, str) or not re.fullmatch(r"(?:\.mbr-retained-)?[0-9a-f]{32}\.sqlite3", token):
             raise ValueError("Invalid safety copy identifier")
         folder = self.root / 'databases'
         source = folder / token
         if folder.is_symlink() or getattr(folder, "is_junction", lambda: False)() or source.is_symlink() or not source.is_file():
             raise ValueError("Safety copy is missing or not a managed file")
+        if not token.startswith('.mbr-retained-'):
+            if self.db.execute('SELECT 1 FROM files WHERE path=?', (str(source),)).fetchone():
+                raise ValueError("Database is already registered")
+            verify(source, False)
+            return source, source
         if any(Path(str(source) + suffix).exists() for suffix in ('-wal', '-shm', '-journal')):
             raise ValueError("Safety copy has SQLite sidecars; do not open it automatically")
         original = folder / token.removeprefix('.mbr-retained-')
@@ -273,7 +314,7 @@ class Manager:
     def recovery_list(self):
         names = {path: name for path, name in self.db.execute('SELECT path,name FROM files WHERE owned=1')}
         return [
-            dict(token=source.name, name=names.get(str(original), "Unregistered safety copy"),
+            dict(token=source.name, name=names.get(str(original), source.name if source == original else "Unregistered safety copy"),
                  catalogued=str(original) in names)
             for source, original in self._recoveries()
         ]
@@ -282,10 +323,16 @@ class Manager:
         folder = self.root / 'databases'
         if folder.is_symlink() or getattr(folder, "is_junction", lambda: False)():
             return
-        for candidate in sorted(folder.glob('.mbr-retained-*.sqlite3')):
+        registered = {Path(p) for (p,) in self.db.execute('SELECT path FROM files')}
+        candidates = sorted(folder.glob('.mbr-retained-*.sqlite3')) + sorted(folder.glob('*.sqlite3'))
+        seen = set()
+        for candidate in candidates:
+            if candidate in registered or candidate in seen:
+                continue
+            seen.add(candidate)
             try:
                 yield self._recovery_source(candidate.name)
-            except (OSError, ValueError):
+            except (OSError, ValueError, sqlite3.Error):
                 continue
 
     def recover_copy(self, token, name):
