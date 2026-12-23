@@ -20,6 +20,7 @@ export default function UpdateSettings(){
     return ()=>{clearInterval(timer);abort.abort();};
   },[]);
   const errors:Record<string,string>={
+    manual_channel:l("This build is installed manually. Keep your previous EXE; the public Alpha feed is not used.","Эту сборку обновляют вручную. Сохраните предыдущий EXE. Канал Alpha не используется."),
     busy:l("Wait for the current database operation to finish.","Дождитесь завершения операции с базой."),
     network:l("The update server is unavailable. Try again later.","Сервер обновлений недоступен. Попробуйте позже."),
     download:l("Download interrupted. Try again.","Скачивание прервалось. Попробуйте ещё раз."),
@@ -51,9 +52,9 @@ export default function UpdateSettings(){
     <Download />
     <div>
       <h2>{l("Application updates","Обновления приложения")}</h2>
-      <p>{l("Current","Текущая")}: {value?.current??engine.ui} · {l("Channel","Канал")}: Alpha
+      <p>{l("Current","Текущая")}: {value?.current??engine.ui} · {l("Channel","Канал")}: {value?.channel==="Manual"?l("Manual","Вручную"):(value?.channel??"…")}
         {value?.available&&" · "+l("Available","Доступна")+": "+value.available}</p>
-      {value?.enabled===false&&<p>{errors.disabled}</p>}
+      {value?.enabled===false&&<p>{value.channel==="Manual"?errors.manual_channel:errors.disabled}</p>}
       <p role="status">{fault?(errors[fault]??l("Update command failed.","Команда обновления не выполнена.")):status[state]??(
         value?.last==="restored"?l("The previous version was restored.","Предыдущая версия восстановлена."):"")}</p>
       {state==="downloading"&&!!value?.total&&<progress value={value.received} max={value.total} aria-label={l("Download progress","Прогресс скачивания")}/>}

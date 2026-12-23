@@ -27,6 +27,11 @@ export function formatMessage(english:string, values:Record<string,unknown>) {
 }
 export function localError(error:unknown) {
   const technical=String(error).replace(/^Error: /,"");
+  const actionable = /UNIQUE constraint failed: files\.name/i.test(technical) ? "That database name is already in use. Choose another."
+    : /unable to open database file|no such file or directory|winerror (2|3)\b/i.test(technical) ? "Database file unavailable. Check its location or reconnect the drive."
+    : /database or disk is full/i.test(technical) ? "Not enough disk space. Free some space before retrying."
+    : null;
+  if (actionable) return t(actionable)+" ("+technical+")";
   if (getLanguage()==="en") return technical;
   if (dictionaries[technical]) return t(technical);
   if (/busy|locked|in use/i.test(technical)) return t("Database busy");

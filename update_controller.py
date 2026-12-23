@@ -10,6 +10,7 @@ import ui_updates as updates
 class Controller:
     def __init__(self,current,exe=None):
         self.current=current
+        self.public_alpha=updates.key(current) is not None
         self.exe=Path(exe).absolute() if exe else None
         self.directory=install.area_for(self.exe) if self.exe else None
         self._lock=threading.RLock()
@@ -24,15 +25,18 @@ class Controller:
         with self._lock:
             backup=install.read_json(self.directory/"previous.json") if self.directory else {}
             result=install.read_json(self.directory/"result.json") if self.directory else {}
-            return {"current":self.current,"channel":"Alpha","enabled":self.exe is not None,
+            return {"current":self.current,"channel":"Alpha" if self.public_alpha else "Manual",
+                    "enabled":self.exe is not None and self.public_alpha,
                     "available":self.release.version if self.release else None,
                     "notes":self.release.notes if self.release else "",
                     "state":self.status,"error":self.error,**self.progress,
-                    "rollback":backup.get("version") if updates.key(backup.get("version")) else None,
+                    "rollback":backup.get("version") if self.public_alpha and updates.key(backup.get("version")) else None,
                     "last":result.get("state")}
 
     def _begin(self,status,operation):
         with self._lock:
+            if not self.public_alpha:
+                raise updates.UpdateError("manual_channel")
             if not self.exe:
                 raise updates.UpdateError("disabled")
             if self.status in ("checking","downloading","installing"):
@@ -65,6 +69,8 @@ class Controller:
         self._begin("checking",run)
 
     def download(self):
+        if not self.public_alpha:
+            raise updates.UpdateError("manual_channel")
         with self._lock:
             release=self.release
             if release is None:
