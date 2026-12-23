@@ -1,6 +1,5 @@
 """Operational acceptance against temporary archives; no user records."""
 from contextlib import closing
-import os
 from pathlib import Path
 import sqlite3
 import subprocess

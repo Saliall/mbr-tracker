@@ -1,15 +1,15 @@
 """Independent decision-prefix oracle for open flop bets. No history is published."""
-import argparse, re, json, sqlite3, sys, time
+import argparse, re, sqlite3, sys, time
 from pathlib import Path
-from collections import defaultdict, Counter
-from rc_real_acceptance import members,integer,sig,br_id
+from collections import defaultdict
+from rc_real_acceptance import members,integer,br_id
 
 def live_open_bet(text):
  h,table=text.splitlines()[:2]
  maxseat,button=map(int,re.search(r"(\d+)-max Seat #(\d+)",table).groups())
  if '*** FLOP ***' not in text: return None
  seats={n:(int(i),integer(s)) for i,n,s in re.findall(r'^Seat (\d+): (.+?) \(([\d,]+) in chips\)$',text.split('*** HOLE CARDS ***')[0],re.M)}
- funds={p:v[1] for p,v in seats.items()}; invested=defaultdict(int);folded=set();street=-1; borrowed=None
+ funds={p:v[1] for p,v in seats.items()}; invested=defaultdict(int);folded=set();street=-1
  for ln in text.splitlines()[2:]:
   if ln.startswith('*** '):
    if 'HOLE CARDS' in ln:street=0
