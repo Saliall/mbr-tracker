@@ -8,7 +8,8 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS tournament_finance(
 """
 
 _AMOUNT = r'\$([0-9]{1,9}(?:[.,][0-9]{1,2})?)'
-_COST = re.compile(r'Buy-in: ' + _AMOUNT + r'(?:\s*\+\s*' + _AMOUNT + r'){0,5}')
+_COMPONENT = r'\$([0-9]{1,9}(?:[.,][0-9]{1,9})?)'
+_COST = re.compile(r'Buy-in: ' + _COMPONENT + r'(?:\s*\+\s*' + _COMPONENT + r'){0,5}')
 _PAYOUT = re.compile(r'You received a total of ' + _AMOUNT + r'\.')
 
 
@@ -21,7 +22,11 @@ def parse_money(text):
     lines = [line.strip() for line in text.splitlines()]
     costs = [line for line in lines if line.startswith('Buy-in:')]
     payouts = [line for line in lines if line.startswith('You received a total of')]
-    cost = sum(cents(x) for x in re.findall(_AMOUNT, costs[0])) if len(costs) == 1 and _COST.fullmatch(costs[0]) else None
+    cost = None
+    if len(costs) == 1 and _COST.fullmatch(costs[0]):
+        total = sum(Decimal(x.replace(',', '.')) for x in re.findall(_COMPONENT, costs[0])) * 100
+        if total == total.to_integral_value():
+            cost = int(total)
     payout = cents(m[1]) if len(payouts) == 1 and (m := _PAYOUT.fullmatch(payouts[0])) else None
     return (cost if cost and cost > 0 else None, payout, 0)
 

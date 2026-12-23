@@ -80,6 +80,7 @@ def prepare(c, report):
     if store.needs_reanalysis(c):
         store.rebuild_analysis(c, progress=report)
     store.migrate_audit24(c)
+    store.migrate_real_integrity(c,report)
 
 
 def export_diagnostics(path, diagnostics):

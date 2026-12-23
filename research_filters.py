@@ -35,30 +35,9 @@ def marker(stat_names, args):
             "AND z.hits>0 AND z.stat IN (" + ",".join("?" for _ in stat_names) + "))")
 
 
-def dealt_cards_known():
-    # Keep one definition for exact-card and class predicates. Cards revealed
-    # only at showdown are not a known *starting hand* for this query.
-    a,b = "json_extract(p.cards,'$[0]')", "json_extract(p.cards,'$[1]')"
-    prefix = "char(10)||'Dealt to Hero ['"
-    start = f"instr(h.raw,{prefix})"
-    tail = f"substr(h.raw,{start}+length({prefix}),48)"
-    explicit = (f"({start}>0 AND substr(replace(replace({tail},' ',''),char(9),''),1,5)"
-                f"={a}||{b}||']')")
-    standard = f"instr(h.raw,{prefix}||{a}||' '||{b}||']')>0"
-    return f"(json_array_length(p.cards)=2 AND ({standard} OR {explicit}))"
-
-
-def holding_code():
-    a,b = "json_extract(p.cards,'$[0]')", "json_extract(p.cards,'$[1]')"
-    ra,rb = f"substr({a},1,1)",f"substr({b},1,1)"
-    sa,sb = f"substr({a},2,1)",f"substr({b},2,1)"
-    ordered = f"CASE WHEN instr('{RANKS}',{ra})<instr('{RANKS}',{rb}) THEN {ra}||{rb} ELSE {rb}||{ra} END"
-    return f"(CASE WHEN {ra}={rb} THEN {ra}||{rb} ELSE ({ordered})||CASE WHEN {sa}={sb} THEN 's' ELSE 'o' END END)"
-
-
 def known_holding(args, labels):
     args.extend(labels)
-    return holding_code()+" IN ("+",".join("?" for _ in labels)+") AND "+dealt_cards_known()
+    return "mbr_dealt_holding(h.raw) IN ("+",".join("?" for _ in labels)+")"
 
 
 def showdown_bucket():
@@ -178,8 +157,15 @@ def match(q, base_args, f, *, batch_actions=False):
         if op and (not isinstance(op,str) or op not in POSITION):
             raise ValueError("Invalid opponent position")
         roster="(SELECT json_group_array(json_array(x.name,x.position,x.stack,x.paid,x.won,x.folded)) FROM players x WHERE x.hand_id=h.id)"
-        parts.append("mbr_relative(h.actions,"+roster+",?,?,?)=1")
-        args.extend([st,relative or "",op or ""])
+        # Separate existential tests can match two different Hero decisions
+        # on a street (for example a three-way bet but a heads-up IP call).
+        # The existing stat ledger still proves the named action occurred;
+        # locate its concrete verb on this same street and decision.
+        verbs={"cbet":"bets", "fold_cbet":"folds",
+               "missed_cbet":"checks", "delayed_cbet":"bets", "turn_probe":"bets"}
+        action=verbs.get(post, post) if post else ""
+        parts.append("mbr_relative(h.actions,"+roster+",?,?,?,?)=1")
+        args.extend([st,relative or "",op or "",action])
     elif op:
         if not isinstance(op,str) or op not in POSITION:
             raise ValueError("Invalid opponent position")

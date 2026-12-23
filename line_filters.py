@@ -64,7 +64,7 @@ def bounds(node):
 
 
 def compile_tree(tree, args):
-    from research_filters import POSITION, HOLDINGS, dealt_cards_known, holding_code
+    from research_filters import POSITION, HOLDINGS
 
     require(
         isinstance(tree, dict) and type(tree.get("v")) is int and tree.get("v") == 1 and len(json.dumps(tree)) <= 24000
@@ -142,11 +142,11 @@ def compile_tree(tree, args):
         if k == "card":
             require(re.fullmatch("[2-9TJQKA][shdc]", str(n.get("value"))))
             args.append(n["value"])
-            return f"CASE WHEN {dealt_cards_known()} THEN EXISTS (SELECT 1 FROM json_each(p.cards) WHERE value=?) END"
+            return "mbr_dealt_has(h.raw,?)"
         if k == "holding":
             require(n.get("value") in HOLDINGS)
             args.append(n["value"])
-            return f"CASE WHEN {dealt_cards_known()} THEN {holding_code()}=? END"
+            return "mbr_dealt_holding(h.raw)=?"
         st = n.get("street", 0)
         require(type(st) is int and 0 <= st <= 3)
         if k == "line":
@@ -528,13 +528,26 @@ def register(connection):
             return None
 
     from postflop_context import contexts, direct_shove
-    def relative(raw, players, street, mode, position):
+    def relative(raw, players, street, mode, position, action):
         try:
             roster={name: row for name,*row in json.loads(players)}
-            return any(x["actor"]=="Hero" and x["legal"] and (not position or x["players"]=="hu")
-                       and (not mode or x["relative"]==mode)
-                       and (not position or any(roster[n][0]==position for n in x["opponents"]))
-                       for x in contexts(raw,roster)[street])
+            checked=False
+            for x in contexts(raw,roster)[street]:
+                if x["actor"]!="Hero" or not x["legal"]:
+                    continue
+                kind=x["kind"]
+                # A subsequent reraise is not itself a check-raise. Bind
+                # only the first response to a wager after Hero checks.
+                check_raise=checked and kind=="raises"
+                if kind in ("folds","calls","raises","checks"):
+                    checked=kind=="checks"
+                if (action=="check_raise" and not check_raise
+                        or action not in ("","check_raise") and kind!=action
+                        or mode and x["relative"]!=mode):
+                    continue
+                if not position or x["players"]=="hu" and any(roster[n][0]==position for n in x["opponents"]):
+                    return True
+            return False
         except (ValueError,TypeError,KeyError,IndexError):return None
     def shove(raw, players, bb, field):
         try:
@@ -560,7 +573,10 @@ def register(connection):
         except (ValueError,TypeError,KeyError,IndexError):return None
         return None
     connection.create_function("mbr_preflop_aggressor",3,aggressor,deterministic=True)
-    connection.create_function("mbr_relative",5,relative,deterministic=True)
+    from dealt_holding import has_card, holding
+    connection.create_function("mbr_dealt_holding",1,holding,deterministic=True)
+    connection.create_function("mbr_dealt_has",2,has_card,deterministic=True)
+    connection.create_function("mbr_relative",6,relative,deterministic=True)
     connection.create_function("mbr_direct_shove",4,shove,deterministic=True)
     connection.create_function("mbr_decisions", 3, simple, deterministic=True)
     connection.create_function("mbr_line", 5, predicate, deterministic=True)
