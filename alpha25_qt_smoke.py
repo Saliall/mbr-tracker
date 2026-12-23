@@ -101,6 +101,9 @@ class Layout:
         hover('[data-profile-cell=VPIP][data-profile-cell-position=UTG]')
         shot("07-pin-survives-hover","""const e=document.querySelector('.profile-hover .profile-matrix-box'),p=document.querySelector('.profile-detail-pane .profile-matrix-box');
             if(e?.dataset.profileStat!=='VPIP'||e.querySelectorAll('.stat-matrix button').length!==169||p?.dataset.profileStat!=='RFI'||!document.querySelector('.profile-detail-pane [aria-label="Replay BR103"]'))return false;return {preview:e.dataset.profileStat,pinned:p.dataset.profileStat};""")
+        # A neighbouring statistic can still be previewed, but not over the pinned workspace.
+        js("""const a=document.querySelector('.profile-hover')?.getBoundingClientRect(),b=document.querySelector('.profile-detail-pane')?.getBoundingClientRect();
+            return !!a&&!!b&&(a.right<=b.left+1||a.bottom<=b.top+1);""")
         js("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return true;")
         text_button('.profile-detail-pane .profile-outcomes button','Event hands')
         click('.profile-detail-pane [aria-label="Replay BR102"]')

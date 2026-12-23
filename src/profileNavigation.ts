@@ -25,7 +25,10 @@ export function workspaceScope(page:string,filters:Record<string,string>,researc
 
 /** Anchor the matrix next to its source. Reserving space for a hand list that
  * isn't open yet used to put the preview on top of the original click target. */
-export function previewAnchor(r:{left:number;right:number;top:number;bottom:number},width:number,height:number){
+export function previewAnchor(r:{left:number;right:number;top:number;bottom:number},viewportWidth:number,viewportHeight:number,pinned?:{left:number;top:number}){
+ // Transient drilldowns cannot intercept clicks inside the pinned study area.
+ const width=pinned&&r.right<=pinned.left?Math.min(viewportWidth,pinned.left):viewportWidth;
+ const height=pinned&&r.bottom<=pinned.top?Math.min(viewportHeight,pinned.top):viewportHeight;
  const edge=6,gap=5,panel=Math.min(335,Math.max(280,width*.34))+16,full=panel+346;
  const left=r.left-gap-edge,right=width-r.right-gap-edge;
  const side=right>=full?'right':left>=full?'left':right>=panel?'right':left>=panel?'left':'vertical';
@@ -33,7 +36,7 @@ export function previewAnchor(r:{left:number;right:number;top:number;bottom:numb
  const top=Math.max(edge,Math.min(height-435-edge,r.top-14));
  if(side==='vertical'){
   const below=height-r.bottom,above=r.top;
-  return {side,stack:true,style:{left:edge,maxWidth,...(below>=above?{top:r.bottom+gap}:{bottom:height-r.top+gap}),maxHeight:Math.max(1,Math.max(below,above)-gap-edge)}};
+  return {side,stack:true,style:{left:edge,maxWidth,...(below>=above?{top:r.bottom+gap}:{bottom:viewportHeight-r.top+gap}),maxHeight:Math.max(1,Math.max(below,above)-gap-edge)}};
  }
- return {side,stack:maxWidth<full,style:{...(side==='left'?{right:width-r.left+gap}:{left:r.right+gap}),top,maxWidth,maxHeight:Math.max(1,height-top-edge)}};
+ return {side,stack:maxWidth<full,style:{...(side==='left'?{right:viewportWidth-r.left+gap}:{left:r.right+gap}),top,maxWidth,maxHeight:Math.max(1,height-top-edge)}};
 }

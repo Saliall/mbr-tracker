@@ -102,29 +102,35 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
  const [hoverHand,setHoverHand]=useState("");
  const [pinnedHover,setPinnedHover]=useState("");
  const [previewOutcome,setPreviewOutcome]=useState<Outcome>("hits");
+ const intent=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const detailPane=useRef<HTMLDivElement>(null);
  const grace=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),handGrace=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const cache=useRef(new Map<string,unknown>()).current;
  const pinnedMatrixRef=useRef<HTMLDivElement>(null);
- useEffect(()=>{if(!active){setHover(undefined);setHoverHand("");setPinnedHover("");}},[active]);
+ useEffect(()=>{if(!active){clearTimeout(intent.current);setHover(undefined);setHoverHand("");setPinnedHover("");}},[active]);
  const clearGrace=()=>clearTimeout(grace.current);
- const leave=()=>{clearGrace();grace.current=setTimeout(()=>{setHover(undefined);setHoverHand("");},280);};
+ const leave=()=>{clearTimeout(intent.current);clearGrace();grace.current=setTimeout(()=>{setHover(undefined);setHoverHand("");},280);};
  const clearHand=()=>clearTimeout(handGrace.current);
  const leaveHand=()=>{clearHand();handGrace.current=setTimeout(()=>setPinnedHover(""),260);};
- useEffect(()=>()=>{clearTimeout(grace.current);clearTimeout(handGrace.current);},[]);
+ useEffect(()=>()=>{clearTimeout(intent.current);clearTimeout(grace.current);clearTimeout(handGrace.current);},[]);
  useEffect(()=>{
-  const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){setHover(undefined);setHoverHand("");setPinnedHover("");}};
-  const outside=(e:PointerEvent)=>{if(e.target instanceof Element&&!e.target.closest(".profile-hover,.profile-hand-popover,.profile-pinned-matrix,[data-profile-cell]")){setHover(undefined);setHoverHand("");setPinnedHover("");}};
+  const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){clearTimeout(intent.current);setHover(undefined);setHoverHand("");setPinnedHover("");}};
+  const outside=(e:PointerEvent)=>{if(e.target instanceof Element&&!e.target.closest(".profile-hover,.profile-hand-popover,.profile-pinned-matrix,[data-profile-cell]")){clearTimeout(intent.current);setHover(undefined);setHoverHand("");setPinnedHover("");}};
   window.addEventListener("keydown",key);document.addEventListener("pointerdown",outside,true);
   return ()=>{window.removeEventListener("keydown",key);document.removeEventListener("pointerdown",outside,true);};
  },[]);
  function pin(pick:ProfilePick,hand="",mode:Outcome="hits"){
-  clearGrace();clearHand();setPinned(pick);setHolding(hand);setOutcome(mode);setLocal({});setAdvanced(undefined);setPinnedHover("");setHover(undefined);setHoverHand("");
+  clearTimeout(intent.current);clearGrace();clearHand();setPinned(pick);setHolding(hand);setOutcome(mode);setLocal({});setAdvanced(undefined);setPinnedHover("");setHover(undefined);setHoverHand("");
  }
  function preview(pick:ProfilePick,el:HTMLElement){
-  clearGrace();
+  clearTimeout(intent.current);clearGrace();
   if(pinned?.stat===pick.stat&&pinned.position===pick.position){setHover(undefined);return;}
-  const anchor=previewAnchor(el.getBoundingClientRect(),innerWidth,innerHeight);
-  setPreviewOutcome("hits");setHoverHand("");setHover({pick,anchor});
+  const show=()=>{
+   if(!el.isConnected)return;
+   const anchor=previewAnchor(el.getBoundingClientRect(),innerWidth,innerHeight,pinned?detailPane.current?.getBoundingClientRect():undefined);
+   setPreviewOutcome("hits");setHoverHand("");setHover({pick,anchor});
+  };
+  if(pinned)intent.current=setTimeout(show,120);else show();
  }
  const rows=d.positions.filter(r=>!chosen.length||chosen.includes(r.position)).sort((a,b)=>profilePositionOrder.indexOf(a.position)-profilePositionOrder.indexOf(b.position));
  function cell(stat:string,pos?:string) {
@@ -156,7 +162,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})} onPointerEnter={e=>preview({stat:"@sample"},e.currentTarget)} onPointerLeave={leave}>{t("Hands")} <b>{fmt(d.n)}</b></button>
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>BB/100 <b className={resultTone(d.summary.bb100)}>{!d.n||d.summary.bb100==null?"—":fmt(d.summary.bb100,2,true)}</b></button>
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>EV BB/100 <b className={resultTone(d.summary.evbb100)}>{!d.n||d.summary.evbb100==null?"—":fmt(d.summary.evbb100,2,true)}</b></button>
-    <label className="profile-stat-find"><input type="search" value={search} onChange={e=>{setSearch(e.target.value);setHover(undefined);setHoverHand("");}} aria-label={t("Find a statistic")} placeholder={t("Find a statistic")}/></label>
+    <label className="profile-stat-find"><input type="search" value={search} onChange={e=>{clearTimeout(intent.current);setSearch(e.target.value);setHover(undefined);setHoverHand("");}} aria-label={t("Find a statistic")} placeholder={t("Find a statistic")}/></label>
    </div>
    {!!d.summary.unresolved&&<span className="profile-coverage" data-stat-tooltip={t("Partial or unresolved EV:")+" "+fmt(d.summary.unresolved)+" / "+fmt(d.n)+" · "+t("Missing numerical EV")+": "+fmt(d.summary.missing_numeric??0)+" · "+t("Missing EV status")+": "+fmt(d.summary.missing_status??0)}>{t("Partial or unresolved EV:")} {fmt(d.summary.unresolved)}</span>}
    {!d.n&&<p>{t("No hands match the current filters.")}</p>}
@@ -169,7 +175,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
     {!groups.length&&!showAggression&&<tbody><tr><td colSpan={columns.length+2}><div className="profile-search-empty" role="status">{t("No matching statistics")} <button className="btn" onClick={()=>setSearch("")}>{t("Clear search")}</button></div></td></tr></tbody>}
    </table></div>
   </div>
-  <div role="region" className="profile-detail-pane" aria-label={t("Pinned detail")}>
+  <div ref={detailPane} role="region" className="profile-detail-pane" onPointerEnter={()=>{clearTimeout(intent.current);clearGrace();setHover(undefined);setHoverHand("");}} aria-label={t("Pinned detail")}>
    {!pinned||!matrix?<div className="profile-empty"><b>{t("Interactive detail")}</b><p>{t("Hover over a statistic to preview its matrix. Click to pin it, then choose a starting hand.")}</p><button className="btn" onClick={()=>pin({stat:"@sample"})}>{t("Hands in this selection")}</button></div>:<>
     <div className="profile-detail-head"><strong>{path(pinned)}</strong><button className="btn" onClick={()=>{setPinned(undefined);setHover(undefined);setPinnedHover("");}}>{t("Close detail")}</button></div>
     <ContextControls key={labelOf(pinned)} pick={pinned} stage={stage} local={local} setLocal={v=>{setLocal(v);setHolding("");setPinnedHover("");}}/>

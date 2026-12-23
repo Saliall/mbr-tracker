@@ -59,3 +59,13 @@ test('hover card reserves room without ever covering the statistic being clicked
  const {side,style}=previewAnchor({left:140,right:240,top:100,bottom:120},375,600);
  assert.equal(side,'vertical');assert.ok(style.top>120);
 });
+
+test('hovered statistics cannot cover the pinned matrix at laptop and stacked widths',async()=>{
+ const {previewAnchor}=await import('../../src/profileNavigation.ts');
+ for(const [w,h,panel,s] of [[1366,768,{left:720,top:150},{left:317,right:362,top:250,bottom:275}],[1028,704,{left:490,top:100},{left:400,right:435,top:210,bottom:235}],[680,768,{left:6,top:520},{left:200,right:260,top:401,bottom:420}]]){
+  const {style}=previewAnchor(s,w,h,panel);
+  const maxRight=style.right==null?style.left+style.maxWidth:w-style.right;
+  const maxBottom=style.bottom==null?style.top+style.maxHeight:h-style.bottom;
+  assert.ok(maxRight<=panel.left||maxBottom<=panel.top);
+ }
+});
