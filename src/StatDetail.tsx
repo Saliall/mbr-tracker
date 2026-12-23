@@ -1,4 +1,5 @@
 import {leakCell,leakSource} from "./leakSource";
+import {matrixTarget} from "./profileNavigation";
 import {frequency} from "./StatInfo";
 import {t,localError} from "./i18n";
 import {useEffect,useRef,useState} from "react";
@@ -48,18 +49,22 @@ export function StatDetail({stat,query,close}:{stat:string;query:object;close:()
 
 export function StatMatrix({data,distribution=false,onHand,onHoverHand,leakQuery,compact=false,selectedHand}:{data:StatData;distribution?:boolean;onHand?:(hand:string)=>void;onHoverHand?:(hand:string)=>void;leakQuery?:object;compact?:boolean;selectedHand?:string}) {
   const [cell,focus]=useState("");
+  const [tabHand,setTabHand]=useState(handClasses[0]);
   const selected=selectedHand??cell;
   const selection=selected?data.classes[selected]:undefined;
   return <>
       {!compact&&<><details><summary>{t("Diagnostics")}{data.known_hands<data.seen&&" · "+t("Incomplete data")}</summary><p>{!distribution&&<>{data.hits}/{data.opportunities} {t("hits ·")} </>}{data.seen} {t("hands · known dealt-to-Hero hands")} {data.known_hands}/{data.seen} {t("· covered opportunities")} {data.known_opps}/{data.opportunities}</p></details>
       <p>{t("Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.")}</p></>}
-      <div className="night-matrix stat-matrix" data-matrix-kind={distribution?"distribution":"frequency"} aria-label={t("Stat matrix")}>
-        {handClasses.map(key=>{
+      <div className="night-matrix stat-matrix" data-matrix-kind={distribution?"distribution":"frequency"} role="group" aria-label={t("Stat matrix")}>
+        {handClasses.map((key,index)=>{
           const x=data.classes[key];
           const n=x&&x.opportunities>0?100*x.hits/x.opportunities:null;
           const observed=distribution?!!x?.hands:n!==null;
           const help=observed&&x?(distribution?`${x.hands} ${t("hands")}`:`${frequency(n)} · ${x.hits}/${x.opportunities} · ${x.hands} ${t("hands")}`):t("No known sample");
-          return <button key={key} type="button" {...leakCell(!distribution&&leakQuery&&observed&&x?leakSource(data.stat,{...leakQuery,popup_scope:{...((leakQuery as {popup_scope?:object}).popup_scope??{}),holding:key}},[x.hits,x.opportunities],key):undefined)} data-stat-tooltip={help} data-holding={key} aria-pressed={selected===key} aria-label={key+" · "+help} className={observed?"observed":"unobserved"} onPointerEnter={()=>{if(observed)onHoverHand?.(key);}} onFocus={()=>{if(observed)onHoverHand?.(key);}} onClick={()=>{focus(key);if(observed&&onHand)onHand(key);}}
+          return <button key={key} type="button" {...leakCell(!distribution&&leakQuery&&observed&&x?leakSource(data.stat,{...leakQuery,popup_scope:{...((leakQuery as {popup_scope?:object}).popup_scope??{}),holding:key}},[x.hits,x.opportunities],key):undefined)} data-stat-tooltip={help} data-holding={key} aria-pressed={selected===key} aria-label={key+" · "+help} className={observed?"observed":"unobserved"} tabIndex={tabHand===key?0:-1} onPointerEnter={()=>onHoverHand?.(observed?key:"")} onFocus={()=>{setTabHand(key);onHoverHand?.(observed?key:"");}} onKeyDown={e=>{
+              const next=matrixTarget(e.key,index,e.ctrlKey||e.metaKey);if(next===undefined)return;
+              e.preventDefault();e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
+            }} onClick={()=>{focus(key);if(observed&&onHand)onHand(key);}}
             data-frequency={!distribution&&n!==null?n:undefined} style={!distribution&&n!==null?{"--frequency":n} as React.CSSProperties:undefined}>{key}
           </button>;
         })}

@@ -1302,5 +1302,18 @@
   "Legacy blind level": "Старый уровень",
   "Legacy preset uses the exact original level number, not an approximate BB range.": "Старый пресет сохраняет точный номер уровня, не приблизительный диапазон BB.",
   "Check date, stack or blind bounds": "Проверьте границы дат, стеков или BB",
-  "Horizontal hand table scroll": "Горизонтальная прокрутка раздач"
+  "Horizontal hand table scroll": "Горизонтальная прокрутка раздач",
+  "Find a statistic": "Найти показатель",
+  "No matching statistics": "Показатели не найдены",
+  "Clear search": "Очистить поиск",
+  "Action frequency": "Частота действия",
+  "Filter hand list": "Отбор раздач в списке",
+  "Hand list": "Список раздач",
+  "Previous page": "Предыдущая страница",
+  "Next page": "Следующая страница",
+  "No missed opportunities in this selection.": "В этой выборке нет пропущенных возможностей.",
+  "No recorded actions in this selection.": "В этой выборке действие не совершалось.",
+  "Show all opportunities": "Показать все возможности",
+  "Period and buy-in only": "Только период и бай-ин",
+  "Saved goal filters": "Фильтры сохранённых целей"
 }

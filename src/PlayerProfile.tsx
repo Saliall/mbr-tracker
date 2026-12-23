@@ -10,6 +10,7 @@ import {StatMatrix,type StatData} from "./StatDetail";
 import {usePopupQuery} from "./popupQuery";
 import {cellRequest,type ProfilePick,type ProfileQuery,type Outcome} from "./profileInteraction";
 import {profileGroups,profilePositionOrder} from "./profileLayout";
+import {matchesStat,previewAnchor} from "./profileNavigation";
 import {ProfileHands} from "./ProfileHands";
 import {CBetAnalytics} from "./CBetAnalytics";
 import "./PlayerProfile.css";
@@ -21,7 +22,7 @@ const labelOf=(pick:ProfilePick)=> (pick.stat==="@sample"?t("Hands"):statName(pi
 const depthOptions=[["under10","<10 BB"],["mid10","10–<20 BB"],["mid20","20–<40 BB"],["over40","40+ BB"]];
 const positions=profilePositionOrder.map(p=>[p,p]);
 const sampleMode=(stat:string)=>stat==="@sample";
-type Hover={pick:ProfilePick;x:number;y:number};
+type Hover={pick:ProfilePick;anchor:ReturnType<typeof previewAnchor>};
 type ActivityRows=Record<string,{aggressive:number;calls:number;actions:number;factor:number|null;share:number|null}>;
 
 function Aggression({query,cache}:{query:ProfileQuery;cache:Map<string,unknown>}){
@@ -78,7 +79,7 @@ function DetailMatrix({matrix,pick,cache,onChoose,onHover,holding,delayed=false}
    <div className="profile-matrix-caption">{sampleMode(pick.stat)?<b>{fmt(d.known_hands)} / {fmt(d.seen)} {t("Hands")}</b>:<><b>{rate(d.hits,d.opportunities)}</b><span>{fmt(d.hits)} / {fmt(d.opportunities)}</span><span>{d.opportunities>0&&d.opportunities<smallSample?t("Small sample"):""}</span></>}
     <span title={t("Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.")}>{fmt(d.known_hands)} / {fmt(d.seen)} {t("Known cards")}</span></div>
    <StatMatrix compact data={d} distribution={sampleMode(pick.stat)} onHand={onChoose} onHoverHand={onHover} selectedHand={holding} leakQuery={matrix}/>
-   {!sampleMode(pick.stat)&&<div className="profile-matrix-legend"><span>0%</span><i/><span>100%</span><span className="profile-no-observation">∅ {t("No known sample")}</span></div>}
+   {!sampleMode(pick.stat)&&<div className="profile-matrix-legend"><span>{t("Action frequency")}</span><span>0%</span><i/><span>100%</span><span className="profile-no-observation">∅ {t("No known sample")}</span></div>}
   </>}
  </div>;
 }
@@ -89,13 +90,14 @@ function SampleResults({query,cache}:{query:ProfileQuery;cache:Map<string,unknow
  return <div className="profile-result-summary">{([["Net Chips",row.net],["BB/100",row.bb100],["EV BB/100",row.evbb100],["Showdown",row.showdown],["Non-showdown",row.non_showdown]] as const).map(([label,n])=><span key={label}>{t(label)} <b className={resultTone(n)}>{n==null?"—":fmt(n,2,true)}</b></span>)}</div>;
 }
 function OutcomeButtons({outcome,onChange}:{outcome:Outcome;onChange:(m:Outcome)=>void}){
- return <div className="profile-outcomes" role="group" aria-label={t("Hand outcome")} >{([["hits","Event hands"],["opportunities","Opportunities"],["missed","Missed opportunities"]] as const).map(([id,label])=><button className="btn" key={id} aria-pressed={outcome===id} onClick={()=>onChange(id)}>{t(label)}</button>)}</div>;
+ return <div className="profile-outcomes" role="group" aria-label={t("Filter hand list")}><span className="profile-list-label">{t("Hand list")}</span>{([["hits","Event hands"],["opportunities","Opportunities"],["missed","Missed opportunities"]] as const).map(([id,label])=><button className="btn" key={id} aria-pressed={outcome===id} onClick={()=>onChange(id)}>{t(label)}</button>)}</div>;
 }
 
 export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}:{data:Snapshot;stage:string;chosen:string[];query:ProfileQuery;openReplay:OpenReplay;active?:boolean}) {
  const [pinned,setPinned]=useState<ProfilePick>(),[holding,setHolding]=useState(""),[outcome,setOutcome]=useState<Outcome>("hits");
  const [local,setLocal]=useState<ProfileQuery>({});
  const [advanced,setAdvanced]=useState<CBetMode>();
+ const [search,setSearch]=useState("");
  const [hover,setHover]=useState<Hover>();
  const [hoverHand,setHoverHand]=useState("");
  const [pinnedHover,setPinnedHover]=useState("");
@@ -121,10 +123,8 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
  function preview(pick:ProfilePick,el:HTMLElement){
   clearGrace();
   if(pinned?.stat===pick.stat&&pinned.position===pick.position){setHover(undefined);return;}
-  const r=el.getBoundingClientRect(),width=Math.min(innerWidth-12,685);
-  const x=Math.max(6,Math.min(innerWidth-width-6,r.right+5));
-  const y=Math.max(6,Math.min(innerHeight- Math.min(435,innerHeight-12)-6,r.top-14));
-  setPreviewOutcome("hits");setHoverHand("");setHover({pick,x,y});
+  const anchor=previewAnchor(el.getBoundingClientRect(),innerWidth,innerHeight);
+  setPreviewOutcome("hits");setHoverHand("");setHover({pick,anchor});
  }
  const rows=d.positions.filter(r=>!chosen.length||chosen.includes(r.position)).sort((a,b)=>profilePositionOrder.indexOf(a.position)-profilePositionOrder.indexOf(b.position));
  function cell(stat:string,pos?:string) {
@@ -143,44 +143,53 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true}
  const cbetFamily=pinned&&familyOf(pinned.stat);
  const modes:CBetMode[]=cbetFamily==="cbet"?["hero","vs"]:cbetFamily==="vscbet"?["vs"]:cbetFamily==="delay"?["missed"]: [];
  const columns=rows.map(r=>r.position);
+ const groups=profileGroups.map(g=>({...g,stats:g.stats.filter(id=>statisticRegistry[id]&&matchesStat(search,id,statName(id),g.title,t(g.title)))})).filter(g=>g.stats.length);
+ const showAggression=matchesStat(search,"Aggression",t("Aggression"));
+ function path(pick:ProfilePick){
+  const pos=pick.position??(Array.isArray(query.chosen)&&query.chosen.length?query.chosen.join(", "):String(query.position||t("Total")));
+  const depth=depthOptions.find(([id])=>id===query.profile_depth)?.[1];
+  return [stage==="rush"?"Rush":"Final",sampleMode(pick.stat)?t("Hands"):statName(pick.stat),pos,depth].filter(Boolean).join(" · ");
+ }
  return <div className="pp pro-profile interactive-profile" aria-label={t(stage==="final"?"Final statistics":"Rush statistics")}>
   <div className="profile-stat-pane">
    <div className="profile-summary">
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})} onPointerEnter={e=>preview({stat:"@sample"},e.currentTarget)} onPointerLeave={leave}>{t("Hands")} <b>{fmt(d.n)}</b></button>
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>BB/100 <b className={resultTone(d.summary.bb100)}>{!d.n||d.summary.bb100==null?"—":fmt(d.summary.bb100,2,true)}</b></button>
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>EV BB/100 <b className={resultTone(d.summary.evbb100)}>{!d.n||d.summary.evbb100==null?"—":fmt(d.summary.evbb100,2,true)}</b></button>
+    <label className="profile-stat-find"><input type="search" value={search} onChange={e=>{setSearch(e.target.value);setHover(undefined);setHoverHand("");}} aria-label={t("Find a statistic")} placeholder={t("Find a statistic")}/></label>
    </div>
    {!!d.summary.unresolved&&<span className="profile-coverage" data-stat-tooltip={t("Partial or unresolved EV:")+" "+fmt(d.summary.unresolved)+" / "+fmt(d.n)+" · "+t("Missing numerical EV")+": "+fmt(d.summary.missing_numeric??0)+" · "+t("Missing EV status")+": "+fmt(d.summary.missing_status??0)}>{t("Partial or unresolved EV:")} {fmt(d.summary.unresolved)}</span>}
    {!d.n&&<p>{t("No hands match the current filters.")}</p>}
    <div className="profile-stat-scroll"><table className="profile-table">
     <thead><tr><th>{t("Statistic")}</th><th>{t("Total")}</th>{columns.map(pos=><th key={pos}>{pos}</th>)}</tr></thead>
-    {profileGroups.map(group=><tbody key={group.title}><tr className="profile-group-header"><th colSpan={columns.length+2}>{t(group.title)}</th></tr>
-      {group.stats.filter(stat=>Boolean(statisticRegistry[stat])).map(stat=><tr key={stat}><th scope="row">{statName(stat)}</th><td>{cell(stat)}</td>{columns.map(pos=><td key={pos}>{group.positions?cell(stat,pos):"·"}</td>)}</tr>)}
+    {groups.map(group=><tbody key={group.title}><tr className="profile-group-header"><th colSpan={columns.length+2}>{t(group.title)}</th></tr>
+      {group.stats.map(stat=><tr key={stat}><th scope="row">{statName(stat)}</th><td>{cell(stat)}</td>{columns.map(pos=><td key={pos}>{group.positions?cell(stat,pos):"·"}</td>)}</tr>)}
     </tbody>)}
-    <tbody><tr className="profile-group-header"><th colSpan={columns.length+2}>{t("Aggression")}</th></tr><tr><td colSpan={columns.length+2}><Aggression query={query} cache={cache}/></td></tr></tbody>
+    {showAggression&&<tbody><tr className="profile-group-header"><th colSpan={columns.length+2}>{t("Aggression")}</th></tr><tr><td colSpan={columns.length+2}><Aggression query={query} cache={cache}/></td></tr></tbody>}
+    {!groups.length&&!showAggression&&<tbody><tr><td colSpan={columns.length+2}><div className="profile-search-empty" role="status">{t("No matching statistics")} <button className="btn" onClick={()=>setSearch("")}>{t("Clear search")}</button></div></td></tr></tbody>}
    </table></div>
   </div>
   <div role="region" className="profile-detail-pane" aria-label={t("Pinned detail")}>
    {!pinned||!matrix?<div className="profile-empty"><b>{t("Interactive detail")}</b><p>{t("Hover over a statistic to preview its matrix. Click to pin it, then choose a starting hand.")}</p><button className="btn" onClick={()=>pin({stat:"@sample"})}>{t("Hands in this selection")}</button></div>:<>
-    <div className="profile-detail-head"><strong>{labelOf(pinned)}</strong><button className="btn" onClick={()=>{setPinned(undefined);setHover(undefined);setPinnedHover("");}}>{t("Close detail")}</button></div>
+    <div className="profile-detail-head"><strong>{path(pinned)}</strong><button className="btn" onClick={()=>{setPinned(undefined);setHover(undefined);setPinnedHover("");}}>{t("Close detail")}</button></div>
     <ContextControls key={labelOf(pinned)} pick={pinned} stage={stage} local={local} setLocal={v=>{setLocal(v);setHolding("");setPinnedHover("");}}/>
     {sampleMode(pinned.stat)&&<SampleResults query={matrix} cache={cache}/>}
-    {!sampleMode(pinned.stat)&&<OutcomeButtons outcome={outcome} onChange={setOutcome}/>}
     <div className="profile-drill-body"><div ref={pinnedMatrixRef} className="profile-pinned-matrix" onPointerEnter={clearHand} onPointerLeave={leaveHand}>
       <DetailMatrix matrix={matrix} pick={pinned} cache={cache} holding={holding} onHover={h=>{clearHand();setPinnedHover(h===holding?"":h);}} onChoose={h=>{setHolding(h);setPinnedHover("");}}/>
       {!!pinnedHover&&pinnedRect&&createPortal(<div className="profile-hand-popover" style={{left:Math.max(6,Math.min(innerWidth-336,pinnedRect.left-336)),top:Math.max(6,Math.min(innerHeight-330,pinnedRect.top))}} onPointerEnter={clearHand} onPointerLeave={leaveHand}>
        <ProfileHands key={JSON.stringify([matrix,pinnedHover,outcome])} preview matrix={matrix} holding={pinnedHover} outcome={outcome} cache={cache} openReplay={(id,stage,selection)=>{setHolding(pinnedHover);setPinnedHover("");openReplay(id,stage,selection);}} onPin={()=>{setHolding(pinnedHover);setPinnedHover("");}}/>
       </div>,document.querySelector(".desktop-workspace")??document.body)}
     </div>
-    <div className="profile-hand-pane">{holding&&<button className="profile-holding-chip" onClick={()=>setHolding("")}>{holding} × · {t("All")}</button>}
-    <ProfileHands key={JSON.stringify([matrix,holding,outcome])} matrix={matrix} holding={holding} outcome={outcome} cache={cache} openReplay={openReplay}/></div></div>
+    <div className="profile-hand-pane">{!sampleMode(pinned.stat)&&<OutcomeButtons outcome={outcome} onChange={setOutcome}/>}
+    {holding&&<button className="profile-holding-chip" onClick={()=>setHolding("")}>{holding} × · {t("All")}</button>}
+    <ProfileHands onShowOpportunities={()=>setOutcome("opportunities")} key={JSON.stringify([matrix,holding,outcome])} matrix={matrix} holding={holding} outcome={outcome} cache={cache} openReplay={openReplay}/></div></div>
     {modes.length>0&&<div className="profile-extras">{modes.map(m=><button className="btn" key={m} aria-pressed={advanced===m} onClick={()=>setAdvanced(advanced===m?undefined:m)}>{t(m==="hero"?"C-Bet sizing and direct responses":m==="vs"?"Responses to opponent C-Bets":"Response after missed C-Bet OOP")}</button>)}</div>}
     {advanced&&<CBetAnalytics key={JSON.stringify([advanced,matrix])} mode={advanced} query={advancedQuery} cache={cache} openReplay={openReplay}/>}
    </>}
   </div>
-  {hover&&previewMatrix&&createPortal(<div className={"profile-hover"+(hoverHand?" with-hands":"")} role="region" aria-label={t("Matrix preview")} style={{left:hover.x,top:hover.y}}
-   onPointerEnter={clearGrace} onPointerLeave={leave}>
-    <div className="profile-hover-main"><div className="profile-detail-head"><b>{labelOf(hover.pick)}</b><button className="btn" onClick={()=>pin(hover.pick)}>{t("Pin detail")}</button></div>
+  {hover&&previewMatrix&&createPortal(<div className={"profile-hover"+(hoverHand?" with-hands":"")} data-preview-side={hover.anchor.side} data-preview-stacked={hover.anchor.stack} role="region" aria-label={t("Matrix preview")} style={hover.anchor.style}
+   onPointerEnter={clearGrace} onPointerLeave={leave} onFocusCapture={clearGrace} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))leave();}}>
+    <div className="profile-hover-main"><div className="profile-detail-head"><b>{path(hover.pick)}</b><button className="btn" onClick={()=>pin(hover.pick)}>{t("Pin detail")}</button></div>
      <DetailMatrix matrix={previewMatrix} pick={hover.pick} cache={cache} delayed holding={hoverHand} onHover={setHoverHand} onChoose={h=>pin(hover.pick,h,previewOutcome)}/>
     </div>
     {hoverHand&&<div className="profile-hover-hands">{!sampleMode(hover.pick.stat)&&<OutcomeButtons outcome={previewOutcome} onChange={setPreviewOutcome}/>}
