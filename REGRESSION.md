@@ -282,3 +282,17 @@ Alpha.23.1 migration keeps the prior fractional EV when allocation is ambiguous;
   out-of-order imports, selective migration, backup, idempotency.
 - Private archive testing was performed locally only; no original histories,
   identifiers, summaries or database are included here or in CI.
+
+### Closed beta: source-backed retrospective selections
+- Matrix classes, exact-card and holding filters now use the same explicit
+  two-card Hero deal. Bracket padding, tabs and long separators cannot move
+  a hand into the unknown bucket or out of a drilldown. A showdown-only hand
+  still counts in the total opportunities, never in a known starting class.
+- A street action (including a tagged continuation bet) and its IP/OOP or
+  sole-opponent filter must describe one Hero decision. In a three-way flop,
+  Hero's middle-position bet is not an IP bet merely because a later fold
+  leaves Hero heads-up in position for a call.
+- Synthetic expected IDs cover stage, buy-in, posted BB, stack band, position,
+  hits/misses/opportunities, starting class, exact cards and unknown through
+  negation. A single hand may have both a successful and a missed opportunity;
+  distinguish decisions from unique hands. No stored ledger or EV is rewritten.

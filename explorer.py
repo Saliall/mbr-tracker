@@ -4,7 +4,7 @@ from limit_key import limit_key
 from ev_coverage import sql as coverage_sql, uncovered, missing_status
 import sqlite3
 from performance_indexes import hero_ledger
-from research_filters import ACTIONS, match, raises_if_action, dealt_cards_known, showdown_bucket
+from research_filters import ACTIONS, match, raises_if_action, showdown_bucket
 from popup_stats import contextual, frequencies, results, result_case, with_wtsd
 from cbet_stats import filter_scope as cbet_filter_scope, report as cbet_report, register as register_cbet
 from stack_analytics import filter_scope as stack_filter_scope, report as stack_report, band_expr
@@ -62,8 +62,8 @@ def hand_filters(q, args, f):
         if card:
             if not isinstance(card,str) or not re.fullmatch(r'[2-9TJQKA][cdhs]',card,re.I):
                 raise ValueError('Enter an exact Hero card such as As or 9h')
-            q+=" AND "+dealt_cards_known()+" AND EXISTS (SELECT 1 FROM json_each(p.cards) WHERE lower(value)=?)"
-            args.append(card.lower())
+            q+=" AND mbr_dealt_has(h.raw,?)"
+            args.append(card[0].upper()+card[1].lower())
     if f.get('hero_card') and f.get('hero_card2') and f['hero_card'].lower()==f['hero_card2'].lower():
         q+=' AND 0'
     street=f.get('street','')
