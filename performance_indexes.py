@@ -6,12 +6,16 @@ import sqlite3
 INDEXES={
     "perf_hand_order":"CREATE INDEX IF NOT EXISTS perf_hand_order ON hands(stage,played,id)",
     "perf_hero_ledger":"CREATE INDEX IF NOT EXISTS perf_hero_ledger ON stats(hand_id,stat,hits,opps) WHERE name='Hero'",
+    # Shell/status rebuilds available blind sizes and buy-ins. Cover both
+    # without fetching full hand rows (which also contain the raw history).
+    "perf_stage_options":"CREATE INDEX IF NOT EXISTS perf_stage_options ON hands(stage,bb,buyin)",
 }
 SAFE_FAILURES={sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED,sqlite3.SQLITE_FULL,sqlite3.SQLITE_READONLY,sqlite3.SQLITE_INTERRUPT}
 
 
 def ensure(c, *, minimum=0):
-    exists={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE name IN ('perf_hand_order','perf_hero_ledger')")}
+    slots=','.join('?' for _ in INDEXES)
+    exists={r[0] for r in c.execute(f"SELECT name FROM sqlite_master WHERE type='index' AND name IN ({slots})",tuple(INDEXES))}
     if len(exists)==len(INDEXES):
         return True
     # Do not burden an empty or small database with maintained index copies

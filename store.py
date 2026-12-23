@@ -165,7 +165,22 @@ def connect(path=None, *, migrate=True, progress=lambda n:None):
 def normalize_limits(c):
     # Only update representations which actually differ. Old releases can
     # still read the same schema; preserved raw history and equity are untouched.
-    values = c.execute("SELECT DISTINCT buyin FROM hands WHERE buyin IS NOT NULL AND buyin != ''").fetchall()
+    # Called even on repeated interactive reads to detect legacy writers.
+    # DISTINCT alone walks one index entry per hand. Seek to each next raw
+    # key in the existing hands_buyin index instead. With unusually many
+    # denominations, switch to a sequential DISTINCT for the remaining tail.
+    # Both paths share a single SQLite snapshot; 64 is not a buy-in limit.
+    values = c.execute("""
+        WITH RECURSIVE levels(value,n) AS (
+            SELECT (SELECT min(buyin) FROM hands WHERE buyin>''),1
+            UNION ALL
+            SELECT (SELECT min(buyin) FROM hands WHERE buyin>levels.value), n+1
+              FROM levels WHERE value IS NOT NULL AND n<64
+        )
+        SELECT value FROM levels WHERE value IS NOT NULL
+        UNION ALL
+        SELECT DISTINCT buyin FROM hands WHERE buyin>(SELECT value FROM levels WHERE n=64)
+    """).fetchall()
     changes = []
     for (old,) in values:
         try: new = limit_key(old)
