@@ -39,3 +39,11 @@ Shared ownership locked: data: store._reclassify_unknown/migrate_real_integrity/
 - #5 data: three failing staged versus monolithic import controls, inferred short Rush stage can remain stale after contradictory later evidence; correction/migration underway.
 - #6 independent QA 9c79b855: 3,527 source IDs match, 30 raw-derived VPIP/PFR/WTSD/W$SD/WWSF hit/missed/opp sets and 10 matrices/profiles (one ambiguous stage excluded explicitly). Independently reproduced false zero on no-data API. More raw/mutation testing underway.
 No claim of commercial clearance; restrictions of room operator, licensing and actual professional pilot separate.
+
+## Checkpoint: 20:49 UTC
+- Controlled matrix-bucket defect and count-preserving page ID substitution both detected by coordinator gate (see `audit/coordinator/MUTANT_*.json`).
+- Legacy Leak Tracker frozen baseline lacks original membership; preserve historical goal, flag incompatible instead of comparing it with corrected scope/ledger. New semantic epoch `commercial-audit-v8`. RED reproduced previously compatible result; GREEN 6/6 leak tests incl. new regression.
+- Poker: after isolated correction, 971 candidate real hands, 412 all-seat changed, 76 Hero discrepancies corrected; 0 remaining independent raw-oracle mismatches for 57 Hero frequencies. Repair idempotent and source/financial data invariant by SQL EXCEPT. Integration of shared migrations remains pending.
+- Math: independent standalone exact enumerator verified 1,382 real closed HU adjusted hands, 82,953,112 equally probable boards; maximum stored EV difference 9.1e-13 chips. This is not exhaustive multiway/side-pot validation.
+- UX: seven native cases passed including actual 3,527 hands; confirmed another hidden local/global conflicting position filter, corrected alongside hidden street filter and interval validation. Replay preserves exact cohort and cursor; cross-review ongoing.
+- Filters: small real source exact membership oracle 269/269 predicates and sort/page chains, no missing/extra. Large archive verification ongoing.
