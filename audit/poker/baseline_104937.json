@@ -1,0 +1,333 @@
+{
+  "counts": {
+    "hands": 104937,
+    "differing_hands:rush": 66,
+    "differing_hands:final": 10
+  },
+  "observed": {
+    "3Bet vs Steal": [
+      1607,
+      8908,
+      8908
+    ],
+    "3bet": [
+      4247,
+      30699,
+      30699
+    ],
+    "4bet": [
+      793,
+      4903,
+      4903
+    ],
+    "Call direct push": [
+      2041,
+      5220,
+      5220
+    ],
+    "Call direct push \u00b7 Cover": [
+      1460,
+      3348,
+      3348
+    ],
+    "Call direct push \u00b7 Covered": [
+      564,
+      1781,
+      1781
+    ],
+    "Call direct push \u00b7 Equal": [
+      17,
+      91,
+      91
+    ],
+    "Call push": [
+      3774,
+      17366,
+      17286
+    ],
+    "Call vs 3bet": [
+      1284,
+      4282,
+      4282
+    ],
+    "Call vs 4bet": [
+      84,
+      135,
+      135
+    ],
+    "Call vs Steal": [
+      4081,
+      12330,
+      12330
+    ],
+    "Call vs open": [
+      8320,
+      37252,
+      37252
+    ],
+    "Check raise": [
+      677,
+      6100,
+      5387
+    ],
+    "Cold call": [
+      2211,
+      22799,
+      22799
+    ],
+    "Delayed Turn cbet": [
+      180,
+      310,
+      310
+    ],
+    "Flop bet": [
+      1848,
+      4179,
+      4179
+    ],
+    "Flop cbet": [
+      6557,
+      7759,
+      7759
+    ],
+    "Flop check-raise": [
+      636,
+      4182,
+      4182
+    ],
+    "Flop donk": [
+      130,
+      4247,
+      4247
+    ],
+    "Flop fold facing wager": [
+      1183,
+      2170,
+      2128
+    ],
+    "Flop raise": [
+      312,
+      1788,
+      1778
+    ],
+    "Fold direct push": [
+      3179,
+      5220,
+      5220
+    ],
+    "Fold vs 3bet": [
+      2517,
+      4282,
+      4282
+    ],
+    "Fold vs 4bet": [
+      24,
+      135,
+      135
+    ],
+    "Fold vs River cbet": [
+      37,
+      101,
+      101
+    ],
+    "Fold vs Steal": [
+      6642,
+      12330,
+      12330
+    ],
+    "Fold vs Turn cbet": [
+      210,
+      483,
+      483
+    ],
+    "Fold vs flop cbet": [
+      1871,
+      3464,
+      3464
+    ],
+    "Fold vs open": [
+      24685,
+      37252,
+      37252
+    ],
+    "Iso": [
+      3070,
+      11507,
+      11507
+    ],
+    "Limp": [
+      1388,
+      56441,
+      56441
+    ],
+    "Missed Flop cbet": [
+      1202,
+      7759,
+      7759
+    ],
+    "Open push": [
+      6149,
+      48819,
+      48819
+    ],
+    "PFR": [
+      29584,
+      101793,
+      101793
+    ],
+    "PFR legal": [
+      10518,
+      29238,
+      29238
+    ],
+    "Push": [
+      12136,
+      96216,
+      93614
+    ],
+    "RFI": [
+      21928,
+      48819,
+      48819
+    ],
+    "Raise": [
+      10692,
+      29841,
+      29238
+    ],
+    "Rejam": [
+      2134,
+      19351,
+      19351
+    ],
+    "River bet": [
+      364,
+      1111,
+      1111
+    ],
+    "River cbet": [
+      182,
+      376,
+      376
+    ],
+    "River check-raise": [
+      2,
+      598,
+      598
+    ],
+    "River fold facing wager": [
+      250,
+      491,
+      491
+    ],
+    "River raise": [
+      20,
+      371,
+      371
+    ],
+    "Squeeze": [
+      767,
+      5561,
+      5561
+    ],
+    "Steal": [
+      16800,
+      29268,
+      29268
+    ],
+    "Turn bet": [
+      820,
+      2021,
+      2021
+    ],
+    "Turn cbet": [
+      1391,
+      2705,
+      2705
+    ],
+    "Turn check-raise": [
+      39,
+      1320,
+      1320
+    ],
+    "Turn fold facing wager": [
+      447,
+      809,
+      806
+    ],
+    "Turn probe": [
+      374,
+      721,
+      721
+    ],
+    "Turn raise": [
+      41,
+      670,
+      670
+    ],
+    "VPIP": [
+      39480,
+      101793,
+      101793
+    ],
+    "W$SD": [
+      9036,
+      17640,
+      17640
+    ],
+    "WTSD": [
+      17640,
+      31170,
+      31170
+    ],
+    "WTSD postflop": [
+      5716,
+      19246,
+      19246
+    ],
+    "WWSF": [
+      14891,
+      31170,
+      31170
+    ]
+  },
+  "differences": {
+    "Fold vs Turn cbet": [
+      {
+        "expected": [
+          0,
+          1
+        ],
+        "actual": [
+          0,
+          2
+        ],
+        "hands": 1
+      }
+    ],
+    "Fold vs flop cbet": [
+      {
+        "expected": [
+          0,
+          1
+        ],
+        "actual": [
+          1,
+          2
+        ],
+        "hands": 21
+      },
+      {
+        "expected": [
+          0,
+          1
+        ],
+        "actual": [
+          0,
+          2
+        ],
+        "hands": 54
+      }
+    ]
+  }
+}

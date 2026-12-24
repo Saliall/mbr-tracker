@@ -72,3 +72,30 @@ def test_reraise_cannot_restore_an_original_wager_for_new_responders(tmp_path,si
         assert (view("vs")["responses"],view("hero")["responses"],view("missed")["responses"])==(0,1,0)
         assert ids("hero","raise")=={"BR821"} and ids("hero","fold")==set()
         assert ids("vs","response")==ids("missed","response")==set()
+
+
+def test_repair_is_source_backed_targeted_and_idempotent(tmp_path):
+    import json
+    from audit_cbet_repair import repair
+    f=tmp_path/"synthetic.txt"
+    f.write_text(example(1,9,810)+"\n"+example(1,9,811,True)+"\n"+multi(5,820,"D"))
+    with closing(connect(":memory:")) as db:
+        assert import_paths(db,[f])==({"final":2,"rush":1},[])
+        def allrows(name):
+            return list(map(tuple,db.execute(f"SELECT * FROM {name} ORDER BY rowid")))
+        unaffected={table:allrows(table) for table in ("hands","players","pokercraft_finishes")}
+        canonical=sorted(allrows("stats")); contexts=allrows("final_context")
+        with db:
+            db.execute("UPDATE stats SET hits=1,opps=2 WHERE hand_id='BR810' AND name='Hero' AND stat='Fold vs flop cbet'")
+            db.execute("INSERT INTO stats VALUES('BR820','Hero','Fold vs flop cbet',1,1)")
+            x=json.loads(db.execute("SELECT decisions FROM final_context WHERE hand_id='BR810'").fetchone()[0])
+            x[-1]["marks"]["Fold vs flop cbet"]=1
+            db.execute("UPDATE final_context SET decisions=? WHERE hand_id='BR810'",(json.dumps(x),))
+        with db:
+            db.execute("BEGIN")
+            assert repair(db)==dict(candidates=2,changed_hands=2)
+            assert repair(db)==dict(candidates=2,changed_hands=0)
+        assert sorted(allrows("stats"))==canonical
+        assert allrows("final_context")==contexts
+        assert unaffected=={table:allrows(table) for table in unaffected}
+        assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
