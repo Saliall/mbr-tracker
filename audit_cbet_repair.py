@@ -18,7 +18,7 @@ def repair(c):
     if not c.in_transaction:
         raise RuntimeError("C-bet repair requires a migration transaction")
     scanned = changed = 0
-    q = """SELECT id,raw,stage,net FROM hands WHERE instr(raw,'*** FLOP ***')>0
+    q = """SELECT id,raw,stage,net FROM hands WHERE stage IN ('rush','final') AND instr(raw,'*** FLOP ***')>0
            AND substr(raw,instr(raw,'*** FLOP ***')) LIKE '%: raises %: raises %'"""
     for ident,raw,stage,net in c.execute(q):
         scanned += 1

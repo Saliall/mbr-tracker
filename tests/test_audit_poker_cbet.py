@@ -99,3 +99,17 @@ def test_repair_is_source_backed_targeted_and_idempotent(tmp_path):
         assert allrows("final_context")==contexts
         assert unaffected=={table:allrows(table) for table in unaffected}
         assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+
+
+def test_unclassified_short_table_keeps_no_analytical_ledger(tmp_path):
+    from audit_cbet_repair import repair
+    # Short table without tournament corroboration: no Rush/Final assertion.
+    f=tmp_path/"short.txt";f.write_text(example(1,2,810))
+    with closing(connect(":memory:")) as db:
+        assert import_paths(db,[f])==({"unknown":1},[])
+        count=lambda: db.execute("SELECT COUNT(*) FROM stats WHERE hand_id='BR810'").fetchone()[0]
+        assert count()==0
+        with db:
+            db.execute("BEGIN")
+            assert repair(db)==dict(candidates=0,changed_hands=0)
+        assert count()==0

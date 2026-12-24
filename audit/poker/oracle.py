@@ -213,7 +213,7 @@ def scan(path):
     with sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True) as db:
         for ident,stage,raw in db.execute('SELECT id,stage,raw FROM hands'):
             counts['hands']+=1
-            try: expect=evaluate(raw)
+            try: expect={} if stage=='unknown' else evaluate(raw)
             except (TypeError,IndexError,ValueError,KeyError,AttributeError):counts['unsupported']+=1;continue
             got={k:(h,o) for k,h,o in db.execute("SELECT stat,hits,opps FROM stats WHERE hand_id=? AND name='Hero'",(ident,))}
             for k in expect.keys()|got.keys():
