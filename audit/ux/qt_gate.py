@@ -1,0 +1,212 @@
+"""Native Linux/Windows Qt/WebEngine commercial UX audit. No private IDs are printed.
+Set LOCALAPPDATA to an isolated preimported database. Tests with recorded facts
+parse raw histories, not product stats or a query produced by the UI.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import sys
+import time
+import traceback
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+
+def raw_button_sample(db):
+    """Fixed 5-max full-table Button, decision before Hero and table-wide depth.
+    Text parsing is deliberately limited to this cohort; no tracker imports.
+    """
+    rows = []
+    with sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True) as conn:
+        for (raw,) in conn.execute("SELECT raw FROM hands"):
+            lines = raw.splitlines()
+            table = re.search(r"5-max Seat #(\d+) is the button", lines[1])
+            seats = re.findall(r"^Seat (\d+): (.+?) \(([\d,]+) in chips\)", raw, re.M)
+            if not table or len(seats) != 5:
+                continue
+            hero = next(((s, int(v.replace(",", ""))) for s, n, v in seats if n == "Hero"), None)
+            if not hero or hero[0] != table[1]:
+                continue
+            bb = int(re.search(r"\([\d,]+/([\d,]+)\(", lines[0])[1].replace(",", ""))
+            eff = min(hero[1], max(int(v.replace(",", "")) for _, n, v in seats if n != "Hero")) / bb
+            if not 10 <= eff < 80:
+                continue
+            ident = re.search(r"#(BR\d+):", lines[0])[1]
+            stamp = re.search(r"\d{4}/\d\d/\d\d \d\d:\d\d:\d\d", lines[0])[0]
+            seen = set()
+            moves = []
+            street = 0
+            for line in raw.split("*** HOLE CARDS ***", 1)[1].split("*** SUMMARY ***")[0].splitlines():
+                if line.startswith("*** FLOP"): street = 1
+                if line.startswith("*** TURN"): street = 2
+                if line.startswith("*** RIVER"): street = 3
+                if m := re.match(r"^(.+?): (folds|checks|calls|bets|raises)\b", line):
+                    actor, action = m.groups()
+                    if actor == "Hero": seen.add((street, action))
+                    if street == 0: moves.append((actor, action))
+            first = next((i for i, (n, _) in enumerate(moves) if n == "Hero"), None)
+            unopened = first is not None and all(a == "folds" for _, a in moves[:first])
+            rows.append((ident, stamp, unopened and moves[first][1] == "raises", seen))
+    # Stable ID tiebreaker ascending even for descending date.
+    rows.sort(key=lambda r:r[0])
+    rows.sort(key=lambda r:r[1],reverse=True)
+    return rows
+
+
+class Gate:
+    language = "en"
+    def serialize(self,*_): pass
+    def response(self,*_): pass
+
+    def start(self,app,window,page,*_):
+        from PySide6.QtCore import QEventLoop,QPoint,Qt,QTimer
+        from PySide6.QtTest import QTest
+        facts = {}
+        window.resize(1366,768)
+        def pause(ms):
+            loop=QEventLoop();QTimer.singleShot(ms,loop.quit);loop.exec()
+        def js(s):
+            got=[]
+            loop=QEventLoop()
+            def done(v): got.append(v);loop.quit()
+            page.runJavaScript("JSON.stringify(("+s+"))",done)
+            timer=QTimer();timer.setSingleShot(True);timer.timeout.connect(loop.quit);timer.start(5000)
+            if not got:loop.exec()
+            timer.stop()
+            if not got:raise TimeoutError("no response from GUI")
+            return json.loads(got[0]) if got[0] else None
+        def wait(predicate, label):
+            end=time.monotonic()+12
+            while time.monotonic()<end:
+                x=predicate()
+                if x:return x
+                pause(60)
+            raise AssertionError(label)
+        def q(selector):return f"document.querySelector({json.dumps(selector)})"
+        def click(selector):
+            sel=q(selector)
+            def geometry():
+                return js(f"(()=>{{const e={sel};if(!e||e.disabled)return null;e.scrollIntoView({{block:'nearest'}});const r=e.getBoundingClientRect(),x=Math.round(r.x+r.width/2),y=Math.round(r.y+r.height/2);return e.contains(document.elementFromPoint(x,y))?[x,y]:null}})()")
+            xy=wait(geometry,"unreachable control "+selector)
+            QTest.mouseClick(window.focusProxy() or window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,QPoint(*xy))
+            pause(55)
+        def field(selector,value):
+            # Real browser form input/change, not injected application state or RPC.
+            sel=q(selector); v=json.dumps(value)
+            ok=js(f"""(()=>{{const e={sel};if(!e||!e.checkVisibility()||e.disabled)return false;
+            const proto=e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;
+            Object.getOwnPropertyDescriptor(proto,'value').set.call(e,{v});e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}));return e.value==={v}}})()""")
+            if not ok:raise AssertionError("unavailable choice: "+selector)
+        def nav(name):click('[data-workspace="'+name+'"]')
+        def check(name,fn):
+            try:facts[name]={"pass":True,**(fn() or {})}
+            except Exception:
+                err=traceback.format_exc()
+                facts[name]={"pass":False,"failure":err.splitlines()[-1]}
+                print(name,err,flush=True)
+        def walk():
+            try:
+                from store import db_path
+                cohort=raw_button_sample(db_path())
+                assert len(cohort)>0
+                nav("Hands")
+                field('.filter-position select','BTN');click('.study-boundaries summary')
+                field('#filter-min_bb','10');field('#filter-max_bb','80')
+                click('.study-boundary-pop button[type=submit]')
+                click('.research-panel summary')
+                field('select[aria-label="Players dealt in"]','5')
+                click('.research-options button[type=submit]')
+                root='.tracker-hands .archive-history'
+                rows=root+' .history-grid tbody tr'
+                def visible_ids():return js(f"[...document.querySelectorAll({json.dumps(rows)})].map(r=>r.cells[1].innerText.trim())")
+                def verify(label,expected):
+                    expect=[r[0] for r in expected]; page_size=100; total=0
+                    while True:
+                        page_expected=expect[total:total+page_size]
+                        wait(lambda:visible_ids()==page_expected,label+": ordered IDs differ")
+                        total+=len(page_expected)
+                        if total>=len(expect):break
+                        click(root+' .analysis-toolbar:first-child > button:last-child')
+                    return {"ordered_ids":total}
+                # Assert the set (including exclusion at outer bounds) + chronology,
+                # not just the observed page count or equality of two UI responses.
+                check("global_BTN_effective10_to80_5seats",lambda:verify("BTN/depth/5",cohort))
+                def rfi():
+                    click('.research-panel summary');field('select[aria-label="Preflop event"]','open')
+                    click('.research-options button[type=submit]')
+                    e=[r for r in cohort if r[2]]
+                    v=verify("raw RFI",e)
+                    if e:
+                        if len(e)>100:click(root+' .analysis-toolbar:first-child > button:nth-last-child(2)')
+                        click(rows+" .replay-shortcut")
+                        wait(lambda:js(q('.ix-list-item[aria-current=true]')+"?.dataset.handId")==e[0][0],"wrong opening replay")
+                        rendered=js("[...document.querySelectorAll('.ix-list-item')].map(e=>[+e.dataset.handIndex,e.dataset.handId])")
+                        assert rendered and all(e[i][0]==ident for i,ident in rendered)
+                        v["replay_viewport_rows"]=len(rendered)
+                        if len(e)>1:
+                            click('.ix-list-item[data-hand-index="1"]')
+                            wait(lambda:js(q('.hr-heading h2')+"?.textContent.trim()")==e[1][0],"wrong next hand")
+                        click('.floating-replay-title button:last-child')
+                    click('.research-active .badge:last-child')
+                    return v
+                check("RFI_BTN_source_to_replay",rfi)
+                # Independent preflop/flop facts then clear parent street.
+                def local_chain():
+                    click('.hand-filters summary')
+                    field('.hand-filters select[aria-label="Street"]','preflop')
+                    field('.hand-filters select[aria-label="Hero action"]','folds')
+                    e=[r for r in cohort if (0,'folds') in r[3]]
+                    v=verify("preflop folds",e)
+                    if not js(q('.hand-filters')+".open"):click('.hand-filters summary')
+                    field('.hand-filters select[aria-label="Street"]','')
+                    assert js(q('.hand-filters select[aria-label="Hero action"]')+".value")=="","stale disabled action still selected"
+                    field('.hand-filters select[aria-label="Street"]','flop')
+                    seen=[r for r in cohort if any(s==1 for s,_ in r[3])]
+                    assert seen,"fixture must include flop decisions"
+                    v["flop_all_actions"]=verify("flop decisions (not old preflop action)",seen)["ordered_ids"]
+                    click('.hand-filters summary')
+                    label=js(q('.hand-filters summary')+".innerText")
+                    assert '1' in label,"collapsed list-only filter not identified"
+                    return v
+                check("local_street_reset_and_visibility",local_chain)
+                def range_failure():
+                    if not js(q('.hand-filters')+".open"):click('.hand-filters summary')
+                    field('.hand-filters input[aria-label="Net min"]','90')
+                    field('.hand-filters input[aria-label="Net max"]','40')
+                    wait(lambda:js("!!document.querySelector('.archive-history [data-invalid-hand-range][role=alert]')"),"impossible interval reported as an empty sample")
+                    return {"contradictory_bounds_rejected":True}
+                check("impossible_chip_bounds",range_failure)
+                def empty():
+                    nav("Overview")
+                    click('.study-boundaries summary');field('#filter-min_bb','999998');field('#filter-max_bb','999999')
+                    click('.study-boundary-pop button[type=submit]')
+                    vals=".performance-strip .metric .value"
+                    wait(lambda:js(f"[...document.querySelectorAll('{vals}')].slice(0,6).map(e=>e.innerText.trim())")==['0','—','—','—','—','—'],"zero hands not separated from undefined metrics")
+                    nav('Player Profile');wait(lambda:js("document.querySelector('.profile-summary-value b')?.textContent")=="0","empty profile missing")
+                    assert js("[...document.querySelectorAll('.profile-summary-value b')].map(e=>e.textContent).slice(1)")==['—','—']
+                    return {"zero_hands":True,"unknown_rates":"—"}
+                check("undefined_vs_zero",empty)
+                def semantic_labels():
+                    nav("Hands");click('.research-panel summary')
+                    options=js("[...document.querySelector('select[aria-label=\"Preflop event\"]').options].map(e=>e.textContent)")
+                    assert "Call vs first raise" in options,"isolation raises mislabelled opens"
+                    assert "Non-closing cold call" in options,"nonstandard cold call definition undisclosed"
+                    return {"nonstandard_definitions_visible":True}
+                check("stat_semantics",semantic_labels)
+            except Exception:
+                facts["gate"]={"pass":False,"failure":traceback.format_exc().splitlines()[-1]}
+            print(json.dumps(facts,ensure_ascii=False),flush=True)
+            out=os.getenv("UX_RESULT")
+            if out:Path(out).write_text(json.dumps(facts,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+            app.exit(0 if facts and all(v["pass"] for v in facts.values()) else 1)
+        QTimer.singleShot(500,walk)
+
+
+if __name__=="__main__":
+    if not os.environ.get("LOCALAPPDATA"):
+        sys.exit("Set isolated LOCALAPPDATA first.")
+    import desktop
+    sys.exit(desktop.main(soak=Gate()))
