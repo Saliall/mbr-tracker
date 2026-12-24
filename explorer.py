@@ -184,8 +184,8 @@ def profile_projection(positions, stats, chosen):
         return sum(r[key] for r in selected) if all(r[key] is not None for r in selected) else None
 
     def weighted(key):
-        return (sum(r[key] * r['n'] for r in selected) / (n or 1)
-                if all(r[key] is not None for r in selected) else None)
+        return (sum(r[key] * r['n'] for r in selected) / n
+                if n and all(r[key] is not None for r in selected) else None)
 
     bb100, evbb100 = weighted('rate'), weighted('adjusted')
     summary = dict(n=n, chips=total('chips'), ev=total('ev'),
@@ -468,7 +468,7 @@ def explore(c, f):
                    unresolved=(window_unresolved if graph else None) if window<n else sum(r['unresolved'] or 0 for r in selected),
                    missing_numeric=window_missing_numeric if window<n else sum(r['missing_numeric'] or 0 for r in selected),
                    missing_status=window_missing_status if window<n else sum(r['missing_status'] or 0 for r in selected),
-                   bb100=100*actual_bb/(window or 1) if graph else None, evbb100=100*ev_bb/(window or 1) if graph and not missing_ev else None)
+                   bb100=100*actual_bb/window if window and graph else None, evbb100=100*ev_bb/window if window and graph and not missing_ev else None)
     return dict(positions=list(positions.values()), stats=stats, n=window, graph=graph, lines=lines,
                 summary=summary, volume=list(volume.values())[-45:], trend=trend if f.get("chips") else None,
                 **({"breakdown":split} if f.get("breakdown") else {}),

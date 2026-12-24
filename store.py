@@ -615,8 +615,8 @@ def report(c,**filters):
     q,args=selection(**filters)
     row=c.execute(f"""SELECT count(*) n,coalesce(sum(h.net),0) chips,
         CASE WHEN count(h.ev)=count(*) THEN coalesce(sum(h.ev),0) END ev,
-        coalesce(100*avg(1.0*h.net/h.bb),0) bb100,
-        CASE WHEN count(h.ev)=count(*) THEN coalesce(100*avg(h.ev/h.bb),0) END evbb100,
+        CASE WHEN count(h.net)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.net/h.bb) END bb100,
+        CASE WHEN count(h.ev)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.ev/h.bb) END evbb100,
         sum({coverage_sql("h.")[0]}) unresolved,
         sum({coverage_sql("h.")[1]}) missing_numeric,sum({coverage_sql("h.")[2]}) missing_status"""+q,args).fetchone()
     st=c.execute('SELECT s.stat,sum(s.hits) hits,sum(s.opps) opps FROM stats s JOIN (SELECT h.id'+q+') x ON s.hand_id=x.id WHERE s.name=\'Hero\' GROUP BY s.stat ORDER BY s.stat',args).fetchall()
