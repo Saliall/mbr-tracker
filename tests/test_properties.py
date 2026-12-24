@@ -10,7 +10,7 @@ import core
 import ev
 import store
 from test_core import five
-from tests.fixtures import allin, walk
+from tests.fixtures import allin, walk, unknown_walk
 
 
 @given(sb=st.integers(1, 1000), ante=st.integers(0, 100), ident=st.integers(1, 10**12))
@@ -79,7 +79,7 @@ def test_stage_separation_and_bb_weighting(tmp_path):
     path = tmp_path / "hands.txt"
     path.write_text("\n".join([walk(1, 10, 20, 4), walk(2, 20, 40, 4),
                                walk(3).replace("5-max", "9-max"),
-                               walk(4).replace("5-max", "2-max")]), encoding="utf-8")
+                               unknown_walk(4)]), encoding="utf-8")
     c = store.connect(tmp_path / "test.sqlite")
     try:
         counts, errors = store.import_paths(c, [path])

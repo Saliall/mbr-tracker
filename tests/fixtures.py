@@ -33,3 +33,22 @@ Total pot {5 * ante + sb + bb} | Rake 0
 
 def allin(hand_id=1):
     return HAND.replace("#BR1:", f"#BR{hand_id}:", 1)
+
+
+def unknown_walk(hand_id=1):
+    """Physically valid isolated HU header, with no evidence of Rush/Final."""
+    return f"""Poker Hand #BR{hand_id}: Tournament #99, Mystery Battle Royale $1 Hold'em No Limit - Level1(10/20(4)) - 2026/01/01 00:00:00
+Table '99' 2-max Seat #1 is the button
+Seat 1: Villain (2004 in chips)
+Seat 2: Hero (2004 in chips)
+Villain: posts the ante 4
+Hero: posts the ante 4
+Villain: posts small blind 10
+Hero: posts big blind 20
+*** HOLE CARDS ***
+Dealt to Hero [As Ad]
+Villain: folds
+Hero collected 38 from pot
+*** SUMMARY ***
+Total pot 38 | Rake 0
+"""

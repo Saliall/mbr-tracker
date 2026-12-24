@@ -13,7 +13,7 @@ import ev
 import final_tables as ft
 import store
 from test_core import five
-from tests.fixtures import walk, allin
+from tests.fixtures import walk, allin, unknown_walk
 
 
 def final(raw):
@@ -203,7 +203,7 @@ def test_positions_rates_coverage_and_cli(tmp_path):
             final(walk(2, 20, 40)),
             final(allin(3)),
             final(allin(4)).replace("UTG: shows [Ks Kd]\n", ""),
-            walk(8).replace("5-max", "2-max"),
+            unknown_walk(8),
         )
         r = ft.report(c, models={"missing": lambda _: None})
         assert r["total"]["n"] == 4 and r["total"]["unresolved"] == 1
