@@ -1,0 +1,1038 @@
+{
+  "scope": "stored-ledger transport, independent raw holding parsing; not mathematical validation of the ledger",
+  "seconds": 14.028,
+  "mutant": null,
+  "stat_keys": 57,
+  "stat_stage_scopes": 114,
+  "assertions": 1317,
+  "pages": 1726,
+  "failures": [],
+  "records": [
+    {
+      "stage": "rush",
+      "stat": "3Bet vs Steal",
+      "matrix": true,
+      "ledger_rows": 229,
+      "class_buckets": 115,
+      "pages_checked": 15,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "3bet",
+      "matrix": true,
+      "ledger_rows": 750,
+      "class_buckets": 158,
+      "pages_checked": 22,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "4bet",
+      "matrix": true,
+      "ledger_rows": 140,
+      "class_buckets": 85,
+      "pages_checked": 14,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Call direct push",
+      "matrix": true,
+      "ledger_rows": 103,
+      "class_buckets": 71,
+      "pages_checked": 13,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Call direct push · Cover",
+      "matrix": true,
+      "ledger_rows": 73,
+      "class_buckets": 53,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Call direct push · Covered",
+      "matrix": true,
+      "ledger_rows": 29,
+      "class_buckets": 27,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Call direct push · Equal",
+      "matrix": true,
+      "ledger_rows": 1,
+      "class_buckets": 1,
+      "pages_checked": 9,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Call push",
+      "matrix": true,
+      "ledger_rows": 324,
+      "class_buckets": 140,
+      "pages_checked": 14,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Call vs 3bet",
+      "matrix": true,
+      "ledger_rows": 124,
+      "class_buckets": 75,
+      "pages_checked": 14,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Call vs 4bet",
+      "matrix": true,
+      "ledger_rows": 2,
+      "class_buckets": 2,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Call vs Steal",
+      "matrix": true,
+      "ledger_rows": 274,
+      "class_buckets": 124,
+      "pages_checked": 15,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Call vs open",
+      "matrix": true,
+      "ledger_rows": 844,
+      "class_buckets": 160,
+      "pages_checked": 24,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Check raise",
+      "matrix": true,
+      "ledger_rows": 132,
+      "class_buckets": 83,
+      "pages_checked": 14,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Cold call",
+      "matrix": true,
+      "ledger_rows": 526,
+      "class_buckets": 149,
+      "pages_checked": 21,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Delayed Turn cbet",
+      "matrix": true,
+      "ledger_rows": 11,
+      "class_buckets": 11,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Flop bet",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Flop cbet",
+      "matrix": true,
+      "ledger_rows": 225,
+      "class_buckets": 99,
+      "pages_checked": 15,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Flop check-raise",
+      "matrix": true,
+      "ledger_rows": 105,
+      "class_buckets": 70,
+      "pages_checked": 13,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Flop donk",
+      "matrix": true,
+      "ledger_rows": 113,
+      "class_buckets": 78,
+      "pages_checked": 14,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Flop fold facing wager",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Flop raise",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Fold direct push",
+      "matrix": true,
+      "ledger_rows": 103,
+      "class_buckets": 71,
+      "pages_checked": 13,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Fold vs 3bet",
+      "matrix": true,
+      "ledger_rows": 124,
+      "class_buckets": 75,
+      "pages_checked": 13,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Fold vs 4bet",
+      "matrix": true,
+      "ledger_rows": 2,
+      "class_buckets": 2,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Fold vs River cbet",
+      "matrix": true,
+      "ledger_rows": 5,
+      "class_buckets": 5,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Fold vs Steal",
+      "matrix": true,
+      "ledger_rows": 274,
+      "class_buckets": 124,
+      "pages_checked": 16,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Fold vs Turn cbet",
+      "matrix": true,
+      "ledger_rows": 14,
+      "class_buckets": 14,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Fold vs flop cbet",
+      "matrix": true,
+      "ledger_rows": 87,
+      "class_buckets": 63,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Fold vs open",
+      "matrix": true,
+      "ledger_rows": 844,
+      "class_buckets": 160,
+      "pages_checked": 24,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Iso",
+      "matrix": true,
+      "ledger_rows": 234,
+      "class_buckets": 117,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Limp",
+      "matrix": true,
+      "ledger_rows": 1263,
+      "class_buckets": 165,
+      "pages_checked": 33,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Missed Flop cbet",
+      "matrix": true,
+      "ledger_rows": 225,
+      "class_buckets": 99,
+      "pages_checked": 15,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Open push",
+      "matrix": true,
+      "ledger_rows": 1097,
+      "class_buckets": 165,
+      "pages_checked": 29,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "PFR",
+      "matrix": true,
+      "ledger_rows": 2270,
+      "class_buckets": 169,
+      "pages_checked": 53,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "PFR legal",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Push",
+      "matrix": true,
+      "ledger_rows": 2158,
+      "class_buckets": 169,
+      "pages_checked": 51,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "RFI",
+      "matrix": true,
+      "ledger_rows": 1097,
+      "class_buckets": 165,
+      "pages_checked": 29,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Raise",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Rejam",
+      "matrix": true,
+      "ledger_rows": 502,
+      "class_buckets": 144,
+      "pages_checked": 18,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "River bet",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "River cbet",
+      "matrix": true,
+      "ledger_rows": 10,
+      "class_buckets": 9,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "River check-raise",
+      "matrix": true,
+      "ledger_rows": 12,
+      "class_buckets": 11,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "River fold facing wager",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "River raise",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Squeeze",
+      "matrix": true,
+      "ledger_rows": 134,
+      "class_buckets": 94,
+      "pages_checked": 14,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Steal",
+      "matrix": true,
+      "ledger_rows": 648,
+      "class_buckets": 157,
+      "pages_checked": 20,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Turn bet",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Turn cbet",
+      "matrix": true,
+      "ledger_rows": 73,
+      "class_buckets": 52,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Turn check-raise",
+      "matrix": true,
+      "ledger_rows": 34,
+      "class_buckets": 28,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Turn fold facing wager",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Turn probe",
+      "matrix": true,
+      "ledger_rows": 16,
+      "class_buckets": 15,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "Turn raise",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "VPIP",
+      "matrix": true,
+      "ledger_rows": 2270,
+      "class_buckets": 169,
+      "pages_checked": 53,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "W$SD",
+      "matrix": true,
+      "ledger_rows": 292,
+      "class_buckets": 106,
+      "pages_checked": 16,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "WTSD",
+      "matrix": true,
+      "ledger_rows": 647,
+      "class_buckets": 148,
+      "pages_checked": 20,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "WTSD postflop",
+      "matrix": true,
+      "ledger_rows": 487,
+      "class_buckets": 145,
+      "pages_checked": 17,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "rush",
+      "stat": "WWSF",
+      "matrix": true,
+      "ledger_rows": 647,
+      "class_buckets": 148,
+      "pages_checked": 21,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "3Bet vs Steal",
+      "matrix": true,
+      "ledger_rows": 77,
+      "class_buckets": 55,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "3bet",
+      "matrix": true,
+      "ledger_rows": 270,
+      "class_buckets": 127,
+      "pages_checked": 13,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "4bet",
+      "matrix": true,
+      "ledger_rows": 42,
+      "class_buckets": 38,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Call direct push",
+      "matrix": true,
+      "ledger_rows": 96,
+      "class_buckets": 68,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Call direct push · Cover",
+      "matrix": true,
+      "ledger_rows": 53,
+      "class_buckets": 43,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Call direct push · Covered",
+      "matrix": true,
+      "ledger_rows": 43,
+      "class_buckets": 37,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Call direct push · Equal",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Call push",
+      "matrix": true,
+      "ledger_rows": 284,
+      "class_buckets": 126,
+      "pages_checked": 16,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Call vs 3bet",
+      "matrix": true,
+      "ledger_rows": 46,
+      "class_buckets": 39,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Call vs 4bet",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Call vs Steal",
+      "matrix": true,
+      "ledger_rows": 150,
+      "class_buckets": 84,
+      "pages_checked": 13,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Call vs open",
+      "matrix": true,
+      "ledger_rows": 403,
+      "class_buckets": 144,
+      "pages_checked": 16,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Check raise",
+      "matrix": true,
+      "ledger_rows": 50,
+      "class_buckets": 39,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Cold call",
+      "matrix": true,
+      "ledger_rows": 195,
+      "class_buckets": 108,
+      "pages_checked": 14,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Delayed Turn cbet",
+      "matrix": true,
+      "ledger_rows": 3,
+      "class_buckets": 3,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Flop bet",
+      "matrix": true,
+      "ledger_rows": 145,
+      "class_buckets": 88,
+      "pages_checked": 13,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Flop cbet",
+      "matrix": true,
+      "ledger_rows": 53,
+      "class_buckets": 40,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Flop check-raise",
+      "matrix": true,
+      "ledger_rows": 41,
+      "class_buckets": 33,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Flop donk",
+      "matrix": true,
+      "ledger_rows": 34,
+      "class_buckets": 26,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Flop fold facing wager",
+      "matrix": true,
+      "ledger_rows": 80,
+      "class_buckets": 58,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Flop raise",
+      "matrix": true,
+      "ledger_rows": 64,
+      "class_buckets": 50,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Fold direct push",
+      "matrix": true,
+      "ledger_rows": 96,
+      "class_buckets": 68,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Fold vs 3bet",
+      "matrix": true,
+      "ledger_rows": 46,
+      "class_buckets": 39,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Fold vs 4bet",
+      "matrix": true,
+      "ledger_rows": 0,
+      "class_buckets": 0,
+      "pages_checked": 6,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Fold vs River cbet",
+      "matrix": true,
+      "ledger_rows": 1,
+      "class_buckets": 1,
+      "pages_checked": 9,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Fold vs Steal",
+      "matrix": true,
+      "ledger_rows": 150,
+      "class_buckets": 84,
+      "pages_checked": 13,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Fold vs Turn cbet",
+      "matrix": true,
+      "ledger_rows": 4,
+      "class_buckets": 3,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Fold vs flop cbet",
+      "matrix": true,
+      "ledger_rows": 36,
+      "class_buckets": 29,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Fold vs open",
+      "matrix": true,
+      "ledger_rows": 403,
+      "class_buckets": 144,
+      "pages_checked": 16,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Iso",
+      "matrix": true,
+      "ledger_rows": 147,
+      "class_buckets": 97,
+      "pages_checked": 14,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Limp",
+      "matrix": true,
+      "ledger_rows": 633,
+      "class_buckets": 154,
+      "pages_checked": 23,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Missed Flop cbet",
+      "matrix": true,
+      "ledger_rows": 53,
+      "class_buckets": 40,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Open push",
+      "matrix": true,
+      "ledger_rows": 539,
+      "class_buckets": 148,
+      "pages_checked": 22,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "PFR",
+      "matrix": true,
+      "ledger_rows": 1145,
+      "class_buckets": 167,
+      "pages_checked": 30,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "PFR legal",
+      "matrix": true,
+      "ledger_rows": 980,
+      "class_buckets": 166,
+      "pages_checked": 27,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Push",
+      "matrix": true,
+      "ledger_rows": 980,
+      "class_buckets": 166,
+      "pages_checked": 27,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "RFI",
+      "matrix": true,
+      "ledger_rows": 539,
+      "class_buckets": 148,
+      "pages_checked": 21,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Raise",
+      "matrix": true,
+      "ledger_rows": 980,
+      "class_buckets": 166,
+      "pages_checked": 27,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Rejam",
+      "matrix": true,
+      "ledger_rows": 159,
+      "class_buckets": 92,
+      "pages_checked": 14,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "River bet",
+      "matrix": true,
+      "ledger_rows": 37,
+      "class_buckets": 30,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "River cbet",
+      "matrix": true,
+      "ledger_rows": 1,
+      "class_buckets": 1,
+      "pages_checked": 9,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "River check-raise",
+      "matrix": true,
+      "ledger_rows": 6,
+      "class_buckets": 5,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "River fold facing wager",
+      "matrix": true,
+      "ledger_rows": 23,
+      "class_buckets": 20,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "River raise",
+      "matrix": true,
+      "ledger_rows": 18,
+      "class_buckets": 17,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Squeeze",
+      "matrix": true,
+      "ledger_rows": 48,
+      "class_buckets": 44,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Steal",
+      "matrix": true,
+      "ledger_rows": 350,
+      "class_buckets": 133,
+      "pages_checked": 18,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Turn bet",
+      "matrix": true,
+      "ledger_rows": 75,
+      "class_buckets": 55,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Turn cbet",
+      "matrix": true,
+      "ledger_rows": 14,
+      "class_buckets": 13,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Turn check-raise",
+      "matrix": true,
+      "ledger_rows": 8,
+      "class_buckets": 7,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Turn fold facing wager",
+      "matrix": true,
+      "ledger_rows": 17,
+      "class_buckets": 13,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Turn probe",
+      "matrix": true,
+      "ledger_rows": 6,
+      "class_buckets": 6,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "Turn raise",
+      "matrix": true,
+      "ledger_rows": 16,
+      "class_buckets": 12,
+      "pages_checked": 12,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "VPIP",
+      "matrix": true,
+      "ledger_rows": 1145,
+      "class_buckets": 167,
+      "pages_checked": 31,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "W$SD",
+      "matrix": true,
+      "ledger_rows": 285,
+      "class_buckets": 121,
+      "pages_checked": 16,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "WTSD",
+      "matrix": true,
+      "ledger_rows": 402,
+      "class_buckets": 140,
+      "pages_checked": 19,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "WTSD postflop",
+      "matrix": true,
+      "ledger_rows": 171,
+      "class_buckets": 98,
+      "pages_checked": 14,
+      "id_sets_ok": true
+    },
+    {
+      "stage": "final",
+      "stat": "WWSF",
+      "matrix": true,
+      "ledger_rows": 402,
+      "class_buckets": 140,
+      "pages_checked": 19,
+      "id_sets_ok": true
+    }
+  ]
+}
