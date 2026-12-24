@@ -97,25 +97,34 @@ class Shell:
                 )
                 checks.append("twelve destinations")
                 mode = "document.querySelector('.wb-layout').dataset.navMode"
-                wait(f"{mode} === 'full'")
+                width = int(js("window.innerWidth"))
+                wait(f"{mode} === " + json.dumps("full" if width >= 1040 else "rail"))
                 w.resize(980, 740)
-                wait(f"{mode} === 'rail'")
+                wait(f"window.innerWidth < 1040 && {mode} === 'rail'")
                 w.resize(1366, 768)
-                wait(f"{mode} === 'full'")
-                checks.append(
-                    "automatic rail on a narrow window; full labels restored on resize"
-                )
+                QTest.qWait(180)
+                restored_width = int(js("window.innerWidth"))
+                if restored_width >= 1040:
+                    wait(f"{mode} === 'full'")
+                    checks.append("automatic rail on a narrow window; full labels restored on resize")
+                else:
+                    # Windows hosted desktop can clamp a top-level window to
+                    # 1028px. Verify the actual narrow breakpoint and the manual
+                    # override; do not claim a wide viewport was exercised.
+                    wait(f"{mode} === 'rail'")
+                    checks.append(f"automatic rail verified; display limited to {restored_width}px (wide automatic breakpoint not available)")
+                    click(".wb-nav-toggle")
+                    wait(f"{mode} === 'full'")
+                    assert js("localStorage.getItem('mbr-nav-collapsed')") == "0"
                 click(".wb-nav-toggle")
-                assert (
-                    js("document.querySelector('.wb-layout').dataset.navMode") == "rail"
-                )
+                wait(f"{mode} === 'rail'")
                 assert js("localStorage.getItem('mbr-nav-collapsed')") == "1"
                 w.resize(1920, 1080)
-                wait("window.innerWidth > 1500")
+                QTest.qWait(180)
                 assert js(mode) == "rail", "a deliberate override must survive resizing"
                 click(".wb-nav-toggle")
                 w.resize(1366, 768)
-                wait(f"{mode} === 'full' && window.innerWidth < 1500")
+                wait(f"{mode} === 'full'")
                 checks.append("persisted full/rail control")
                 js("document.querySelector('[data-workspace=Overview]').focus()")
                 key(Qt.Key.Key_Down)
