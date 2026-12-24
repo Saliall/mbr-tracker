@@ -70,7 +70,10 @@ def render(txt):
    while i<len(lines) and lines[i].lstrip().startswith('|'):t.append(lines[i]);i+=1
    table(t);continue
   m=re.match(r'^(#{1,6})\s+(.+)$',x)
-  if m:flush();para(m[2], 'h1' if len(m[1])==1 else 'h2' if len(m[1])==2 else 'h3');i+=1;continue
+  if m:
+   flush()
+   if m[2]=='Итоговая проверка Windows и выдача':story.append(PageBreak())
+   para(m[2], 'h1' if len(m[1])==1 else 'h2' if len(m[1])==2 else 'h3');i+=1;continue
   m=re.match(r'^\s*[-*]\s+(.+)$',x)
   if m:flush();para('• '+m[1],'bullet');i+=1;continue
   if re.match(r'^\d+\.\s+',x):flush();para(x,'bullet');i+=1;continue
