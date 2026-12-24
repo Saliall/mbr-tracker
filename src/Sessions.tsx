@@ -1,6 +1,6 @@
 import {frequency} from "./StatInfo";
 import {useEffect,useState} from "react";
-import {t,locale} from "./i18n";
+import {t,locale,getLanguage} from "./i18n";
 import {fmt,resultTone,Stats,outcomeRate} from "./Analytics";
 import {type FinancialReport,usd,roiValue,FinanceCoverage} from "./Financial";
 import {History,SelectionGraph,useQuery,type OpenReplay,type Snapshot} from "./Explorer";
@@ -103,11 +103,12 @@ export function SessionsWorkspace({stage,openReplay}:{stage:Stage;openReplay:Ope
     <section className="panel session-sidebar" role="complementary" aria-label={t("Sessions")}>
       <h2>{t("Sessions")}</h2>
       <p className="session-note">{t("Sessions use the full archive, independent of global hand filters.")}</p>
+      <details className="session-group-settings"><summary>{getLanguage()==="ru"?"Интервал сессии":"Session interval"} <b>{gap} {getLanguage()==="ru"?"мин":"min"}</b></summary>
       <form className="session-settings" onSubmit={e=>{e.preventDefault();if(!valid)return;
         const value=Number(draft);setGap(value);select("");setJump("");setNotice("");try{localStorage.setItem("mbr-session-gap-v1",String(value));}catch{/* optional */}}}>
         <label>{t("Break between starts (min)")}<input className="btn" aria-label={t("Break between starts (min)")} type="number" min={1} max={1440} step={1} value={draft} onChange={e=>setDraft(e.target.value)}/></label>
         <button className="btn" type="submit" disabled={!valid||Number(draft)===gap}>{t("Apply")}</button>
-      </form>
+      </form></details>
       <label className="session-calendar">{t("Go to date")}<input className="btn" type="date" aria-label={t("Go to date")} value={jump} onChange={e=>jumpDate(e.target.value)}/></label>
       {notice&&<p className="session-note" role="status">{t(notice)}</p>}
       {r?.value&&r.value.unassigned>0&&<p className="session-note">{t("Tournaments without usable time")}: {fmt(r.value.unassigned)}</p>}

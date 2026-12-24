@@ -1,4 +1,12 @@
 {
+  "Cancel": "Отмена",
+  "Level": "Уровень",
+  "Not available": "Нет данных",
+  "opportunities": "возможностей",
+  "Experimental": "Экспериментальный раздел",
+  "Delete": "Удалить",
+  "Small sample": "Малая выборка",
+  "Today": "Сегодня",
   "An interrupted operation or a missing catalogue can leave a disconnected database. Recovery verifies it and creates a separate entry without switching databases or overwriting its source.": "После прерывания операции или потери каталога база может остаться вне списка. При восстановлении создаётся отдельная проверенная копия. Активная база и исходник не меняются.",
   "Permanently delete this database file? Enter its exact name: {name}": "Файл базы будет удалён с диска. Для подтверждения введите точное имя: {name}",
   "Remove this entry without deleting its file? Enter its exact name: {name}": "Будет удалена только запись из списка, файл останется на диске. Введите точное имя: {name}",

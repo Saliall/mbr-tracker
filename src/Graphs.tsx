@@ -55,7 +55,7 @@ function FinalRoster({filters}:{filters:Filters}) {
   </details>;
 }
 
-export function StageOverview({stage,filters,openPositions,openArchive,openLeak,showTournaments}: {stage:Stage;filters:Filters;openPositions:()=>void;openArchive:()=>void;openLeak:(id:string)=>void;showTournaments:boolean}) {
+export function StageOverview({stage,filters,openPositions,openArchive,openLeak,showTournaments}: {stage:Stage;filters:Filters;openPositions:(stat?:string)=>void;openArchive:()=>void;openLeak:(id:string)=>void;showTournaments:boolean}) {
   const result = useQuery<Snapshot>({...handScope(stage,filters),breakdown:true});
   const snapshot = result?.value;
   const money = useQuery<FinancialReport>(financialScope(filters));
@@ -74,8 +74,8 @@ export function StageOverview({stage,filters,openPositions,openArchive,openLeak,
   return <>
     <Metrics stage={stage} data={data} nonShowdown={snapshot.breakdown?.non_showdown} roi={money?.value?.total.roi??null} />
     {pinned}
+    <div className="dashboard archive-dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} stage={stage} open={()=>openPositions()} openStat={stat=>openPositions(stat)} leakQuery={handScope(stage,filters)}/></div>
     <details className="overview-coverage"><summary>{t("Diagnostics")}{!!snapshot.summary.unresolved&&" · "+t("Partial or unresolved EV:")}</summary>{t("Net")} <span className={resultTone(snapshot.summary.chips)}>{fmt(snapshot.summary.chips, 0, true)}</span> {t("chips · EV")} <span className={resultTone(snapshot.summary.ev)}>{fmt(snapshot.summary.ev, 2, true)}</span> {t("chips · Partial or unresolved:")} {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)} · {t("Missing numerical EV")}: {fmt(snapshot.summary.missing_numeric??0)} · {t("Missing EV status")}: {fmt(snapshot.summary.missing_status??0)}</details>
-    <div className="dashboard archive-dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} stage={stage} open={openPositions} leakQuery={handScope(stage,filters)}/></div>
     {results}
     {stage==="final"&&<FinalRoster filters={filters}/>}
   </>;

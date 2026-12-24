@@ -142,6 +142,7 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
     <h2>{t("Final decision lab")}</h2>
     <p>{t("Archived hands only. Model inputs are not taken from later cards, action, or actual prizes.")}</p>
     {!desktop ? <p>{t("Available in the desktop app.")}</p> : <>
+      <div className="ix-decision-sources"><div className="ix-find-archive">
       {!!recent.length&&<label>{t("Supported archive decisions")} <select aria-label={t("Recent Final hand")} value={id}
         onChange={e=>{const pick=recent.find(r=>r.id===e.currentTarget.value);userPicked.current=true;
           setTarget(pick?.action_index);selectHand(e.currentTarget.value);setInput(e.currentTarget.value);setComplete(false);}}>
@@ -152,10 +153,10 @@ export function DecisionWorkbench({initial}: {initial?:{id:string;action?:number
         {finding?<span role="status">{t("Searching Final hands…")}</span>:<small>{scanned} {t("Final hands checked")}{!recent.length&&scanned>0&&" · "+t("No supported decisions in this batch")}</small>}
       </div>
       {findError&&<p role="alert">{findError}</p>}
-      <form className="night-row" onSubmit={e=>{e.preventDefault();userPicked.current=true;setTarget(undefined);selectHand(input.trim().toUpperCase());setComplete(false);}}>
+      </div><form className="night-row ix-open-archive" onSubmit={e=>{e.preventDefault();userPicked.current=true;setTarget(undefined);selectHand(input.trim().toUpperCase());setComplete(false);}}>
         <label>{t("Archived Final hand")} <input aria-label={t("Archived Final hand")} placeholder="BR…" required value={input} onChange={e=>{userPicked.current=true;setInput(e.target.value);}}/></label>
         <button className="btn">{t("Load decision moments")}</button>
-      </form>
+      </form></div>
       {ctx?.id===id && ctx.error && <p role="alert">{localError(ctx.error)}</p>}
       {details && !details.decisions.length && <p>{t("No recorded Hero decision in this hand.")}</p>}
       {decision && details && <div className="decision-layout">

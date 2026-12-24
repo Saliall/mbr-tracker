@@ -40,3 +40,9 @@ export function previewAnchor(r:{left:number;right:number;top:number;bottom:numb
  }
  return {side,stack:maxWidth<full,style:{...(side==='left'?{right:viewportWidth-r.left+gap}:{left:r.right+gap}),top,maxWidth,maxHeight:Math.max(1,height-top-edge)}};
 }
+
+/** Neighbor cursors describe an exact list row, never an arbitrary hand
+ * entered in the floating replayer's archive-ID field. */
+export function replaySelectionAt<T>(source:{id:string;selection?:T},id:string):T|undefined{
+ return source.id===id?source.selection:undefined;
+}

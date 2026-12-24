@@ -1,14 +1,10 @@
 import {leakCell,leakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
-import {t,locale} from "./i18n";
+import "./analytics-workbench.css";
+import {t,locale,getLanguage} from "./i18n";
 import {Explain, STATS, frequencyHelp} from "./StatInfo";
 import { useState, useEffect, useRef } from "react";
 import {
-  Layers,
-  TrendingUp,
-  ChartNoAxesCombined,
-  Target,
-  Activity,
   Maximize2,
   Minimize2,
   ArrowUpRight,
@@ -41,14 +37,7 @@ function Spark({ values, index }: { values: number[]; index: number }) {
     .join(" ");
   const color = colors[index];
   return (
-    <svg className="spark" viewBox="0 0 100 36" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id={"spark" + index} x2="0" y2="1">
-          <stop stopColor={color} stopOpacity=".24" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={path + " L98 36 H0 Z"} fill={`url(#spark${index})`} />
+    <svg aria-hidden="true" className="spark" viewBox="0 0 100 36" preserveAspectRatio="none">
       <path
         d={path}
         fill="none"
@@ -73,9 +62,9 @@ export function Metrics({ data, stage = "rush", nonShowdown, roi }: { data: Pick
     signedValues[5]!=null?fmt(signedValues[5],2,true):"—",
   ];
   return (
-    <div className={"metrics"+(roi!==undefined?" has-roi":"")}>
-      {[Layers, TrendingUp, ChartNoAxesCombined, Activity, Target, Activity].map(
-        (Icon, i) => {
+    <div className={"metrics performance-strip"+(roi!==undefined?" has-roi":"")} role="group" aria-label={t("Results")}>
+      {list.map(
+        (_, i) => {
           const series =
             (i===2||i===4)&&s.evbb100==null ? [] : i === 0
               ? data.volume
@@ -102,7 +91,7 @@ export function Metrics({ data, stage = "rush", nonShowdown, roi }: { data: Pick
                   );
           return (
             <article
-              className="panel metric"
+              className="panel metric strip-value"
               data-metric={i===5?"non-showdown":undefined}
               key={i}
               title={
@@ -117,7 +106,7 @@ export function Metrics({ data, stage = "rush", nonShowdown, roi }: { data: Pick
               }
             >
               <div className="flex items-center gap-2">
-                <Icon size={17} />
+
                 {
                   t(["Hands", "Net won (", "All-in EV", "Win rate", "EV win rate", "Non-showdown rate"][i]).replace(/ \($/,"")
                 }
@@ -137,8 +126,8 @@ export function Metrics({ data, stage = "rush", nonShowdown, roi }: { data: Pick
           );
         },
       )}
-      {roi!==undefined&&<article className="panel metric finance-roi" data-metric="roi" title={t("Whole tournaments · database, dates and buy-in only")}>
-        <div className="flex items-center gap-2"><TrendingUp size={17}/> ROI</div>
+      {roi!==undefined&&<article className="panel metric strip-value finance-roi" data-metric="roi" title={t("Whole tournaments · database, dates and buy-in only")}>
+        <div className="flex items-center gap-2">ROI</div>
         <div className={"value "+resultTone(roi)}>{roi===null?"—":fmt(roi,2,true)+"%"}</div>
         <small>{t("Whole tournaments")}</small>
       </article>}
@@ -217,8 +206,14 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
           `${j ? "L" : "M"}${x(p[0]).toFixed(3)},${y(p[index]!).toFixed(3)}`,
       )
       .join(" ");
-  const position=hover===null?-1:pts.reduce((best,p,i)=>Math.abs(x(p[0])/100-hover) <
-    Math.abs(x(pts[best][0])/100-hover)?i:best,0);
+  const position=hover==null?-1:Math.min(hover,pts.length-1);
+  // Search actual recorded X coordinates; sampled points can be irregular.
+  function nearest(target:number) {
+    let a=0,b=pts.length;
+    while(a<b){const m=(a+b)>>>1;if(pts[m][0]<target)a=m+1;else b=m;}
+    if(!a)return 0;if(a===pts.length)return a-1;
+    return target-pts[a-1][0]<=pts[a][0]-target?a-1:a;
+  }
   const at=pts[position]??null;
   const ticks = Math.min(span, w < 500 ? 4 : 6);
   return (
@@ -264,22 +259,16 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
       <div
         className="plot"
         ref={ref}
-        onPointerMove={(e) =>
-          setHover(
-            Math.max(
-              0,
-              Math.min(
-                1,
-                (e.clientX - e.currentTarget.getBoundingClientRect().left) / w,
-              ),
-            ),
-          )
-        }
-        onPointerLeave={() => setHover(null)}
+        tabIndex={pts.length>1?0:undefined}
+        role="group" aria-label={getLanguage()==="ru"?"График. Стрелки вправо и влево: значения по раздачам.":"Chart. Use left and right arrows to inspect data points."}
+        onFocus={()=>{if(pts.length>1)setHover(pts.length-1);}} onBlur={()=>setHover(null)}
+        onKeyDown={e=>{if(pts.length<2)return;const next=e.key==="Home"?0:e.key==="End"?pts.length-1:e.key==="ArrowLeft"?Math.max(0,position-1):e.key==="ArrowRight"?Math.min(pts.length-1,position+1):undefined;if(next!==undefined){e.preventDefault();setHover(next);}else if(e.key==="Escape")setHover(null);}}
+        onPointerMove={e=>{if(pts.length>1){const r=e.currentTarget.getBoundingClientRect();setHover(nearest(start+span*Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width)))));}}}
+        onPointerLeave={e=>{if(document.activeElement!==e.currentTarget)setHover(null);}}
       >
         {Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => (
           <div
-            className="gridline"
+            className={"gridline"+(min+i*step===0?" chart-origin":"")}
             key={i}
             style={{ top: y(min + i * step) + "%" }}
           >
@@ -302,13 +291,6 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
           >
-            <defs>
-              <linearGradient id="fill" x2="0" y2="1">
-                <stop stopColor="#20e9af" stopOpacity=".045" />
-                <stop offset="1" stopColor="#20e9af" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            {net && <path d={path(1) + " L100 100 H0 Z"} fill="url(#fill)" />}
             {[2, 1].map(
               (i) =>
                 (i === 1 ? net : ev && evAvailable) && (
@@ -334,7 +316,7 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
         {at && pts.length > 1 && (
           <div className="cross" style={{ left: x(at[0]) + "%" }}>
             <div
-              className="tip"
+              className="tip" aria-live={document.activeElement===ref.current?"polite":"off"}
               style={x(at[0]) > 55 ? { right: 10 } : { left: 10 }}
             >
               {fmt(at[0])} {t(monetary?"tournaments":"hands")}
@@ -365,7 +347,7 @@ const names: Record<string, string> = {
   "4bet": "4-Bet",
 };
 const percent = (s: Stat) => (s.opps ? (100 * s.hits) / s.opps : 0);
-export function Stats({ data, open, stage="rush",leakQuery }: { data: Pick<Report, "stats" | "summary">; open?: () => void; stage?:string;leakQuery?:object }) {
+export function Stats({ data, open, openStat, stage="rush",leakQuery }: { data: Pick<Report, "stats" | "summary">; open?: () => void; openStat?:(stat:string)=>void;stage?:string;leakQuery?:object }) {
   const entries = new Map(data.stats.map(x=>[x.stat,x]));
   return <section className="panel stats">
     <div className="panelhead"><h2>{t("Key stats")}</h2>{open&&<button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button>}</div>
@@ -378,7 +360,11 @@ export function Stats({ data, open, stage="rush",leakQuery }: { data: Pick<Repor
             const row=entries.get(key);
             return <div className="stat-summary-row" key={key}>
               <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>
-              <strong data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):"—"}</strong>
+              {openStat?<button type="button" className="stat-drill-value" data-open-stat={key}
+                aria-label={t(STATS[key]?.label??key)+" · "+(row?.opps?frequency(percent(row)):"—")+" · "+t("Stat Detail")}
+                data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}
+                onClick={()=>openStat(key)}><strong>{row?.opps?frequency(percent(row)):"—"}</strong><ArrowUpRight size={12} aria-hidden="true"/></button>
+                :<strong tabIndex={0} data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):"—"}</strong>}
 
             </div>;
           })}

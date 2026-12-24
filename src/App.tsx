@@ -1,14 +1,15 @@
-import {workspaceScope} from "./profileNavigation";
+import {replaySelectionAt,workspaceScope} from "./profileNavigation";
 import {LeakProvider,LeakWorkspace} from "./LeakTracker";
 import {StatTooltipLayer} from "./StatInfo";
-import UpdateSettings from "./UpdateSettings";
-import {t,formatMessage,localError,useLanguage,setLanguage,type Language} from "./i18n";
+import {WorkspaceShell,type Page} from "./WorkspaceShell";
+import {WorkspaceSettings} from "./WorkspaceSettings";
+import {t,formatMessage,localError,useLanguage} from "./i18n";
 import { DatabaseManager } from "./DatabaseManager";
 import { History, ProfileWorkspace, type ReplaySelection } from "./Explorer";
 import {PositionsStacks} from "./StackWorkspace";
-import { useState, useEffect, type ReactNode } from "react";
-import { Database, Download, FolderInput, Info, Layers, RefreshCw, Spade, Upload, X } from "lucide-react";
-import { report, status as overview, positions, initial, desktop, call, engine, onProgress,
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import { RefreshCw, Upload, X } from "lucide-react";
+import { report, status as overview, positions, initial, desktop, call, onProgress,
   type Progress, type Report, type DesktopWorkspace } from "./data";
 import { Metrics, Stats, Chart, fmt } from "./Analytics";
 import { Hands, Replay } from "./Hands";
@@ -36,28 +37,39 @@ const importReason:Record<string,string> = {
   sqlite_stop:"Database stopped accepting writes"
 };
 
-const workspaces = ["Overview", "Graphs", "Sessions", "Positions", "Player Profile", "Tournaments", "Rush → Final", "Hands", "Decision Analysis", "Decision Review", "Leak Tracker", "Settings"] as const;
-type Page = (typeof workspaces)[number];
-const secondaryPages: readonly Page[] = ["Tournaments", "Decision Analysis", "Decision Review", "Leak Tracker"];
-const primaryPages = workspaces.filter(page => !secondaryPages.includes(page));
 export type Stage = "rush" | "final";
 
 function Modal({
   title,
   children,
   close,
+  restoreFocus,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
+  restoreFocus?:HTMLElement|null;
 }) {
+  const dialog=useRef<HTMLDivElement>(null);
+  const closeRef=useRef(close);
+  closeRef.current=close;
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+    const trigger=restoreFocus??(document.activeElement instanceof HTMLElement?document.activeElement:null);
+    const stops=()=>Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex='0']")??[])
+      .filter(el=>!!el.getClientRects().length);
+    stops()[0]?.focus();
+    const key=(e:KeyboardEvent)=>{
+      if(e.key==="Escape"){e.preventDefault();closeRef.current();return;}
+      if(e.key!=="Tab")return;
+      const list=stops(),first=list[0],last=list[list.length-1],active=document.activeElement;
+      if(!first||!last)return;
+      if(e.shiftKey&&(active===first||!dialog.current?.contains(active))){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&(active===last||!dialog.current?.contains(active))){e.preventDefault();first.focus();}
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [close]);
+    window.addEventListener("keydown",key);
+    return ()=>{window.removeEventListener("keydown",key);if(trigger?.isConnected&&trigger.getClientRects().length)trigger.focus({preventScroll:true});
+      else document.querySelector<HTMLElement>('.wb-actions button:not(:disabled)')?.focus({preventScroll:true});};
+  },[]);
   return (
     <div
       className="overlay"
@@ -65,7 +77,7 @@ function Modal({
         if (e.target === e.currentTarget) close();
       }}
     >
-      <div className="panel modal" role="dialog" aria-label={title}>
+      <div ref={dialog} className="panel modal wb-notice" role="dialog" aria-modal="true" aria-label={title}>
         <div className="panelhead">
           <h2>{title}</h2>
           <button className="icon ml-auto" aria-label={t("Close")} onClick={close}>
@@ -82,14 +94,7 @@ export default function App() {
   useEffect(()=>{document.documentElement.lang=lang},[lang]);
   const [page, go] = useState<Page>("Overview");
   const [leakTarget,setLeakTarget]=useState<string>();
-  const [moreOpen,setMoreOpen]=useState(false);
-  useEffect(()=>{
-    if(!moreOpen)return;
-    const outside=(e:PointerEvent)=>{if(e.target instanceof Element&&!e.target.closest(".workspace-more"))setMoreOpen(false);};
-    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape")setMoreOpen(false);};
-    document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc);
-    return ()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc);};
-  },[moreOpen]);
+  const [profileEntry,setProfileEntry]=useState<string>();
   const [stage, setStage] = useState<Stage>("rush");
   const [popup, open] = useState("");
   const [filters, update] = useState(initial);
@@ -103,6 +108,9 @@ export default function App() {
   const [importProgress, setImportProgress] = useState<Progress>();
   const [cancelling,setCancelling]=useState(false);
   const [message, notify] = useState("");
+  const importTrigger=useRef<HTMLElement|null>(null);
+  const [receipt,setReceipt]=useState<{audit:ImportAudit,text:string,hasErrors:boolean}>();
+
   const [refresh, reload] = useState(0);
   const [compact, density] = useState(localStorage.getItem("dense") === "1");
   const [progress, track] = useState<Progress>();
@@ -140,7 +148,7 @@ export default function App() {
 
   function navigate(next: Page) {
     go(next);
-    setMoreOpen(false);
+    setProfileEntry(undefined);
     setAnalysisFromReplay(false);
 
     open("");
@@ -189,7 +197,9 @@ export default function App() {
       return;
     }
     open("");
-    if(action==="import"){setImporting(true);setImportProgress(undefined);setCancelling(false);}
+    if(action==="import"){
+      importTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+      setImporting(true);setImportProgress(undefined);setCancelling(false);}
     else setTask(t("Checking upstream releases…"));
     try {
       if (action === "check") {
@@ -217,7 +227,9 @@ export default function App() {
                audit.stopped ? t("Import stopped. Hands already saved are kept; the archive was not fully read.") : "",
                ...Object.entries(audit.reasons).map(([k,v])=>`${t(importReason[k]??k)}: ${v}`)]
             : [Object.entries(counts).map(([k,v])=>`${k}: ${fmt(v)}`).join(" · ") || t("No recognizable hands found.")];
-          notify([t("PokerCraft import"),...rows,...errors].filter(Boolean).join("\n"));
+          const text=[t("PokerCraft import"),...rows,...errors].filter(Boolean).join("\n");
+          if(audit)setReceipt({audit,text,hasErrors:!!(audit.hand_errors||audit.source_errors||errors.length)});
+          else notify(text);
           refreshArchive();
         }
       }
@@ -237,49 +249,39 @@ export default function App() {
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
-  return (<LeakProvider db={data?.database_id} refresh={refresh} blocked={!desktop||importing||!data}><div lang={lang} className={"desktop-workspace " + (compact ? "dense" : "")}>
+  const archiveScope=page==="Tournaments"||page==="Rush → Final";
+  const ownScope=page==="Settings"||page==="Leak Tracker"||page==="Sessions"||page==="Decision Analysis";
+  const bothStages=archiveScope||page==="Leak Tracker";
+  const actions=<>
+    {desktop ? <DatabaseManager activeName={data?.database??meta?.database} disabled={!!task||importing} onActiveChange={refreshArchive}/>
+      : <button className="badge" onClick={()=>open("demo")}>{t("Demo data")}</button>}
+    {importer}
+  </>;
+  const stageControl=page==="Settings"?null:bothStages?
+    <span className="wb-stage-note">{t("Both stages")}</span>:
+    <div className="workspace-stages" role="group" aria-label={t("Game stage")}>
+      <button type="button" aria-pressed={stage==="rush"&&!finalOnly} onClick={()=>changeStage("rush")}>Rush</button>
+      <button type="button" aria-pressed={stage==="final"||finalOnly} onClick={()=>changeStage("final")}>Final</button>
+    </div>;
+  const context=<>
+    {scope.count>0&&<span className="wb-scope" title={scopeDescription}>{scope.count} {t("active filters")}</span>}
+    {archiveScope&&<span className="wb-scope-qualifier" title={t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}>{t("Period and buy-in only")}</span>}
+    {page==="Leak Tracker"&&<span className="wb-scope-qualifier">{t("Saved goal filters")}</span>}
+  </>;
+  const filterView=<div hidden={ownScope}><FilterBar stage={finalOnly?"final":stage}
+    scopeMode={archiveScope?"archive":"hands"} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters}
+    choices={data?.choices??meta?.choices??[]}
+    blindSizes={(data?.blind_sizes??meta?.blind_sizes)?.[finalOnly?"final":stage]??[]}
+    positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]} apply={applyFilters}
+    clear={()=>{if(archiveScope){
+      const dates={date_from:"",date_to:"",buyin:""};setDraft({...draft,...dates});applyFilters({...filters,...dates});
+    }else{setDraft(initial);applyFilters(initial);}}}/></div>;
+
+  return (<LeakProvider db={data?.database_id} refresh={refresh} blocked={!desktop||importing||!data}><div lang={lang} className={"desktop-workspace workbench " + (compact ? "dense" : "")}>
     <StatTooltipLayer/>
-    <div className="workspace-chrome">
-      <div className="workspace-top">
-        <button className="workspace-brand" onClick={() => navigate("Overview")} aria-label={t("MBR Tracker home")}>
-          <span><Spade size={15} fill="currentColor" /></span> MBR <strong>Tracker</strong>
-        </button>
-        <div className="workspace-stages" role="group" aria-label={t("Game stage")}>
-          <button type="button" aria-pressed={stage === "rush"&&!finalOnly} onClick={() => changeStage("rush")}>Rush</button>
-          <button type="button" aria-pressed={stage === "final"||finalOnly} onClick={() => changeStage("final")}>Final</button>
-        </div>
-        <nav className="workspace-nav" aria-label={t("Workspace")}>
-          {primaryPages.map(tab => <button key={tab} type="button" aria-current={page === tab ? "page" : undefined}
-            data-workspace={tab} title={t(tab==="Positions"?"Positions & Stacks":tab)} onClick={() => navigate(tab)}>{t(tab==="Positions"?"Positions & Stacks":tab)}</button>)}
-          <details className="workspace-more" open={moreOpen} onToggle={e=>setMoreOpen(e.currentTarget.open)}>
-            <summary aria-current={secondaryPages.includes(page)?"page":undefined}>{t("More")} ▾</summary>
-            <div className="panel workspace-more-menu">
-              <small>{t("Archive")}</small>
-              <button data-workspace="Tournaments" title={t("Tournaments")} aria-current={page==="Tournaments"?"page":undefined} onClick={()=>navigate("Tournaments")}>{t("Tournaments")}</button>
-              <small>{t("Experimental tools")}</small>
-              {secondaryPages.slice(1).map(tab=><button key={tab} data-workspace={tab} title={t(tab)} aria-current={page===tab?"page":undefined} onClick={()=>navigate(tab)}>{t(tab)}</button>)}
-            </div>
-          </details>
-        </nav>
-        <div className="workspace-actions">
-          {desktop ? <DatabaseManager disabled={!!task||importing} onActiveChange={refreshArchive} /> : <button className="badge" onClick={() => open("demo")}>{t("Demo data")}</button>}
-          {importer}
-        </div>
-      </div>
-      <div hidden={page==="Sessions"||page==="Leak Tracker"}><FilterBar stage={finalOnly?"final":stage} changeStage={changeStage} draft={draft} setDraft={setDraft} applied={filters} choices={data?.choices ?? meta?.choices ?? []}
-        blindSizes={(data?.blind_sizes??meta?.blind_sizes)?.[finalOnly?"final":stage]??[]} positionChoices={[...positions,"UTG+1","MP","MP+1","HJ","BTN/SB"]}
-        apply={applyFilters} clear={() => {setDraft(initial);applyFilters(initial);}} /></div>
-    </div>
-    <main className="workspace-main">
-      <div className="workspace-title">
-        <h1>{t(page==="Positions"?"Positions & Stacks":page)}</h1>
-        <span className="workspace-stage-tag">{page === "Tournaments" || page === "Rush → Final" || page==="Leak Tracker" ? t("Both stages") : (page === "Decision Analysis" || page === "Decision Review") ? "Final" : stage === "rush" ? "Rush" : "Final"}</span>
-        <span className="workspace-database" title={data?.database}>{desktop ? data?.database ?? t("Local database") : t("Browser preview")}</span>
-        {scope.count>0&&<span className="workspace-scope" title={scopeDescription}>{scope.count} {t("active filters")}</span>}
-        {(page==="Tournaments"||page==="Rush → Final")&&<span className="workspace-scope" title={t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}>{t("Period and buy-in only")}</span>}
-        {page==="Leak Tracker"&&<span className="workspace-scope">{t("Saved goal filters")}</span>}
-        {(task || loading) && <span className="workspace-busy" role="status">{task || t("Loading report…")}</span>}
-      </div>
+    <WorkspaceShell page={page} navigate={navigate} stageControl={stageControl} context={context}
+      actions={actions} filters={filterView}>
+      {loading&&<div className="wb-pending" role="status"><RefreshCw className="spin" size={15}/>{t("Loading report…")}</div>}
       {importing && <div className="import-strip" role="status" data-importing="true">
         <RefreshCw size={17} className="spin"/>
         <div className="import-info">
@@ -300,7 +302,7 @@ export default function App() {
             <p>{t("Choose your own permitted TXT or ZIP hand histories. Add tournament summaries for payouts and places. Already have a database? Use Databases → Open or Restore.")}</p>
           </section>}
           <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
-            openPositions={() => navigate("Player Profile")} openArchive={()=>navigate("Tournaments")}
+            openPositions={(stat?:string)=>{navigate("Player Profile");setProfileEntry(stat);}} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
           {researchFilters>0 && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
 
@@ -327,7 +329,7 @@ export default function App() {
         {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
         {showSource("Player Profile") && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
-          stage={stage} filters={filters} openReplay={openReplay} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
+          stage={stage} filters={filters} openReplay={openReplay} initialStat={profileEntry} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
         {(showSource("Tournaments") || showSource("Rush → Final")) && <div hidden={!(page === "Tournaments" || page === "Rush → Final")}>{desktop ?
           <TournamentWorkspace key={JSON.stringify([tournamentSource,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
             mode={tournamentSource === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />
@@ -341,7 +343,7 @@ export default function App() {
           <Replay key={JSON.stringify([selected.id,refresh,data.database])} hand={selected} moment={selected.moment}
             backLabel={selected.from} back={()=>choose(undefined)} selection={selected.selection}
             onNeighbor={(id,_handStage,selection)=>choose({id,from:selected.from,selection})}
-            onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,moment:{action,street},scroll:window.scrollY});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />
+            onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,selection:replaySelectionAt(selected,id),moment:{action,street},scroll:window.scrollY});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />
         </FloatingReplay>}
         {page === "Decision Analysis" && <>
           {analysisFromReplay&&selected&&<button className="btn return-to-replay" onClick={()=>{go(selected.from);setAnalysisFromReplay(false);requestAnimationFrame(()=>window.scrollTo(0,selected.scroll??0));}}>{t("Back to replayer")}</button>}
@@ -349,96 +351,16 @@ export default function App() {
         </>}
         {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters} analyze={(id,action)=>{setStage("final");setAnalysisTarget({id,action});go("Decision Analysis");}}
           replay={(id,action,street)=>{choose({id,from:"Decision Review",moment:{action,street}});setAnalysisFromReplay(false);}} />}
-        {page === "Settings" && <section className="panel settings">
-                <div>
-                  <Database />
-                  <div>
-                    <h2>{t(desktop ? "Local database" : "Demo database")}</h2>
-                    <p>{data.path}</p>
-                    <p>
-                      Rush {fmt(data.totals.rush || 0)} · Final{" "}
-                      {fmt(data.totals.final || 0)} {t("· Unknown")}{" "}
-                      {fmt(data.totals.unknown || 0)}
-                    </p>
-                  </div>
-                  <button
-                    className="btn ml-auto"
-                    onClick={refreshArchive}
-                  >
-                    <RefreshCw />
-                    {t("Refresh")}
-                  </button>
-                </div>
-                <div>
-                  <FolderInput />
-                  <div>
-                    <h2>{t("PokerCraft import")}</h2>
-                    <p>{t("Offline · TXT and ZIP · Desktop only")}</p>
-                  </div>
-                  <div className="ml-auto">{importer}</div>
-                </div>
-                <div>
-                  <Layers />
-                  <div>
-                    <h2>{t("Compact tables")}</h2>
-                    <p>{t("Reduce the height of data rows.")}</p>
-                  </div>
-                  <input
-                    className="ml-auto"
-                    type="checkbox"
-                    aria-label={t("Compact tables")}
-                    checked={compact}
-                    onChange={() => {
-                      localStorage.setItem("dense", compact ? "0" : "1");
-                      density(!compact);
-                    }}
-                  />
-                </div>
-                <div>
-                  <Info />
-                  <div>
-                    <h2>
-                      {t("Engine ·")} {data.engine || engine.core} {t("· Analysis schema v")}
-                      {data.analysis ?? 3}
-                    </h2>
-                    <p>
-                      {t("UI")} {engine.ui}
-                    </p>
-                  </div>
-
-                </div>
-                <div>
-                  <div><h2>{t("Language")}</h2></div>
-                  <select className="btn ml-auto" aria-label={t("Language")} value={lang}
-                    onChange={event=>setLanguage(event.currentTarget.value as Language)}>
-                    <option value="ru">Русский</option><option value="en">English</option>
-                  </select>
-                </div>
-                <UpdateSettings />
-                {desktop && <div>
-                    <Info />
-                    <div><h2>{t("Local diagnostics")}</h2><p>{t("Export bounded application timings and error categories. Nothing is sent online.")}</p></div>
-                    <button className="btn ml-auto" disabled={!!task} onClick={exportDiagnostics}>{t("Export diagnostics")}</button>
-                </div>}
-                {!desktop && (
-                  <div>
-                    <Download />
-                    <div>
-                      <h2>{t("Desktop build")}</h2>
-                      <p>
-                        npm ci · npm run build · python desktop.py.
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </section>}
+        {page==="Settings"&&<WorkspaceSettings data={data} compact={compact} setCompact={()=>{
+          const next=!compact;try{localStorage.setItem("dense",next?"1":"0");}catch{/* Session only. */}density(next);
+        }} importer={importer} refreshArchive={refreshArchive} exportDiagnostics={exportDiagnostics} busy={!!task||importing}/>}
       </div> : current?.error && <section className="panel analysis-toolbar" role="alert">
         <p>{localError(current.error)}</p><p>{t("If the database was moved or its drive is disconnected, reconnect it or switch databases using Databases. Do not delete the data folder.")}</p><button className="btn" onClick={refreshArchive}>{t("Retry")}</button>
       </section>}
-    </main>
+    </WorkspaceShell>
       {(popup === "import" || popup === "demo") && (
         <Modal
-          title={popup === "import" ? "Import hands" : "Demo data"}
+          title={t(popup === "import" ? "Import hands" : "Demo data")}
           close={close}
         >
           <p>
@@ -449,6 +371,26 @@ export default function App() {
           </p>
         </Modal>
       )}
+      {receipt && <Modal title={t("PokerCraft import")} restoreFocus={importTrigger.current} close={()=>setReceipt(undefined)}>
+        <div className="wb-import-result">
+          <h3>{receipt.audit.stopped?(lang==="ru"?"Импорт остановлен":"Import stopped"):
+            receipt.hasErrors?(lang==="ru"?"Импорт завершён с замечаниями":"Import finished with issues"):
+            receipt.audit.imported===0?(lang==="ru"?"Новых раздач нет":"No new hands"):(lang==="ru"?"Импорт завершён":"Import complete")}</h3>
+          <dl className="wb-import-counts">
+            {[[lang==="ru"?"Найдено":"Found",receipt.audit.found],
+              [lang==="ru"?"Добавлено":"Imported",receipt.audit.imported],
+              [lang==="ru"?"Дубликаты":"Duplicates",receipt.audit.duplicates]].map(([label,count])=>
+                <div key={label}><dt>{label}</dt><dd>{fmt(Number(count))}</dd></div>)}
+          </dl>
+          <p>Rush <b>{fmt(receipt.audit.rush)}</b> · Final <b>{fmt(receipt.audit.final)}</b> · {lang==="ru"?"Стадия не определена":"Unknown stage"} <b>{fmt(receipt.audit.unknown)}</b></p>
+          <p>{formatMessage("Tournament summaries read: {count}",{count:receipt.audit.tournament_summaries??0})}</p>
+          {receipt.audit.stopped&&<p className="wb-import-warning">{t("Import stopped. Hands already saved are kept; the archive was not fully read.")}</p>}
+          {receipt.audit.imported>0&&!receipt.audit.tournament_summaries&&<p className="wb-import-warning">{t("No tournament summaries in this import. Hand statistics are available; tournament payouts require matching summaries.")}</p>}
+          {!receipt.audit.found&&!receipt.audit.tournament_summaries&&!receipt.audit.stopped&&!receipt.hasErrors&&<p>{t("No recognizable hands or summaries in the selected files. Choose original TXT files or a ZIP containing them.")}</p>}
+          {receipt.hasErrors&&<p className="wb-import-warning">{formatMessage("Rejected hands: {rejected} · Source issues: {sources}",{rejected:receipt.audit.hand_errors,sources:receipt.audit.source_errors})}</p>}
+          <details open={receipt.hasErrors||undefined}><summary>{lang==="ru"?"Полный отчёт":"Full report"}</summary><pre tabIndex={0}>{receipt.text}</pre></details>
+        </div>
+      </Modal>}
       {message && (
         <Modal title="MBR Tracker" close={() => notify("")}>
           <pre>{message}</pre>
@@ -456,7 +398,7 @@ export default function App() {
       )}
       {task && (
         <div className="overlay">
-          <div className="panel loading">
+          <div className="panel loading" role="status">
             <RefreshCw className="animate-spin" size={17} />
             {task}
           </div>

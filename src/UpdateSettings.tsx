@@ -11,14 +11,28 @@ export default function UpdateSettings(){
   const l=(en:string,rus:string)=>ru?rus:en;
   const [value,setValue]=useState<UpdateState>();
   const [fault,setFault]=useState("");
+  const [statusFault,setStatusFault]=useState(false),[retry,setRetry]=useState(0);
+  const state=value?.state??"idle";
+  const busy=["checking","downloading","installing"].includes(state);
+  // A read-only manual channel has no jobs to monitor. Keep the desktop
+  // bridge idle; while an update runs, allow only one status read in flight.
   useEffect(()=>{
     if(!desktop)return;
     const abort=new AbortController();
-    const refresh=()=>call<UpdateState>("ui_update",{action:"status"},abort.signal).then(setValue).catch(()=>{});
-    refresh();
-    const timer=setInterval(refresh,750);
-    return ()=>{clearInterval(timer);abort.abort();};
-  },[]);
+    let timer:number|undefined;
+    const refresh=async()=>{
+      try{
+        const result=await call<UpdateState>("ui_update",{action:"status"},abort.signal);
+        if(abort.signal.aborted)return;
+        if(!result.current)throw Error("status");
+        setValue(result);setStatusFault(false);
+        if(busy&&["checking","downloading","installing"].includes(result.state))
+          timer=window.setTimeout(refresh,750);
+      }catch{if(!abort.signal.aborted)setStatusFault(true);}
+    };
+    void refresh();
+    return ()=>{window.clearTimeout(timer);abort.abort();};
+  },[busy,retry]);
   const errors:Record<string,string>={
     manual_channel:l("This build is installed manually. Keep your previous EXE; the public Alpha feed is not used.","Эту сборку обновляют вручную. Сохраните предыдущий EXE. Канал Alpha не используется."),
     busy:l("Wait for the current database operation to finish.","Дождитесь завершения операции с базой."),
@@ -38,8 +52,6 @@ export default function UpdateSettings(){
       if(!data.current)setFault(data.error??"unknown");else setValue(data);
     }catch{setFault("unknown");}
   }
-  const state=value?.state??"idle";
-  const busy=["checking","downloading","installing"].includes(state);
   const status:Record<string,string>={
     checking:l("Checking the Alpha channel…","Проверяю канал Alpha…"),
     current:l("No newer Alpha version.","Новой версии Alpha нет."),
@@ -55,12 +67,16 @@ export default function UpdateSettings(){
       <p>{l("Current","Текущая")}: {value?.current??engine.ui} · {l("Channel","Канал")}: {value?.channel==="Manual"?l("Manual","Вручную"):(value?.channel??"…")}
         {value?.available&&" · "+l("Available","Доступна")+": "+value.available}</p>
       {value?.enabled===false&&<p>{value.channel==="Manual"?errors.manual_channel:errors.disabled}</p>}
+      {statusFault&&<div className="update-status-error" role="alert">
+        {l("Could not read the update status.","Не удалось прочитать состояние обновления.")}{" "}
+        <button type="button" className="btn" onClick={()=>setRetry(n=>n+1)}>{l("Retry","Повторить")}</button>
+      </div>}
       <p role="status">{fault?(errors[fault]??l("Update command failed.","Команда обновления не выполнена.")):status[state]??(
         value?.last==="restored"?l("The previous version was restored.","Предыдущая версия восстановлена."):"")}</p>
       {state==="downloading"&&!!value?.total&&<progress value={value.received} max={value.total} aria-label={l("Download progress","Прогресс скачивания")}/>}
       {value?.notes&&<details><summary>{l("What’s new","Что нового")}</summary><pre>{value.notes}</pre></details>}
       <div className="update-buttons">
-        <button className="btn" disabled={!value?.enabled||busy} onClick={()=>act("check")}><RefreshCw />{l("Check for updates","Проверить обновления")}</button>
+        <button className="btn" disabled={!value?.enabled||busy||statusFault} onClick={()=>act("check")}><RefreshCw />{l("Check for updates","Проверить обновления")}</button>
         {value?.available&&state!=="ready"&&<button className="btn" disabled={busy} onClick={()=>act("download")}>{l("Download","Скачать")}</button>}
         {state==="ready"&&<button className="btn" onClick={()=>act("install")}>{l("Install and restart","Установить и перезапустить")}</button>}
         {value?.rollback&&<button className="btn" disabled={busy} onClick={()=>act("rollback")}>{l("Roll back to","Откатиться на")} {value.rollback}</button>}

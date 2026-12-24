@@ -62,11 +62,11 @@ export function DecisionReview({filters,replay,analyze}:{filters:Filters;replay:
     <p>{t("Find archived Final decisions to study. Results are not proven mistakes.")}</p>
     {!desktop?<p>{t("Desktop archive required.")}</p>:<>
       <section className="review-steps" aria-label={t("Archive review settings")}>
-        <h3>{t("1. Choose decisions")}</h3>
+        <div className="ix-review-step"><h3>{t("1. Choose decisions")}</h3>
         <p>{t("Uses the global date, buy-in, position and stack filters. Only decisions between folding and calling an all-in are supported.")}</p>
         <label>{t("Observed action")} <select aria-label={t("Archive action filter")} value={observed} onChange={e=>{setObserved(e.target.value);setOffset(0);}}>
           <option value="">{t("All")}</option><option value="fold">{t("Fold")}</option><option value="call">{t("Call")}</option></select></label>
-        <h3>{t("2. Choose a rule profile and range")}</h3>
+        </div><div className="ix-review-step"><h3>{t("2. Choose a rule profile and range")}</h3>
         <label>{t("Review rule profile")} <select aria-label={t("Review rule profile")} value={room} onChange={e=>{setRoom(e.target.value);assume(false);}}>
           <option value="pokerok">{t("PokerOK · unscored candidates only")}</option>
           <option value="eu">{t("GGPoker EU snapshot (not PokerOK)")}</option>
@@ -79,8 +79,9 @@ export function DecisionReview({filters,replay,analyze}:{filters:Filters;replay:
           <label><input type="checkbox" checked={assumptions} disabled={!config} onChange={e=>assume(e.target.checked)}/> {t("I know these rules apply and the archives contain complete Final rosters.")}</label>
         </>}
         {room!=="pokerok"&&!scored&&<p>{t("Until both a range and applicable rules are confirmed, the scan will list candidates without monetary scores.")}</p>}
-        <h3>{t("3. Start or resume")}</h3>
+        </div>
       </section>
+      <h3 className="ix-batch-title">{t("3. Start or resume")}</h3>
       <BulkReview key={JSON.stringify([filters,observed,range,profile,confirmed,room,rules,assumptions])} replay={replay} analyze={analyze}
         settings={()=>({filters:handScope("final",filters),observed_action:observed,
         range:scored?range:null,profile:scored?config:null,complete:scored,assumed:scored,seed:2718,samples:2000})}/>

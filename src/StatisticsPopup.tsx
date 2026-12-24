@@ -2,6 +2,7 @@ import {leakCell,leakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {useEffect,useRef,useState} from "react";
 import {t} from "./i18n";
+import {Pin, Maximize2, X} from "lucide-react";
 import {usePopupQuery} from "./popupQuery";
 import {CBetAnalytics} from "./CBetAnalytics";
 import {fmt} from "./Analytics";
@@ -158,12 +159,12 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   return <div className={pin?"popup-pinned":"overlay popup-overlay"} onMouseDown={e=>{if(!pin&&e.target===e.currentTarget)close();}}>
     <section ref={panel} tabIndex={-1} className={`panel tactical-popup ${wide?"popup-wide":""}`} role={pin?"region":"dialog"} aria-modal={pin?undefined:true}
       aria-label={t(spec.title)} data-popup-family={spec.id}>
-      <header className="popup-head">
+      <header className="popup-head ix-inspector-head">
         <div><small>{stage==="final"?"FINAL":"RUSH"} · Hero</small><h2>{t(spec.title)}</h2></div>
         <div className="popup-head-actions">
-          <button type="button" className="btn" aria-pressed={pin} onClick={()=>setPin(!pin)}>{t(pin?"Unpin popup":"Pin popup")}</button>
-          <button type="button" className="btn" aria-pressed={wide} onClick={()=>setWide(!wide)}>{t(wide?"Compact popup":"Expand popup")}</button>
-          <button type="button" className="btn" onClick={close}>{t("Close")}</button>
+          <button type="button" className="btn" aria-pressed={pin} onClick={()=>setPin(!pin)}><Pin size={14} aria-hidden="true"/>{t(pin?"Unpin popup":"Pin popup")}</button>
+          <button type="button" className="btn" aria-pressed={wide} onClick={()=>setWide(!wide)}><Maximize2 size={14} aria-hidden="true"/>{t(wide?"Compact popup":"Expand popup")}</button>
+          <button type="button" className="btn" aria-label={t("Close")} title={t("Close")} onClick={close}><X size={15}/></button>
         </div>
       </header>
       <div className="popup-tools">
@@ -232,13 +233,13 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
             </section>}
           </div>
           <section className="popup-inspect" aria-label={t("Selected statistic")}>
-            <h3>{focusLabel} <span>· {rowLabel(pick.group)}</span></h3>
+            <small className="ix-kicker">{t("Selected statistic")}</small><h3>{focusLabel} <span>· {rowLabel(pick.group)}</span></h3>
             {focusIsResult?<p>{t("This cell shows a result for a set of hands, not a decision frequency.")}</p>:<>
-              <div className="popup-metrics">
-                <span><b>{selectedRows?.hands?compactRate(nHits,nOpp):"—"}</b>{t("Frequency")}</span>
+              <div className="ix-frequency"><b>{selectedRows?.hands?compactRate(nHits,nOpp):"—"}</b><span>{t("Frequency")}</span></div>
+              <details className="ix-sample-details"><summary>{t("Events / opportunities")}</summary><div className="popup-metrics">
                 <span><b>{selectedRows?.hands?fmt(nHits):"—"}</b>{t("Events")}</span>
                 <span><b>{selectedRows?.hands?fmt(nOpp):"—"}</b>{t("Opportunities")}</span>
-              </div>
+              </div></details>
               <p>{frequencyHelp(focusStat,nHits,nOpp).split("\n")[0]}</p>
               {nOpp>0&&nOpp<30&&<p className="pro-notice">{t("Small sample: fewer than 30 opportunities. Do not treat this frequency as a strategic trend.")}</p>}
               {selectedRows?.hands&&!nOpp?<p>{t("No eligible opportunities. This is not a 0% frequency.")}</p>:null}

@@ -69,3 +69,12 @@ test('hovered statistics cannot cover the pinned matrix at laptop and stacked wi
   assert.ok(maxRight<=panel.left||maxBottom<=panel.top);
  }
 });
+
+test('return from decision analysis: exact row retains its filtered neighbors; a manually looked-up ID never inherits that cursor',async()=>{
+ const {replaySelectionAt}=await import('../../src/profileNavigation.ts');
+ const selection={query:{stage:'rush',chosen:['BTN'],stat:'RFI',stat_outcome:'missed',offset:100},index:101,count:203};
+ const opened={id:'BR10001',selection};
+ assert.strictEqual(replaySelectionAt(opened,'BR10001'),selection);
+ assert.equal(replaySelectionAt(opened,'BR10002'),undefined);
+ assert.equal(replaySelectionAt({id:'BR10002'},'BR10002'),undefined);
+});

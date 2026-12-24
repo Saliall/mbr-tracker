@@ -3,6 +3,7 @@ import {getLanguage} from "./i18n";
 import "./line-builder.css";
 import {useRef,useState,useEffect,type Dispatch,type SetStateAction} from "react";
 import {formatMessage,t} from "./i18n";
+import {matrixTarget} from "./profileNavigation";
 import {handClasses} from "./RangeEditor";
 import type {Filters} from "./data";
 import {validPostedBlindRange} from "./blindFilter";
@@ -115,6 +116,7 @@ export function ResearchFilters({stage,draft,basics,setDraft,applied,apply,loadP
     document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc);
     return ()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc);};
   },[]);
+  const [focusHand,setFocusHand]=useState(handClasses[0]);
   const selected=new Set(draft.holding??[]);
   const combos=Array.from(selected).reduce((sum,h)=>sum+(h.length===2?6:h.endsWith("s")?4:12),0);
   const update=(key:string,value:string|string[])=>setDraft(prev=>{
@@ -161,8 +163,9 @@ export function ResearchFilters({stage,draft,basics,setDraft,applied,apply,loadP
           <div className="research-quick">{quickSets.map(([title,predicate])=><button type="button" className="btn" key={title}
             onClick={()=>update("holding",handClasses.filter(predicate))}>{t(title)}</button>)}</div>
           <div className="research-matrix" role="group" aria-label={t("Starting-hand matrix")}>
-            {handClasses.map(h=><button type="button" key={h} className={h.length===2?"pair":h.endsWith("s")?"suited":"offsuit"}
-              aria-pressed={selected.has(h)} onClick={()=>setDraft(prev=>{
+            {handClasses.map((h,index)=><button type="button" key={h} className={h.length===2?"pair":h.endsWith("s")?"suited":"offsuit"}
+              aria-pressed={selected.has(h)} tabIndex={focusHand===h?0:-1}
+              onFocus={()=>setFocusHand(h)} onKeyDown={e=>{const target=matrixTarget(e.key,index,e.ctrlKey||e.metaKey);if(target===undefined)return;e.preventDefault();e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button")[target]?.focus();}} onClick={()=>setDraft(prev=>{
                 const set=new Set(prev.holding??[]);
                 if(set.has(h))set.delete(h);else set.add(h);
                 return {...prev,holding:handClasses.filter(x=>set.has(x))};

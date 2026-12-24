@@ -204,14 +204,10 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
           <div className="hr-streets" role="group" aria-label={t("Go to street")}>
             {jumps.map(({i,street})=><button key={street} className="btn" aria-pressed={frame.street===street} onClick={()=>seek(i)}>{t(streetNames[street])}</button>)}
           </div>
-          <div className="hr-now" role="status">
-            {frame.event.player && <strong>{frame.event.player} · </strong>}{label}
-            {frame.event.amount !== null && " · " + amount(frame.event.amount)}
-          </div>
-          <div className="hr-controls" role="group" aria-label={t("Playback controls")}>
+          <div className="hr-controls ix-transport" role="group" aria-label={t("Playback controls")}>
             <button className="icon" aria-label={t("First step")} title={t("First step")} disabled={index === 0} onClick={() => seek(0)}><SkipBack /></button>
             <button className="icon" aria-label={t("Previous")} title={t("Previous")} disabled={index === 0} onClick={() => seek(index - 1)}><ChevronLeft /></button>
-            <button className="icon" aria-label={t(playing&&index<last?"Pause playback":"Play hand")} title={t(playing&&index<last?"Pause playback":"Play hand")} disabled={last===0} onClick={()=>{if(index===last){setStep(0);setPlaying(true);}else setPlaying(!playing);}}>
+            <button className="icon ix-play" aria-label={t(playing&&index<last?"Pause playback":"Play hand")} title={t(playing&&index<last?"Pause playback":"Play hand")} disabled={last===0} onClick={()=>{if(index===last){setStep(0);setPlaying(true);}else setPlaying(!playing);}}>
               {playing&&index<last?<Pause/>:<Play/>}
             </button>
             <input type="range" min={0} max={last} value={index} disabled={!last}
@@ -235,16 +231,21 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
           </div>
         </div>
         <div className="hr-log">
-          <h3>{t("Action log")}</h3>
+          <header className="hr-log-head"><h3>{t("Action log")}</h3><span aria-hidden="true">{String(index+1).padStart(2,"0")} / {String(last+1).padStart(2,"0")}</span></header>
+          <div className="hr-now" role="status">
+            {frame.event.player && <strong>{frame.event.player} · </strong>}{label}
+            {frame.event.amount !== null && " · " + amount(frame.event.amount)}
+          </div>
           <div className="hr-events" ref={list} aria-label={t("Replay steps")}>
             {data.frames.map((f, i) => {
               const {kind, player, amount: delta} = f.event;
               const selected = i === index;
               return (
                 <button key={i} ref={selected ? current : undefined} aria-current={selected ? "step" : undefined}
+                  data-replay-street={f.street} data-event-kind={kind}
                   className={kind === "street" || kind === "start" ? "hr-event hr-event-marker" : "hr-event"}
                   onClick={() => seek(i)}>
-                  {player && <strong title={player}>{player}</strong>}
+                  <small className="hr-step-no" aria-hidden="true">{String(i+1).padStart(2,"0")}</small>{player && <strong title={player}>{player}</strong>}
                   <span>{t(eventName(f))}</span>
                   {delta !== null && <b>{amount(delta)}</b>}
                 </button>

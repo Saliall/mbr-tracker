@@ -1,0 +1,201 @@
+/* Shared language of the desktop workbench. Layout belongs to the individual
+   workspaces. In particular nothing here redefines suits, heat-map scales,
+   graph series, or the actions shown on a poker table. */
+@font-face {
+  font-family: "Inter Variable";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+
+/* The document owns these tokens too: the DB dialog and statistic tooltip
+   render into portals, outside .desktop-workspace. */
+:root,
+.desktop-workspace.workbench:not(.is-replayer) {
+  color-scheme: dark;
+  --wb-canvas: #111316;
+  --wb-chrome: #16191d;
+  --wb-surface: #1c2025;
+  --wb-raised: #24292f;
+  --wb-rule: #30363e;
+  --wb-divider: #434a54;
+  --wb-control-line: #535c68;
+  --wb-field-line: #687383; /* at least 3:1 against canvas, surface and raised */
+  --wb-text: #f0f2f4;
+  --wb-secondary: #c2c8ce;
+  --wb-muted: #9ba4ae;
+  --wb-accent: #95aaff;
+  --wb-selected: #293349;
+  --wb-focus: #a7b9ff;
+  --wb-gain: #62d8aa;
+  --wb-loss: #ff8290;
+  --wb-warn: #e8bd73;
+  --wb-accent-ink: #11182a;
+  --wb-hover: #2b3038;
+  --wb-row-alt: #1e2228;
+  --wb-radius: 5px;
+  --wb-small-radius: 3px;
+  --wb-popover-shadow: 0 8px 26px rgb(0 0 0 / 32%);
+  --wb-type: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", Arial, sans-serif;
+  --wb-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --wb-row-height: 32px;
+  /* RC-compatible aliases for the existing application; --mint remains a
+     semantic green anywhere an old component uses it for a positive value. */
+  --bg: var(--wb-canvas);
+  --sidebar: var(--wb-chrome);
+  --surface: var(--wb-surface);
+  --nested: var(--wb-raised);
+  --panel: var(--wb-surface);
+  --filter-surface: var(--wb-chrome);
+  --table-head: var(--wb-raised);
+  --table-row: var(--wb-surface);
+  --table-alt: var(--wb-row-alt);
+  --hover: var(--wb-hover);
+  --total: #292f38;
+  --line: var(--wb-rule);
+  --divider: var(--wb-divider);
+  --text: var(--wb-text);
+  --secondary: var(--wb-secondary);
+  --muted: var(--wb-muted);
+  --mint: var(--wb-gain);
+  --positive: var(--wb-gain);
+  --red: var(--wb-loss);
+  --selected: var(--wb-selected);
+  --accent: var(--wb-accent);
+  --radius: var(--wb-radius);
+  font-family: var(--wb-type);
+  font-variant-numeric: tabular-nums;
+  color: var(--wb-text);
+  background: var(--wb-canvas);
+}
+
+.workbench.dense { --wb-row-height: 27px; }
+.workbench input[type=checkbox], .workbench input[type=radio], .workbench progress,
+body > .overlay input[type=checkbox] { accent-color: var(--wb-accent); }
+:where(.workbench, body > .overlay) ::selection { background: #39496a; color: #fff; }
+:where(.workbench,body > .overlay) :is(button,a,summary,input,select,textarea,[tabindex]):focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 2px;
+}
+/* An inset ring survives scroll clipping in dense grids. */
+.workbench :is(td,th,.night-matrix,.research-matrix) :is(button,input):focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -2px;
+}
+.workbench.dense .table-scroll { scrollbar-width: thin; }
+.workbench .workspace-title h1 { font-size:clamp(22px,1.65vw,27px); line-height:1.16; font-weight:670; letter-spacing:-.04em; }
+.workbench .panelhead h2 { font-size:15px; line-height:1.25; font-weight:630; letter-spacing:-.022em; }
+.workbench .panelhead, body > .overlay .panelhead { color:var(--wb-text); }
+.workbench :is(.metric .value,.archive-metrics dd,.session-metrics dd,.pp-summary b) { font-variant-numeric:tabular-nums; }
+.workbench .analysis-note, .workbench .session-note, .workbench .finance-note { color:var(--wb-muted); }
+
+/* Controls are neutral by default. Periwinkle is reserved for the active
+   scope, action or selection. Existing state text and icons stay visible. */
+.desktop-workspace.workbench .btn, body > .overlay .btn {
+  background: var(--wb-raised);
+  border-color: var(--wb-control-line);
+  border-radius: var(--wb-radius);
+  color: var(--wb-secondary);
+  font-weight:540;
+}
+.desktop-workspace.workbench .btn:not(.primary):hover:not(:disabled),
+body > .overlay .btn:not(.primary):hover:not(:disabled) {
+  background:#30353d; color:var(--wb-text); border-color:#707a88;
+}
+.desktop-workspace.workbench .btn:disabled, body > .overlay .btn:disabled { opacity:.48; }
+.desktop-workspace.workbench .btn.primary, body > .overlay .btn.primary {
+  background:var(--wb-accent); border-color:transparent; color:var(--wb-accent-ink); font-weight:650;
+}
+.desktop-workspace.workbench .btn.primary:hover:not(:disabled), body > .overlay .btn.primary:hover:not(:disabled) {
+  color:var(--wb-accent-ink); background:#adbcff;
+}
+.desktop-workspace.workbench .btn.primary svg, body > .overlay .btn.primary svg { color:inherit; }
+.desktop-workspace.workbench :is(.btn.selected,.btn[aria-pressed=true]:not(.primary)),
+body > .overlay .btn.selected {
+  border-color:var(--wb-accent); background:var(--wb-selected); color:var(--wb-focus);
+}
+.workbench :is(.link,.history-link),.workbench .analysis-columns summary,.workbench .analysis-extra summary { color:var(--wb-accent); }
+.workbench :is(.link,.history-link):hover { color:var(--wb-focus); }
+.workbench .history-link:is(:hover,[aria-pressed=true]) { background:var(--wb-selected); }
+.workbench .icon:hover { background:var(--wb-hover); color:var(--wb-text); }
+.workbench :is(.inputs,.night-workbench,.research-fields,.research-presets,.analysis-toolbar,.session-settings,.session-calendar,.filter-field) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select),
+.workbench .search, .workbench .selectbox {
+  color:var(--wb-text); background:var(--wb-canvas); border-color:var(--wb-field-line); border-radius:var(--wb-radius);
+}
+.workbench ::placeholder,body > .overlay ::placeholder { color:var(--wb-muted); opacity:1; }
+.workbench .filter-pending {color:var(--wb-warn)}
+.desktop-workspace.workbench .workspace-filters .filter-field[data-applied=true]:not([data-pending=true]) :is(input,select) {border-color:var(--wb-accent);background:var(--wb-selected)}
+.desktop-workspace.workbench .workspace-filters .filter-field[data-applied=true]:not([data-pending=true])>span {color:var(--wb-focus)}
+.desktop-workspace.workbench .workspace-filters .filter-field[data-pending=true] :is(input,select) {border-color:var(--wb-warn)}
+.desktop-workspace.workbench .research-active .badge {color:var(--wb-focus);border-color:#536888;background:var(--wb-selected)}
+.desktop-workspace.workbench .research-active .badge:hover {background:#35425c}
+.workbench .research-panel>summary b {color:var(--wb-focus)}
+
+/* Shared list/table grammar: quiet horizontal rules, an explicit sort
+   indicator, and a single selected row. Matrix buttons and suit tiles are
+   intentionally not selected here. The detailed inspector remains compact. */
+.desktop-workspace.workbench :is(.history-grid,.position-grid,.tournament-index .compact-grid) :is(td,th) {
+  height:var(--wb-row-height);
+  font-size:12px;
+  line-height:1.25;
+}
+.desktop-workspace.workbench :is(.compact-grid,.history-grid,.position-grid) thead th {
+  font-weight:620; letter-spacing:.003em; color:var(--wb-secondary); background:var(--wb-raised); border-color:var(--wb-rule);
+}
+.desktop-workspace.workbench :is(.history-grid,.position-grid,.compact-grid) thead th[aria-sort]:not([aria-sort=none]) {
+  color:var(--wb-focus);
+}
+.workbench :is(.position-grid,.history-grid) tbody tr:focus-within { box-shadow:inset 2px 0 var(--wb-accent); }
+.desktop-workspace.workbench:not(.is-replayer) .position-grid tbody :is(tr.stack-selected,tr:has(input:checked)):hover {background:#343e53}
+.workbench :is(.history-link,.replay-shortcut,.profile-replay-start):focus-visible {outline-offset:-2px}
+.workbench .table-scroll,.workbench .finance-table-scroll,.workbench .stack-scroll {scrollbar-color:#555d65 transparent}
+.workbench .analysis-toolbar,.workbench .popup-tools {color:var(--wb-secondary)}
+.workbench :is(.analysis-toolbar,.popup-tools,.filter-actions,.workspace-actions) .btn {min-height:28px;}
+/* Filter, chart-unit and study-view segmented controls are navigation, not
+   positive outcomes. Scope them to the work area, excluding poker boards. */
+.desktop-workspace.workbench:not(.is-replayer) .wb-content .workspace-stages {
+  background:var(--wb-chrome); border-color:var(--wb-divider); border-radius:var(--wb-radius);
+}
+.desktop-workspace.workbench:not(.is-replayer) .wb-content .workspace-stages button {
+  color:var(--wb-secondary);
+}
+.desktop-workspace.workbench:not(.is-replayer) .wb-content .workspace-stages [aria-pressed=true],
+.desktop-workspace.workbench:not(.is-replayer) :is(.analysis-toolbar,.popup-tools,.popup-nav) .btn[aria-pressed=true]:not(:disabled) {
+  color:var(--wb-focus); background:var(--wb-selected); border-color:var(--wb-accent);
+}
+.desktop-workspace.workbench:not(.is-replayer) .research-panel[open]>summary {border-color:var(--wb-accent)}
+.workbench .plot .gridline {border-top:1px dashed var(--wb-rule)}
+.workbench .plot :is(.xlabel,.gridline span) {color:var(--wb-muted);font-variant-numeric:tabular-nums}
+.workbench :is(.plot .tip,.chart-tooltip),body .portal-tip.stat-help-tip {
+  background:#252a32; color:var(--wb-text); border:1px solid var(--wb-divider);
+  border-radius:var(--wb-radius); box-shadow:var(--wb-popover-shadow);
+}
+.workbench .plot .cross { border-color:var(--wb-muted); }
+.workbench .plot .cross b { border-color:var(--wb-text); }
+.workbench .legend button[aria-pressed=false] {opacity:.55}
+.workbench .histogram-grid button:is(:hover,[aria-pressed=true]) {background:var(--wb-selected); color:var(--wb-text)}
+.workbench .histogram-grid button span {background:#869bdd}
+.workbench :is(.analysis-note,.session-note,.finance-note,.raw-history summary,.archive-metrics dt,.session-metrics dt) {color:var(--wb-muted)}
+.workbench .stat-help-button {text-underline-offset:3px;}
+.workbench .stat-help-button:is(:hover,:focus-visible) {color:var(--wb-focus);}
+.workbench .empty { color:var(--wb-muted); }
+.workbench .raw-history pre {font-family:var(--wb-mono);font-size:12px;line-height:1.55;border-left:2px solid var(--wb-divider);padding-left:12px;}
+.workbench :is(.decision-pane,.review-steps) {border-color:var(--wb-rule);background:var(--wb-surface);}
+.workbench .night-workbench p {color:var(--wb-secondary);}
+.workbench .night-workbench [role=alert] {color:var(--wb-loss);}
+.workbench :is(.research-popup,.workspace-more-menu,.analysis-columns>div) {box-shadow:var(--wb-popover-shadow)}
+
+/* Portaled windows are first-class surfaces, not a second application. */
+body > .overlay, .workbench .overlay {background:rgb(8 10 14 / 76%);}
+body > .overlay .panel.modal,.workbench .overlay .panel.modal {background:var(--wb-surface);border-color:var(--wb-divider);border-radius:8px;box-shadow:0 12px 40px rgb(0 0 0 / 42%);}
+body > .overlay .modalbody,.workbench .overlay .modalbody {border-color:var(--wb-rule);}
+body > .overlay th {height:29px;background:var(--wb-raised);color:var(--wb-muted);}
+body > .overlay td {height:33px;color:var(--wb-text);}
+body > .overlay tbody tr:hover {background:var(--wb-hover);}
+body > .overlay td,body > .overlay th {border-color:var(--wb-rule)}
+body > .overlay .modal .modalbody p {color:var(--wb-secondary)}
+@media (prefers-reduced-motion: reduce) {
+  .workbench :is(button,a,select),body > .overlay :is(button,a,select) {transition:none;}
+}

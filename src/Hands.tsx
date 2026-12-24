@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Search,
   FileText,
+  LayoutGrid,
 } from "lucide-react";
 import { desktop, call, type Hand } from "./data";
 import { Cards, HandReplayer, type ReplayData } from "./HandReplayer";
@@ -236,10 +237,10 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
           <ChevronLeft size={16} /> {t(backLabel)}
         </button>
         <h2>{id || t("Replayer")}</h2>
-        {current?.data?.stage && <span className="replay-stage">{current.data.stage === "rush" ? "Rush" : current.data.stage === "final" ? "Final" : t("Other stage")}</span>}
+        {current?.data?.stage && <span className="replay-stage" data-stage={current.data.stage}>{current.data.stage === "rush" ? "Rush" : current.data.stage === "final" ? "Final" : t("Other stage")}</span>}
         {current?.data && (
-          <button className="btn ml-auto" onClick={() => toggle(!raw)}>
-            <FileText size={15} /> {t(raw ? "Table" : "Source")}
+          <button className="btn ml-auto" aria-pressed={raw} onClick={() => toggle(!raw)}>
+            {raw?<LayoutGrid size={15}/>:<FileText size={15} /> } {t(raw ? "Table" : "Source")}
           </button>
         )}
       </div>
@@ -252,12 +253,12 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
           setQuery(candidate);
           toggle(false);
         }}>
-          <label htmlFor="replay-id">{t("Archived hand ID")}</label>
+          <label htmlFor="replay-id"><Search size={14} aria-hidden="true"/><span>{t("Archived hand ID")}</span></label>
           <input id="replay-id" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="BR…" pattern="[Bb][Rr][0-9]+" required />
           <button type="submit" className="btn">{t("Open hand")}</button>
           {selection&&hand?.id===id&&<>
-            <button type="button" className="btn" disabled={neighbors||selection.index===0} onClick={()=>void adjacent(-1)}>{t("Previous hand")}</button>
-            <button type="button" className="btn" disabled={neighbors||selection.index+1>=selection.count} onClick={()=>void adjacent(1)}>{t("Next hand")}</button>
+            <button type="button" className="btn hr-neighbor" aria-label={t("Previous hand")} title={t("Previous hand")} disabled={neighbors||selection.index===0} onClick={()=>void adjacent(-1)}><ChevronLeft size={15}/></button>
+            <button type="button" className="btn hr-neighbor" aria-label={t("Next hand")} title={t("Next hand")} disabled={neighbors||selection.index+1>=selection.count} onClick={()=>void adjacent(1)}><ChevronRight size={15}/></button>
             <span>{selection.index+1} / {selection.count}</span>{neighborError&&<span role="alert">{neighborError}</span>}
           </>}
         </form>

@@ -1,4 +1,5 @@
 import {createContext,useContext,useEffect,useState,type ReactNode} from "react";
+import {Target} from "lucide-react";
 import {createPortal} from "react-dom";
 import {t,localError,getLanguage} from "./i18n";
 import {describeRule,validTree,type Rule} from "./LineBuilder";
@@ -111,7 +112,15 @@ function useLeakQuery<T>(request:object|null){
 function targetText(g:Goal){return g.direction==="observe"?t("Observe only"):g.direction==="range"?frequency(g.low)+" – "+frequency(g.high): (g.direction==="increase"?"↑ ":"↓ ")+frequency(g.target)}
 function tone(g:Detail){if(g.delta==null||g.direction==="observe"||!g.current||g.current.value==null||g.baseline.value==null)return "";let score=g.delta*(g.direction==="decrease"?-1:1);if(g.direction==="range"){const distance=(v:number)=>Math.max((g.low??0)-v,v-(g.high??100),0);score=distance(g.baseline.value)-distance(g.current.value)}return score>0?"positive":score<0?"negative":""}
 function deltaText(g:Detail){return g.delta==null?"—":fmt(g.delta,2,true)+" "+t("pp")}
-function Pair({c}:{c:Counts|undefined}){return <>{frequency(c?.value)} <small>{c?fmt(c.hits)+"/"+fmt(c.opps):"—"}</small></>}
+function Pair({c}:{c:Counts|undefined}){
+ const [expanded,setExpanded]=useState(false);
+ const detail=c?fmt(c.hits)+"/"+fmt(c.opps):"—";
+ const label=t("Events / opportunities")+": "+detail;
+ return <button type="button" className="ix-sample" aria-label={frequency(c?.value)+" · "+label} aria-expanded={expanded}
+  title={label} onClick={()=>setExpanded(v=>!v)} onBlur={()=>setExpanded(false)} onKeyDown={e=>{if(e.key==="Escape")setExpanded(false)}}>
+  {frequency(c?.value)}<span className="ix-count-tip" hidden={!expanded}>{label}</span>
+ </button>;
+}
 function GoalSpark({g}:{g:Detail}){
  const points=sparkSeries(g.points??[]);
  if(!points.length)return null;
@@ -197,8 +206,8 @@ export function LeakWorkspace({initialId,openReplay}:{initialId?:string;openRepl
   if(!goal||!ctx.db||busy)return;setBusy(true);setError("");
   try{await call("leak",{action:kind,id:goal.id,database_id:ctx.db,...(config?{config}:{})});ctx.changed();edit(false);confirmDelete(false);if(kind==="archive")setArchive(true);if(kind==="restore")setArchive(false);if(kind==="delete")select("")}catch(e){setError(localError(e))}finally{setBusy(false)}
  };
- return <section className="leak-workspace"><Help/><div className="leak-layout"><section className="panel leak-sidebar"><div className="panelhead"><h2>{t("Goals")} <small>{t("Experimental")}</small></h2></div><div className="workspace-stages"><button aria-pressed={!archive} onClick={()=>{setArchive(false);select("")}}>{t("Active")}</button><button aria-pressed={archive} onClick={()=>{setArchive(true);select("")}}>{t("Archived")}</button></div>
- {!list?.value?<p>{list?.error??t("Loading…")}</p>:!items.length?<p className="empty">{t(archive?"No archived goals":"Right-click a statistic in Overview, Profile, a popup, or Positions & Stacks.")}</p>:items.map(item=><button className="leak-goal-entry" aria-pressed={goal?.id===item.id} key={item.id} data-leak-goal={item.id} onClick={()=>{select(item.id);edit(false);confirmDelete(false);setError("")}}><b>{item.name}</b><small>{contextShort(item.source)}</small><span>{targetText(item)} {item.pinned?" · ★":""}</span></button>)}</section>
+ return <section className="leak-workspace"><div className="leak-layout"><section className="panel leak-sidebar"><div className="panelhead"><h2>{t("Goals")} <small>{t("Experimental")}</small></h2></div><div className="workspace-stages"><button aria-pressed={!archive} onClick={()=>{setArchive(false);select("")}}>{t("Active")}</button><button aria-pressed={archive} onClick={()=>{setArchive(true);select("")}}>{t("Archived")}</button></div>
+ {!list?.value?<p>{list?.error??t("Loading…")}</p>:!items.length?<p className="empty">{(archive?t("No archived goals"):(getLanguage()==="ru"?"Активных целей пока нет.":"No active goals yet."))}</p>:items.map(item=><button className="leak-goal-entry" aria-pressed={goal?.id===item.id} key={item.id} data-leak-goal={item.id} onClick={()=>{select(item.id);edit(false);confirmDelete(false);setError("")}}><b>{item.name}</b><small>{contextShort(item.source)}</small><span>{targetText(item)} {item.pinned?" · ★":""}</span></button>)}</section>
  <div className="leak-main">{goal?<><section className="panel leak-detail"><div className="panelhead"><h2>{goal.name} <Info source={goal.source}/></h2><div className="leak-buttons"><button className="btn" disabled={busy} onClick={()=>edit(!editing)}>{t("Edit goal")}</button><button className="btn" disabled={busy} onClick={()=>action(goal.archived_at?"restore":"archive")}>{t(goal.archived_at?"Restore goal":"Archive goal")}</button><button className="btn" disabled={busy} onClick={()=>confirmDelete(!deleteConfirm)}>{t("Delete goal")}</button></div></div>
  {deleteConfirm&&<div className="leak-buttons"><b>{t("Delete this goal permanently?")}</b><button className="btn" onClick={()=>action("delete")} disabled={busy}>{t("Delete")}</button><button className="btn" onClick={()=>confirmDelete(false)}>{t("Cancel")}</button></div>}
  {editing&&<SettingsForm key={goal.id} initial={goal} onSave={v=>action("edit",v)} onCancel={()=>edit(false)} busy={busy}/>}
@@ -213,5 +222,5 @@ export function LeakWorkspace({initialId,openReplay}:{initialId?:string;openRepl
  <LeakGraph g={g} cumulative={cumulative} mode={mode}/>
  <section className="panel leak-secondary"><Informativeness g={g}/>{g.window&&<p className="leak-note">{t("Played window")}: {g.window.first??"—"} – {g.window.last??"—"} · {fmt(g.window.n)} {t("stage hands")} · {fmt(g.current?.opps??0)} {t("relevant opportunities")}</p>}<small>{t("Last N uses the latest played hands of the saved stage after the cutoff, then intersects the saved game context.")}</small></section>
  {g.history&&<details className="panel leak-history" open={historyOpen} onToggle={e=>setHistoryOpen(e.currentTarget.open)}><summary>{t("Relevant opportunity hands")}</summary>{historyOpen&&<History key={JSON.stringify(g.history)} query={g.history} openReplay={openReplay}/>}</details>}
- </>)}<section className="panel leak-secondary leak-saved"><ContextPanel source={goal.source}/>{goal.comment&&<p className="leak-note"><strong>{t("Coach note")}: </strong>{goal.comment}</p>}<small>{t("Started")}: {goal.created_at} · {t("Tracking cutoff")}: {goal.cutoff} {goal.archived_at&&" · "+t("Archived through")+": "+goal.archived_at}</small></section></>:<p className="empty panel">{t("Select or create a goal.")}</p>}</div></div></section>
+ </>)}<section className="panel leak-secondary leak-saved"><ContextPanel source={goal.source}/>{goal.comment&&<p className="leak-note"><strong>{t("Coach note")}: </strong>{goal.comment}</p>}<small>{t("Started")}: {goal.created_at} · {t("Tracking cutoff")}: {goal.cutoff} {goal.archived_at&&" · "+t("Archived through")+": "+goal.archived_at}</small></section></>:<div className="panel ix-empty-goal"><Target size={29} strokeWidth={1.5} aria-hidden="true"/><div><h3>{t(archive?"No archived goals":"Select or create a goal.")}</h3><p>{t(archive?"Archived":"Right-click a statistic in Overview, Profile, a popup, or Positions & Stacks.")}</p></div></div>}</div></div><Help/></section>
 }

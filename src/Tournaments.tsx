@@ -1,4 +1,4 @@
-import {t,locale} from "./i18n";
+import {t,locale,getLanguage} from "./i18n";
 import { useState } from "react";
 import { History, useQuery, type OpenReplay } from "./Explorer";
 import { fmt } from "./Analytics";
@@ -41,15 +41,27 @@ const columns:[keyof Tournament,string][]=[["id","Tournament"],["day","First see
 const technical:[keyof Tournament,string][]=[["status","Evidence status"],["history","History"],
   ["observedStack","First seen stack"],["first","First candidate"],["chips","Chips"]];
 const numericKeys=new Set(["buyin","rush","bb","share","rank","observedStack","chips"]);
-function DailyFinal({days}:{days:Record<string,Metrics>}) {
-  const values=Object.entries(days).filter(([,v])=>v.rate!=null).reverse();
+function DailyFinal({days,day,choose}:{days:Record<string,Metrics>;day:string;choose:(day:string)=>void}) {
+  const values=Object.entries(days).filter(([,v])=>v.rate!=null).sort(([a],[b])=>a.localeCompare(b));
+  const [focus,setFocus]=useState(0);
   if(values.length<2)return null;
-  const points=values.map(([k,v],i)=>({k,rate:v.rate!,x:6+228*i/(values.length-1),y:58-.5*v.rate!}));
-  return <section className="daily-final"><strong>{t("Final rate by day")}</strong>
-    <svg viewBox="0 0 240 65" role="img" aria-label={t("Daily Final rate for known outcomes")}>
-      <polyline fill="none" stroke="#61c9f3" strokeWidth="1.5" points={points.map(p=>p.x+","+p.y).join(" ")}/>
-      {points.map(p=><circle key={p.k} cx={p.x} cy={p.y} r="2" fill="#61c9f3" tabIndex={0}><title>{p.k}: {num(p.rate)}%</title></circle>)}
+  const ru=getLanguage()==="ru", index=Math.min(focus,values.length-1);
+  const x=(i:number)=>36+530*i/(values.length-1), y=(rate:number)=>90-.78*rate;
+  const [key,metric]=values[index];
+  // The trend and the archive use the very same date key. No interpolation
+  // between rates or recomputation from the visible tournament page.
+  return <section className="daily-final study-daily-final">
+    <header><strong>{t("Final rate by day")}</strong> <span>{key} · <b>{num(metric.rate)}%</b></span></header>
+    <svg viewBox="0 0 576 114" role="group" tabIndex={0} aria-label={ru?"Доля выходов в Final по дням. Стрелки выбирают день, Enter фильтрует архив.":"Daily Final rate. Use arrow keys to inspect dates, Enter to filter the archive."}
+      onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose(key);return;}const i=e.key==="Home"?0:e.key==="End"?values.length-1:e.key==="ArrowLeft"?Math.max(0,index-1):e.key==="ArrowRight"?Math.min(values.length-1,index+1):null;if(i!=null){e.preventDefault();setFocus(i);}}}
+      onPointerMove={e=>{const svg=e.currentTarget,ctm=svg.getScreenCTM();if(!ctm)return;const local=new DOMPoint(e.clientX,e.clientY).matrixTransform(ctm.inverse());setFocus(Math.min(values.length-1,Math.max(0,Math.round((local.x-36)*(values.length-1)/530))));}}
+      onClick={e=>{const ctm=e.currentTarget.getScreenCTM();if(!ctm)return;const local=new DOMPoint(e.clientX,e.clientY).matrixTransform(ctm.inverse());const n=Math.min(values.length-1,Math.max(0,Math.round((local.x-36)*(values.length-1)/530)));choose(values[n][0]);}}>
+      {[0,50,100].map(level=><g key={level}><line x1="36" x2="566" y1={y(level)} y2={y(level)}/><text x="30" y={y(level)+3} textAnchor="end">{level}%</text></g>)}
+      <polyline fill="none" stroke="var(--wb-accent,#95aaff)" strokeWidth="2" points={values.map(([,v],i)=>x(i)+","+y(v.rate!)).join(" ")}/>
+      <circle cx={x(index)} cy={y(metric.rate!)} r="3.5" fill="var(--wb-accent,#95aaff)"/>
+      <text x="36" y="108">{values[0][0]}</text><text x="566" y="108" textAnchor="end">{values.at(-1)![0]}</text>
     </svg>
+    <button className="btn" aria-pressed={day===key} onClick={()=>choose(key)}>{ru?"Турниры за день":"Tournaments for date"} · {key}</button>
   </section>;
 }
 const bins = ["<5","5–10","10–15","15–20","20–30","30+"];
@@ -138,7 +150,7 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
         </div>
       </div>
       <p className="analysis-note">{t("Final rate uses known outcomes. Starting-stack figures use probable starts only; the first observed hand is not independently verified as the first dealt hand.")}</p>
-      <DailyFinal days={d.days}/>
+      <DailyFinal days={d.days} day={day} choose={key=>{reset();setDay(day===key?"":key);}}/>
       <details className="analysis-extra">
         <summary>{t("Daily detail and coverage")}</summary>
         <div className="table-scroll daily-detail"><table className="compact-grid">

@@ -228,7 +228,7 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
       </div></div>}
   </>;
 }
-export function ProfileWorkspace({stage,filters,openReplay,active=true}:{stage:string;filters:Filters;openReplay:OpenReplay;active?:boolean}) {
+export function ProfileWorkspace({stage,filters,openReplay,active=true,initialStat}:{stage:string;filters:Filters;openReplay:OpenReplay;active?:boolean;initialStat?:string}) {
   const [seats, setSeats] = useState('');
   const [position, setPosition] = useState('');
   const [depth,setDepth]=useState('');
@@ -253,11 +253,14 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true}:{stage:s
       </select></label>
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
-      <PlayerProfile key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
+      <PlayerProfile initialStat={initialStat} key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
     </>}
   </section>;
 }
 
+// Familiar abbreviations keep the primary result columns together; every header
+// retains its localized full name for focus, screen readers and inspection.
+const shortPosition:Record<string,string>={"Fold vs 3bet":"F vs 3B","3bet":"3-Bet","4bet":"4-Bet","Flop cbet":"C-Bet F","Fold vs flop cbet":"F vs CB F"};
 export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}) {
   const [drill,select]=useState<Drill>();
   const [detail,setDetail]=useState("");
@@ -293,11 +296,11 @@ export function Explorer({stage,filters,openReplay}:{stage:string;filters:Filter
         <span className="muted">{chosen.length ? chosen.join(', ') : t('All positions')} · {num(d?.n)} {t("hands")}</span>
       </div>
       {!d ? <p className="empty" role="status">{response?.error??t('Loading positions…')}</p> : <>
-        <div className="table-scroll">
+        <div className="table-scroll study-position-scroll" role="region" aria-label={t("Positions")} tabIndex={0}>
           <table className="position-grid compact-grid">
             <thead><tr><th scope="col" aria-sort={sort==="position"?(direction>0?"ascending":"descending"):undefined}><button onClick={()=>{flip(sort==="position"?-direction:1);order("position")}}>{t("Position")} {sort==="position"?(direction>0?"↑":"↓"):""}</button></th>{cols.map(k=><th key={k} scope="col" data-col-group={tableColumnGroup(k)}
               aria-sort={sort!==k?'none':direction>0?'ascending':'descending'}>
-              <button onClick={()=>{order(k);flip(sort===k?-direction:-1)}}>{base[k]?t(base[k]):t(k)+' %'} {sort===k?(direction>0?'↑':'↓'):''}</button>
+              <button title={base[k]?t(base[k]):t(k)+' %'} aria-label={base[k]?t(base[k]):t(k)+' %'} onClick={()=>{order(k);flip(sort===k?-direction:-1)}}>{shortPosition[k]?shortPosition[k]+' %':base[k]?t(base[k]):t(k)+' %'} {sort===k?(direction>0?'↑':'↓'):''}</button>
             </th>)}</tr></thead>
             <tbody>{[...d.positions].sort((a,b)=>{const natural=positionOrder.indexOf(a.position)-positionOrder.indexOf(b.position);if(sort==='position')return direction*natural;const x=value(a,sort),y=value(b,sort);return (x==null?Number(y!=null):y==null?-1:direction*(x-y))||natural}).map(r=>
               <tr key={r.position}>
