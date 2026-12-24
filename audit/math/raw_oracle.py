@@ -84,6 +84,15 @@ def check(ok, label):
         raise AssertionError(label)
 
 
+def checkpoints(points, count):
+    check(bool(points) and points[0][:2] == [0,0], "Missing zero origin")
+    xs=[row[0] for row in points]
+    check(xs[-1] == count and all(type(x) is int and 0 <= x <= count for x in xs),
+          "Wrong graph extent")
+    check(all(a < b for a,b in zip(xs,xs[1:])), "Duplicate or reversed graph index")
+    return {row[0]:row[1] for row in points}
+
+
 def audit(zips, db):
     # No production import occurs before the expected source records exist.
     hs, ts = {}, {}
@@ -123,7 +132,7 @@ def audit(zips, db):
             n=len(records)
             result=explore(c, {"stage":stage,"graph_only":True})
             pts=result["graph"]
-            tr={x[0]:x[1] for x in pts}
+            tr=checkpoints(pts,n)
             total = Fraction()
             amount = 0
             for index, (_, _, gain, bb) in enumerate(sorted(records), 1):
@@ -137,7 +146,7 @@ def audit(zips, db):
         m=report(c,{})
         cost=sum(r[0] for r in ts.values()); prize=sum(r[1] for r in ts.values())
         check(m["known"]==m["total"]["count"]==len(ts) and (m["total"]["cost"],m["total"]["payout"],m["total"]["profit"])==(cost,prize,prize-cost) and isclose(m["total"]["roi"],float(Fraction(100*(prize-cost),cost)),abs_tol=1e-10),"Cash report differs")
-        g={k:v for k,v in m["graph"]}; running=0
+        g=checkpoints(m["graph"],len(ts)); running=0
         for i,k in enumerate(sorted(ts, key=lambda k:(ts[k][2],k)),1):
             running+=ts[k][1]-ts[k][0]
             if i in g:check(g[i]==running, "Cash curve differs")
