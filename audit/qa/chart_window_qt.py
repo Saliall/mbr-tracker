@@ -16,6 +16,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--shell',type=Path)
     parser.add_argument('--empty',action='store_true')
+    parser.add_argument('--lang',choices=['ru','en'],default='en')
     args=parser.parse_args()
     if not os.environ.get('LOCALAPPDATA'):
         parser.error('isolated LOCALAPPDATA required')
@@ -27,7 +28,7 @@ def main():
         desktop.asset = lambda: args.shell.resolve()
 
     class Gate:
-        language='en'
+        language=args.lang
 
         def serialize(self,*_): pass
         def response(self,*_): pass
@@ -67,7 +68,7 @@ def main():
                     else:
                         click('[data-workspace="Graphs"]'); until(q(ov)+"?.dataset.page==='Graphs'")
                         control=window.focusProxy() or window
-                        rg='.desktop-graph select[aria-label="Graph range"]'
+                        rg='.desktop-graph .chart select'
                         until("(()=>{const e="+q(rg)+";if(!e)return false;e.focus();return true})()")
                         QTest.keyClick(control,Qt.Key.Key_Home)
                         QTest.keyClick(control,Qt.Key.Key_Down)
@@ -78,11 +79,14 @@ def main():
                         from store import db_path
                         with closing(sqlite3.connect(db_path().resolve().as_uri()+'?mode=ro',uri=True)) as c:
                             total = c.execute("SELECT COUNT(*) FROM hands WHERE stage='rush'").fetchone()[0]
+                            target = c.execute("SELECT id FROM hands WHERE stage='rush' ORDER BY played DESC,id LIMIT 1").fetchone()[0]
                         expected=(total+3)//4
-                        until("Number(("+q(gt)+"?.textContent||'').split(' hands')[0].replace(/[^0-9]/g,''))==="+str(expected))
+                        until("Number((("+q(gt)+"?.textContent||'').match(/^[0-9\\\\s,.  ]+/)||[''])[0].replace(/[^0-9]/g,''))==="+str(expected))
                         # Wait for the accepted chart query; the previous selection is hidden while pending.
                         assert expected>0
                         summ='details.integrated-history:not([hidden]) > summary'
+                        list_label=until(q(summ)+"?.textContent.trim()")
+                        chart_label=js(q('.desktop-graph .panelhead small.muted')+"?.textContent.trim()")
                         click(summ)
                         ht='details.integrated-history:not([hidden]) .archive-history .analysis-toolbar strong'
                         until(q(ht)+"?.textContent?.match(/[0-9]/)?.[0]")
@@ -93,11 +97,21 @@ def main():
                         button='.ix-list-item[aria-current="true"]'
                         selected=until(q(button)+"?.getAttribute('data-hand-id')")
                         counter=until(q('.ix-list-header span')+"?.textContent")
-                        assert first.endswith(selected)
+                        assert selected==target and selected in first
                         replay=int(re.sub(r'[^0-9]','',counter.split('/')[-1]))
                         print(json.dumps({'chart_last_quarter':expected,'history':history,'replay':replay,
-                                          'selected_source_id_matches':True}),flush=True)
-                        assert expected==history==replay, 'chart, drill-down and replay have different populations'
+                                          'selected_source_id_matches':True,'list_label':list_label,'chart_label':chart_label}),flush=True)
+                        assert history==replay==total
+                        if expected!=history:
+                            # A display-only range is legitimate only when both controls
+                            # tell the player that the list/replay retain the whole hand sample.
+                            wanted = ({
+                                'en':('Hands in the full hand-filter sample (not the chart window)',
+                                      'Chart window only; the hand list keeps the full filtered sample.'),
+                                'ru':('Раздачи всей выборки по фильтрам рук, независимо от окна графика',
+                                      'Период только для графика; список рук сохраняет всю выборку по фильтрам.')
+                            })[args.lang]
+                            assert (list_label,chart_label)==wanted, 'display-only range not disclosed at both ends'
                     app.exit(0)
                 except Exception:
                     traceback.print_exc()
