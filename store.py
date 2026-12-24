@@ -444,6 +444,16 @@ def _reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finish
         if sum(counts.values())%25==0: progress({'classified':sum(counts.values())})
     return dict(counts)
 
+def _finish_commercial_repair(c):
+    # All three repairs share the writer transaction. The completion marker
+    # must not survive failure of any component.
+    from audit_cbet_repair import repair as repair_cbet
+    from ev import repair_river_coverage
+    repair_cbet(c)
+    repair_river_coverage(c)
+    c.execute('INSERT OR IGNORE INTO audit_stage_evidence_state VALUES(1)')
+
+
 def migrate_real_integrity(c,progress=lambda n:None):
     """Repair only source-supported gaps. The additive schema snapshot precedes this transaction."""
     if c.execute('SELECT 1 FROM audit_real_state').fetchone():
@@ -452,7 +462,7 @@ def migrate_real_integrity(c,progress=lambda n:None):
                 c.execute('BEGIN IMMEDIATE')
                 if not c.execute('SELECT 1 FROM audit_stage_evidence_state').fetchone():
                     _revoke_stale_stage(c)
-                    c.execute('INSERT INTO audit_stage_evidence_state VALUES(1)')
+                    _finish_commercial_repair(c)
         return
     with c:
         c.execute('BEGIN IMMEDIATE')
@@ -472,7 +482,7 @@ def migrate_real_integrity(c,progress=lambda n:None):
                 financial.retain(c,recovered)
         _revoke_stale_stage(c)
         _reclassify_unknown(c,progress)
-        c.execute('INSERT OR IGNORE INTO audit_stage_evidence_state VALUES(1)')
+        _finish_commercial_repair(c)
         c.execute('INSERT INTO audit_real_state VALUES(1)')
 
 

@@ -54,3 +54,32 @@ def test_pre_audit_inferred_ledger_reopens_without_stale_rush(tmp_path):
         assert not c.execute("SELECT 1 FROM stats WHERE hand_id='BR20'").fetchone()
         assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert not c.execute("PRAGMA foreign_key_check").fetchone()
+
+
+def test_joint_migration_failure_does_not_keep_early_changes_or_marker(tmp_path, monkeypatch):
+    import sqlite3
+    import ev
+    p = input_file(tmp_path,"sample",early()+"\n"+changed_table())
+    s = input_file(tmp_path,"summary",finished_summary())
+    path = tmp_path/"rollback.sqlite"
+    with closing(store.connect(path)) as c:
+        store.import_paths(c,[p,s])
+        with c:
+            c.execute("UPDATE pokercraft_finishes SET evidence=NULL WHERE tournament='1'")
+            c.execute("DROP TABLE audit_stage_evidence_state")
+        before = tuple(c.execute("SELECT stage,net,ev,raw,digest FROM hands WHERE id='BR20'").fetchone())
+        stats = c.execute("SELECT count(*) FROM stats WHERE hand_id='BR20'").fetchone()[0]
+
+    # The last component fails after withdrawal of Rush; all earlier ledger writes must roll back.
+    def fail(_): raise RuntimeError("controlled migration failure")
+    with monkeypatch.context() as m:
+        m.setattr(ev,"repair_river_coverage",fail)
+        with pytest.raises(RuntimeError,match="controlled migration failure"):
+            store.connect(path)
+    with closing(sqlite3.connect(path)) as c:
+        assert c.execute("SELECT stage,net,ev,raw,digest FROM hands WHERE id='BR20'").fetchone() == before
+        assert c.execute("SELECT count(*) FROM stats WHERE hand_id='BR20'").fetchone()[0] == stats
+        assert not c.execute("SELECT 1 FROM audit_stage_evidence_state").fetchone()
+    with closing(store.connect(path)) as c:
+        assert c.execute("SELECT stage FROM hands WHERE id='BR20'").fetchone()[0] == "unknown"
+        assert c.execute("SELECT count(*) FROM audit_stage_evidence_state").fetchone()[0] == 1
