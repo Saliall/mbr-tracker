@@ -98,6 +98,10 @@ def hand_filters(q, args, f):
         cond={'won':'h.net>0','lost':'h.net<0','flat':'h.net=0'}.get(outcome)
         if not cond: raise ValueError('Invalid net result filter')
         q+=' AND '+cond
+    # Numeric EV fallback is retained for diagnosis, not evidence that a
+    # hand belongs in an EV-value or luck-difference band.
+    if any(f.get(k) not in ('', None) for k in ('ev_min','ev_max','delta_min','delta_max')):
+        q += " AND h.ev_status IN ('actual','river','adjusted')"
     for name,column in [('net_min','h.net'),('net_max','h.net'),('ev_min','h.ev'),('ev_max','h.ev'),
                         ('delta_min','(h.net-h.ev)'),('delta_max','(h.net-h.ev)')]:
         v=f.get(name)

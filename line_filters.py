@@ -229,7 +229,11 @@ def decode(actions, board, bb, players, *, allow_unknown_stack=False):
         or (not allow_unknown_stack and any(not p[1] for p in roster.values()))
     ):
         raise ValueError
+    from core import forced_ante_refund
     paid = defaultdict(int)
+    antes = defaultdict(int)
+    folded = set()
+    stacks = {name: row[1] for name,row in roster.items()}
     street_paid = defaultdict(int)
     lines = [[] for _ in range(4)]
     roles = defaultdict(set)
@@ -260,18 +264,39 @@ def decode(actions, board, bb, players, *, allow_unknown_stack=False):
             s=0
         if type(s) is not int or not 0 <= s <= 3 or type(amount) is not int or amount < 0:
             raise ValueError
+        # Keep chip accounting literal, but do not manufacture a choice
+        # when only a nominal settlement/fold remains in the raw export.
+        pre_decision = False
+        if s == 0 and kind in DECISIONS:
+            hero_live = stacks[name] is None or paid[name] < stacks[name]
+            pre_decision = hero_live and any(
+                n != name and n not in folded and (
+                    stack is None or paid[n] < stack or street_paid[0,n] > street_paid[0,name])
+                for n,stack in stacks.items())
         if kind == "return":
+            refund_ante = forced_ante_refund(s,name,amount,antes,paid,stacks,roles["acted",0],folded)
             amount = -amount
+        else:
+            refund_ante = False
         paid[name] += amount
-        if kind != "the ante":
+        if kind == "the ante" or refund_ante:
+            antes[name] += amount
+        else:
             street_paid[s, name] += amount
         push = amount > 0 and paid[name] == roster[name][1]
         if push:
             roles["allin"].add(name)
         if kind in DECISIONS:
             lines[s].append((name, kind, push, amount, street_paid[s, name], pot))
-            if name == "Hero" and kind == "folds":
-                exit_st = s
+            if kind == "folds":
+                folded.add(name)
+                if name == "Hero":
+                    exit_st = s
+            if s == 0 and not pre_decision:
+                pot += amount
+                continue
+            if s == 0:
+                roles["acted",0].add(name)
             if kind in ("bets", "raises"):
                 roles["aggressor", s].add(name)
                 if push:
@@ -458,7 +483,7 @@ def evaluate_leaf(n, facts):
         return exit_st >= s
     from postflop_context import contexts
     if not s:
-        if k=="acted": return any(e[0]=="Hero" for e in lines[s])
+        if k=="acted": return "Hero" in roles["acted",0]
         return None
     records=[x for x in contexts(raw,roster)[s] if x["actor"]=="Hero" and x["legal"]]
     if k=="acted": return bool(records)
