@@ -561,7 +561,13 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
                     try:
                         row=c.execute('SELECT digest FROM hands WHERE id=?',(ident,)).fetchone()
                         if row:
-                            if row[0]!=digest: raise ValueError('conflicting duplicate')
+                            if row[0]!=digest:
+                                # Windows and Unix presentations of the same PokerCraft
+                                # history are the same hand. Keep the original raw + digest;
+                                # do not normalize nicknames, amounts, actions or any spaces.
+                                stored=c.execute('SELECT raw FROM hands WHERE id=?',(ident,)).fetchone()[0]
+                                if stored.replace('\r\n','\n')!=raw.replace('\r\n','\n'):
+                                    raise ValueError('conflicting duplicate')
                             batch.duplicate()
                             publish()
                             continue
