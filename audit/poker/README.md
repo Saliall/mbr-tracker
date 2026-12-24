@@ -42,3 +42,5 @@
 - Полный отчёт о взаимной проверке, включая чужую критику нашей миграции: [CROSS_REVIEW.md](CROSS_REVIEW.md). Исходная проверенная миграция — только изолированная закрытая копия; backup/совместная последовательность нескольких миграций в итоговом продукте проверяются на интегрированной ветке.
 
 Воспроизведение из корня: `PYTHONPATH=. python audit/poker/check_migration.py ORIGINAL.sqlite3 NEW-PRIVATE.sqlite3`, `PYTHONPATH=. python audit/poker/check_views.py SMALL-MIGRATED.sqlite3`, `PYTHONPATH=. python audit/poker/check_opponents.py LARGE-MIGRATED.sqlite3`, `python audit/poker/mutations.py`, `python -m pytest -q tests/test_audit_poker*.py`. Не размещать исходники или результат копирования БД в репозитории. Мигратор требует заранее начатой транзакции.
+
+Предметные контрпримеры к формулировкам: [SEMANTICS.md](SEMANTICS.md).

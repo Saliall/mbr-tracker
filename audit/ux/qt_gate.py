@@ -93,19 +93,19 @@ class Gate:
                 pause(60)
             raise AssertionError(label)
         def q(selector):return f"document.querySelector({json.dumps(selector)})"
-        def click(selector):
+        def click(selector,right=False):
             sel=q(selector)
             def geometry():
                 return js(f"(()=>{{const e={sel};if(!e||e.disabled)return null;e.scrollIntoView({{block:'nearest'}});const r=e.getBoundingClientRect(),x=Math.round(r.x+r.width/2),y=Math.round(r.y+r.height/2);return e.contains(document.elementFromPoint(x,y))?[x,y]:null}})()")
             xy=wait(geometry,"unreachable control "+selector)
-            QTest.mouseClick(window.focusProxy() or window,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,QPoint(*xy))
+            QTest.mouseClick(window.focusProxy() or window,Qt.MouseButton.RightButton if right else Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier,QPoint(*xy))
             pause(55)
-        def field(selector,value):
+        def field(selector,value,command=False):
             # Real browser form input/change, not injected application state or RPC.
             sel=q(selector); v=json.dumps(value)
             ok=js(f"""(()=>{{const e={sel};if(!e||!e.checkVisibility()||e.disabled)return false;
             const proto=e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;
-            Object.getOwnPropertyDescriptor(proto,'value').set.call(e,{v});e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}));return e.value==={v}}})()""")
+            Object.getOwnPropertyDescriptor(proto,'value').set.call(e,{v});e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}));return e.value==={v}||({str(command).lower()}&&[...e.options].some(o=>o.value==={v}))}})()""")
             if not ok:raise AssertionError("unavailable choice: "+selector)
         def nav(name):click('[data-workspace="'+name+'"]')
         def check(name,fn):
@@ -230,7 +230,7 @@ class Gate:
                     n=len(raw_button_sample(db_path(),"BTN",0,float("inf")))
                     wait(lambda:js("document.querySelector('.profile-summary-value b')?.textContent?.replace(/[^0-9]/g,'')")==str(n),"explicit global BTN silently intersected stale local CO")
                     assert js(q('select[aria-label="Profile position"]')+".value")=="BTN","local position disagrees with global"
-                    return {"conflicting_local_scope_cleared":True,"raw_BTN_n":n}
+                    return {"explicit_global_position":True,"raw_BTN_n":n}
                 check("global_position_after_local_CO",conflicting_position)
                 def positions_conflict():
                     nav("Positions");click('.filter-actions button[type=button]')
@@ -261,6 +261,94 @@ class Gate:
                     return {"local_IP_scope_explicit":True}
                 check("popup_position_scope",position_note)
 
+                def money():
+                    # Parse original summaries; no use of tracker financial tables.
+                    import zipfile
+                    from datetime import date,timedelta
+                    from decimal import Decimal
+                    from collections import Counter
+                    by_id={}
+                    with zipfile.ZipFile(os.environ["UX_SUMMARY_ZIP"]) as z:
+                        for path in z.namelist():
+                            if not path.endswith(".txt"): continue
+                            for doc in re.split(r"(?m)(?=^Tournament #)",z.read(path).decode('utf-8-sig')):
+                                key=re.match(r"^Tournament #(\d+),",doc);started=re.search(r"Tournament started (\d{4}/\d{2}/\d{2})",doc)
+                                buy=re.search(r"Buy-in: ([^\r\n]+)",doc);paid=re.search(r"You received a total of \$([0-9.,]+)",doc)
+                                if not all([key,started,buy,paid]):continue
+                                cost=sum(Decimal(x.replace(',','')) for x in re.findall(r"\$([\d.,]+)",buy[1]))
+                                payout=Decimal(paid[1].rstrip('.').replace(',',''))
+                                by_id[key[1]]=(started[1].replace('/','-'),cost,payout)
+                    counts=Counter(day for day,_,_ in by_id.values());day=max(counts,key=counts.get)
+                    buy=Decimal('1')
+                    scoped=[(c,p) for d,c,p in by_id.values() if d==day and c==buy]
+                    n=len(scoped);out=sum(x[0] for x in scoped);returned=sum(x[1] for x in scoped)
+                    nav("Overview");click('.filter-actions button[type=button]')
+                    field('.filter-buyin select','1');field('.study-period select','custom',command=True)
+                    field('#filter-date_from',day);field('#filter-date_to',(date.fromisoformat(day)+timedelta(days=1)).isoformat());click('.filter-actions button[type=submit]')
+                    cells="[...document.querySelectorAll('.financial-results tfoot td')].map(e=>e.innerText.trim())"
+                    def eq():
+                        values=js(cells)
+                        if len(values)<5:return False
+                        def number(x):return Decimal(re.sub(r"[^0-9.\-]",'',x.replace('−','-')))
+                        return [number(x) for x in values[:4]]==[n,out,returned,returned-out]
+                    wait(eq,"native USD daily totals differ from original summaries")
+                    # Adding a hand position cannot change whole-tournament financing.
+                    field('.filter-position select','BB');click('.filter-actions button[type=submit]');wait(eq,"position silently alters USD")
+                    nav("Tournaments");wait(lambda:js("!!document.querySelector('.wb-scope-qualifier')"),"cross-stage context not disclosed")
+                    return {"source_summaries":len(by_id),"period_tournaments":n,"cost_USD":str(out),"payout_USD":str(returned),"profit_USD":str(returned-out)}
+                if os.getenv("UX_SUMMARY_ZIP"):check("calendar_buyin_money_scope",money)
+                def sessions():
+                    import zipfile
+                    from datetime import datetime
+                    stamp=r"\d{4}/\d{2}/\d{2} \d\d:\d\d:\d\d"
+                    starts={};seen={};hands={}
+                    with zipfile.ZipFile(os.environ["UX_SUMMARY_ZIP"]) as z:
+                        for file in z.namelist():
+                            if not file.endswith('.txt'):continue
+                            for doc in re.split(r"(?m)(?=^Tournament #)",z.read(file).decode('utf-8-sig')):
+                                tid=re.match(r"^Tournament #(\d+),",doc);t=re.search(r"Tournament started ("+stamp+")",doc)
+                                if tid and t:starts[tid[1]]=t[1]
+                    with sqlite3.connect(f"{db_path().resolve().as_uri()}?mode=ro",uri=True) as db:
+                        for (raw,) in db.execute("SELECT raw FROM hands"):
+                            head,table,*_=raw.splitlines()
+                            tid=re.search(r"Tournament #(\d+),",head)[1];t=re.search(stamp,head)[0]
+                            seen[tid]=min(t,seen.get(tid,t))
+                            ident=re.search(r"#(BR\d+):",head)[1]
+                            hands.setdefault(tid,[]).append((ident,t,'9-max' in table))
+                    for tid,t in seen.items():starts.setdefault(tid,t)
+                    entries=sorted((datetime.strptime(t,'%Y/%m/%d %H:%M:%S'),tid) for tid,t in starts.items())
+                    groups=[];prev=None
+                    for t,tid in entries:
+                        if prev is None or (t-prev).total_seconds()>60:groups.append([])
+                        groups[-1].append(tid);prev=t
+                    nav("Sessions");click('.session-group-settings summary');field('.session-settings input','1');click('.session-settings button')
+                    side="[...document.querySelectorAll('.session-list [data-session-id]')].map(e=>e.dataset.sessionId)"
+                    wait(lambda:js(side)==[g[0] for g in groups[::-1]],"session identities differ for 1-minute gap")
+                    target=next(g for g in groups[::-1] if any(final for tid in g for _,_,final in hands.get(tid,[])))
+                    click('.session-list [data-session-id="'+target[0]+'"]')
+                    count=sum(len(hands.get(tid,[])) for tid in target)
+                    wait(lambda:(js(q('[data-session-metric="Hands"] dd')+"?.textContent?.replace(/[^0-9]/g,'')") or '')==str(count),"session volume silently inherits outside filters")
+                    click('.workspace-stages button:last-child');click('.session-history summary')
+                    seq=sorted((ident,t) for tid in target for ident,t,final in hands.get(tid,[]) if final)
+                    seq.sort(key=lambda i:i[1],reverse=True)
+                    v=verify("session Final raw membership",seq)
+                    return {**v,"session_groups":len(groups),"selected_tournaments":len(target),"all_stage_hands":count}
+                if os.getenv("UX_SUMMARY_ZIP"):check("one_minute_sessions_to_final_hand_list",sessions)
+                def leak():
+                    # Writes one local disposable test goal only with explicit opt-in.
+                    nav("Player Profile");click('.filter-actions button[type=button]')
+                    tag='[data-profile-cell="RFI"][data-profile-cell-position="BTN"]'
+                    w=wait(lambda:js(q(tag)+"?.getAttribute('aria-label')"),"RFI cell not found")
+                    h,o=map(int,w.split(' · ')[-1].split('/'))
+                    click(tag,right=True);click('.leak-menu [role=menuitem]')
+                    wait(lambda:f"{h}/{o}" in (js(q('[data-leak-preview]')+"?.textContent?.replace(/,/g,'')") or ''),"saved target baseline differs from selected cell")
+                    field('.leak-form input[aria-label="Goal name"]','QA RFI BTN');click('.leak-form button[type=submit]')
+                    wait(lambda:not js("!!document.querySelector('.leak-dialog')"),"goal not saved")
+                    nav("Leak Tracker");wait(lambda:js("!!document.querySelector('[data-leak-goal]')"),"saved goal not listed")
+                    wait(lambda:js("!!document.querySelector('.leak-history summary')"),"saved goal monitoring scope unavailable");click('.leak-history summary')
+                    wait(lambda:(js(q('.leak-history .archive-history .analysis-toolbar strong')+"?.textContent") or '').strip().endswith('0'),"historical baseline incorrectly presented as new hands")
+                    return {"observed_baseline_hits":h,"opportunities":o,"post_cutoff_hands":0}
+                if os.getenv("UX_CREATE_TEST_GOAL")=="1":check("frozen_scope_to_new_observation",leak)
             except Exception:
                 facts["gate"]={"pass":False,"failure":traceback.format_exc().splitlines()[-1]}
             print(json.dumps(facts,ensure_ascii=False),flush=True)
