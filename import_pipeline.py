@@ -3,12 +3,19 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from itertools import islice
 import hashlib
+from datetime import datetime
 import sqlite3
 
 def prepare(raw):
     from store import parse, adjusted
     try:
         h=parse(raw)
+        # Reject physically impossible source claims before persisting a new
+        # hand; never rewrite or silently remove raw rows from older archives.
+        # A dead button may name an EMPTY seat, but must be on this table.
+        datetime.fromisoformat(h.date.replace('/', '-'))
+        if not 1<=h.button<=h.table_size or any(not 1<=p.seat<=h.table_size for p in h.players.values()):
+            raise ValueError('seat or button outside declared table capacity')
         notes=[]
         ev=adjusted(h,notes) if h.stage in ('rush','final') else (None,'not analyzed')
         return h,(*ev,notes),None

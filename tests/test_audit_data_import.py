@@ -51,3 +51,16 @@ def test_switch_state_during_isolated_writer_and_after_commit(tmp_path, monkeypa
         f.write_text(walk(100))
         assert not run("import",[f],audit_import=True)[1]
         assert get(run("explore",req,archive_cache=cache)) == ids | {"BR100"}
+
+
+def test_mixed_import_quarantines_structurally_impossible_new_records(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    p = tmp_path / "synthetic.txt"
+    p.write_text("\n".join((walk(1),walk(2).replace("2026/01/01","2026/02/30"),
+                          walk(3).replace("Seat 4: UTG","Seat 24: UTG"),
+                          walk(4).replace("Seat #1 is the button","Seat #99 is the button"))))
+    counts, errors, audit = run("import", [p], audit_import=True)
+    assert (counts.get("rush"),audit["hand_errors"],audit["reasons"]) == (1,3,{"invalid_hand":3})
+    assert len(errors)==3
+    with closing(store.connect(store.db_path())) as c:
+        assert [x[0] for x in c.execute("SELECT id FROM hands")] == ["BR1"]
