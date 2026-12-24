@@ -65,3 +65,11 @@ def test_independent_source_oracle_distinguishes_controlled_mutants(tmp_path,mon
         if mutant=='swap_pfr_ids':
             # Aggregates survive this mutation: the exact membership must fail.
             assert not [x for x in mismatch if x[2]=='matrix/profile totals']
+
+def test_raw_oracle_excludes_forced_nominal_call_after_large_dead_ante_refund():
+    from audit.qa.raw_action_oracle import observation
+    from tests.test_real_integrity import ante_refund_hand
+    raw = (ante_refund_hand().replace('50/100(20)','50/100(95)')
+           .replace('Hero: posts the ante 20','Hero: posts the ante 95')
+           .replace('Uncalled bet (17)','Uncalled bet (92)'))
+    assert observation(raw) == {}
