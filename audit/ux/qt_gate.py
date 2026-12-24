@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 
-def raw_button_sample(db):
+def raw_button_sample(db,position="BTN",min_depth=10,max_depth=80):
     """Fixed 5-max full-table Button, decision before Hero and table-wide depth.
     Text parsing is deliberately limited to this cohort; no tracker imports.
     """
@@ -28,16 +28,17 @@ def raw_button_sample(db):
             if not table or len(seats) != 5:
                 continue
             hero = next(((s, int(v.replace(",", ""))) for s, n, v in seats if n == "Hero"), None)
-            if not hero or hero[0] != table[1]:
+            if not hero or (hero[0]!=table[1] if position=="BTN" else not re.search(r"^Hero: posts big blind ",raw,re.M)):
                 continue
             bb = int(re.search(r"\([\d,]+/([\d,]+)\(", lines[0])[1].replace(",", ""))
             eff = min(hero[1], max(int(v.replace(",", "")) for _, n, v in seats if n != "Hero")) / bb
-            if not 10 <= eff < 80:
+            if not min_depth <= eff < max_depth:
                 continue
             ident = re.search(r"#(BR\d+):", lines[0])[1]
             stamp = re.search(r"\d{4}/\d\d/\d\d \d\d:\d\d:\d\d", lines[0])[0]
             seen = set()
             moves = []
+            state={"raises":0,"called_one":False,"direct_call":False,"aggressor":None,"shove":False,"active":{n for _,n,_ in seats}}
             street = 0
             for line in raw.split("*** HOLE CARDS ***", 1)[1].split("*** SUMMARY ***")[0].splitlines():
                 if line.startswith("*** FLOP"): street = 1
@@ -46,10 +47,16 @@ def raw_button_sample(db):
                 if m := re.match(r"^(.+?): (folds|checks|calls|bets|raises)\b", line):
                     actor, action = m.groups()
                     if actor == "Hero": seen.add((street, action))
-                    if street == 0: moves.append((actor, action))
+                    if street == 0:
+                        if actor=="Hero" and action=="calls":
+                            if state["raises"]==1:state["called_one"]=True
+                            if state["shove"] and len(state["active"])==2 and state["aggressor"] in state["active"] and state["aggressor"]!="Hero":state["direct_call"]=True
+                        if action=="folds":state["active"].discard(actor)
+                        if action=="raises":state.update(raises=state["raises"]+1,aggressor=actor,shove="and is all-in" in line)
+                        moves.append((actor, action))
             first = next((i for i, (n, _) in enumerate(moves) if n == "Hero"), None)
             unopened = first is not None and all(a == "folds" for _, a in moves[:first])
-            rows.append((ident, stamp, unopened and moves[first][1] == "raises", seen))
+            rows.append((ident, stamp, unopened and moves[first][1] == "raises", seen,unopened,state["called_one"],state["direct_call"]))
     # Stable ID tiebreaker ascending even for descending date.
     rows.sort(key=lambda r:r[0])
     rows.sort(key=lambda r:r[1],reverse=True)
@@ -159,6 +166,21 @@ class Gate:
                     click('.research-active .badge:last-child')
                     return v
                 check("RFI_BTN_source_to_replay",rfi)
+                def profile_and_defense():
+                    nav("Player Profile")
+                    tag='[data-profile-cell="RFI"][data-profile-cell-position="BTN"]'
+                    h,o=sum(r[2] for r in cohort),sum(r[4] for r in cohort)
+                    wait(lambda:(js(q(tag)+"?.getAttribute('aria-label')") or "").endswith(f"{h}/{o}"),"RFI numerator/denominator vs independent raw")
+                    nav("Hands");field('.filter-position select','BB');click('.filter-actions button[type=submit]')
+                    bb=raw_button_sample(db_path(),"BB");counts={}
+                    for key,idx in [('call_open',5),('call_direct_push',6)]:
+                        click('.research-panel summary');field('select[aria-label="Preflop event"]',key);click('.research-options button[type=submit]')
+                        ref=[r for r in bb if r[idx]]
+                        counts[key]=verify("BB defense "+key,ref)["ordered_ids"]
+                    click('.research-active .badge:last-child');field('.filter-position select','BTN');click('.filter-actions button[type=submit]')
+                    counts.update(rfi_hits=h,rfi_opps=o)
+                    return counts
+                check("RFI_opps_and_BB_defense",profile_and_defense)
                 # Independent preflop/flop facts then clear parent street.
                 def local_chain():
                     click('.hand-filters summary')
@@ -168,10 +190,15 @@ class Gate:
                     v=verify("preflop folds",e)
                     if not js(q('.hand-filters')+".open"):click('.hand-filters summary')
                     field('.hand-filters select[aria-label="Street"]','')
-                    assert js(q('.hand-filters select[aria-label="Hero action"]')+".value")=="","stale disabled action still selected"
+                    stale=js(q('.hand-filters select[aria-label="Hero action"]')+".value")
                     field('.hand-filters select[aria-label="Street"]','flop')
                     seen=[r for r in cohort if any(s==1 for s,_ in r[3])]
                     assert seen,"fixture must include flop decisions"
+                    if stale:
+                        folded=[r for r in cohort if (1,"folds") in r[3]]
+                        verify("unexpected retained flop fold selection",folded)
+                        raise AssertionError(f"prior street cleared; earlier action silently reapplied: {len(folded)} flop folds shown instead of {len(seen)} hands with a flop decision")
+
                     v["flop_all_actions"]=verify("flop decisions (not old preflop action)",seen)["ordered_ids"]
                     click('.hand-filters summary')
                     label=js(q('.hand-filters summary')+".innerText")
@@ -200,10 +227,22 @@ class Gate:
                     wait(lambda:js("Array.from("+q('select[aria-label="Profile position"]')+"?.options??[],x=>x.value).includes('CO')"),"local positions not populated")
                     field('select[aria-label="Profile position"]','CO')
                     field('.filter-position select','BTN');click('.filter-actions button[type=submit]')
-                    wait(lambda:js("document.querySelector('.profile-summary-value b')?.textContent?.match(/[1-9]/)!==null && !!document.querySelector('.profile-summary-value b')"),"explicit global BTN silently intersected stale local CO")
+                    n=len(raw_button_sample(db_path(),"BTN",0,float("inf")))
+                    wait(lambda:js("document.querySelector('.profile-summary-value b')?.textContent?.replace(/[^0-9]/g,'')")==str(n),"explicit global BTN silently intersected stale local CO")
                     assert js(q('select[aria-label="Profile position"]')+".value")=="BTN","local position disagrees with global"
-                    return {"conflicting_local_scope_cleared":True}
+                    return {"conflicting_local_scope_cleared":True,"raw_BTN_n":n}
                 check("global_position_after_local_CO",conflicting_position)
+                def positions_conflict():
+                    nav("Positions");click('.filter-actions button[type=button]')
+                    query="[...document.querySelectorAll('.position-grid tbody th input')].find(e=>e.parentElement.textContent.trim()==='CO')"
+                    wait(lambda:js("!!("+query+")"),"no CO in position rows")
+                    js("(()=>{const e="+query+";e.dataset.uxControl='co';return true})()")
+                    click('input[data-ux-control="co"]')
+                    field('.filter-position select','BTN');click('.filter-actions button[type=submit]')
+                    n=len(raw_button_sample(db_path(),"BTN",0,float("inf")))
+                    wait(lambda:js("document.querySelector('.position-grid tfoot td')?.textContent?.replace(/[^0-9]/g,'')")==str(n),"position table retains hidden local CO against global BTN")
+                    return {"selected_total_exact":n}
+                check("positions_table_after_local_CO",positions_conflict)
                 def semantic_labels():
                     nav("Hands");click('.research-panel summary')
                     options=js("[...document.querySelector('select[aria-label=\"Preflop event\"]').options].map(e=>e.textContent)")
@@ -211,6 +250,17 @@ class Gate:
                     assert "Non-closing cold call" in options,"nonstandard cold call definition undisclosed"
                     return {"nonstandard_definitions_visible":True}
                 check("stat_semantics",semantic_labels)
+                def position_note():
+                    nav("Player Profile")
+                    cell='[data-profile-cell="Flop cbet"][data-profile-cell-position="total"]'
+                    click(cell)
+                    wait(lambda:js("!!document.querySelector('.profile-context')"),"profile detail controls")
+                    field('.profile-context select[aria-label="Detail filter"]','relative')
+                    field('.profile-context select[aria-label="Relative position"]','ip')
+                    wait(lambda:"any Hero decision" in (js(q('.profile-context .local-scope-explanation')+"?.textContent") or ""),"hand-level IP incorrectly presented as the statistic-specific action")
+                    return {"local_IP_scope_explicit":True}
+                check("popup_position_scope",position_note)
+
             except Exception:
                 facts["gate"]={"pass":False,"failure":traceback.format_exc().splitlines()[-1]}
             print(json.dumps(facts,ensure_ascii=False),flush=True)

@@ -185,6 +185,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
           {local.street&&chooser("relative","Relative position",[["ip","In position (IP)"],["oop","Out of position (OOP)"]])}</>}
         {Object.keys(local).length>0&&<button className="btn" onClick={()=>{setLocal({});setHand("");setPick({...pick,group:"total"});}}>{t("Reset popup filters")}</button>}
       </div>
+      {(local.relative||local.street)&&<p className="popup-note local-scope-explanation">{t(local.relative?"Hand-level filter: any Hero decision in this position on the selected street qualifies. For a particular action use Advanced hand filters or C-Bet analysis.":"Position street chooses the context for IP/OOP; by itself it does not require Hero to see that street.")}</p>}
       <p className="popup-note">{t(spec.note)} {axis==="aggressor"&&t("Groups reflect the aggressor at each decision; hands can appear in more than one group.")} {shoveAxis&&t("Only direct heads-up shove reactions are shown in this breakdown.")} {pressureAxis&&t("Table-wide stack band applies only to applying pressure, not direct shove reactions.")} {t("Local filters intersect your current archive filters.")}</p>
       <div className="popup-nav" role="group" aria-label={t("Popup views")}>
         {(["tables","history","matrix"] as const).map((view,i)=><button type="button" key={view} className="btn"

@@ -1,0 +1,146 @@
+{
+  "ux-real": {
+    "viewport": [
+      1366,
+      768
+    ],
+    "checks": [
+      {
+        "name": "screen:Overview",
+        "ok": true
+      },
+      {
+        "name": "screen:Graphs",
+        "ok": true
+      },
+      {
+        "name": "screen:Sessions",
+        "ok": true
+      },
+      {
+        "name": "screen:Positions",
+        "ok": true
+      },
+      {
+        "name": "screen:Player Profile",
+        "ok": true
+      },
+      {
+        "name": "screen:Tournaments",
+        "ok": true
+      },
+      {
+        "name": "screen:Rush → Final",
+        "ok": true
+      },
+      {
+        "name": "screen:Hands",
+        "ok": true
+      },
+      {
+        "name": "screen:Decision Analysis",
+        "ok": true
+      },
+      {
+        "name": "screen:Decision Review",
+        "ok": true
+      },
+      {
+        "name": "screen:Leak Tracker",
+        "ok": true
+      },
+      {
+        "name": "screen:Settings",
+        "ok": true
+      },
+      {
+        "name": "physical pointer: stat to matrix to exact hand to replay and back",
+        "ok": true
+      },
+      {
+        "name": "database manager",
+        "ok": true
+      },
+      {
+        "name": "applied hand filter: exact Rush/Final source pages, cross-stage and retained scope",
+        "ok": true
+      },
+      {
+        "name": "Final archive: replay → exact historical decision → same source and timeline frame",
+        "ok": true
+      }
+    ]
+  },
+  "ux-synth": {
+    "viewport": [
+      1366,
+      768
+    ],
+    "checks": [
+      {
+        "name": "screen:Overview",
+        "ok": true
+      },
+      {
+        "name": "screen:Graphs",
+        "ok": true
+      },
+      {
+        "name": "screen:Sessions",
+        "ok": true
+      },
+      {
+        "name": "screen:Positions",
+        "ok": true
+      },
+      {
+        "name": "screen:Player Profile",
+        "ok": true
+      },
+      {
+        "name": "screen:Tournaments",
+        "ok": true
+      },
+      {
+        "name": "screen:Rush → Final",
+        "ok": true
+      },
+      {
+        "name": "screen:Hands",
+        "ok": true
+      },
+      {
+        "name": "screen:Decision Analysis",
+        "ok": true
+      },
+      {
+        "name": "screen:Decision Review",
+        "ok": true
+      },
+      {
+        "name": "screen:Leak Tracker",
+        "ok": true
+      },
+      {
+        "name": "screen:Settings",
+        "ok": true
+      },
+      {
+        "name": "physical pointer: stat to matrix to exact hand to replay and back",
+        "ok": true
+      },
+      {
+        "name": "database manager",
+        "ok": true
+      },
+      {
+        "name": "applied hand filter: exact Rush/Final source pages, cross-stage and retained scope",
+        "ok": true
+      },
+      {
+        "name": "Final archive: replay → exact historical decision → same source and timeline frame",
+        "ok": true
+      }
+    ]
+  }
+}

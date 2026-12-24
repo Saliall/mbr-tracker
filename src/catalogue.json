@@ -1339,5 +1339,7 @@
   "Rush short tables confirmed before Final": "Короткие столы перед Final подтверждены как Rush",
   "Chart window only; the hand list keeps the full filtered sample.": "Период только для графика; список рук сохраняет всю выборку по фильтрам.",
   "Global dates, buy-in, position and hand conditions apply. Here the BB depth is the smaller starting stack of Hero and the one remaining opponent, not the table-wide depth. Only fold/call decisions facing an all-in are supported.": "Действуют общие фильтры даты, бай-ина, позиции и игровых условий. Глубина в BB здесь — меньший из начальных стеков Hero и единственного оставшегося соперника, а не глубина относительно всего стола. Поддерживаются только решения фолд/колл против олл-ина.",
-  "Hands in the full hand-filter sample (not the chart window)": "Раздачи всей выборки по фильтрам рук, независимо от окна графика"
+  "Hands in the full hand-filter sample (not the chart window)": "Раздачи всей выборки по фильтрам рук, независимо от окна графика",
+  "Hand-level filter: any Hero decision in this position on the selected street qualifies. For a particular action use Advanced hand filters or C-Bet analysis.": "Отбор раздач: достаточно любого решения Hero в этой позиции на выбранной улице. Для позиции конкретного действия используйте расширенные фильтры рук или анализ контбетов.",
+  "Position street chooses the context for IP/OOP; by itself it does not require Hero to see that street.": "Улица позиции задаёт контекст для IP/OOP; сама по себе она не отбирает руки, в которых Hero увидел улицу."
 }
