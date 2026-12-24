@@ -74,6 +74,7 @@ def facts(actions, board, bb, roster_json):
         missed_bettor=None
         missed_band=None
         responded=set()
+        raised=False
         line_iter=iter(lines[st])
         for n,k,a in events:
             if k not in DECISIONS:
@@ -99,7 +100,7 @@ def facts(actions, board, bb, roster_json):
                     cbetter=n
                     cband=sizing(added,pot)
             # Direct responses to the original bet, never to an intervening raise.
-            if st and k in REACTIONS and price>0 and remaining>0 and n not in folded:
+            if st and not raised and k in REACTIONS and price>0 and remaining>0 and n not in folded:
                 if cbetter and last==cbetter and n!=cbetter and n not in responded:
                     responded.add(n)
                     if cbetter=="Hero" or n=="Hero":
@@ -110,6 +111,8 @@ def facts(actions, board, bb, roster_json):
             if st and missed and n!="Hero" and k=="bets" and not price:
                 missed_bettor=n
                 missed_band=sizing(added,pot)
+            if k=="raises":
+                raised=True
             if k=="folds":
                 folded.add(n)
             if k in ("bets","raises"):

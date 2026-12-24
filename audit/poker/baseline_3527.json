@@ -1,0 +1,320 @@
+{
+  "counts": {
+    "hands": 3527,
+    "differing_hands:rush": 1,
+    "differing_hands:final": 1
+  },
+  "observed": {
+    "3Bet vs Steal": [
+      64,
+      306,
+      306
+    ],
+    "3bet": [
+      153,
+      1020,
+      1020
+    ],
+    "4bet": [
+      26,
+      182,
+      182
+    ],
+    "Call direct push": [
+      65,
+      199,
+      199
+    ],
+    "Call direct push \u00b7 Cover": [
+      44,
+      126,
+      126
+    ],
+    "Call direct push \u00b7 Covered": [
+      21,
+      72,
+      72
+    ],
+    "Call direct push \u00b7 Equal": [
+      0,
+      1,
+      1
+    ],
+    "Call push": [
+      128,
+      611,
+      608
+    ],
+    "Call vs 3bet": [
+      35,
+      170,
+      170
+    ],
+    "Call vs 4bet": [
+      2,
+      2,
+      2
+    ],
+    "Call vs Steal": [
+      141,
+      424,
+      424
+    ],
+    "Call vs open": [
+      286,
+      1247,
+      1247
+    ],
+    "Check raise": [
+      22,
+      206,
+      182
+    ],
+    "Cold call": [
+      65,
+      721,
+      721
+    ],
+    "Delayed Turn cbet": [
+      8,
+      14,
+      14
+    ],
+    "Flop bet": [
+      61,
+      145,
+      145
+    ],
+    "Flop cbet": [
+      236,
+      278,
+      278
+    ],
+    "Flop check-raise": [
+      20,
+      146,
+      146
+    ],
+    "Flop donk": [
+      4,
+      147,
+      147
+    ],
+    "Flop fold facing wager": [
+      41,
+      83,
+      80
+    ],
+    "Flop raise": [
+      14,
+      65,
+      64
+    ],
+    "Fold direct push": [
+      134,
+      199,
+      199
+    ],
+    "Fold vs 3bet": [
+      120,
+      170,
+      170
+    ],
+    "Fold vs 4bet": [
+      0,
+      2,
+      2
+    ],
+    "Fold vs River cbet": [
+      1,
+      6,
+      6
+    ],
+    "Fold vs Steal": [
+      219,
+      424,
+      424
+    ],
+    "Fold vs Turn cbet": [
+      7,
+      18,
+      18
+    ],
+    "Fold vs flop cbet": [
+      69,
+      123,
+      123
+    ],
+    "Fold vs open": [
+      808,
+      1247,
+      1247
+    ],
+    "Iso": [
+      94,
+      381,
+      381
+    ],
+    "Limp": [
+      52,
+      1896,
+      1896
+    ],
+    "Missed Flop cbet": [
+      42,
+      278,
+      278
+    ],
+    "Open push": [
+      193,
+      1636,
+      1636
+    ],
+    "PFR": [
+      1020,
+      3415,
+      3415
+    ],
+    "PFR legal": [
+      369,
+      980,
+      980
+    ],
+    "Push": [
+      394,
+      3230,
+      3138
+    ],
+    "RFI": [
+      761,
+      1636,
+      1636
+    ],
+    "Raise": [
+      372,
+      1001,
+      980
+    ],
+    "Rejam": [
+      77,
+      661,
+      661
+    ],
+    "River bet": [
+      16,
+      37,
+      37
+    ],
+    "River cbet": [
+      7,
+      11,
+      11
+    ],
+    "River check-raise": [
+      0,
+      18,
+      18
+    ],
+    "River fold facing wager": [
+      9,
+      23,
+      23
+    ],
+    "River raise": [
+      0,
+      18,
+      18
+    ],
+    "Squeeze": [
+      33,
+      182,
+      182
+    ],
+    "Steal": [
+      593,
+      998,
+      998
+    ],
+    "Turn bet": [
+      29,
+      75,
+      75
+    ],
+    "Turn cbet": [
+      47,
+      87,
+      87
+    ],
+    "Turn check-raise": [
+      2,
+      42,
+      42
+    ],
+    "Turn fold facing wager": [
+      14,
+      17,
+      17
+    ],
+    "Turn probe": [
+      10,
+      22,
+      22
+    ],
+    "Turn raise": [
+      2,
+      16,
+      16
+    ],
+    "VPIP": [
+      1374,
+      3415,
+      3415
+    ],
+    "W$SD": [
+      298,
+      577,
+      577
+    ],
+    "WTSD": [
+      577,
+      1049,
+      1049
+    ],
+    "WTSD postflop": [
+      186,
+      658,
+      658
+    ],
+    "WWSF": [
+      527,
+      1049,
+      1049
+    ]
+  },
+  "differences": {
+    "Fold vs flop cbet": [
+      {
+        "expected": [
+          0,
+          1
+        ],
+        "actual": [
+          1,
+          2
+        ],
+        "hands": 1
+      },
+      {
+        "expected": [
+          0,
+          1
+        ],
+        "actual": [
+          0,
+          2
+        ],
+        "hands": 1
+      }
+    ]
+  }
+}

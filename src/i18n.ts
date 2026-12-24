@@ -21,7 +21,16 @@ export function setLanguage(next:Language) {
 }
 export const useLanguage = () => useSyncExternalStore(subscribe,getLanguage,getLanguage);
 export const locale = () => language==="ru"?"ru-RU":"en-US";
-export function t(english:string) {return language==="ru"?(dictionaries[english]??english):english;}
+// Source IDs and historical preset names remain stable; show the same precise
+// analytical term wherever a raw ID or a legacy display label reaches the UI.
+const statDisplayAliases:Readonly<Record<string,string>>={
+  "Call vs open":"Call vs first raise","Call Open Raise":"Call vs first raise",
+  "Fold vs open":"Fold vs first raise","Cold Call":"Non-closing cold call","Cold call":"Non-closing cold call",
+};
+export function t(english:string) {
+  const name=Object.prototype.hasOwnProperty.call(statDisplayAliases,english)?statDisplayAliases[english]:english;
+  return language==="ru"?(dictionaries[name]??name):name;
+}
 export function formatMessage(english:string, values:Record<string,unknown>) {
   return t(english).replace(/\{([a-z]+)\}/g,(tag,k)=>String(values[k]??tag));
 }

@@ -267,7 +267,7 @@ def _replay(raw):
         fee_usd=None,
     )
     ps, posts, acted = {}, {}, {}
-    antes = set()
+    antes = {}
     actions = []
     street = hole = None
     board = []
@@ -275,6 +275,7 @@ def _replay(raw):
     step = bb
     finished = False
     for line in lines[2:]:
+        refund_is_ante = False
         if not line.strip():
             continue
         if x := re.fullmatch(r"Seat (\d+): (.+) \(" + NUM + r" in chips\)", line):
@@ -293,7 +294,7 @@ def _replay(raw):
             continue
         if line == "*** HOLE CARDS ***":
             require("Hero" in ps and not street, "missing Hero or duplicate deal")
-            require(not ante or antes == set(ps), "missing ante")
+            require(not ante or set(antes) == set(ps), "missing ante")
             require(size == 9 or "small blind" in posts, "missing SB")
             _positions(ps, posts, button, size)
             meta.update(participants=len(ps), field_size=len(ps) if size == 9 else None)
@@ -350,6 +351,14 @@ def _replay(raw):
                 >= max((p["paid"] for n, p in ps.items() if n != name), default=0),
                 "invalid return",
             )
+            refund_is_ante = core.forced_ante_refund(
+                0 if street == "preflop" else -1, name, -delta,
+                {n: antes.get(n, 0) for n in ps}, {n: q["paid"] for n, q in ps.items()},
+                {n: q["start"] for n, q in ps.items()}, acted,
+                [n for n, q in ps.items() if q["folded"]],
+            )
+            if refund_is_ante:
+                antes[name] += delta
         else:
             name, _, text = line.partition(": ")
             require(
@@ -374,7 +383,7 @@ def _replay(raw):
                 )
                 if kind == "the ante":
                     require(name not in antes, "duplicate ante")
-                    antes.add(name)
+                    antes[name] = delta
                 else:
                     require(kind not in posts, "duplicate blind")
                     posts[kind] = name
@@ -465,9 +474,9 @@ def _replay(raw):
         require(-p["paid"] <= delta <= p["stack"], "invalid contribution")
         p["stack"] -= delta
         p["paid"] += delta
-        if kind != "the ante":
+        if kind != "the ante" and not refund_is_ante:
             p["live"] = max(0, p["live"] + delta)
-        if kind == "return":
+        if kind == "return" and not refund_is_ante:
             price = max(q["live"] for q in ps.values())
         actions.append(dict(street=street, player=name, kind=kind, delta=delta))
     require(street, "missing deal")

@@ -23,6 +23,7 @@ CREATE INDEX IF NOT EXISTS final_filter ON final_context(participants,prior,effe
 CREATE TABLE IF NOT EXISTS audit24_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS audit241_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS audit_real_state(done INTEGER PRIMARY KEY CHECK(done=1));
+CREATE TABLE IF NOT EXISTS audit_stage_evidence_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS ev_diagnostics(hand_id TEXT PRIMARY KEY REFERENCES hands(id) ON DELETE CASCADE,reason TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS summary_diagnostics(digest TEXT PRIMARY KEY,raw TEXT NOT NULL,reason TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS hands_buyin ON hands(buyin);
@@ -352,7 +353,7 @@ def classify_boundary(c,h,finishes=None):
             return False
         header=rows[0]['raw'].splitlines()[1:2]
         table=TABLE.fullmatch(header[0]) if header else None
-        return bool(table and (not same_table or table[1]==h.table_label))
+        return bool(table and int(table[2])==5 and (not same_table or table[1]==h.table_label))
     previous=_neighbor(c,h,'previous')
     if not certain(previous, same_table=False) or previous[0]['stack']+previous[0]['net']!=h.hero.stack:
         return None
@@ -380,11 +381,42 @@ def classify_boundary(c,h,finishes=None):
     return None
 
 
-def reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishes=None, prior=None):
+def _revoke_stale_stage(c, *, touched=False, finishes=None):
+    """Withdraw only inferred stages whose source evidence no longer proves Rush.
+
+    Keep original history, bets, player facts and net. A 5/9-max header is
+    direct evidence, never inferred. Stored stage of another ambiguous hand
+    cannot prove this one. Mutation and derived facts belong to one write txn.
+    """
+    scope = "JOIN temp.ux_finishes f ON f.tournament=h.tournament" if touched else ""
+    candidates=c.execute(f"""SELECT h.id,h.tournament FROM hands h {scope}
+        WHERE h.stage='rush' AND h.table_size IN (2,3,4)""").fetchall()
+    revoked=0
+    for ident,tournament in candidates:
+        evidence=(finishes if finishes is not None and tournament in finishes
+                  else saved_tournament_finish(c,tournament))
+        raw,net=c.execute("SELECT raw,net FROM hands WHERE id=?",(ident,)).fetchone()
+        h=parse(raw)
+        if h.id!=ident or h.stage!='unknown' or h.hero.won-h.hero.paid!=net:
+            raise ValueError('Stored hand failed stage-evidence invariant')
+        if classify_boundary(c,h,evidence):
+            continue
+        c.execute("UPDATE hands SET stage='unknown',ev=NULL,ev_status='not analyzed' WHERE id=?",(ident,))
+        c.execute("DELETE FROM ev_diagnostics WHERE hand_id=?",(ident,))
+        c.execute("DELETE FROM stats WHERE hand_id=?",(ident,))
+        revoked+=1
+    return revoked
+
+
+def reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishes=None, prior=None, withdrawn=None):
     """Call on an explicit detached copy, or only on this import's touched tournaments."""
     with c:
         c.execute('BEGIN IMMEDIATE')
-        return _reclassify_unknown(c,progress,new_only=new_only,finishes=finishes,prior=prior)
+        revoked=_revoke_stale_stage(c,touched=new_only,finishes=finishes)
+        promoted=_reclassify_unknown(c,progress,new_only=new_only,finishes=finishes,prior=prior)
+        if withdrawn is not None and revoked:
+            withdrawn['stage_evidence_withdrawn']+=revoked
+        return promoted
 
 
 def _reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finishes=None, prior=None):
@@ -412,9 +444,26 @@ def _reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finish
         if sum(counts.values())%25==0: progress({'classified':sum(counts.values())})
     return dict(counts)
 
+def _finish_commercial_repair(c):
+    # All three repairs share the writer transaction. The completion marker
+    # must not survive failure of any component.
+    from audit_cbet_repair import repair as repair_cbet
+    from ev import repair_river_coverage
+    repair_cbet(c)
+    repair_river_coverage(c)
+    c.execute('INSERT OR IGNORE INTO audit_stage_evidence_state VALUES(1)')
+
+
 def migrate_real_integrity(c,progress=lambda n:None):
     """Repair only source-supported gaps. The additive schema snapshot precedes this transaction."""
-    if c.execute('SELECT 1 FROM audit_real_state').fetchone(): return
+    if c.execute('SELECT 1 FROM audit_real_state').fetchone():
+        if not c.execute('SELECT 1 FROM audit_stage_evidence_state').fetchone():
+            with c:
+                c.execute('BEGIN IMMEDIATE')
+                if not c.execute('SELECT 1 FROM audit_stage_evidence_state').fetchone():
+                    _revoke_stale_stage(c)
+                    _finish_commercial_repair(c)
+        return
     with c:
         c.execute('BEGIN IMMEDIATE')
         if c.execute('SELECT 1 FROM audit_real_state').fetchone(): return
@@ -431,7 +480,9 @@ def migrate_real_integrity(c,progress=lambda n:None):
             cost,payout,conflict=recovered[ident]
             if cost is not None and payout is not None and payout==row['payout'] and not conflict:
                 financial.retain(c,recovered)
+        _revoke_stale_stage(c)
         _reclassify_unknown(c,progress)
+        _finish_commercial_repair(c)
         c.execute('INSERT INTO audit_real_state VALUES(1)')
 
 
@@ -520,7 +571,13 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
                     try:
                         row=c.execute('SELECT digest FROM hands WHERE id=?',(ident,)).fetchone()
                         if row:
-                            if row[0]!=digest: raise ValueError('conflicting duplicate')
+                            if row[0]!=digest:
+                                # Windows and Unix presentations of the same PokerCraft
+                                # history are the same hand. Keep the original raw + digest;
+                                # do not normalize nicknames, amounts, actions or any spaces.
+                                stored=c.execute('SELECT raw FROM hands WHERE id=?',(ident,)).fetchone()[0]
+                                if stored.replace('\r\n','\n')!=raw.replace('\r\n','\n'):
+                                    raise ValueError('conflicting duplicate')
                             batch.duplicate()
                             publish()
                             continue
@@ -588,7 +645,7 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
                 for _ in range(clashes):
                     reason['conflicting_tournament_summary']+=1
                     fail('Conflicting PokerCraft tournament summaries across imports')
-            resolved=reclassify_unknown(c,progress,new_only=True,prior=prior)
+            resolved=reclassify_unknown(c,progress,new_only=True,prior=prior,withdrawn=reason)
             n=sum(resolved.values())-sum(prior.values())
             counts['rush']+=n
             counts['unknown']-=n
@@ -615,8 +672,8 @@ def report(c,**filters):
     q,args=selection(**filters)
     row=c.execute(f"""SELECT count(*) n,coalesce(sum(h.net),0) chips,
         CASE WHEN count(h.ev)=count(*) THEN coalesce(sum(h.ev),0) END ev,
-        coalesce(100*avg(1.0*h.net/h.bb),0) bb100,
-        CASE WHEN count(h.ev)=count(*) THEN coalesce(100*avg(h.ev/h.bb),0) END evbb100,
+        CASE WHEN count(h.net)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.net/h.bb) END bb100,
+        CASE WHEN count(h.ev)=count(*) AND min(coalesce(h.bb,0))>0 THEN 100*avg(1.0*h.ev/h.bb) END evbb100,
         sum({coverage_sql("h.")[0]}) unresolved,
         sum({coverage_sql("h.")[1]}) missing_numeric,sum({coverage_sql("h.")[2]}) missing_status"""+q,args).fetchone()
     st=c.execute('SELECT s.stat,sum(s.hits) hits,sum(s.opps) opps FROM stats s JOIN (SELECT h.id'+q+') x ON s.hand_id=x.id WHERE s.name=\'Hero\' GROUP BY s.stat ORDER BY s.stat',args).fetchall()

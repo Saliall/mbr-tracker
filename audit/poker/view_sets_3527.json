@@ -1,0 +1,10 @@
+{
+  "observed_stat_ids": 57,
+  "checks": {
+    "profile_keys": 114,
+    "matrix_classes_checked": 19266,
+    "page_requests": 865,
+    "id_sets": 342
+  },
+  "mismatches": {}
+}

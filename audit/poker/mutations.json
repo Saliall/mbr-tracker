@@ -1,0 +1,18 @@
+[
+  {
+    "mutant": "original-bettor-reraise-is-direct",
+    "assertion_failed": true
+  },
+  {
+    "mutant": "reborn-wager-in-tactical-report",
+    "assertion_failed": true
+  },
+  {
+    "mutant": "dead-ante-treated-as-live",
+    "assertion_failed": true
+  },
+  {
+    "mutant": "unknown-short-table-gains-stats",
+    "assertion_failed": true
+  }
+]

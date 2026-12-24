@@ -97,13 +97,47 @@ def recover_stored_mixed(h,value,status,diagnostics=None):
     if plan is None or mixed_award(h,*plan) is not None: return value,status
     return adjusted(h,diagnostics)
 
+def river_only(h):
+    """Prove the first live all-in happened on a fully dealt river.
+
+    Actual integer awards suffice: there was no random board left to run.
+    Incomplete snapshots, fees and earlier locks remain on the existing path.
+    """
+    if h.rake or len(h.board) != 5 or not h.snapshots:
+        return False
+    if not {0, 3, 4, 5} <= {len(b) for b, _ in h.snapshots}:
+        return False
+    return all(not allin for board, snap in h.snapshots if len(board) < 5
+               for _, folded, allin in snap.values() if not folded)
+
+
+def repair_river_coverage(c):
+    """Called under the owning migration transaction; never change monetary EV."""
+    from core import parse
+    repaired = 0
+    for ident, raw, net in c.execute("""SELECT id,raw,net FROM hands
+            WHERE ev_status='unresolved' AND ev=net AND stage IN ('rush','final')
+            AND json_valid(board) AND json_array_length(board)=5"""):
+        h = parse(raw)
+        if h.id != ident or h.hero.won-h.hero.paid != net:
+            raise ValueError("Stored river coverage evidence is inconsistent")
+        live = [p for p in h.players.values() if not p.folded]
+        if (not h.hero.folded and len(live) >= 2 and any(p.allin for p in live)
+                and any(len(p.cards) != 2 for p in live) and river_only(h)):
+            c.execute("UPDATE hands SET ev_status='river' WHERE id=?", (ident,))
+            repaired += 1
+    return repaired
+
+
 def adjusted(h,diagnostics=None):
     hero=h.hero; actual=hero.won-hero.paid
     if hero.folded: return float(actual),'actual'
     live=[n for n,p in h.players.items() if not p.folded]
     if len(live)<2 or not any(h.players[n].allin for n in live): return float(actual),'actual'
     names=['Hero']+[n for n in live if n!='Hero']; players=[h.players[n] for n in names]
-    if any(len(p.cards)!=2 for p in players) or h.rake or len(h.board)!=5: return float(actual),'unresolved'
+    if any(len(p.cards)!=2 for p in players):
+        return float(actual), 'river' if river_only(h) else 'unresolved'
+    if h.rake or len(h.board)!=5: return float(actual),'unresolved'
     groups,retained,guaranteed,complete,unresolved=locked_plan(h,names)
     delta=0.0; expected_total=0.0; resolved=0; corrected=[]
     for board,(masks,amounts) in groups.items():

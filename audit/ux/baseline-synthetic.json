@@ -1,0 +1,28 @@
+{
+  "global_BTN_effective10_to80_5seats": {
+    "pass": true,
+    "ordered_ids": 24
+  },
+  "RFI_BTN_source_to_replay": {
+    "pass": true,
+    "ordered_ids": 7,
+    "replay_viewport_rows": 7
+  },
+  "local_street_reset_and_visibility": {
+    "pass": false,
+    "failure": "AssertionError: stale disabled action still selected"
+  },
+  "impossible_chip_bounds": {
+    "pass": false,
+    "failure": "AssertionError: impossible interval reported as an empty sample"
+  },
+  "undefined_vs_zero": {
+    "pass": true,
+    "zero_hands": true,
+    "unknown_rates": "—"
+  },
+  "stat_semantics": {
+    "pass": false,
+    "failure": "AssertionError: isolation raises mislabelled opens"
+  }
+}

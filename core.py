@@ -81,7 +81,7 @@ def parse(raw):
     if h.bb<=0: raise ValueError('invalid blind')
     street=-1; antes=defaultdict(int); invested=defaultdict(int); price=0; last_raise=h.bb; raises=0; limpers=0; acted={}; summary=False; seen_hole=False; pot_seen=False; last_aggressor=None; preflop_aggressor=None; opener=None; cbet_seen=False; flop_bettor=None; checked=set(); sb_name=bb_name=None
     steal_events=[]; steal_open=None; continuation=None; continuation_bettor=None; continuation_seen=False
-    voluntary=set(); aggression=[]; delay=False; clean_open=False; showdown_evidence=False
+    voluntary=set(); aggression=[]; delay=False; clean_open=False; showdown_evidence=False; street_raised=False
     def check_cards():
         known = list(h.board) + [c for p in h.players.values() for c in p.cards]
         if len(set(known)) != len(known): raise ValueError('duplicate card')
@@ -130,7 +130,7 @@ def parse(raw):
                            and all(not h.players[n].allin for n in live))
             continuation=(preflop_aggressor if street==0 else
                           continuation_bettor if continuation_bettor==last_aggressor else None)
-            continuation_bettor=None; continuation_seen=False
+            continuation_bettor=None; continuation_seen=False; street_raised=False
             lock(); street+=1; h.board=new; check_cards(); invested.clear(); price=0; last_raise=h.bb; acted.clear(); checked.clear(); continue
         if line in ('*** SHOWDOWN ***','*** SHOW DOWN ***'): showdown_evidence=True; lock(); continue
         if (x:=re.fullmatch(r'Dealt to (.+?)(?: \[([^]]+)\])?\s*',line)):
@@ -222,7 +222,7 @@ def parse(raw):
                         p.mark(label+' cbet',typ=='bets')
                     if typ=='bets':
                         continuation_bettor=name
-                if (street>1 and tocall and continuation_bettor and name!=continuation_bettor
+                if (street>1 and not street_raised and tocall and continuation_bettor and name!=continuation_bettor
                         and last_aggressor==continuation_bettor):
                     p.mark('Fold vs '+label+' cbet',typ=='folds')
         if street>0 and decision:
@@ -233,7 +233,7 @@ def parse(raw):
                 final_facts.record(h,name,street,typ,tocall=tocall,can_raise=can_raise,
                     first=name not in acted,raises=raises,callers=limpers,opener=opener,
                     aggressor=last_aggressor,preflop=preflop_aggressor,checked=checked,
-                    cbet=flop_bettor,push=push or (typ=='calls' and amount==remaining),price=price)
+                    cbet=None if street_raised else flop_bettor,push=push or (typ=='calls' and amount==remaining),price=price)
             if street==0 and typ=='calls': limpers+=1
             if street==1 and name==preflop_aggressor and typ=='bets': flop_bettor=name
         elif street==0 and decision:
@@ -255,11 +255,13 @@ def parse(raw):
             if name==preflop_aggressor and not cbet_seen and price==0:
                 p.mark('Flop cbet',typ=='bets'); cbet_seen=True
                 if typ=='bets': flop_bettor=name
-            if price>0 and flop_bettor and name!=flop_bettor and tocall>0 and last_aggressor==flop_bettor: p.mark('Fold vs flop cbet',typ=='folds')
+            if not street_raised and price>0 and flop_bettor and name!=flop_bettor and tocall>0 and last_aggressor==flop_bettor: p.mark('Fold vs flop cbet',typ=='folds')
             if name!=preflop_aggressor and preflop_aggressor and not h.players[preflop_aggressor].allin and not h.players[preflop_aggressor].folded and not cbet_seen and price==0 and can_raise: p.mark('Flop donk',typ=='bets')
         if street>0 and name in checked and tocall>0:
             if can_raise and h.table_size!=9: p.mark('Check raise',typ=='raises')
             checked.discard(name)
+        # A re-raise by the original bettor is a new wager, never a new direct C-bet.
+        if street>0 and typ=='raises': street_raised=True
         if typ=='folds': p.folded=True
         if typ=='checks': checked.add(name)
         if typ=='raises': amount=target-invested[name]

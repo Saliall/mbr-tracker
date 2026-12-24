@@ -1,0 +1,132 @@
+{
+  "synthetic_362_red4": {
+    "global_BTN_effective10_to80_5seats": {
+      "pass": true,
+      "ordered_ids": 26
+    },
+    "RFI_BTN_source_to_replay": {
+      "pass": true,
+      "ordered_ids": 9,
+      "replay_viewport_rows": 9
+    },
+    "local_street_reset_and_visibility": {
+      "pass": false,
+      "failure": "AssertionError: stale disabled action still selected"
+    },
+    "impossible_chip_bounds": {
+      "pass": false,
+      "failure": "AssertionError: impossible interval reported as an empty sample"
+    },
+    "undefined_vs_zero": {
+      "pass": true,
+      "zero_hands": true,
+      "unknown_rates": "—"
+    },
+    "global_position_after_local_CO": {
+      "pass": false,
+      "failure": "AssertionError: local position disagrees with global"
+    },
+    "stat_semantics": {
+      "pass": false,
+      "failure": "AssertionError: isolation raises mislabelled opens"
+    }
+  },
+  "synthetic_362_green4": {
+    "global_BTN_effective10_to80_5seats": {
+      "pass": true,
+      "ordered_ids": 26
+    },
+    "RFI_BTN_source_to_replay": {
+      "pass": true,
+      "ordered_ids": 9,
+      "replay_viewport_rows": 9
+    },
+    "local_street_reset_and_visibility": {
+      "pass": true,
+      "ordered_ids": 20,
+      "flop_all_actions": 2
+    },
+    "impossible_chip_bounds": {
+      "pass": true,
+      "contradictory_bounds_rejected": true
+    },
+    "undefined_vs_zero": {
+      "pass": true,
+      "zero_hands": true,
+      "unknown_rates": "—"
+    },
+    "global_position_after_local_CO": {
+      "pass": true,
+      "conflicting_local_scope_cleared": true
+    },
+    "stat_semantics": {
+      "pass": true,
+      "nonstandard_definitions_visible": true
+    }
+  },
+  "real_3527_red4": {
+    "global_BTN_effective10_to80_5seats": {
+      "pass": true,
+      "ordered_ids": 441
+    },
+    "RFI_BTN_source_to_replay": {
+      "pass": true,
+      "ordered_ids": 145,
+      "replay_viewport_rows": 21
+    },
+    "local_street_reset_and_visibility": {
+      "pass": false,
+      "failure": "AssertionError: stale disabled action still selected"
+    },
+    "impossible_chip_bounds": {
+      "pass": false,
+      "failure": "AssertionError: impossible interval reported as an empty sample"
+    },
+    "undefined_vs_zero": {
+      "pass": true,
+      "zero_hands": true,
+      "unknown_rates": "—"
+    },
+    "global_position_after_local_CO": {
+      "pass": false,
+      "failure": "AssertionError: local position disagrees with global"
+    },
+    "stat_semantics": {
+      "pass": false,
+      "failure": "AssertionError: isolation raises mislabelled opens"
+    }
+  },
+  "real_3527_green4": {
+    "global_BTN_effective10_to80_5seats": {
+      "pass": true,
+      "ordered_ids": 441
+    },
+    "RFI_BTN_source_to_replay": {
+      "pass": true,
+      "ordered_ids": 145,
+      "replay_viewport_rows": 21
+    },
+    "local_street_reset_and_visibility": {
+      "pass": true,
+      "ordered_ids": 269,
+      "flop_all_actions": 100
+    },
+    "impossible_chip_bounds": {
+      "pass": true,
+      "contradictory_bounds_rejected": true
+    },
+    "undefined_vs_zero": {
+      "pass": true,
+      "zero_hands": true,
+      "unknown_rates": "—"
+    },
+    "global_position_after_local_CO": {
+      "pass": true,
+      "conflicting_local_scope_cleared": true
+    },
+    "stat_semantics": {
+      "pass": true,
+      "nonstandard_definitions_visible": true
+    }
+  }
+}

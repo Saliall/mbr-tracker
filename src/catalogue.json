@@ -1326,5 +1326,20 @@
   "No recorded actions in this selection.": "В этой выборке действие не совершалось.",
   "Show all opportunities": "Показать все возможности",
   "Period and buy-in only": "Только период и бай-ин",
-  "Saved goal filters": "Фильтры сохранённых целей"
+  "Saved goal filters": "Фильтры сохранённых целей",
+  "Call vs first raise": "Колл против первого рейза",
+  "Fold vs first raise": "Фолд против первого рейза",
+  "Non-closing cold call": "Незакрывающий колд-колл",
+  "List only": "Только список",
+  "Set by the global position filter": "Задано общим фильтром позиции",
+  "These filters narrow this hand list and its replay only, not the statistics above. Street requires a recorded Hero action. Result bounds are inclusive, in chips; EV bounds require covered EV. All-in tests a fully committed stack of any non-folded player.": "Эти фильтры сужают только список раздач и его реплеер, а не статистику выше. Для отбора по улице требуется записанный ход Hero. Границы результата включительные, в фишках; для порогов EV нужен подтверждённый EV. Олл-ин означает полностью вложенный стек любого игрока, не сбросившего карты.",
+  "The minimum cannot exceed the maximum. Correct the list filters.": "Минимум не может быть больше максимума. Исправьте границы в фильтрах списка.",
+  "The two Hero cards must be different.": "Выберите две разные карты Hero.",
+  "Previously inferred Rush no longer confirmed": "Ранее определённая стадия Rush больше не подтверждается",
+  "Rush short tables confirmed before Final": "Короткие столы перед Final подтверждены как Rush",
+  "Chart window only; the hand list keeps the full filtered sample.": "Период только для графика; список рук сохраняет всю выборку по фильтрам.",
+  "Global dates, buy-in, position and hand conditions apply. Here the BB depth is the smaller starting stack of Hero and the one remaining opponent, not the table-wide depth. Only fold/call decisions facing an all-in are supported.": "Действуют общие фильтры даты, бай-ина, позиции и игровых условий. Глубина в BB здесь — меньший из начальных стеков Hero и единственного оставшегося соперника, а не глубина относительно всего стола. Поддерживаются только решения фолд/колл против олл-ина.",
+  "Hands in the full hand-filter sample (not the chart window)": "Раздачи всей выборки по фильтрам рук, независимо от окна графика",
+  "Hand-level filter: any Hero decision in this position on the selected street qualifies. For a particular action use Advanced hand filters or C-Bet analysis.": "Отбор раздач: достаточно любого решения Hero в этой позиции на выбранной улице. Для позиции конкретного действия используйте расширенные фильтры рук или анализ контбетов.",
+  "Position street chooses the context for IP/OOP; by itself it does not require Hero to see that street.": "Улица позиции задаёт контекст для IP/OOP; сама по себе она не отбирает руки, в которых Hero увидел улицу."
 }
