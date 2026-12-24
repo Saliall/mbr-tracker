@@ -340,9 +340,10 @@ export default function App() {
           stage==="rush"?<div className="tracker-hands">{history(true)}</div>:<p className="empty panel">{t("Final hands require the desktop app.")}</p>}</div>}
 
         {selected&&!analysisFromReplay&&<FloatingReplay close={()=>choose(undefined)}>
-          <Replay key={JSON.stringify([selected.id,refresh,data.database])} hand={selected} moment={selected.moment}
+          <Replay key={JSON.stringify([refresh,data.database])} hand={selected} moment={selected.moment}
             backLabel={selected.from} back={()=>choose(undefined)} selection={selected.selection}
-            onNeighbor={(id,_handStage,selection)=>choose({id,from:selected.from,selection})}
+            onNeighbor={(id,_handStage,selection,moment)=>choose({id,from:selected.from,selection,moment})}
+            onLookup={id=>choose({id,from:selected.from})}
             onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,selection:replaySelectionAt(selected,id),moment:{action,street},scroll:window.scrollY});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />
         </FloatingReplay>}
         {page === "Decision Analysis" && <>
@@ -350,7 +351,7 @@ export default function App() {
           <DecisionWorkbench key={refresh} initial={analysisTarget} />
         </>}
         {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters} analyze={(id,action)=>{setStage("final");setAnalysisTarget({id,action});go("Decision Analysis");}}
-          replay={(id,action,street)=>{choose({id,from:"Decision Review",moment:{action,street}});setAnalysisFromReplay(false);}} />}
+          replay={(id,action,street,selection)=>{choose({id,from:"Decision Review",moment:{action,street},selection});setAnalysisFromReplay(false);}} />}
         {page==="Settings"&&<WorkspaceSettings data={data} compact={compact} setCompact={()=>{
           const next=!compact;try{localStorage.setItem("dense",next?"1":"0");}catch{/* Session only. */}density(next);
         }} importer={importer} refreshArchive={refreshArchive} exportDiagnostics={exportDiagnostics} busy={!!task||importing}/>}

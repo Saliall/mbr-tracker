@@ -1,13 +1,13 @@
-name: Windows UIUX experiment
+name: Windows UIUX replay list
 on:
   push:
-    branches: [dot/experimental-uiux]
+    branches: [dot/experimental-uiux-replay-list]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   ui:
-    if: github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/dot/experimental-uiux'
+    if: github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/dot/experimental-uiux-replay-list'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -24,7 +24,7 @@ jobs:
         run: |
           npm ci
           npm run typecheck
-          node --experimental-strip-types --test tests/ui/leak-dashboard.test.mjs tests/ui/profile-interaction.test.mjs
+          node --experimental-strip-types --test tests/ui/profile-interaction.test.mjs tests/ui/replay-list.test.mjs
           npm run build
       - name: Compile native equity (unchanged engine)
         shell: cmd
@@ -38,7 +38,7 @@ jobs:
         run: |
           python -m pip install -r requirements-dev.txt
           python -m unittest -v test_adapter
-          python -m pytest --benchmark-disable tests/test_beta_operations.py
+          python -m pytest --benchmark-disable tests/test_replay_selection.py tests/test_explorer.py tests/test_beta_drilldown.py
       - name: Package actual Windows application
         run: |
           python -m pip install PySide6==6.12.1 pyinstaller==6.11.1
@@ -78,38 +78,32 @@ jobs:
           if (-not $proc.WaitForExit(240000)) { $proc.Kill(); throw 'profile timeout' }
           if (Test-Path "$out/layout.json") { Get-Content "$out/layout.json" }
           if ($proc.ExitCode -ne 0 -or -not (Test-Path "$out/layout.json")) { throw 'profile acceptance failed' }
-      - name: Native workspace acceptance at both desktop sizes (synthetic data)
+      - name: Native replay list acceptance (synthetic archive)
         timeout-minutes: 5
         run: |
-          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'MBR-Example'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'MBR-ReplayList'
           $env:QT_SCALE_FACTOR = '1'
           $env:QTWEBENGINE_CHROMIUM_FLAGS = '--disable-gpu'
-          $env:MBR_FIXTURE = Join-Path $env:RUNNER_TEMP 'mbr-example.zip'
-          python tools/uiux_workstation_sample.py $env:MBR_FIXTURE
+          $env:MBR_FIXTURE = Join-Path $env:RUNNER_TEMP 'mbr-replay-list.zip'
+          python -c "from tools.uiux_workstation_sample import build; from pathlib import Path; import os; print(build(Path(os.environ['MBR_FIXTURE']),tournaments=96))"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -c "import os,store,database_manager; c=store.connect(); counts,errors=store.import_paths(c,[os.environ['MBR_FIXTURE']],batch_size=200); c.close(); assert not errors and counts['rush']==640 and counts['final']==320,(counts,errors); database_manager.command(dict(action='rename',key=1,name='Example archive'))"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tools/uiux_workstation_gate.py --output uiux-evidence/workspace-1366 --width 1366 --height 768 --extended
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tools/uiux_workstation_gate.py --output uiux-evidence/workspace-1920 --width 1920 --height 1080 --extended
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tools/workbench_keyboard_smoke.py --output uiux-evidence/keyboard
+          python tools/replay_list_gate.py --output uiux-evidence/replay-list --fixture $env:MBR_FIXTURE --width 1366 --height 768
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: MBRTrackerUI-uiux-visual-evidence
+          name: MBRTrackerUI-uiux-replay-list-evidence
           path: uiux-evidence/**
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
-          name: MBRTrackerUI-uiux-windows
+          name: MBRTrackerUI-uiux-replay-list-windows
           path: |
             dist/MBRTrackerUI.exe
             dist/MBRTrackerUI.exe.sha256
           if-no-files-found: error
   release:
-    if: github.event_name == 'push' && github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/dot/experimental-uiux'
+    if: github.event_name == 'push' && github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/dot/experimental-uiux-replay-list'
     needs: ui
     runs-on: ubuntu-latest
     permissions:
@@ -117,7 +111,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: MBRTrackerUI-uiux-windows
+          name: MBRTrackerUI-uiux-replay-list-windows
           path: release
       - name: Publish isolated manual-update prerelease
         env:
@@ -128,8 +122,8 @@ jobs:
           expected=$(tr -d '[:space:]' < release/MBRTrackerUI.exe.sha256)
           [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
           echo "$expected  release/MBRTrackerUI.exe" | sha256sum --check
-          tag="mbr-ui-v0.3.0-beta.1-uiux.1"
+          tag="mbr-ui-v0.3.0-beta.1-uiux.2"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'Release exists; refusing to replace assets or move tag.'; exit 0
           fi
-          gh release create "$tag" release/MBRTrackerUI.exe release/MBRTrackerUI.exe.sha256 --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --title 'MBR Tracker 0.3.0-beta.1-uiux.1 (UI/UX experiment)' --notes 'Experimental manual-install Windows build from the verified Closed Beta RC. UI/UX redesign; isolated branch and version. Not part of stable Alpha updater. Keep your existing RC executable for rollback and back up your local database.'
+          gh release create "$tag" release/MBRTrackerUI.exe release/MBRTrackerUI.exe.sha256 --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --title 'MBR Tracker 0.3.0-beta.1-uiux.2 (Replay hand list)' --notes 'Experimental manual-install Windows build from the verified Closed Beta RC. Approved UI/UX workbench unchanged; collapsible, virtualized replay hand list preserves the source selection, sort and recorded action. Isolated branch and version. Not part of stable Alpha updater. Keep your existing RC executable for rollback and back up your local database.'

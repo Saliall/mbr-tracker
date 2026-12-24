@@ -257,7 +257,32 @@ def combined_graph_rows(c, scope, args, breakdown, group_expr="p.position", grou
 
 
 
+def replay_summaries(c, ids):
+    """Ordered, bounded metadata lookup (duplicated hand IDs are valid rows)."""
+    import json
+    if not isinstance(ids, list) or len(ids) > 100 or any(
+            not isinstance(hand, str) or not hand or len(hand)>100 for hand in ids):
+        raise ValueError('Invalid replay selection page')
+    rows = c.execute(
+        """SELECT h.id,h.stage,p.position,p.cards,h.board,h.net,h.bb
+        FROM json_each(?) j LEFT JOIN hands h ON h.id=j.value
+        LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero'
+        ORDER BY CAST(j.key AS INTEGER)""", (json.dumps(ids),))
+    decoded=[]
+    for row in rows:
+        if row['id'] is None:
+            decoded.append(None)
+            continue
+        item=dict(row)
+        for key in ('cards','board'):
+            item[key]=json.loads(item[key] or '[]')
+        decoded.append(item)
+    return dict(rows=decoded)
+
+
 def explore(c, f):
+    if "replay_ids" in f:
+        return replay_summaries(c, f["replay_ids"])
     session_ids=None
     if f.get('sessions') is True or 'session_id' in f:
         import sessions_analytics as sessions

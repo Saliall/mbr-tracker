@@ -1,3 +1,4 @@
+import {orderedSelection} from "./replaySelection";
 import {t,locale,getLanguage} from "./i18n";
 import { useState } from "react";
 import { History, useQuery, type OpenReplay } from "./Explorer";
@@ -190,7 +191,7 @@ export function TournamentWorkspace({mode,filters,openReplay}:{mode:"index"|"flo
         <tbody>{shown.map(i=><tr key={i.id}>{visible.map(([key])=><td key={key} title={key==="outcome"||key==="status"?t(i.reason):undefined}>
           {key==="id"?<button className="history-link" aria-pressed={i.id===selected} onClick={()=>select(i.id===selected?"":i.id)}>{i.id}</button>
            :key==="first"&&i.first?<button className="history-link replay-shortcut" aria-label={"Replay first Final hand "+i.first}
-            onClick={()=>openReplay(i.first!,"final")}>{i.first}</button>
+            onClick={()=>{const rows=listed.flatMap(x=>x.first?[{id:x.first,stage:"final"}]:[]);openReplay(i.first!,"final",orderedSelection(rows,rows.findIndex(x=>x.id===i.first)));}}>{i.first}</button>
            :typeof i[key]==="number"?num(i[key] as number):t(String(i[key]??"—"))}
           </td>)}</tr>)}</tbody>
       </table></div>

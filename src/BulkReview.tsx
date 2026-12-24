@@ -1,3 +1,4 @@
+import type {ReplaySelection} from "./replaySelection";
 import {HandScroll} from "./HandScroll";
 import {t,formatMessage,localError} from "./i18n";
 import {Cards} from "./HandReplayer";
@@ -9,7 +10,7 @@ type Result=Job&{receipt:string;total?:number};
 type Saved=Job&{config:Record<string,unknown>};
 type Row={id:string;action_index:number;index:number;street:string;action:string;loss_usd:number|null;classification:string;coverage:string;hero?:(string|null)[];position?:string;effective_bb?:number;alternatives?:string[]};
 type Page=Job&{items:Row[];offset:number;next_offset:number|null};
-type Props={settings:()=>object; replay:(id:string,action:number,street:string)=>void;analyze?:(id:string,action:number)=>void};
+type Props={settings:()=>object; replay:(id:string,action:number,street:string,selection?:ReplaySelection)=>void;analyze?:(id:string,action:number)=>void};
 
 export function BulkReview({settings,replay,analyze}:Props) {
   const [last,setLast]=useState<Result>();
@@ -94,8 +95,8 @@ export function BulkReview({settings,replay,analyze}:Props) {
       <HandScroll><table className="compact-grid"><thead><tr>
         <th className="replay-start">{t("Hand")}</th><th>{t("Hero cards")}</th><th>{t("Position")}</th><th>{t("Effective BB")}</th><th>{t("Decision")}</th><th>{t("Observed")}</th><th>{t("Alternative")}</th><th>{t("Partial USD")}</th><th>{t("Classification")}</th>{analyze&&<th>{t("Analysis")}</th>}
       </tr></thead><tbody>
-        {page.items.map(r=><tr key={r.id+":"+r.index} onDoubleClick={()=>replay(r.id,r.action_index,r.street)}>
-          <td className="replay-start"><button className="history-link replay-shortcut" onDoubleClick={e=>e.stopPropagation()} onClick={()=>replay(r.id,r.action_index,r.street)}>{t("Open")} {r.id} {t("in replay")}</button></td>
+        {page.items.map((r,i)=><tr key={r.id+":"+r.index} onDoubleClick={()=>replay(r.id,r.action_index,r.street,last?{kind:"review",job:last.job,receipt:last.receipt,index:page.offset+i,count:page.candidates}:undefined)}>
+          <td className="replay-start"><button className="history-link replay-shortcut" onDoubleClick={e=>e.stopPropagation()} onClick={()=>replay(r.id,r.action_index,r.street,last?{kind:"review",job:last.job,receipt:last.receipt,index:page.offset+i,count:page.candidates}:undefined)}>{t("Open")} {r.id} {t("in replay")}</button></td>
           <td><Cards list={(r.hero??[]).filter((x):x is string=>x!==null)}/></td><td>{r.position??"—"}</td><td>{r.effective_bb?.toFixed(1)??"—"}</td>
           <td>{t(r.street)} #{r.index+1}</td><td>{t(r.action)}</td><td>{r.alternatives?.filter(x=>x!==r.action).map(t).join(", ")??"—"}</td>
           <td>{r.loss_usd===null?"—":r.loss_usd.toFixed(4)}</td><td title={t(r.coverage)}>{t(r.classification)}</td>{analyze&&<td><button className="history-link" onClick={()=>analyze(r.id,r.action_index)}>{t("Analyze decision")}</button></td>}

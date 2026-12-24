@@ -1,0 +1,29 @@
+/** A cursor over the original analytical ordering. Offsets and moments belong
+ * to that source, never to the currently visible global filters. */
+export type ReplayMoment={action:number;street:string};
+export type ReplayTarget={id:string;stage?:string;moment?:ReplayMoment};
+type Cursor={index:number;count:number};
+export type ReplaySelection=Cursor&({kind?:'query';query:object}|{kind:'ordered';rows:ReplayTarget[]}|{kind:'review';job:string;receipt:string});
+export type ReplaySummary={id:string;stage:string;position:string|null;cards:string[];board:string[];net:number|null;bb:number;moment?:ReplayMoment};
+export function orderedSelection(rows:ReplayTarget[],index:number):ReplaySelection {
+ return {kind:'ordered',rows,index,count:rows.length};
+}
+export function reviewRows(rows:{id:string;action_index:number;street:string}[]):ReplayTarget[]{
+ return rows.map(({id,action_index,street})=>({id,stage:'final',moment:{action:action_index,street}}));
+}
+export function replayPageSize(s:ReplaySelection){return s.kind==='review'?50:100;}
+export function replayPageRequest(s:ReplaySelection,offset:number){
+ if(s.kind==='ordered')return {replay_ids:s.rows.slice(offset,offset+replayPageSize(s)).map(r=>r.id)};
+ if(s.kind==='review')return {job:s.job,receipt:s.receipt,offset};
+ return {...s.query,offset,compact_history:false};
+}
+export function replayUsesChips(s:ReplaySelection){
+ return !s.kind||s.kind==='query' ? !(s.query as {chips?:boolean;compact_history?:boolean}).compact_history&&(s.query as {chips?:boolean}).chips!==false : false;
+}
+export function pageOffsets(first:number,last:number,selected:number,size:number){
+ return [...new Set([Math.floor(selected/size)*size,...Array.from({length:Math.max(0,Math.floor(last/size)-Math.floor(first/size)+1)},(_,i)=>(Math.floor(first/size)+i)*size)])].sort((a,b)=>a-b);
+}
+export function selectionIdentity(s:ReplaySelection){
+ const {index:_index,...source}=s;
+ return JSON.stringify(source);
+}

@@ -209,7 +209,7 @@ class Gate:
             except Exception:
                 self.results["failure"]=traceback.format_exc()
             finally:
-                (output/"geometry.json").write_text(json.dumps(self.results,indent=2,ensure_ascii=False))
+                (output/"geometry.json").write_text(json.dumps(self.results,indent=2,ensure_ascii=False),encoding="utf-8")
                 failures=[x["name"] for x in self.results["checks"] if not x["ok"]]
                 print("screens",len(self.results["screens"]),"checks",len(self.results["checks"]),"failed",failures,flush=True)
                 app.exit(1 if failures or self.results.get("failure") else 0)

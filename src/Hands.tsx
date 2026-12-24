@@ -1,4 +1,6 @@
 import type {OpenReplay, ReplaySelection} from "./Explorer";
+import {ReplayHandList,fetchSelectionPage} from "./ReplayHandList";
+import {replayPageSize,type ReplaySummary} from "./replaySelection";
 import {t,formatMessage,localError,locale} from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -194,11 +196,13 @@ export function Hands({
     </section>
   );
 }
-export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, selection, onNeighbor }: { hand?: Pick<Hand,"id">; back: () => void; backLabel?: string; onAnalyze?: (id:string,action:number,street:string)=>void; selection?:ReplaySelection; onNeighbor?:OpenReplay; moment?:{action:number;street:string} }) {
-  const [id, select] = useState(hand?.id ?? "");
+export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, selection, onNeighbor,onLookup }: { hand?: Pick<Hand,"id">; back: () => void; backLabel?: string; onAnalyze?: (id:string,action:number,street:string)=>void; selection?:ReplaySelection; onNeighbor?:OpenReplay;onLookup:(id:string)=>void; moment?:{action:number;street:string} }) {
+  const id=hand?.id??"";
   const [query, setQuery] = useState(id);
   const [result, load] = useState<{ id: string; data?: ReplayData; error?: string }>();
   const [raw, toggle] = useState(false);
+  const [expanded,setExpanded]=useState(true);
+  useEffect(()=>{setQuery(id);toggle(false);},[id]);
   useEffect(() => {
     if (!desktop || !id) return;
     let active = true;
@@ -214,7 +218,13 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
   const [neighbors,setNeighbors]=useState(false);
   const [neighborError,setNeighborError]=useState("");
   const life=useRef<AbortController|null>(null);
+  const chooseRow=(row:ReplaySummary,index:number)=>{
+    if(!selection||!onNeighbor)return;
+    life.current?.abort();setNeighbors(false);setNeighborError("");
+    onNeighbor(row.id,row.stage,{...selection,index},row.moment);
+  };
   useEffect(()=>()=>life.current?.abort(),[]);
+  useEffect(()=>{life.current?.abort();setNeighbors(false);setNeighborError("");},[id,selection]);
   async function adjacent(delta:number) {
     if(!selection||neighbors||!onNeighbor||hand?.id!==id)return;
     const index=selection.index+delta;
@@ -223,10 +233,15 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
     life.current=abort;
     setNeighbors(true);setNeighborError("");
     try {
-      const offset=Math.floor(index/100)*100;
-      const result=await call<{rows:{id:string;stage:string}[];count:number}>("explore",{...selection.query,offset},abort.signal);
-      const row=result.rows[index-offset];
-      if(!abort.signal.aborted&&row)onNeighbor(row.id,row.stage,{...selection,index,count:result.count});
+      const size=replayPageSize(selection),offset=Math.floor(index/size)*size,from=Math.floor(selection.index/size)*size;
+      const currentPage=await fetchSelectionPage(selection,from,abort.signal);
+      if(currentPage[selection.index-from]?.id!==id)throw Error(t("The source selection has changed. Reopen the replayer from the original list."));
+      const rows=offset===from?currentPage:await fetchSelectionPage(selection,offset,abort.signal);
+      const row=rows[index-offset];
+      if(!abort.signal.aborted){
+        if(!row)throw Error(t("Not available"));
+        chooseRow(row,index);
+      }
     } catch (error) {if(!abort.signal.aborted)setNeighborError(localError(error));}
     finally {if(!abort.signal.aborted)setNeighbors(false);}
   }
@@ -249,7 +264,7 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
           event.preventDefault();
           const candidate = query.trim().toUpperCase();
           if (!/^BR[0-9]+$/.test(candidate)) return;
-          select(candidate);
+          if(candidate!==id){life.current?.abort();setNeighbors(false);setNeighborError("");onLookup(candidate);}
           setQuery(candidate);
           toggle(false);
         }}>
@@ -264,9 +279,12 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
         </form>
       )}
       </div>
+      <div className={"ix-replay-body"+(selection?(expanded?" has-selection":" has-collapsed-selection"):"")}>
+      {selection&&<ReplayHandList selection={selection} id={id} expanded={expanded} onToggle={()=>setExpanded(v=>!v)} onChoose={chooseRow}/>}
+      <div className="ix-replay-main">
       {current?.data ? (
         <>
-          <div className="hr-content" hidden={raw}><HandReplayer key={id} data={current.data} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
+          <div className="hr-content" hidden={raw}><HandReplayer key={id+":"+String(moment?.action??"")+":"+String(moment?.street??"")} data={current.data} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
           {raw && <pre>{current.data.raw}</pre>}
         </>
       ) : (
@@ -275,6 +293,7 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
             : current?.error ? localError(current.error) : t(id ? "Loading recorded hand…" : "Enter an archived hand ID.")}
         </div>
       )}
+      </div></div>
     </section>
   );
 }

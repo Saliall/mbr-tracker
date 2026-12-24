@@ -35,8 +35,9 @@ function Raw({id}:{id:string}) {
   const result=useQuery<string>({raw:id});
   return <pre style={{whiteSpace:'pre-wrap'}}>{result?.error??result?.value??t('Loading…')}</pre>;
 }
-export type ReplaySelection = {query:object; index:number; count:number};
-export type OpenReplay = (id:string, stage:string, selection?:ReplaySelection) => void;
+import type {ReplaySelection,ReplayMoment} from "./replaySelection";
+export type {ReplaySelection} from "./replaySelection";
+export type OpenReplay = (id:string, stage:string, selection?:ReplaySelection,moment?:ReplayMoment) => void;
 const handColumns:{title:string;key?:string}[]=[
   {title:"Hand"},{title:"Tournament"},{title:"Played",key:"played"},{title:"Stage"},{title:"Seats"},
   {title:"Position",key:"position"},{title:"Hero cards"},{title:"Board"},{title:"Effective BB",key:"effective"},

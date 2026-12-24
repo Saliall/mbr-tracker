@@ -1,3 +1,4 @@
+import {orderedSelection,reviewRows,type ReplaySelection} from "./replaySelection";
 import {HandScroll} from "./HandScroll";
 import {t,localError} from "./i18n";
 import {RangeEditor} from "./RangeEditor";
@@ -10,7 +11,7 @@ import {BulkReview} from "./BulkReview";
 
 type Candidate={id:string;action_index:number;street:string;index:number;tournament:string;buyin:string;position:string;effective_bb:number;action:string;loss_usd:number|null;coverage:string;analysis:unknown};
 type Review={items:Candidate[];scanned:number;rejected:number;next_offset:number|null;scored:number};
-export function DecisionReview({filters,replay,analyze}:{filters:Filters;replay:(id:string,action:number,street:string)=>void;analyze?:(id:string,action:number)=>void}) {
+export function DecisionReview({filters,replay,analyze}:{filters:Filters;replay:(id:string,action:number,street:string,selection?:ReplaySelection)=>void;analyze?:(id:string,action:number)=>void}) {
   const [offset,setOffset]=useState(0);
   const [observed,setObserved]=useState("");
   const [range,setRange]=useState("");
@@ -106,8 +107,8 @@ export function DecisionReview({filters,replay,analyze}:{filters:Filters;replay:
       {current?.data&&<>
         <p>{current.data.scanned} {t("scanned ·")} {current.data.items.length} {t("candidates ·")} {current.data.scored} {t("scored ·")} {current.data.rejected} {t("archives without validated snapshots")}</p>
         <HandScroll><table className="compact-grid"><thead><tr>{["Hand","Tournament","Buy-in","Position","Eff. BB","Decision","Observed","Modeled gap (partial USD)","Coverage"].map(s=><th key={s} className={s==="Hand"?"replay-start":undefined}>{t(s)}</th>)}</tr></thead>
-          <tbody>{current.data.items.map(r=><tr key={r.id+":"+r.index} onDoubleClick={()=>replay(r.id,r.action_index,r.street)}>
-            <td className="replay-start"><button className="history-link replay-shortcut" onDoubleClick={e=>e.stopPropagation()} onClick={()=>replay(r.id,r.action_index,r.street)}>{t("Replay")} {r.id}</button></td>
+          <tbody>{current.data.items.map((r,i)=><tr key={r.id+":"+r.index} onDoubleClick={()=>replay(r.id,r.action_index,r.street,orderedSelection(reviewRows(current.data!.items),i))}>
+            <td className="replay-start"><button className="history-link replay-shortcut" onDoubleClick={e=>e.stopPropagation()} onClick={()=>replay(r.id,r.action_index,r.street,orderedSelection(reviewRows(current.data!.items),i))}>{t("Replay")} {r.id}</button></td>
             <td>{r.tournament}</td><td>{r.buyin}</td><td>{r.position||"—"}</td><td>{r.effective_bb.toFixed(2)}</td><td>{t(r.street)} #{r.index+1}</td><td>{t(r.action)}</td>
             <td>{r.loss_usd===null?"—":r.loss_usd.toFixed(4)}</td><td title={r.coverage}>{r.coverage}</td>
           </tr>)}</tbody></table></HandScroll>
