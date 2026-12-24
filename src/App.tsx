@@ -27,6 +27,8 @@ type ImportAudit = {reclassified_existing?:number;found:number;imported:number;d
   hand_errors:number;source_errors:number;tournament_summaries?:number;stopped:boolean;reasons:Record<string,number>};
 const importReason:Record<string,string> = {
   stage_unproven:"Not enough evidence for the stage",
+  stage_evidence_withdrawn:"Previously inferred Rush no longer confirmed",
+  rush_short_chain_before_final:"Rush short tables confirmed before Final",
   rush_between_confirmed_hands:"Rush continuity between confirmed hands",
   rush_continuity_and_pre_final_finish:"Continuous Rush history and known pre-Final finish",
   rush_verified_by_tournament_summary:"Rush confirmed by the original tournament summary",
@@ -323,7 +325,7 @@ export default function App() {
         {showSource("Sessions")&&<div hidden={page!=="Sessions"}>{desktop?<SessionsWorkspace key={JSON.stringify([refresh,data.database])} stage={stage} openReplay={openReplay}/>:
           <p className="empty panel">{t("Session reports require the desktop app.")}</p>}</div>}
         {desktop&&showSource("Graphs")&&<details className="panel tracker-hands integrated-history" hidden={page!=="Graphs"} open={inspectGraph} onToggle={e=>setInspectGraph(e.currentTarget.open)}>
-          <summary>{t("Hands in this selection")}</summary>
+          <summary>{t("Hands in the full hand-filter sample (not the chart window)")}</summary>
           {inspectGraph&&<History key={JSON.stringify([stage,filters,refresh])} query={handScope(stage,filters)} openReplay={openReplay}/>}
         </details>}
         {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />

@@ -62,7 +62,12 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
   const [advanced,setAdvanced]=useState<Record<string,string>>({});
   const scopedSeats=(query as {seats?:string}).seats;
   const request={...query,...advanced,seats:scopedSeats||advanced.seats,action:advanced.street?advanced.action:"",page:true,offset,sort,descending,chips,search};
-  const result=useQuery<Page>(request);
+  const localCount=Object.values(advanced).filter(Boolean).length;
+  const impossibleBounds=[["net_min","net_max"],["ev_min","ev_max"],["delta_min","delta_max"]]
+    .some(([lo,hi])=>advanced[lo]&&advanced[hi]&&Number(advanced[lo])>Number(advanced[hi]));
+  const duplicateCard=!!advanced.hero_card&&advanced.hero_card.toLowerCase()===advanced.hero_card2?.toLowerCase();
+  const invalid=impossibleBounds||duplicateCard;
+  const result=useQuery<Page>(invalid?null:request);
   const d=result?.value;
   const reset=(n=0)=>{show("");move(n);};
   const amount=(x:number|null,bb:number)=>x==null?null:chips?x:bb?x/bb:null;
@@ -77,10 +82,10 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
       <button className="btn" disabled={!offset} onClick={()=>reset(offset-100)}>{t("Previous")}</button>
       <button className="btn" disabled={!d||offset+100>=d.count} onClick={()=>reset(offset+100)}>{t("Next")}</button>
     </div>
-    <details className="hand-filters" ref={handFilterPanel}><summary>{t("Hand filters")}</summary><div className="analysis-toolbar">
+    <details className="hand-filters" ref={handFilterPanel}><summary>{t("Hand filters")}{localCount>0&&" · "+t("List only")+": "+localCount}</summary><div className="analysis-toolbar">
       {Object.entries(historyChoices).map(([field,[label,values]])=><label key={field}>{t(label)} <select className="btn"
         aria-label={t(label)} disabled={field==="action"&&!advanced.street} value={advanced[field]??""}
-        onChange={e=>{setAdvanced({...advanced,[field]:e.target.value});reset();}}><option value="">{t("All")}</option>
+        onChange={e=>{const next={...advanced,[field]:e.target.value};if(field==="street"&&!next.street)delete next.action;setAdvanced(next);reset();}}><option value="">{t("All")}</option>
         {values.map(v=><option key={v} value={v}>{t(v)}</option>)}</select></label>)}
       <label>{t("Exact Hero card")} <input className="btn" aria-label={t("Exact Hero card")} placeholder="As" maxLength={2}
         value={advanced.hero_card??""} onChange={e=>{setAdvanced({...advanced,hero_card:e.target.value});reset();}}/></label>
@@ -92,9 +97,9 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
       {Object.entries(historyNumbers).map(([k,label])=><label key={k}>{t(label)} <input className="btn hand-number" type="number" step="any"
         aria-label={t(label)} value={advanced[k]??""} onChange={e=>{setAdvanced({...advanced,[k]:e.target.value});reset();}}/></label>)}
       <button className="btn" onClick={()=>{setAdvanced({});reset();}}>{t("Reset hand filters")}</button>
-      <span>{t("Result limits are in chips. All-in filter tests a fully committed remaining stack.")}</span>
+      <span>{t("These filters narrow this hand list and its replay only, not the statistics above. Street requires a recorded Hero action. Result bounds are inclusive, in chips; EV bounds require covered EV. All-in tests a fully committed stack of any non-folded player.")}</span>
     </div></details>
-    {!d ? <p className="empty" role="status">{result?.error??t('Loading hands…')}</p> : <>
+    {invalid?<p className="empty" role="alert" data-invalid-hand-range>{t(duplicateCard?"The two Hero cards must be different.":"The minimum cannot exceed the maximum. Correct the list filters.")}</p>:!d ? <p className="empty" role={result?.error?"alert":"status"}>{result?.error??t('Loading hands…')}</p> : <>
     {raw&&<div className="raw-history"><button className="btn" onClick={()=>show('')}>{t("Close")} {raw}</button><Raw id={raw}/></div>}
     <HandScroll><table className="compact-grid history-grid"><thead><tr>{openReplay&&<th className="replay-start" scope="col">{t("Replay")}</th>}{handColumns.map(col=><th key={t(col.title)} scope="col"
       aria-sort={col.key===sort?(descending?"descending":"ascending"):undefined}>
@@ -234,7 +239,11 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true,initialSt
   const [position, setPosition] = useState('');
   const [depth,setDepth]=useState('');
   const query = {...filters,stage,seats,profile_depth:depth,date_from:filters.date_from.replace(/-/g,'/'),date_to:filters.date_to.replace(/-/g,'/')};
-  const chosen = position ? [position] : [];
+  // An explicit global position determines this workspace too. A previously
+  // selected local breakdown must not intersect it into a phantom empty sample.
+  const activePosition=filters.position||position;
+  useEffect(()=>{if(filters.position)setPosition("");},[filters.position]);
+  const chosen = activePosition ? [activePosition] : [];
   const response = useQuery<Snapshot>({...query,chosen,profile_only:true});
   const data = response?.value;
   return <section className="pp-profile">
@@ -244,9 +253,9 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true,initialSt
         onChange={event=>{setSeats(event.target.value);setPosition('')}}>
         <option value="">{t("All")}</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
       </select></label>
-      <label>{t("Breakdown")} <select className="btn" aria-label={t("Profile position")} value={position} onChange={event=>setPosition(event.target.value)}>
+      <label>{t("Breakdown")} <select className="btn" aria-label={t("Profile position")} disabled={!!filters.position} title={filters.position?t("Set by the global position filter"):undefined} value={activePosition} onChange={event=>setPosition(event.target.value)}>
         <option value="">{t("All positions")}</option>
-        {[...new Set([...(data?.positions.map(row=>row.position)??[]),...(position?[position]:[])])].filter(Boolean).map(pos=><option key={pos}>{pos}</option>)}
+        {[...new Set([...(data?.positions.map(row=>row.position)??[]),...(activePosition?[activePosition]:[])])].filter(Boolean).map(pos=><option key={pos}>{pos}</option>)}
       </select></label>
       <label>{t("Profile stack band")} <select className="btn" aria-label={t("Profile stack band")} value={depth} onChange={event=>setDepth(event.target.value)}>
         <option value="">{t("All")}</option><option value="under10">&lt;10 BB</option><option value="mid10">10–&lt;20 BB</option>

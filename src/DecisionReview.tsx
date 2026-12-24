@@ -64,7 +64,7 @@ export function DecisionReview({filters,replay,analyze}:{filters:Filters;replay:
     {!desktop?<p>{t("Desktop archive required.")}</p>:<>
       <section className="review-steps" aria-label={t("Archive review settings")}>
         <div className="ix-review-step"><h3>{t("1. Choose decisions")}</h3>
-        <p>{t("Uses the global date, buy-in, position and stack filters. Only decisions between folding and calling an all-in are supported.")}</p>
+        <p>{t("Global dates, buy-in, position and hand conditions apply. Here the BB depth is the smaller starting stack of Hero and the one remaining opponent, not the table-wide depth. Only fold/call decisions facing an all-in are supported.")}</p>
         <label>{t("Observed action")} <select aria-label={t("Archive action filter")} value={observed} onChange={e=>{setObserved(e.target.value);setOffset(0);}}>
           <option value="">{t("All")}</option><option value="fold">{t("Fold")}</option><option value="call">{t("Call")}</option></select></label>
         </div><div className="ix-review-step"><h3>{t("2. Choose a rule profile and range")}</h3>

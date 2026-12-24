@@ -221,6 +221,7 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
       <div className="panelhead">
         <h2>{t(monetary?"Tournament profit (USD)":"Performance")}</h2>
         <div className="grow" />
+        {onRange&&!!range&&<small className="muted">{t("Chart window only; the hand list keeps the full filtered sample.")}</small>}
         {onRange&&<label className="selectbox">
           <select
             aria-label={t("Graph range")}

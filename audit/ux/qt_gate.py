@@ -140,9 +140,15 @@ class Gate:
                     e=[r for r in cohort if r[2]]
                     v=verify("raw RFI",e)
                     if e:
-                        if len(e)>100:click(root+' .analysis-toolbar:first-child > button:nth-last-child(2)')
+                        while visible_ids() and visible_ids()[0]!=e[0][0]:
+                            click(root+' .analysis-toolbar:first-child > button:nth-last-child(2)')
+                            wait(lambda:visible_ids() and visible_ids()[0]==e[0][0],'first source page not restored')
                         click(rows+" .replay-shortcut")
-                        wait(lambda:js(q('.ix-list-item[aria-current=true]')+"?.dataset.handId")==e[0][0],"wrong opening replay")
+                        try:wait(lambda:js(q('.ix-list-item[aria-current=true]')+"?.dataset.handId")==e[0][0],"wrong opening replay")
+                        except AssertionError:
+                            row=js(q('.ix-list-item[aria-current=true]')+"?.dataset.handId")
+                            head=js(q('.hr-heading h2')+"?.innerText.trim()")
+                            raise AssertionError(f"source rank: {next((i for i,r in enumerate(e) if r[0]==head),None)}; sidebar rank: {next((i for i,r in enumerate(e) if r[0]==row),None)}; alert={bool(js(q('.ix-list-error')+'?.innerText'))}")
                         rendered=js("[...document.querySelectorAll('.ix-list-item')].map(e=>[+e.dataset.handIndex,e.dataset.handId])")
                         assert rendered and all(e[i][0]==ident for i,ident in rendered)
                         v["replay_viewport_rows"]=len(rendered)
@@ -189,6 +195,15 @@ class Gate:
                     assert js("[...document.querySelectorAll('.profile-summary-value b')].map(e=>e.textContent).slice(1)")==['—','—']
                     return {"zero_hands":True,"unknown_rates":"—"}
                 check("undefined_vs_zero",empty)
+                def conflicting_position():
+                    nav("Player Profile");click('.filter-actions button[type=button]')
+                    wait(lambda:js("Array.from("+q('select[aria-label="Profile position"]')+"?.options??[],x=>x.value).includes('CO')"),"local positions not populated")
+                    field('select[aria-label="Profile position"]','CO')
+                    field('.filter-position select','BTN');click('.filter-actions button[type=submit]')
+                    wait(lambda:js("document.querySelector('.profile-summary-value b')?.textContent?.match(/[1-9]/)!==null && !!document.querySelector('.profile-summary-value b')"),"explicit global BTN silently intersected stale local CO")
+                    assert js(q('select[aria-label="Profile position"]')+".value")=="BTN","local position disagrees with global"
+                    return {"conflicting_local_scope_cleared":True}
+                check("global_position_after_local_CO",conflicting_position)
                 def semantic_labels():
                     nav("Hands");click('.research-panel summary')
                     options=js("[...document.querySelector('select[aria-label=\"Preflop event\"]').options].map(e=>e.textContent)")
@@ -208,5 +223,6 @@ class Gate:
 if __name__=="__main__":
     if not os.environ.get("LOCALAPPDATA"):
         sys.exit("Set isolated LOCALAPPDATA first.")
+    if os.getenv("UX_TEST_SOURCE"):sys.path.insert(0,str(Path(os.environ["UX_TEST_SOURCE"]).resolve()))
     import desktop
     sys.exit(desktop.main(soak=Gate()))
