@@ -4,7 +4,7 @@ Run with --db PRIVATE_COPY --zip ORIGINAL (can repeat). No private record is
 written. Registry stage is not used as oracle: only explicit 5/9-max histories
 are included. Missing showdown proof is kept distinct from a definite miss.
 """
-from collections import Counter, defaultdict
+from collections import Counter
 from contextlib import closing
 from io import BytesIO
 from pathlib import Path
@@ -29,7 +29,7 @@ def entire_texts(blob):
             if n.endswith('.zip'):
                 yield from entire_texts(z.read(entry))
             elif n.endswith('.txt'):
-                yield z.read(entry).decode('utf-8-sig')
+                yield z.read(entry).decode('utf-8-sig').replace('\r\n', '\n')
 
 
 def chips(amount):
@@ -43,12 +43,16 @@ def observation(raw):
     stack = {name: chips(value) for name, value in SEATS.findall(before)}
     live = set(stack)
     invest = Counter()
+    dead_ante = Counter()
+    seen_action = False
     for name, posting, amount in re.findall(
         r'^(.+?): posts (small blind|big blind|the ante) ([\d,]+)', before, re.M
     ):
         stack[name] -= chips(amount)
         if posting != 'the ante':
             invest[name] += chips(amount)
+        else:
+            dead_ante[name] += chips(amount)
     street = 0
     saw_flop = False
     opportunity = voluntary = raise_hit = False
@@ -61,10 +65,19 @@ def observation(raw):
         if street == 0 and line.startswith('Uncalled bet ('):
             m = re.fullmatch(r'Uncalled bet \(([\d,]+)\) returned to (.+)', line)
             stack[m[2]] += chips(m[1])
-            invest[m[2]] -= chips(m[1])
+            others=live-{m[2]}
+            is_ante=(not seen_action and len(others)==1 and
+                     all(stack[n]==0 and invest[n]==0 for n in others) and
+                     chips(m[1])==dead_ante[m[2]]-dead_ante[next(iter(others))] and
+                     chips(m[1])!=invest[m[2]])
+            if is_ante:
+                dead_ante[m[2]]-=chips(m[1])
+            else:
+                invest[m[2]]-=chips(m[1])
         m = MOVE.match(line)
         if not m:
             continue
+        seen_action = True
         actor, verb, amount, to = m.groups()
         if street == 0:
             still_betting = [p for p in live if p != actor and stack[p] > 0]
