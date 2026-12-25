@@ -2,14 +2,13 @@
 Usage: python -m audit2.filters.compare ARCHIVE.zip BASELINE.sqlite3 [--full]
 """
 import argparse
-import collections
 import itertools
 import json
 import sqlite3
 from pathlib import Path
 
 from audit2.filters.raw_oracle import EVENTS, hands, parse
-from explorer import explore, scope
+from explorer import scope
 from line_filters import register as register_lines
 from stack_analytics import register as register_stacks
 

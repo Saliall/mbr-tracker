@@ -1,9 +1,9 @@
 """Read-only timeline adapter for finished, locally archived hands."""
 
-import re
 from types import SimpleNamespace
 
-from core import HEADER, cards, integer
+from core import HEADER, integer
+from dealt_holding import cards as dealt_cards
 from decision_state import actual, decisions, pots
 from night_analyzer import supported
 from night_archive import equity_reason
@@ -32,8 +32,7 @@ def build_replay(raw, seats, bb, stage=None):
         anchors = {}
         decision_state = "recorded_only"
 
-    deal = re.search(r"^Dealt to Hero \[([^\]\n]+)\]\s*$", raw, re.MULTILINE)
-    hole = list(cards(deal[1])) if deal else []
+    hole = list(dealt_cards(raw) or ())
     positions = next(iter(anchors.values()), {}).get("players", {})
     seats = [
         dict(s, position=positions.get(s["name"], {}).get("position") or s["position"])
