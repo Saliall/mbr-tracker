@@ -1,0 +1,182 @@
+{
+  "product_commit": "aaf38a143953226b97499ee5d2d5eaeb9ba5cd3e",
+  "dist_sha256": "9654706e00fb513cfaad24d55c2970a924e274b08013a81e0bb8994506e38072",
+  "platform": "Linux / Qt 6.12.1 / offscreen",
+  "full_corpus": false,
+  "en": {
+    "holdings": {
+      "pass": true,
+      "proven_groups": 4,
+      "checked_frames": 63,
+      "matrix_known": 1
+    },
+    "ev_help": {
+      "pass": true,
+      "metric_title": true,
+      "legend_title": true,
+      "language": "en"
+    },
+    "cash_numbers": {
+      "pass": true,
+      "known": 1,
+      "confirmed": 0,
+      "missing_cells": 5,
+      "roi_tile_missing": true
+    },
+    "cash_advice": {
+      "pass": true,
+      "mentions_missing_or_conflicting_amounts": true
+    }
+  },
+  "ru": {
+    "holdings": {
+      "pass": true,
+      "proven_groups": 4,
+      "checked_frames": 63,
+      "matrix_known": 1
+    },
+    "ev_help": {
+      "pass": true,
+      "metric_title": true,
+      "legend_title": true,
+      "language": "ru"
+    },
+    "cash_numbers": {
+      "pass": true,
+      "known": 1,
+      "confirmed": 0,
+      "missing_cells": 5,
+      "roi_tile_missing": true
+    },
+    "cash_advice": {
+      "pass": true,
+      "mentions_missing_or_conflicting_amounts": true
+    }
+  },
+  "presets": {
+    "cases": {
+      "nonexistent_date": {
+        "pass": true,
+        "rejected_before_application": true,
+        "active_limit_preserved": true,
+        "ranked_page_preserved": true,
+        "seconds": 0.706
+      },
+      "hex_stack": {
+        "pass": true,
+        "rejected_before_application": true,
+        "active_limit_preserved": true,
+        "ranked_page_preserved": true,
+        "seconds": 0.58
+      },
+      "dot_limit": {
+        "pass": true,
+        "rejected_before_application": true,
+        "active_limit_preserved": true,
+        "ranked_page_preserved": true,
+        "seconds": 0.589
+      },
+      "free_limit": {
+        "pass": true,
+        "rejected_before_application": true,
+        "active_limit_preserved": true,
+        "ranked_page_preserved": true,
+        "seconds": 0.494
+      },
+      "zero_limit": {
+        "pass": true,
+        "rejected_before_application": true,
+        "active_limit_preserved": true,
+        "ranked_page_preserved": true,
+        "seconds": 0.504
+      },
+      "unknown_position": {
+        "pass": true,
+        "rejected_before_application": true,
+        "active_limit_preserved": true,
+        "ranked_page_preserved": true,
+        "seconds": 0.52
+      },
+      "valid_leap_and_decimal": {
+        "pass": true,
+        "positive_controls_applied": 2,
+        "seconds": 0.527
+      },
+      "nonstandard_limit_position": {
+        "pass": true,
+        "positive_controls_applied": 2,
+        "seconds": 0.689
+      }
+    }
+  },
+  "walkthrough": {
+    "cases": {
+      "global_net_bounds": {
+        "pass": true,
+        "inverted_rejected": true,
+        "equal_allowed": true,
+        "seconds": 0.484
+      },
+      "global_delta_bounds": {
+        "pass": true,
+        "inverted_rejected": true,
+        "equal_allowed": true,
+        "seconds": 0.296
+      },
+      "stack_cross_sort": {
+        "pass": true,
+        "rows": 35,
+        "distinct_bands": 7,
+        "seconds": 0.463
+      },
+      "paging": {
+        "pass": true,
+        "raw_cohort": 2319,
+        "exact_page_ids": 200,
+        "two_boundary_neighbors": true,
+        "seconds": 1.336
+      },
+      "back_to_origin": {
+        "pass": true,
+        "origin_restored": true,
+        "seconds": 0.398
+      },
+      "late_success": {
+        "pass": true,
+        "held_real_reply": true,
+        "late_error": false,
+        "old_rows_clickable": false,
+        "seconds": 1.012
+      },
+      "late_failure": {
+        "pass": true,
+        "held_real_reply": true,
+        "late_error": true,
+        "old_rows_clickable": false,
+        "seconds": 0.832
+      },
+      "rapid_stage_and_selection": {
+        "pass": true,
+        "median_burst_s": 0.802,
+        "p95_burst_s": 0.875,
+        "python_qt_host_rss_kib_first_last_peak": [
+          236864,
+          221044,
+          236864
+        ],
+        "bursts": 8,
+        "stage_switches": 32,
+        "exact_rank_comparisons": 800,
+        "elapsed_seconds": 6.56,
+        "seconds": 6.622
+      }
+    },
+    "bridge_requests": {
+      "status": 1,
+      "report": 1,
+      "explore": 48,
+      "leak": 1,
+      "replay": 4
+    }
+  }
+}
