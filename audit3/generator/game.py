@@ -29,7 +29,7 @@ def rank(cards):
     return (0,*sorted(count,reverse=True)[:5])
 def ring(seats,start):
     return [s for s in sorted(seats) if s>=start]+[s for s in sorted(seats) if s<start]
-def deal(r,occ,stacks,btn,sb,bb,ante,kind):
+def deal(r,occ,stacks,btn,sb,bb,ante,kind,mask=False):
     seats=sorted(occ); wheel=ring(seats,btn); n=len(seats)
     small,big=(wheel[0],wheel[1]) if n==2 else (wheel[1],wheel[2])
     pre=ring(seats,big+1); post=ring(seats,btn+1)
@@ -99,7 +99,7 @@ def deal(r,occ,stacks,btn,sb,bb,ante,kind):
                 current=max((live[x] for x in survivors() if x!=s),default=0)
                 if live[s]>=current:break
             pending.discard(s);due=max(0,current-live[s]);cap=live[s]+trail[s]
-            allowed=(len(able())>=2 and cap>current and (s not in acted or current-acted[s]>=minraise))
+            allowed=(any(x!=s and live[x]+trail[x]>current for x in able()) and cap>current and (s not in acted or current-acted[s]>=minraise))
             # Intent before table-stakes/minimum-raise legality is applied.
             intent='call'; u=r.random()
             if kind=='normal':
@@ -180,7 +180,7 @@ def deal(r,occ,stacks,btn,sb,bb,ante,kind):
     if len(pots)>2:tags.add('multiple_side_pots')
     if len(remaining)>2:tags.add('multiway_showdown')
     if len(remaining)>1:
-        if kind!='muck':reveal()
+        if kind!='muck' or any(trail[s]==0 for s in remaining):reveal()
         else:
             for s in remaining:
                 if wins[s] and s not in exposed:out.append(f'{occ[s]}: shows ['+' '.join(cards[s])+']');exposed.add(s)
@@ -206,4 +206,15 @@ def deal(r,occ,stacks,btn,sb,bb,ante,kind):
             # Highest layer containing victim's chips; may stop inside a merged slab.
             p=next(p for p in pots if p[3]>=tot[s])
             kos[occ[s]]=[occ[t] for t in p[2]]
-    return out,sorted(tags),kos
+    # Missing disclosure in an incomplete export is not a physical muck at all-in.
+    hidden={}
+    candidates=[s for s in post if occ[s]!='Hero' and s in exposed]
+    if mask and candidates and any(trail[s]==0 for s in remaining):
+        s=candidates[0];who=occ[s];hidden[who]=' '.join(cards[s])
+        out=[line for line in out if not line.startswith(f'{who}: shows [')]
+        for i,line in enumerate(out):
+            if line.startswith(f'Seat {s}: {who}') and ' showed [' in line:
+                out[i]=line.split(' showed [',1)[0]+' '+(f'won ({wins[s]})' if wins[s] else 'lost')
+        tags.add('partial_export_missing_exposed_cards')
+    return out,sorted(tags),kos,hidden
+
