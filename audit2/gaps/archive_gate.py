@@ -92,8 +92,10 @@ def run(c,hands,summaries,extended):
                 assert detail['profit_hour'] is None if not secs else cents(detail['profit_hour'],profit*3600/secs)
                 for st in ('rush','final'):
                     assert handlist(c,{**q,'stage':st})=={i for i in allids if stages[i]==st};result['session_stage_exact_lists']+=1
+    from audit2.gaps.transitions import run as check_transitions
+    result.update(check_transitions(c,hands,summaries))
     if not extended:return result
-    edges=(7.5,10,19,23.75,41);spec={'basis':'hero','edges':list(edges)};bins=defaultdict(set);pairs=defaultdict(Counter);eligible=defaultdict(Counter);direct=set()
+    by_stat=defaultdict(Counter);edges=(7.5,10,19,23.75,41);spec={'basis':'hero','edges':list(edges)};bins=defaultdict(set);pairs=defaultdict(Counter);eligible=defaultdict(Counter);direct=set()
     for ident,(_,_,raw) in hands.items():
         st=stages[ident];head=raw.splitlines()[0];amt=int(re.search(r'Seat \d+: Hero \(([\d,]+) in chips\)',raw)[1].replace(',',''));bb=int(re.search(r'/([\d,]+)\(',head)[1].replace(',',''));k=sum(amt>=edge*bb for edge in edges);bins[st,k].add(ident)
         acts=raw.split('*** HOLE CARDS ***')[1].split('***')[0];before=[];is_direct=False
@@ -113,17 +115,17 @@ def run(c,hands,summaries,extended):
             k=row['band'];assert row['n']==len(bins[st,k]);assert row['share']==100*len(bins[st,k])/sum(len(v) for (a,b),v in bins.items() if a==st)
             assert handlist(c,{**q,'stack_filter':{'spec':spec,'cells':[{'band':k}]}})==bins[st,k];result['stack_exact_lists']+=1
             for stat,o in eligible[st,('band',k)].items():
-                assert row['counts'][stat]==[pairs[st,('band',k)][stat],o];result['stack_weighted_pairs']+=1
+                assert row['counts'][stat]==[pairs[st,('band',k)][stat],o];result['stack_weighted_pairs']+=1;by_stat[stat][st+'_nonempty_bands']+=1
         for templ in templates[st]:
             key=templ['id'];control=templ['baseScope'];assert not control or key=='blind';group=('blind' if key=='blind' else 'all',0)
             fields=sorted({x for b in templ['blocks'] for x in b.get('stats',[])})
             if not fields:continue
             metric=explore(c,{**q,'popup_scope':control,'popup_stats':fields,'popup_group':'total'})['rows']['total'];assert metric['hands']==sum(a==st and (key!='blind' or i in direct) for i,a in stages.items())
             for stat in fields:
-                assert metric['stats'].get(stat,[0,0])==[pairs[st,group][stat],eligible[st,group][stat]],(st,key,stat);result['popup_pairs']+=1
+                assert metric['stats'].get(stat,[0,0])==[pairs[st,group][stat],eligible[st,group][stat]],(st,key,stat);result['popup_pairs']+=1;by_stat[stat][st+'_template_totals']+=1
             result['popup_rate_families']+=1
     from audit2.gaps.stack_paths import run as check_stack_paths
-    result.update(check_stack_paths(c,hands,stages))
+    result.update(check_stack_paths(c,hands,stages));result['stat_cells']=by_stat
     return result
 
 

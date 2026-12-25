@@ -60,9 +60,9 @@
     "limit": "Hero start basis; 2 stages, 5 nonuniform BB edges, selected band unions; not every role basis, UI combination or invalid metadata."
   },
   "FEATURE:stack analytics:row graph": {
-    "evidence": "audit2/gaps/archive_gate.py; small.json; stack_paths.py: 12 exact band ID sets, 8 exact unions, weighted raw pairs; 48 windows independently repriced from hand actions.",
+    "evidence": "audit2/gaps/stack_paths.py; small.json: 16,050 aggregate points plus 35,178 individual band-line points, exact membership and ordering at 48 chip/BB windows.",
     "status": "NEW_FOCUSED",
-    "limit": "Hero start basis; 2 stages, 5 nonuniform BB edges, selected band unions; not every role basis, UI combination or invalid metadata."
+    "limit": "Only Hero starting stack; 5 chosen edges and selected unions/windows; no arbitrary role or frontend unit toggle claim."
   },
   "FEATURE:popup template:rush:opening": {
     "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
@@ -235,13 +235,458 @@
     "limit": "Independent chart check covers chips/BB and listed windows, not all controls; USD chronology checked separately for sessions."
   },
   "FEATURE:tournaments and Rush→Final:places first/top3/other": {
-    "evidence": "audit2/gaps/archive_gate.py; small.json; session-wide finishing places and first/top-three rates from raw source summaries.",
+    "evidence": "audit2/gaps/transitions.py and archive_gate.py: source summary 2059 large / 72 small Final places on clear headers; all selected session placements checked in small gate.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Validates session interpretation across all placements; narrower tournament Final-only result population validated separately."
+    "limit": "Known Final-only outcomes and all-session summary populations separately; incomplete or conflicting sources not universally inferable."
   },
   "FEATURE:data and operation scope:Rush/Final/unknown stage": {
     "evidence": "tests/test_audit2_stage_order.py; poker synthetic time-order counterexamples, new import/reopen rollback; no matching contradiction in 83 short hands in large archive.",
     "status": "ADDITIONAL_FOCUSED",
     "limit": "Historical equal timestamps and shortest ambiguous headers do not certify every possible transition."
+  },
+  "STAT:Preflop:VPIP": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:PFR": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Call vs open": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Fold vs open": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=2, rush_nonempty_bands=6, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Call vs Steal": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Fold vs Steal": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Call push": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, rush_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Call direct push": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Fold direct push": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Call direct push · Covered": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=5, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Showdown:WWSF": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Showdown:WTSD": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Showdown:W$SD": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Push": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, rush_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:RFI": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=2, rush_nonempty_bands=6, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Open push": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=3, rush_nonempty_bands=6, rush_template_totals=3. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Steal": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Limp": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=2, rush_nonempty_bands=6, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Cold call": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=2, rush_nonempty_bands=6, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:3bet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=3, rush_nonempty_bands=6, rush_template_totals=3. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Rejam": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=5, rush_nonempty_bands=6, rush_template_totals=4. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Iso": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Postflop:Check raise": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:River:River check-raise": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=1, rush_nonempty_bands=4, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Showdown:WTSD postflop": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:3Bet vs Steal": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Flop:Flop donk": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Flop:Fold vs flop cbet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Flop:Flop check-raise": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=6, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Flop:Flop cbet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=5, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Flop:Missed Flop cbet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=5, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Squeeze": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=2, rush_nonempty_bands=5, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Call direct push · Cover": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=5, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Fold vs 3bet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=4, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Call vs 3bet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=4, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:4bet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=4, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Turn:Delayed Turn cbet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=1, final_template_totals=1, rush_nonempty_bands=4, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Turn:Turn cbet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=4, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:River:River cbet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=1, final_template_totals=1, rush_nonempty_bands=4, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Turn:Turn check-raise": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=5, final_template_totals=1, rush_nonempty_bands=4, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Turn:Fold vs Turn cbet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=3, final_template_totals=1, rush_nonempty_bands=3, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Turn:Turn probe": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=3, final_template_totals=1, rush_nonempty_bands=4, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:River:Fold vs River cbet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=1, final_template_totals=1, rush_nonempty_bands=2, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Fold vs 4bet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_template_totals=2, rush_nonempty_bands=1, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Call vs 4bet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_template_totals=2, rush_nonempty_bands=1, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Call direct push · Equal": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_template_totals=1, rush_nonempty_bands=1, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:Raise": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Preflop:PFR legal": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Flop:Flop bet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Flop:Flop fold facing wager": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Flop:Flop raise": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Turn:Turn bet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:River:River bet": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:River:River fold facing wager": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=5. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Turn:Turn fold facing wager": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=5. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:Turn:Turn raise": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=5. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "STAT:River:River raise": {
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+  },
+  "FEATURE:tournaments and Rush→Final:starting stack BB/chips": {
+    "evidence": "audit2/gaps/transitions.py; real.json and small.json: 2057/72 clean observed Rush→Final prefixes, stack BB, chip share, rank, bins, first candidate ID; first-observed source dates checked.",
+    "status": "NEW_FOCUSED",
+    "limit": "Complete replay of clean observed prefixes, not proof of actual first dealt hand. 40 large and 1 small tournaments with ambiguous header formats omitted from this narrower check."
+  },
+  "FEATURE:tournaments and Rush→Final:bins and day": {
+    "evidence": "audit2/gaps/transitions.py; real.json and small.json: 2057/72 clean observed Rush→Final prefixes, stack BB, chip share, rank, bins, first candidate ID; first-observed source dates checked.",
+    "status": "NEW_FOCUSED",
+    "limit": "Complete replay of clean observed prefixes, not proof of actual first dealt hand. 40 large and 1 small tournaments with ambiguous header formats omitted from this narrower check."
+  },
+  "FEATURE:tournaments and Rush→Final:confirmed vs probable": {
+    "evidence": "audit2/gaps/transitions.py; real.json and small.json: 2057/72 clean observed Rush→Final prefixes, stack BB, chip share, rank, bins, first candidate ID; first-observed source dates checked.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Complete replay of clean observed prefixes, not proof of actual first dealt hand. 40 large and 1 small tournaments with ambiguous header formats omitted from this narrower check."
+  },
+  "FEATURE:tournaments and Rush→Final:first Final replay / all tournament hands": {
+    "evidence": "audit2/gaps/transitions.py: verified first-candidate ID against source on 2057+72 clean prefixes; no UI replay or return claim.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Rendered archive filter, all-hand sequence and replay return not tested by this gate."
+  },
+  "FEATURE:research option:pre_event=limp": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=open": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=call_open": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=threebet": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=fourbet": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=squeeze": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=fold_threebet": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=push": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=call_push": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=open_push": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=cold_call": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=rejam": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=call_direct_push": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:pre_event=fold_fourbet": {
+    "evidence": "audit2/filters/raw_oracle.py + compare.py: source exact membership separately on 104937/3527; positive large archive; 21 factor pairs on small across all events.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only. Not a proof of opportunities, all tied actions or all local/global combinations; complex multiway bounds remain sampled."
+  },
+  "FEATURE:research option:post_action=cbet": {
+    "evidence": "audit2/filters/post_events.py: raw source exact IDs per street plus any-street on 104937 + 3527.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only, different street populations; does not validate all decision denominators, IP/OOP combinations or native pathway."
+  },
+  "FEATURE:research option:post_action=fold_cbet": {
+    "evidence": "audit2/filters/post_events.py: raw source exact IDs per street plus any-street on 104937 + 3527.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only, different street populations; does not validate all decision denominators, IP/OOP combinations or native pathway."
+  },
+  "FEATURE:research option:post_action=check_raise": {
+    "evidence": "audit2/filters/post_events.py: raw source exact IDs per street plus any-street on 104937 + 3527.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only, different street populations; does not validate all decision denominators, IP/OOP combinations or native pathway."
+  },
+  "FEATURE:research option:post_action=missed_cbet": {
+    "evidence": "audit2/filters/post_events.py: raw source exact IDs per street plus any-street on 104937 + 3527.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only, different street populations; does not validate all decision denominators, IP/OOP combinations or native pathway."
+  },
+  "FEATURE:research option:post_action=delayed_cbet": {
+    "evidence": "audit2/filters/post_events.py: raw source exact IDs per street plus any-street on 104937 + 3527.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only, different street populations; does not validate all decision denominators, IP/OOP combinations or native pathway."
+  },
+  "FEATURE:research option:post_action=turn_probe": {
+    "evidence": "audit2/filters/post_events.py: raw source exact IDs per street plus any-street on 104937 + 3527.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hits only, different street populations; does not validate all decision denominators, IP/OOP combinations or native pathway."
+  },
+  "FEATURE:research filter:table_players 2..9": {
+    "evidence": "audit2/filters/compare.py: small source event × dealt-players factor pair comparisons.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Selected values/interactions; no certification of all sizes and malformed rosters."
+  },
+  "FEATURE:research filter:holding all 169": {
+    "evidence": "audit2/filters/compare.py: small combinatorial event intersections with AA/AQo.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Only chosen holdings exercised by new gate; not a new whole 169-class semantic oracle."
+  },
+  "FEATURE:global filter:legacy level": {
+    "evidence": "audit2/filters/compare.py: 14 preflop event memberships with pairwise tested legacy level combinations on 3527 source hands.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Selected level only; legacy formatting, missing level and every independent BB overlap not exhaustively tested."
+  },
+  "FEATURE:research filter:net_min/max": {
+    "evidence": "audit2/ux/native_gate.py: from rendered research panel move each pair and inspect resulting query/visible state; audit2/ux/baseline.json.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Native selected inputs; independently recorded numerical edge membership separate from UI."
+  },
+  "FEATURE:research filter:delta_min/max": {
+    "evidence": "audit2/ux/native_gate.py: from rendered research panel move each pair and inspect resulting query/visible state; audit2/ux/baseline.json.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Native selected inputs; independently recorded numerical edge membership separate from UI."
+  },
+  "FEATURE:stack analytics:positions": {
+    "evidence": "audit2/ux/native_gate.py: native positions × stacks and stack band reverse sorting; red/green.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Observed interaction, not all shapes of the underlying cross-partition."
+  },
+  "FEATURE:stack analytics:cross-tab": {
+    "evidence": "audit2/ux/native_gate.py: native positions × stacks and stack band reverse sorting; red/green.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Observed interaction, not all shapes of the underlying cross-partition."
+  },
+  "FEATURE:replayer:virtual summary pages": {
+    "evidence": "audit2/ux/native_gate.py: 2319 five-dealt Rush source hands, first two 100-item pages, IDs around 99/100.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Only beginning of actual archive/paging; not all source paths."
   }
 }
