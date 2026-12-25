@@ -10,7 +10,7 @@ from auditio import digest,freeze,writej
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True,type=Path);p.add_argument('--gate',required=True,type=Path);p.add_argument('--actual',required=True,type=Path);p.add_argument('--product',type=Path,default=Path(__file__).resolve().parents[2]);p.add_argument('--language',choices=('ru','en'),default='ru');p.add_argument('--width',type=int,default=1366);p.add_argument('--height',type=int,default=768);p.add_argument('--out',required=True,type=Path);a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True,type=Path);p.add_argument('--gate',required=True,type=Path);p.add_argument('--actual',required=True,type=Path);p.add_argument('--product',type=Path,default=Path(__file__).resolve().parents[2]);p.add_argument('--semantic-help-only',action='store_true');p.add_argument('--language',choices=('ru','en'),default='ru');p.add_argument('--width',type=int,default=1366);p.add_argument('--height',type=int,default=768);p.add_argument('--out',required=True,type=Path);a=p.parse_args()
     freeze(a.gate,a.root)
     cap=json.loads((a.actual/'capture.json').read_text());assert cap['gate_sha256']==digest(a.gate)
     os.environ['LOCALAPPDATA']=str((a.actual/'isolated').resolve());sys.path.insert(0,str(a.product.resolve()));import desktop
@@ -42,7 +42,21 @@ def main():
                     wait("!!document.querySelector('.financial-results tfoot')")
                     receipt['finance']=js("Array.from(document.querySelectorAll('.financial-results tr')).map(r=>Array.from(r.cells,c=>c.innerText))")
                     receipt['metrics']=js("Array.from(document.querySelectorAll('.metric'),n=>n.innerText)")
+                    if a.semantic_help_only:
+                        receipt['overview_titles']=js("Array.from(document.querySelectorAll('.metric'),n=>n.title)")
                     js("document.querySelector('[data-workspace=Hands]').click()")
+                    if a.semantic_help_only:
+                        wait("!!document.querySelector('details.hand-filters > summary')")
+                        js("document.querySelector('details.hand-filters > summary').click()")
+                        receipt['filters_open']=wait("document.querySelector('details.hand-filters').open")
+                        receipt['filter_help']=js("document.querySelector('details.hand-filters').innerText")
+                        lower=lambda t:t.lower()
+                        aev,rate=map(lower,(receipt['overview_titles'][2],receipt['overview_titles'][4]))
+                        helptext=lower(receipt['filter_help'])
+                        tokens=({'ev':['ретроспектив','конечных претендентов','дроб','без полного расчёта','не оценка стратегии'],'rate':['ретроспектив','без полного расчёта','не оценка стратегии'],'filter':['весь стек','после возврата','раннюю декларацию']} if a.language=='ru' else {'ev':['retrospective','final eligible','fractional','fallback','not strategy'],'rate':['retrospective','fallback','not strategy'],'filter':['full stack','after uncalled returns','earlier all-in declaration']})
+                        receipt['checks']={k:{w:w in text for w in parts} for (k,parts),text in zip(tokens.items(),[aev,rate,helptext],strict=True)}
+                        assert all(all(items.values()) for items in receipt['checks'].values()),receipt['checks']
+                        receipt['rendered']=True;return
                     ids="Array.from(document.querySelectorAll('.history-grid tbody .history-link:not(.replay-shortcut)'),b=>b.innerText)"
                     for stage in ['Rush','Final']:
                         js("Array.from(document.querySelectorAll('button')).find(b=>b.innerText.trim()==="+json.dumps(stage)+"&&b.hasAttribute('aria-pressed')).click()")
