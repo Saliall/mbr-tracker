@@ -1,0 +1,247 @@
+{
+  "FEATURE:sessions:gap grouping": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; 87 independent starts/ends/totals across 5 gaps; 14 exact stage ID lists at 30 min. Real archive: 104937 hands / 4006 summaries; 2796 windows, source start/end/tournament/hand counts and profits at 5 gaps (real.json).",
+    "status": "NEW_FOCUSED",
+    "limit": "Closed for the tested complete, matched archive; no claim about absent/corrupt timestamps or native calendar UI."
+  },
+  "FEATURE:sessions:both stages session counts": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; 87 independent starts/ends/totals across 5 gaps; 14 exact stage ID lists at 30 min. Real archive: 104937 hands / 4006 summaries; 2796 windows, source start/end/tournament/hand counts and profits at 5 gaps (real.json).",
+    "status": "NEW_FOCUSED",
+    "limit": "Closed for the tested complete, matched archive; no claim about absent/corrupt timestamps or native calendar UI."
+  },
+  "FEATURE:sessions:duration and volume": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; 87 independent starts/ends/totals across 5 gaps; 14 exact stage ID lists at 30 min. Real archive: 104937 hands / 4006 summaries; 2796 windows, source start/end/tournament/hand counts and profits at 5 gaps (real.json).",
+    "status": "NEW_FOCUSED",
+    "limit": "Closed for the tested complete, matched archive; no claim about absent/corrupt timestamps or native calendar UI."
+  },
+  "FEATURE:sessions:session history/pagination": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; 87 independent starts/ends/totals across 5 gaps; 14 exact stage ID lists at 30 min.",
+    "status": "NEW_FOCUSED",
+    "limit": "Closed for the tested complete, matched archive; no claim about absent/corrupt timestamps or native calendar UI."
+  },
+  "FEATURE:sessions:financial coverage": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact report payouts-costs across groups, verified placements and profit/hour at 30 min. Real archive: 104937 hands / 4006 summaries; 2796 windows, source start/end/tournament/hand counts and profits at 5 gaps (real.json).",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Missing or mutually contradictory financial/time evidence not independently modeled in this source gate."
+  },
+  "FEATURE:stack analytics:hero starting stack": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; stack_paths.py: 12 exact band ID sets, 8 exact unions, weighted raw pairs; 48 windows independently repriced from hand actions.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hero start basis; 2 stages, 5 nonuniform BB edges, selected band unions; not every role basis, UI combination or invalid metadata."
+  },
+  "FEATURE:stack analytics:custom positive BB boundaries": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; stack_paths.py: 12 exact band ID sets, 8 exact unions, weighted raw pairs; 48 windows independently repriced from hand actions.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hero start basis; 2 stages, 5 nonuniform BB edges, selected band unions; not every role basis, UI combination or invalid metadata."
+  },
+  "FEATURE:stack analytics:stacks": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; stack_paths.py: 12 exact band ID sets, 8 exact unions, weighted raw pairs; 48 windows independently repriced from hand actions.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hero start basis; 2 stages, 5 nonuniform BB edges, selected band unions; not every role basis, UI combination or invalid metadata."
+  },
+  "FEATURE:stack analytics:hand share": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; stack_paths.py: 12 exact band ID sets, 8 exact unions, weighted raw pairs; 48 windows independently repriced from hand actions.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hero start basis; 2 stages, 5 nonuniform BB edges, selected band unions; not every role basis, UI combination or invalid metadata."
+  },
+  "FEATURE:stack analytics:weighted rate": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; stack_paths.py: 12 exact band ID sets, 8 exact unions, weighted raw pairs; 48 windows independently repriced from hand actions.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hero start basis; 2 stages, 5 nonuniform BB edges, selected band unions; not every role basis, UI combination or invalid metadata."
+  },
+  "FEATURE:stack analytics:hand list": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; stack_paths.py: 12 exact band ID sets, 8 exact unions, weighted raw pairs; 48 windows independently repriced from hand actions.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hero start basis; 2 stages, 5 nonuniform BB edges, selected band unions; not every role basis, UI combination or invalid metadata."
+  },
+  "FEATURE:stack analytics:chosen multi cells": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; stack_paths.py: 12 exact band ID sets, 8 exact unions, weighted raw pairs; 48 windows independently repriced from hand actions.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hero start basis; 2 stages, 5 nonuniform BB edges, selected band unions; not every role basis, UI combination or invalid metadata."
+  },
+  "FEATURE:stack analytics:row graph": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; stack_paths.py: 12 exact band ID sets, 8 exact unions, weighted raw pairs; 48 windows independently repriced from hand actions.",
+    "status": "NEW_FOCUSED",
+    "limit": "Hero start basis; 2 stages, 5 nonuniform BB edges, selected band unions; not every role basis, UI combination or invalid metadata."
+  },
+  "FEATURE:popup template:rush:opening": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:blind": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:steal": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:cold": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:three": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:responses": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:limp": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:push": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:cbet": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:vscbet": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:delay": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:checkraise": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:showdown": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:rush:results": {
+    "evidence": "tests/test_audit2_popup_coverage.py + audit2/gaps/test_popup_totals.mjs; incomplete per-category profitability red→green.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Shared aggregation path; native per-stage click/return and all-result masking across other scopes not exhaustive."
+  },
+  "FEATURE:popup template:final:opening": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:blind": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:steal": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:cold": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:three": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:responses": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:limp": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:push": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:cbet": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:vscbet": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:delay": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:checkraise": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:showdown": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; exact global rate numerator/denominator for all rate blocks in this template; direct blind scope independently gated from prefixes.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Totals measured on small control, including sparse cells. Not every grouped axis, local edit, specialized C-Bet block or replay. Stage-I opportunity oracle reused only for rate semantics."
+  },
+  "FEATURE:popup template:final:results": {
+    "evidence": "tests/test_audit2_popup_coverage.py + audit2/gaps/test_popup_totals.mjs; incomplete per-category profitability red→green.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Shared aggregation path; native per-stage click/return and all-result masking across other scopes not exhaustive."
+  },
+  "FEATURE:reports/graphs:showdown/non-showdown/unclassified net": {
+    "evidence": "tests/test_audit2_popup_coverage.py plus JS reducer; exact missing/empty/zero states on all 3 category fields, not every graph.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "No new independent classification of all showdown statuses on both archives."
+  },
+  "FEATURE:reports/graphs:compare by position/stack": {
+    "evidence": "audit2/gaps/stack_paths.py; small.json. 16,050 cumulative points in 48 stack-filtered three-window/two-unit graphs.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Programmatic chart points validated for selected hand sets; legend isolation for each individual position/line not covered by this test."
+  },
+  "FEATURE:reports/graphs:BB/100": {
+    "evidence": "audit2/gaps/stack_paths.py; small.json. Raw chip inflows/outflows and each hand’s BB; checks signed chip and BB time series.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Independent chart check covers chips/BB and listed windows, not all controls; USD chronology checked separately for sessions."
+  },
+  "FEATURE:reports/graphs:chip net": {
+    "evidence": "audit2/gaps/stack_paths.py; small.json. Raw chip inflows/outflows and each hand’s BB; checks signed chip and BB time series.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Independent chart check covers chips/BB and listed windows, not all controls; USD chronology checked separately for sessions."
+  },
+  "FEATURE:reports/graphs:cumulative and range graphs": {
+    "evidence": "audit2/gaps/stack_paths.py; small.json. Raw chip inflows/outflows and each hand’s BB; checks signed chip and BB time series.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Independent chart check covers chips/BB and listed windows, not all controls; USD chronology checked separately for sessions."
+  },
+  "FEATURE:reports/graphs:BB/chips/USD and units": {
+    "evidence": "audit2/gaps/stack_paths.py; small.json. Raw chip inflows/outflows and each hand’s BB; checks signed chip and BB time series.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Independent chart check covers chips/BB and listed windows, not all controls; USD chronology checked separately for sessions."
+  },
+  "FEATURE:tournaments and Rush→Final:places first/top3/other": {
+    "evidence": "audit2/gaps/archive_gate.py; small.json; session-wide finishing places and first/top-three rates from raw source summaries.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Validates session interpretation across all placements; narrower tournament Final-only result population validated separately."
+  },
+  "FEATURE:data and operation scope:Rush/Final/unknown stage": {
+    "evidence": "tests/test_audit2_stage_order.py; poker synthetic time-order counterexamples, new import/reopen rollback; no matching contradiction in 83 short hands in large archive.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Historical equal timestamps and shortest ambiguous headers do not certify every possible transition."
+  }
+}
