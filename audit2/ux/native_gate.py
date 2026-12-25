@@ -1,6 +1,7 @@
 """Rendered desktop / production bridge regression. Supply isolated LOCALAPPDATA, raw ZIP and private output path.
 This harness never prints IDs, cards, player names or screenshots."""
 import argparse
+import io
 import json
 import os
 import re
@@ -14,24 +15,29 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 
 
+def documents(path):
+    with zipfile.ZipFile(path) as z:
+        for i in z.infolist():
+            if i.filename.lower().endswith(".zip"):
+                yield from documents(io.BytesIO(z.read(i)))
+            elif i.filename.lower().endswith(".txt"):
+                yield z.read(i).decode("utf-8-sig",errors="replace")
+
+
 def raw_sample(path):
     # Positively proven 5 seats at a 5-max table; no tracker stage inference.
     keep={}
-    with zipfile.ZipFile(path) as z:
-        for i in z.infolist():
-            if not i.filename.lower().endswith(".txt"):
+    for text in documents(path):
+        for h in re.split(r"(?m)(?=^Poker Hand #BR)",text):
+            lines=h.splitlines()
+            if len(lines)<3 or not re.match(r"^Poker Hand #BR\d+:",lines[0]) or "5-max" not in lines[1]:
                 continue
-            text=z.read(i).decode("utf-8-sig",errors="replace")
-            for h in re.split(r"(?m)(?=^Poker Hand #BR)",text):
-                lines=h.splitlines()
-                if len(lines)<3 or not re.match(r"^Poker Hand #BR\d+:",lines[0]) or "5-max" not in lines[1]:
-                    continue
-                pre=h.split("*** HOLE CARDS ***",1)[0]
-                if len(re.findall(r"(?m)^Seat \d+: .+? \([\d,]+ in chips\)",pre))!=5:
-                    continue
-                hh=re.match(r"Poker Hand #(BR\d+):",lines[0])[1]
-                stamp=re.search(r"\d{4}/\d\d/\d\d \d\d:\d\d:\d\d",lines[0])[0]
-                keep[hh]=stamp
+            pre=h.split("*** HOLE CARDS ***",1)[0]
+            if len(re.findall(r"(?m)^Seat \d+: .+? \([\d,]+ in chips\)",pre))!=5:
+                continue
+            hh=re.match(r"Poker Hand #(BR\d+):",lines[0])[1]
+            stamp=re.search(r"\d{4}/\d\d/\d\d \d\d:\d\d:\d\d",lines[0])[0]
+            keep[hh]=stamp
     seq=sorted(keep);seq.sort(key=keep.get,reverse=True)
     return seq
 
@@ -75,7 +81,7 @@ class Gate:
             pause(55)
         def nav(name):click('[data-workspace="'+name+'"]')
         def field(selector,val):
-            assert js("""(()=>{const e=%s;if(!e||e.disabled)return false;const p=e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;
+            assert js("""(()=>{const e=%s;if(!e||e.disabled)return false;const p=e.tagName==='SELECT'?HTMLSelectElement.prototype:e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
             Object.getOwnPropertyDescriptor(p,'value').set.call(e,%s);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return e.value=== %s})()"""%(q(selector),json.dumps(val),json.dumps(val))),"field unavailable"
         def check(name,fn):
             try:
@@ -141,14 +147,9 @@ class Gate:
                 wait(lambda:js(q(".ix-list-item[aria-current=true]")+"?.dataset.handId")==seq[100],"replay page 2 lost selection")
                 click('.hr-neighbor[aria-label="Previous hand"]')
                 wait(lambda:js(q(".hr-heading h2")+"?.textContent")==seq[99],"previous failed across page boundary")
-                js("(()=>{window.__uxClicks=[];document.addEventListener('click',e=>window.__uxClicks.push([e.target.closest('button')?.getAttribute('aria-label')]));return true})()")
+                wait(lambda:bool(js(q(".hr-arena")+"?.offsetWidth")),"previous hand not yet rendered")
                 click('.hr-neighbor[aria-label="Next hand"]')
-                try:
-                    wait(lambda:js(q(".hr-heading h2")+"?.textContent")==seq[100],"next failed across page boundary",5)
-                except AssertionError:
-                    cur=js(q(".hr-heading h2")+"?.textContent")
-                    print("boundary diagnostic",seq.index(cur) if cur in seq else None, js("window.__uxClicks"),js("[...document.querySelectorAll('.hr-lookup [role=alert]')].map(e=>e.textContent)"),flush=True)
-                    raise
+                wait(lambda:js(q(".hr-heading h2")+"?.textContent")==seq[100],"next failed across page boundary")
                 return {"raw_cohort":len(seq),"exact_page_ids":200,"two_boundary_neighbors":True}
             def back():
                 history()
@@ -160,11 +161,114 @@ class Gate:
                 if actual!="Hands":raise AssertionError("Back to Hands left player on "+str(actual))
                 wait(lambda:len(ids())>0,"origin list page lost")
                 return {"origin_restored":True}
+            def imported(patch,valid=False):
+                history();panel=".research-panel"
+                click(".filter-actions button[type=button]")
+                if not js(q(panel)+".open"):click(panel+" summary")
+                trans=".research-options details:has(textarea)"
+                if not js(q(trans)+".open"):click(trans+" > summary")
+                basic={"position":"","min_bb":"","max_bb":"","buyin":"","date_from":"","date_to":"","level":"","bb_from":"","bb_to":"",**patch}
+                field(trans+" textarea",json.dumps({"version":1,"stage":"rush","basic":basic,"research":{}}))
+                click(trans+" button:last-child")
+                if valid:
+                    assert js(q("#filter-date_from")+".value")==patch["date_from"],"valid leap date not applied"
+                    assert js(q("#filter-min_bb")+".value")==patch["min_bb"],"valid decimal bound not applied"
+                    assert js(q(".wb-scope")+"?.textContent.trim().startsWith('2')"),"scope not updated"
+                    click(".filter-actions button[type=button]")
+                    return {"valid_leap_day_and_decimal_applied":True}
+                flagged=js(q(".research-options [role=alert]")+"?.textContent")
+                if not flagged:
+                    assert js("!!document.querySelector('.wb-scope')"),"control not applied and no rejection"
+                    click(".filter-actions button[type=button]")
+                    raise AssertionError("invalid imported bound silently applied despite missing representable control")
+                assert not js("!!document.querySelector('.wb-scope')"),"invalid preset changed applied scope"
+                click(panel+" summary")
+                return {"rejected_before_application":True}
+            def scaled(n):
+                assert n>521739
+                history()
+                wait(lambda:ids()==[f"BR{10000000+i}" for i in range(100)],"fictional first page mismatch",90)
+                click(rows+" .replay-shortcut")
+                wait(lambda:js(q(".ix-list-item[aria-current=true]")+"?.dataset.handId")=="BR10000000","initial synthetic cursor")
+                height=js(q(".ix-list-track")+".offsetHeight")
+                assert height<n*46,"fixture did not activate scaled scrolling"
+                mounted=[]; exact=0
+                for frac in [1.0,0.5,0.0,1.0]:
+                    js("(()=>{const e="+q(".ix-list-scroll")+";e.scrollTop=(e.scrollHeight-e.clientHeight)*"+str(frac)+";return true})()")
+                    target=n-1 if frac==1 else 0 if frac==0 else n//2
+                    sel=f'.ix-list-item[data-hand-index="{target}"]'
+                    wait(lambda:js(q(sel)+"?.dataset.handId")==f"BR{10000000+target}","deep virtual row mismatch",90)
+                    visible=js("[...document.querySelectorAll('.ix-list-item')].map(e=>[+e.dataset.handIndex,e.dataset.handId])")
+                    assert visible and all(id_==f"BR{10000000+j}" for j,id_ in visible)
+                    mounted.append(len(visible));exact+=len(visible)
+                    click(sel)
+                    wait(lambda:js(q(".hr-heading h2")+"?.textContent")==f"BR{10000000+target}" and bool(js(q(".hr-arena")+"?.offsetWidth")),"deep replay mismatch",90)
+                assert max(mounted)<100
+                assert js(q('.hr-neighbor[aria-label="Next hand"]')+".disabled"),"cursor continued beyond source"
+                return {"rows":n,"logical_track_px":46*n,"rendered_track_px":height,"inspected_anchors":4,"exact_visible_index_id_comparisons":exact,"mounted_rows":mounted,"last_next_disabled":True}
+            def late(error):
+                nav("Hands")
+                if js(q('.hand-filters')+".open"):click(".hand-filters summary")
+                click(".hand-filters summary")
+                field('.hand-filters select[aria-label="Hand filter seats"]',"5")
+                click(".hand-filters summary")
+                wait(lambda:ids()==self.expected[:100],"starting page mismatch")
+                search=root+" input[type=search]"
+                installed=js("""(()=>{const t=qt.webChannelTransport,prev=t.onmessage;
+                if(typeof prev!=='function')return false;
+                const g=window.__auditLate={held:null,used:false,release:err=>{
+                  if(!g.held)return false;const msg=g.held;
+                  if(err){const a=JSON.parse(msg.args[0]);a[1]=null;a[2]='Synthetic delayed read failure';msg.args[0]=JSON.stringify(a)}
+                  prev.call(t,{data:JSON.stringify(msg)});t.onmessage=prev;return true}};
+                t.onmessage=function(ev){const msg=typeof ev.data==='string'?JSON.parse(ev.data):ev.data;
+                 if(!g.used&&msg.type===1&&typeof msg.args?.[0]==='string'){
+                  let a;try{a=JSON.parse(msg.args[0])}catch{}
+                  if(a?.[1]?.count===1&&Array.isArray(a[1].rows)){g.held=msg;g.used=true;return}}
+                 return prev.call(t,ev)};return true})()""")
+                assert installed,"transport timing harness unavailable"
+                field(search,self.expected[21])
+                wait(lambda:js("!!window.__auditLate.held"),"no matching original eligible payload")
+                assert ids()==[],"old clickable rows under waiting state"
+                field(search,self.expected[37])
+                wait(lambda:ids()==[self.expected[37]],"new query did not beat held reply")
+                assert js("window.__auditLate.release("+str(error).lower()+")")
+                pause(160)
+                assert ids()==[self.expected[37]],"obsolete query displaced settled response"
+                assert not js("!!document.querySelector('.archive-history [role=alert]')"),"obsolete error surfaced"
+                field(search,"");wait(lambda:ids()==self.expected[:100],"source restore failed")
+                return {"held_real_reply":True,"late_error":error,"old_rows_clickable":False}
+            def switch_archive():
+                history()
+                assert self.args.alternate_cards
+                needle=self.expected[0]
+                search=root+" input[type=search]"
+                def opened():
+                    field(search,needle)
+                    wait(lambda:ids()==[needle],"same ID not found in active archive")
+                    click(rows+" .replay-shortcut")
+                    wait(lambda:js(q(".ix-list-item[aria-current=true]")+"?.dataset.handId")==needle,"same ID not selected")
+                    click(".hr-heading .btn.ml-auto")
+                    return wait(lambda:js(q(".ix-replay-main pre")+"?.textContent"),"no raw replay")
+                def switch(name):
+                    click(".db-launcher")
+                    click('.db-entry[aria-label="'+name+'"]')
+                    click(".db-inspector-title button")
+                    wait(lambda:js(q(".workspace-database")+"?.textContent")==name,"catalogue switch not confirmed")
+                    assert not js("!!document.querySelector('.floating-replayer')"),"previous archive replay remained"
+                    wait(lambda:bool(js(q(search)+"?.getBoundingClientRect().width")),"source list not restored")
+                original=opened();assert self.args.alternate_cards not in original.split("Dealt to Hero ",1)[1].splitlines()[0]
+                switch("Audit two alternate");alt=opened()
+                assert "Dealt to Hero "+self.args.alternate_cards in alt and original!=alt
+                switch("Main");again=opened();assert again==original
+                click('.floating-replay-title button:last-child')
+                return {"same_id_two_distinct_raw_histories":True,"A_B_A_exact_raw_restoration":True}
             def rapid():
+                assert len(self.expected)>=200,"empty/undersized oracle cannot qualify a rendered list"
                 history()
                 sel='.workspace-stages[aria-label="Game stage"] button'
-                start=time.monotonic()
+                start=time.monotonic(); bursts=[]; rss=[]
                 for i in range(self.args.cycles):
+                    tick=time.monotonic()
                     for j in [1,0,1,0]:
                         assert js("(()=>{const b=document.querySelectorAll("+json.dumps(sel)+")["+str(j)+"];b.click();return true})()")
                         pause(38 if j==1 else 120)
@@ -173,9 +277,24 @@ class Gate:
                     click(".hand-filters summary");field('.hand-filters select[aria-label="Hand filter seats"]',"5")
                     click(".hand-filters summary")
                     wait(lambda:ids()==self.expected[:100],"superseded selection shown after burst")
-                return {"bursts":self.args.cycles,"stage_switches":4*self.args.cycles,"exact_rank_comparisons":100*self.args.cycles,"elapsed_seconds":round(time.monotonic()-start,2)}
+                    bursts.append(time.monotonic()-tick)
+                    if Path("/proc/self/status").is_file():
+                        rss.append(int(re.search(r"VmRSS:\s+(\d+)",Path("/proc/self/status").read_text())[1]))
+                return {"median_burst_s":round(sorted(bursts)[len(bursts)//2],3),"p95_burst_s":round(sorted(bursts)[int(.95*(len(bursts)-1))],3),"python_qt_host_rss_kib_first_last_peak":[rss[0],rss[-1],max(rss)] if rss else None,"bursts":self.args.cycles,"stage_switches":4*self.args.cycles,"exact_rank_comparisons":100*self.args.cycles,"elapsed_seconds":round(time.monotonic()-start,2)}
             try:
                 ready()
+                if self.args.preset_only:
+                    for case,patch in [("nonexistent_date",{"date_from":"2026-02-31"}),("hex_stack",{"min_bb":"0x10"})]:
+                        check(case,lambda p=patch:imported(p))
+                    check("valid_leap_and_decimal",lambda:imported({"date_from":"2024-02-29","min_bb":"0.5"},True))
+                    self.args.output.write_text(json.dumps({"cases":facts},indent=2)+"\n")
+                    app.exit(int(not all(x["pass"] for x in facts.values())));return
+                if self.args.scale_size:
+                    check("scaled_virtual_replay",lambda:scaled(self.args.scale_size))
+                    result={"cases":facts,"bridge_requests":dict(self.requests)}
+                    self.args.output.write_text(json.dumps(result,indent=2)+"\n")
+                    app.exit(int(not all(x["pass"] for x in facts.values())))
+                    return
                 if not self.args.only_stress:
                     check("global_net_bounds",lambda:inverted("Net min","Net max"))
                     check("global_delta_bounds",lambda:inverted("Net minus EV min","Net minus EV max"))
@@ -184,6 +303,9 @@ class Gate:
                     if js("!!document.querySelector('.floating-replay-title')"):click('.floating-replay-title button:last-child')
                     check("back_to_origin",back)
                     if js("!!document.querySelector('.floating-replay-title')"):click('.floating-replay-title button:last-child')
+                check("late_success",lambda:late(False))
+                check("late_failure",lambda:late(True))
+                if self.args.alternate_cards:check("same_id_archives",switch_archive)
                 check("rapid_stage_and_selection",rapid)
             except Exception as e:facts["setup"]={"pass":False,"error":str(e)}
             result={"cases":facts,"bridge_requests":dict(self.requests)}
@@ -194,8 +316,10 @@ class Gate:
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
-    p.add_argument("--archive",required=True,type=Path);p.add_argument("--output",required=True,type=Path)
+    p.add_argument("--archive",type=Path);p.add_argument("--scale-size",type=int);p.add_argument("--preset-only",action="store_true");p.add_argument("--output",required=True,type=Path)
+    p.add_argument("--alternate-cards",help="Pass fixture hole cards after prepare_alt.py, isolated profile only")
     p.add_argument("--cycles",type=int,default=5);p.add_argument("--only-stress",action="store_true");args=p.parse_args()
     if not os.getenv("LOCALAPPDATA"):p.error("Use an isolated LOCALAPPDATA with the input archive imported")
+    if not (args.archive or args.scale_size):p.error("Provide --archive or --scale-size")
     import desktop
-    sys.exit(desktop.main(soak=Gate(args,raw_sample(args.archive))))
+    sys.exit(desktop.main(soak=Gate(args,raw_sample(args.archive) if args.archive else [])))

@@ -1,0 +1,19 @@
+{
+  "cases": {
+    "nonexistent_date": {
+      "pass": true,
+      "rejected_before_application": true,
+      "seconds": 0.585
+    },
+    "hex_stack": {
+      "pass": true,
+      "rejected_before_application": true,
+      "seconds": 0.302
+    },
+    "valid_leap_and_decimal": {
+      "pass": true,
+      "valid_leap_day_and_decimal_applied": true,
+      "seconds": 0.296
+    }
+  }
+}

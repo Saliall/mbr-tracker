@@ -1,0 +1,12 @@
+{
+  "cases": {
+    "nonexistent_date": {
+      "pass": false,
+      "error": "invalid imported bound silently applied despite missing representable control"
+    },
+    "hex_stack": {
+      "pass": false,
+      "error": "invalid imported bound silently applied despite missing representable control"
+    }
+  }
+}

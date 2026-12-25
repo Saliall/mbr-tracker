@@ -1,0 +1,26 @@
+{
+  "cases": {
+    "scaled_virtual_replay": {
+      "pass": true,
+      "rows": 550000,
+      "logical_track_px": 25300000,
+      "rendered_track_px": 24000000,
+      "inspected_anchors": 4,
+      "exact_visible_index_id_comparisons": 106,
+      "mounted_rows": [
+        24,
+        33,
+        25,
+        24
+      ],
+      "last_next_disabled": true,
+      "seconds": 7.337
+    }
+  },
+  "bridge_requests": {
+    "status": 1,
+    "report": 1,
+    "explore": 5,
+    "replay": 5
+  }
+}
