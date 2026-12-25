@@ -20,9 +20,9 @@
     "limit": "Closed for the tested complete, matched archive; no claim about absent/corrupt timestamps or native calendar UI."
   },
   "FEATURE:sessions:financial coverage": {
-    "evidence": "audit2/gaps/archive_gate.py; small.json; exact report payouts-costs across groups, verified placements and profit/hour at 30 min. Real archive: 104937 hands / 4006 summaries; 2796 windows, source start/end/tournament/hand counts and profits at 5 gaps (real.json).",
-    "status": "EXTENDED_PARTIAL",
-    "limit": "Missing or mutually contradictory financial/time evidence not independently modeled in this source gate."
+    "evidence": "audit2/gaps/archive_gate.py: 2796+87 raw session windows, all complete archive cash outcomes; audit2/qa/MUTATIONS.json: zero-vs-unknown payout/hour witness.",
+    "status": "NEW_FOCUSED",
+    "limit": "General merged summaries and legacy incomplete archives have limitations. Unknown is never measured zero in the tested scenarios."
   },
   "FEATURE:stack analytics:hero starting stack": {
     "evidence": "audit2/gaps/archive_gate.py; small.json; stack_paths.py: 12 exact band ID sets, 8 exact unions, weighted raw pairs; 48 windows independently repriced from hand actions.",
@@ -235,9 +235,9 @@
     "limit": "Independent chart check covers chips/BB and listed windows, not all controls; USD chronology checked separately for sessions."
   },
   "FEATURE:tournaments and Rush→Final:places first/top3/other": {
-    "evidence": "audit2/gaps/transitions.py and archive_gate.py: source summary 2059 large / 72 small Final places on clear headers; all selected session placements checked in small gate.",
+    "evidence": "audit2/gaps/transitions.py and tests/test_audit2_places.py: raw 2059/72 placements on clear headers, sessions, synthetic first/later roster contradiction now omitted.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Known Final-only outcomes and all-session summary populations separately; incomplete or conflicting sources not universally inferable."
+    "limit": "Only single-Final format. Raw summary remains distinct from rank supported by archive. 18 additional places not covered by strict large clear-header oracle."
   },
   "FEATURE:data and operation scope:Rush/Final/unknown stage": {
     "evidence": "tests/test_audit2_stage_order.py; poker synthetic time-order counterexamples, new import/reopen rollback; no matching contradiction in 83 short hands in large archive.",
@@ -310,9 +310,9 @@
     "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
   },
   "STAT:Preflop:Push": {
-    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, rush_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, rush_nonempty_bands=6. Independent raw source via previous Poker oracle -> public stack/popup endpoints. audit2/poker/action_ledger.py: independently rebuilt per-Hero-hand hit/opp and absent row for all 104937/3527; 204 synthetic legal choices.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+    "limit": "Nominal legal action not guarantee any additional chips could be matched; documented archive sample, not all permitted house-rule variants."
   },
   "STAT:Preflop:RFI": {
     "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=2, rush_nonempty_bands=6, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
@@ -340,9 +340,9 @@
     "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
   },
   "STAT:Preflop:3bet": {
-    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=3, rush_nonempty_bands=6, rush_template_totals=3. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=3, rush_nonempty_bands=6, rush_template_totals=3. Independent raw source via previous Poker oracle -> public stack/popup endpoints. audit2/poker/action_ledger.py: independently rebuilt per-Hero-hand hit/opp and absent row for all 104937/3527; 204 synthetic legal choices.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+    "limit": "Nominal legal action not guarantee any additional chips could be matched; documented archive sample, not all permitted house-rule variants."
   },
   "STAT:Preflop:Rejam": {
     "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=5, rush_nonempty_bands=6, rush_template_totals=4. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
@@ -400,9 +400,9 @@
     "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
   },
   "STAT:Preflop:Squeeze": {
-    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=2, rush_nonempty_bands=5, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=2, rush_nonempty_bands=5, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints. audit2/poker/action_ledger.py: independently rebuilt per-Hero-hand hit/opp and absent row for all 104937/3527; 204 synthetic legal choices.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+    "limit": "Nominal legal action not guarantee any additional chips could be matched; documented archive sample, not all permitted house-rule variants."
   },
   "STAT:Preflop:Call direct push · Cover": {
     "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=6, final_template_totals=1, rush_nonempty_bands=5, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
@@ -410,19 +410,19 @@
     "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
   },
   "STAT:Preflop:Fold vs 3bet": {
-    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=4, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=4, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints. audit2/poker/action_ledger.py: independently rebuilt per-Hero-hand hit/opp and absent row for all 104937/3527; 204 synthetic legal choices.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+    "limit": "Nominal legal action not guarantee any additional chips could be matched; documented archive sample, not all permitted house-rule variants."
   },
   "STAT:Preflop:Call vs 3bet": {
-    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=4, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=4, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints. audit2/poker/action_ledger.py: independently rebuilt per-Hero-hand hit/opp and absent row for all 104937/3527; 204 synthetic legal choices.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+    "limit": "Nominal legal action not guarantee any additional chips could be matched; documented archive sample, not all permitted house-rule variants."
   },
   "STAT:Preflop:4bet": {
-    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=4, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=4, final_template_totals=2, rush_nonempty_bands=4, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints. audit2/poker/action_ledger.py: independently rebuilt per-Hero-hand hit/opp and absent row for all 104937/3527; 204 synthetic legal choices.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+    "limit": "Nominal legal action not guarantee any additional chips could be matched; documented archive sample, not all permitted house-rule variants."
   },
   "STAT:Turn:Delayed Turn cbet": {
     "evidence": "audit2/gaps/small.json#stat_cells: final_nonempty_bands=1, final_template_totals=1, rush_nonempty_bands=4, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
@@ -460,14 +460,14 @@
     "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
   },
   "STAT:Preflop:Fold vs 4bet": {
-    "evidence": "audit2/gaps/small.json#stat_cells: final_template_totals=2, rush_nonempty_bands=1, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "evidence": "audit2/gaps/small.json#stat_cells: final_template_totals=2, rush_nonempty_bands=1, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints. audit2/poker/action_ledger.py: independently rebuilt per-Hero-hand hit/opp and absent row for all 104937/3527; 204 synthetic legal choices.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+    "limit": "Nominal legal action not guarantee any additional chips could be matched; documented archive sample, not all permitted house-rule variants."
   },
   "STAT:Preflop:Call vs 4bet": {
-    "evidence": "audit2/gaps/small.json#stat_cells: final_template_totals=2, rush_nonempty_bands=1, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
+    "evidence": "audit2/gaps/small.json#stat_cells: final_template_totals=2, rush_nonempty_bands=1, rush_template_totals=2. Independent raw source via previous Poker oracle -> public stack/popup endpoints. audit2/poker/action_ledger.py: independently rebuilt per-Hero-hand hit/opp and absent row for all 104937/3527; 204 synthetic legal choices.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Scope and weight transport checked; audit-I poker oracle reused so not fresh semantic validation. Rare prefixes/sparse zero opportunities not certified."
+    "limit": "Nominal legal action not guarantee any additional chips could be matched; documented archive sample, not all permitted house-rule variants."
   },
   "STAT:Preflop:Call direct push · Equal": {
     "evidence": "audit2/gaps/small.json#stat_cells: final_template_totals=1, rush_nonempty_bands=1, rush_template_totals=1. Independent raw source via previous Poker oracle -> public stack/popup endpoints.",
@@ -685,8 +685,143 @@
     "limit": "Observed interaction, not all shapes of the underlying cross-partition."
   },
   "FEATURE:replayer:virtual summary pages": {
-    "evidence": "audit2/ux/native_gate.py: 2319 five-dealt Rush source hands, first two 100-item pages, IDs around 99/100.",
+    "evidence": "audit2/ux/scale.json/full.json; real 2x100 ID pages + bidirectional boundary, plus synthetic 550k / 106 exact displayed indices in four distant windows.",
     "status": "ADDITIONAL_FOCUSED",
-    "limit": "Only beginning of actual archive/paging; not all source paths."
+    "limit": "Virtualization stress tested with one repeated hand type; not every virtual height or display scaling."
+  },
+  "FEATURE:reports/graphs:all-in EV chips": {
+    "evidence": "audit2/math/REPORT.md, archive_layers.py, check_multi.py; independent numeric source 303 large/28 small, 284/27 sidepots, mixed locks, refunds; synthetic odd-chip correction and 3584 outcome cross-checks.",
+    "status": "EXTENDED_SAMPLE",
+    "limit": "No census of every preflop runout or rule for operator remainder; stored EV, not declared blanket accuracy of all graph points or decisions."
+  },
+  "FEATURE:reports/graphs:EV BB/100": {
+    "evidence": "audit2/math/REPORT.md, archive_layers.py, check_multi.py; independent numeric source 303 large/28 small, 284/27 sidepots, mixed locks, refunds; synthetic odd-chip correction and 3584 outcome cross-checks.",
+    "status": "EXTENDED_SAMPLE",
+    "limit": "No census of every preflop runout or rule for operator remainder; stored EV, not declared blanket accuracy of all graph points or decisions."
+  },
+  "FEATURE:reports/graphs:ROI": {
+    "evidence": "audit2/math/REPORT.md, archive_layers.py, check_multi.py; cash_groups.py: 74/4 USD scopes from raw summaries, exact cost/payout/profit/graph endpoints and weighted rates.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Only USD and those sources; historical incomplete records may need reimport. Controlled conflict cases handled separately (QA)."
+  },
+  "FEATURE:reports/graphs:currency/financial coverage": {
+    "evidence": "audit2/math/REPORT.md, archive_layers.py, check_multi.py; cash_groups.py: 74/4 USD scopes from raw summaries, exact cost/payout/profit/graph endpoints and weighted rates.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Only USD and those sources; historical incomplete records may need reimport. Controlled conflict cases handled separately (QA)."
+  },
+  "FEATURE:reports/graphs:time and limit scope": {
+    "evidence": "audit2/math/REPORT.md, archive_layers.py, check_multi.py; cash_groups.py: 74/4 USD scopes from raw summaries, exact cost/payout/profit/graph endpoints and weighted rates.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Only USD and those sources; historical incomplete records may need reimport. Controlled conflict cases handled separately (QA)."
+  },
+  "FEATURE:reports/graphs:fees/entry/rewards/bounties": {
+    "evidence": "audit2/math/REPORT.md, archive_layers.py, check_multi.py; 4006+136 aggregate costs/payouts; tests/test_audit2_mathematics.py $0.25 fractional components, duplicates, zero/unknown.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "No separate claim about fee/bounty amount when only combined total is reported. No FX model or other room payout profile."
+  },
+  "FEATURE:decision retrospective laboratory:known-card/all-in EV distinction": {
+    "evidence": "audit2/qa/METHOD_REVIEW.md: one dead blocker changes turn oracle 42/44 to 42/43; product claims marginal model, not changed to alternative-decision EV.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Tracker-level model boundary, not all laboratory display paths, hypothetical range policies or monetary EV."
+  },
+  "FEATURE:decision retrospective laboratory:bounty/partial monetary gap": {
+    "evidence": "audit2/math/REPORT.md: 250 generated 2–9 seat chip/KO settlements against chip allocations.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Only specified button order/settlement regime; no independent operator-wide bounty prices or final payout rule."
+  },
+  "FEATURE:global filter:preset import/export/reset": {
+    "evidence": "audit2/ux/preset-before.json + preset-after.json: real Qt rejection of impossible day and hexadecimal stack, leap date and decimal accepted without hidden state.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Preset schema and tested paths only; all UI versions/fields, giant nested and older schemas not exhausted."
+  },
+  "FEATURE:global filter:applied vs draft": {
+    "evidence": "audit2/ux/REPORT.md/native_gate.py: rendered draft inversion and rejected malformed preset keep original selection; artificial late success/error never replace current scope.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Selected UI transition sequences; no proof for arbitrary order and all sources."
+  },
+  "FEATURE:research filter:opponent sole position": {
+    "evidence": "audit2/filters/sole.py: 7 raw exact opponent BB/actor/street ID sets each on 104937/3527; source hit counts documented.",
+    "status": "NEW_FOCUSED",
+    "limit": "BB-specific, no claim of all positions or all multiway→HU transitions."
+  },
+  "FEATURE:hand history filter:hero_card": {
+    "evidence": "tests/test_audit2_filter_cards.py; audit2/filters/deal_prevalence.py; public exact membership before/during/after initial deal, limited known cards, partial enrichment/conflict, negation.",
+    "status": "NEW_FOCUSED",
+    "limit": "No matching defective initial-deal pattern in 104937. Raw historic malformed grammars not exhausted."
+  },
+  "FEATURE:hand history filter:hero_card2": {
+    "evidence": "tests/test_audit2_filter_cards.py; audit2/filters/deal_prevalence.py; public exact membership before/during/after initial deal, limited known cards, partial enrichment/conflict, negation.",
+    "status": "NEW_FOCUSED",
+    "limit": "No matching defective initial-deal pattern in 104937. Raw historic malformed grammars not exhausted."
+  },
+  "FEATURE:hand history filter:sort played/net/ev/effective/position ASC/DESC": {
+    "evidence": "audit2/qa/MUTATIONS.json tie_secondary_direction; independent ordered 104 synthetic IDs including page edge. Native real 99/100 evidence in audit2/ux/REPORT.md.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Secondary key proven for selected sorts; not every available field, unit and null ordering."
+  },
+  "FEATURE:hand history filter:pagination": {
+    "evidence": "audit2/ux/REPORT.md/native_gate.py: real ordered pages 1–2 and 99/100 both directions; A→B→A same ID with different source text; 106 synthetic visible ranks at 550000.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Only documented sources/pages/Qt layout. Synthetic stress is not varied strategy or long daily use."
+  },
+  "FEATURE:hand history filter:raw/source/replay": {
+    "evidence": "audit2/ux/REPORT.md/native_gate.py: real ordered pages 1–2 and 99/100 both directions; A→B→A same ID with different source text; 106 synthetic visible ranks at 550000.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Only documented sources/pages/Qt layout. Synthetic stress is not varied strategy or long daily use."
+  },
+  "FEATURE:replayer:known cards vs hidden": {
+    "evidence": "tests/test_audit2_filter_cards.py; actual dealt card vs forged summary; initial incomplete evidence remains hidden, raw text preserved.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Card provenance scenario only; no blanket mucked opponent visibility across every replay step."
+  },
+  "FEATURE:replayer:all source paths history/profile/popup/tournament/review": {
+    "evidence": "audit2/ux/REPORT.md; native return from History after switching to Graphs; exact ranked member at 99/100.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Population checked from History only; other source paths not independently validated by this scenario."
+  },
+  "FEATURE:data and operation scope:database catalogue/switch/backup/restore": {
+    "evidence": "audit2/ux/native_gate.py + small.json: native switch A→B→A, same raw ID, different original cards, display restores exact raw.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Confirms switch; no new native backup/restore disaster rehearsal for every legacy version."
+  },
+  "FEATURE:data and operation scope:cache revision and lane cancellation": {
+    "evidence": "audit2/ux/full.json + small.json; old late success/error after new selection and alternating profiles, 4500 full archive checks.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Selected GUI/bridge responses, not every parallel scheduling race."
+  },
+  "FEATURE:sessions:incomplete time": {
+    "evidence": "audit2/qa/METHOD_REVIEW.md + test_sensitivity.py: hourly value suppressed when timing is complete but one tournament has unknown payout, measured zero distinguished from unknown.",
+    "status": "EXTENDED_PARTIAL",
+    "limit": "Does not validate malformed legacy timestamps, missing dates or every mixed timing/coverage tuple."
+  },
+  "FEATURE:global filter:position incl BTN/SB": {
+    "evidence": "audit2/poker/seat_depth.py on 535685 +17860 seats: exact stored position/own stack/effective BB. tests/test_audit2_filter_paths.py: 288 synthetic stage partitions.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Starting effective depth only, not action-relevant wager or against a sole particular pusher/opener."
+  },
+  "FEATURE:global filter:min_bb effective inclusive": {
+    "evidence": "audit2/poker/seat_depth.py on 535685 +17860 seats: exact stored position/own stack/effective BB. tests/test_audit2_filter_paths.py: 288 synthetic stage partitions.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Starting effective depth only, not action-relevant wager or against a sole particular pusher/opener."
+  },
+  "FEATURE:global filter:max_bb effective exclusive": {
+    "evidence": "audit2/poker/seat_depth.py on 535685 +17860 seats: exact stored position/own stack/effective BB. tests/test_audit2_filter_paths.py: 288 synthetic stage partitions.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Starting effective depth only, not action-relevant wager or against a sole particular pusher/opener."
+  },
+  "FEATURE:profile local context:position": {
+    "evidence": "audit2/poker/seat_depth.py on 535685 +17860 seats: exact stored position/own stack/effective BB. tests/test_audit2_filter_paths.py: 288 synthetic stage partitions.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Starting effective depth only, not action-relevant wager or against a sole particular pusher/opener."
+  },
+  "FEATURE:profile local context:depth": {
+    "evidence": "audit2/poker/seat_depth.py on 535685 +17860 seats: exact stored position/own stack/effective BB. tests/test_audit2_filter_paths.py: 288 synthetic stage partitions.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Starting effective depth only, not action-relevant wager or against a sole particular pusher/opener."
+  },
+  "FEATURE:tournaments and Rush→Final:result/coverage status": {
+    "evidence": "tests/test_audit2_places.py excludes unsupported official rank below observed survivors without erasing observed Final participation.",
+    "status": "ADDITIONAL_FOCUSED",
+    "limit": "Only observed-roster inconsistency; not every candidate/inferred ranking."
   }
 }
