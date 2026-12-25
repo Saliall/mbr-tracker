@@ -1,0 +1,44 @@
+{
+  "cases": {
+    "nonexistent_date": {
+      "pass": true,
+      "rejected_before_application": true,
+      "active_limit_preserved": true,
+      "ranked_page_preserved": true,
+      "seconds": 0.694
+    },
+    "hex_stack": {
+      "pass": true,
+      "rejected_before_application": true,
+      "active_limit_preserved": true,
+      "ranked_page_preserved": true,
+      "seconds": 0.5
+    },
+    "dot_limit": {
+      "pass": false,
+      "error": "invalid preset accepted; sentinel $1 lost"
+    },
+    "free_limit": {
+      "pass": false,
+      "error": "invalid preset accepted; sentinel $1 lost"
+    },
+    "zero_limit": {
+      "pass": false,
+      "error": "invalid preset accepted; sentinel $1 lost"
+    },
+    "unknown_position": {
+      "pass": false,
+      "error": "invalid preset accepted; sentinel $1 lost"
+    },
+    "valid_leap_and_decimal": {
+      "pass": true,
+      "positive_controls_applied": 2,
+      "seconds": 0.512
+    },
+    "nonstandard_limit_position": {
+      "pass": true,
+      "positive_controls_applied": 2,
+      "seconds": 0.591
+    }
+  }
+}

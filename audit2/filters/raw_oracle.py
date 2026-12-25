@@ -56,8 +56,16 @@ def parse(text):
     seats = {n: (int(i), amount(s)) for i, n, s in re.findall(
         rf"(?m)^Seat (\d+): (.+) \(({AMT}) in chips\)$", text)}
     hero = "Hero"
-    cards = re.search(r"(?m)^Dealt to Hero \[([^\]]+)\]", text)
-    cardset = cards[1].split() if cards else []
+    # Build evidence from the source phase, not its first regex hit.
+    blocks = text.partition("*** HOLE CARDS ***")[2].splitlines()
+    cardset = []
+    for line in blocks:
+        if not line.strip(): continue
+        if not line.startswith("Dealt to "): break
+        if line.startswith("Dealt to Hero ["):
+            payload=line.partition("[")[2].partition("]")[0].split()
+            for symbol in payload:
+                if symbol not in cardset: cardset.append(symbol)
     cls = ""
     if len(cardset) == 2:
         a, b = sorted(cardset, key=lambda x: "AKQJT98765432".index(x[0]))

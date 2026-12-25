@@ -26,6 +26,14 @@ def run(z):
             counts["summary_records"]+=1
             seen.add(m[1])
             rows=part.splitlines()
+            buy=re.search(r"Mystery Battle Royale \$([0-9.,]+),",rows[0])
+            prices=[l.strip() for l in rows if l.strip().startswith("Buy-in: ")]
+            if buy and len(prices)==1:
+                parts=prices[0].removeprefix("Buy-in: ").split("+")
+                if all(re.fullmatch(r"\$[0-9]+(?:[.,][0-9]+)?",s.strip()) for s in parts):
+                    counts["component_sums_checked"]+=1
+                    total_cost=sum(Decimal(s.strip()[1:].replace(",",".")) for s in parts)
+                    counts["nominal_component_contradictions"]+=int(total_cost!=Decimal(buy[1].replace(",",".")))
             rank=[l for l in rows if re.fullmatch(r"\d+(?:st|nd|rd|th)\s*:\s*Hero,\s*\$[\d.,]+",l.strip())]
             total=[l.strip() for l in rows if l.strip().startswith("You received a total of $")]
             if len(rank)!=1 or len(total)!=1:continue

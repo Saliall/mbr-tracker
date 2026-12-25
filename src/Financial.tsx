@@ -27,7 +27,7 @@ export function FinancialTable({data,error}:{data?:FinancialReport;error?:string
       <thead><tr>{["Buy-in","Tournaments","Total cost","Payouts","Profit","ROI","Profit / tournament"].map(i=><th key={i}>{t(i)}</th>)}</tr></thead>
       <tbody>{data.rows.map(row=><tr key={row.buyin}><th scope="row">{usd(row.buyin)}</th>{values(row)}</tr>)}</tbody>
       <tfoot><tr><th scope="row">{t("Total")}</th>{values(data.total)}</tr></tfoot>
-    </table></div><div className="finance-note"><FinanceCoverage data={data}/>{!data.total.count&&<span>{t("Import original Tournament Summary files to calculate ROI.")}</span>}</div></>:
+    </table></div><div className="finance-note"><FinanceCoverage data={data}/>{!data.total.count&&<span>{data.known?t("No confirmed results. Check the original Tournament Summary files for missing or conflicting costs and payouts."):t("Import original Tournament Summary files to calculate ROI.")}</span>}</div></>:
     <p role={error?"alert":"status"}>{error??t("Loading report…")}</p>}
   </section>;
 }

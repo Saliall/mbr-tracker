@@ -487,6 +487,22 @@ def observation(c, rows):
     final = [r for r in rows if r['stage'] == 'final']
     item = dict(id=first['tournament'], day=(first['played'] or '?')[:10], buyin=first['buyin'],
                 rush=len(rush), history='Unverified', status='Incomplete', outcome=None, reason='Missing or conflicting data')
+    # A recorded Final is evidence of participation, not evidence that every
+    # summary can be pooled. Never call a rank below a confirmed surviving
+    # roster a verified finish (also applies to later observed hands).
+    from decimal import Decimal, InvalidOperation
+    from store import saved_tournament_finish
+    evidence = saved_tournament_finish(c,first['tournament']).get(first['tournament']) if final else None
+    try:
+        matched = bool(evidence and evidence.players==18 and evidence.started<=first['played']
+                       and all(Decimal(r['buyin'].replace(',', '.'))==evidence.buyin for r in rows))
+    except (InvalidOperation, AttributeError, TypeError):
+        matched=False
+    rosters=[r['final_roster'] for r in final if r['stack'] and r['table_size']==9
+             and r['final_roster'] is not None and 2<=r['final_roster']<=9]
+    conflict=matched and evidence.place>min(rosters,default=9)
+    if conflict:
+        item.update(reported_place=evidence.place,place_conflict=True,reason='Final roster conflicts with finish')
     if c.execute("SELECT 1 FROM partial_tournaments WHERE tournament=?", (first["tournament"],)).fetchone():
         item["reason"] = "Partial database copy"
         item["observed_final"] = bool(final)
@@ -495,15 +511,10 @@ def observation(c, rows):
         return item
     if final:
         item['outcome'] = 'Final'
-        from decimal import Decimal, InvalidOperation
-        from store import saved_tournament_finish
-        evidence=saved_tournament_finish(c,first['tournament']).get(first['tournament'])
-        try:
-            if (evidence and evidence.buyin==Decimal(first['buyin'].replace(',', '.')) and
-                    evidence.started<=first['played'] and evidence.players==18 and 1<=evidence.place<=9):
-                item['place']=evidence.place
-        except InvalidOperation:
-            pass
+        if conflict:
+            return item
+        if matched:
+            item['place']=evidence.place
     if rush and final and rush[-1]['played'] >= final[0]['played']:
         item['reason'] = 'Stage order ambiguous'
         return item
@@ -582,7 +593,7 @@ def observation(c, rows):
     # An independently matched finishing place cannot be worse than the
     # observed number of survivors without a contradiction in the evidence.
     if item.get('place', 0) > len(stacks):
-        item['reason'] = 'Final roster conflicts with finish'
+        item.update(reported_place=item.pop('place'),place_conflict=True,reason='Final roster conflicts with finish')
         return item
     chips = last['stack']
     bb = chips / last['bb']
@@ -648,8 +659,9 @@ def transitions(c, f):
     from collections import defaultdict
     from itertools import groupby
 
-    sql = '''SELECT h.tournament,h.id,h.stage,h.played,h.buyin,h.bb,h.net,p.stack,h.level
+    sql = '''SELECT h.tournament,h.id,h.stage,h.played,h.buyin,h.bb,h.net,p.stack,h.level,h.table_size,fc.participants AS final_roster
              FROM hands h LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero'
+             LEFT JOIN final_context fc ON fc.hand_id=h.id
              ORDER BY h.tournament,h.played,h.id'''
     summary_only=f.get("transitions_summary") is True
     days = defaultdict(list)

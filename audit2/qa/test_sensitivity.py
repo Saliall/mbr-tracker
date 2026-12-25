@@ -83,3 +83,83 @@ def test_indented_rank_floor_valid_zero_and_bounty(tmp_path):
         assert not import_paths(c,list(tmp_path.glob("*.txt")))[1]
         r=explore(c,{"financial":True})
         assert (r["known"],r["total"]["count"],r["total"]["payout"])==(3,3,925)
+
+
+def sparse(case):
+    a=summary(27,payout=None).replace("10th","1st").replace("1st : Hero, $0","1st : Hero, $4")
+    b=summary(27,payout="$1").replace("10th","1st").replace("1st : Hero, $0\n","")
+    if case=="wrong_cost":
+        a=summary(27,cost="$0.25",payout="$8");b=summary(27,payout=None)
+    return a,b
+
+
+@pytest.mark.parametrize("case",["rank_floor","wrong_cost"])
+@pytest.mark.parametrize("separate",[False,True])
+@pytest.mark.parametrize("reverse",[False,True])
+def test_complementary_sources_cannot_wash_out_conflicts(tmp_path,case,separate,reverse):
+    src=[]
+    for i,raw in enumerate(sparse(case)):
+        p=tmp_path/f"{i}.txt";p.write_text(raw);src.append(p)
+    if reverse:src.reverse()
+    db=tmp_path/"archive.sqlite"
+    for group in ([[x] for x in src] if separate else [src]):
+        with closing(connect(db)) as c:
+            assert not import_paths(c,group)[1]
+    with closing(connect(db)) as c:
+        assert not import_paths(c,src[::-1])[1]
+        r=explore(c,{"financial":True})
+        assert r["known"]==1 and r["total"]["count"]==0 and r["total"]["roi"] is None
+
+
+@pytest.mark.parametrize("case",["rank_floor","wrong_cost"])
+def test_missing_old_guard_recovered_only_from_diagnostics(tmp_path,case):
+    import sqlite3
+    from database_manager import verify
+    raw,_=sparse(case);p=tmp_path/"raw.txt";p.write_text(raw);db=tmp_path/"legacy.sqlite"
+    with closing(connect(db)) as c:
+        assert not import_paths(c,[p])[1]
+        assert c.execute("SELECT COUNT(*) FROM summary_diagnostics").fetchone()[0]==1
+        with c:
+            c.execute("UPDATE tournament_finance SET cost=100,payout=?,conflict=0",(100 if case=="rank_floor" else 800,))
+            c.execute("DROP TABLE audit2_cash_guard_state");c.execute("DROP TABLE tournament_cash_guard")
+    verify(db)
+    for _ in range(2):
+        with closing(connect(db)) as c:
+            r=explore(c,{"financial":True})
+            assert r["known"]==1 and r["total"]["count"]==0 and r["total"]["roi"] is None
+            assert c.execute("SELECT conflict FROM tournament_finance").fetchone()[0]==1
+            assert c.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+    # Migration took exactly one unmodified SQLite backup before the additive DDL.
+    backups=list(tmp_path.glob("legacy.sqlite.pre-*.sqlite3"));assert len(backups)==1
+    with closing(sqlite3.connect(backups[0])) as old:
+        assert old.execute("SELECT cost,payout,conflict FROM tournament_finance").fetchone()==(100,100 if case=="rank_floor" else 800,0)
+
+
+@pytest.mark.parametrize("case",["rank_floor","wrong_cost"])
+def test_whole_tournament_copy_merges_evidence(tmp_path,monkeypatch,case):
+    import database_manager as dbm
+    monkeypatch.setenv("LOCALAPPDATA",str(tmp_path))
+    a,b=sparse(case)
+    p=tmp_path/"part1.txt";p.write_text(a)
+    q=tmp_path/"part2.txt";q.write_text(b)
+    hand=tmp_path/"hand.txt";hand.write_text(walk(27).replace("Tournament #1,","Tournament #27,"))
+    with dbm.session() as manager:
+        with closing(manager.connect()) as c:
+            assert not import_paths(c,[p,hand])[1]
+        dest=manager.create("Synthetic")
+        with closing(manager.connect(dest)) as c:
+            assert not import_paths(c,[q])[1]
+        for _ in range(2):
+            manager.copy(dest,["BR27"],tournaments=True)
+            with closing(manager.connect(dest)) as c:
+                r=explore(c,{"financial":True});assert r["known"]==1 and r["total"]["count"]==0
+                assert c.execute("SELECT conflict FROM tournament_finance").fetchone()[0]==1
+                assert c.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+
+
+def test_unrepresentably_large_rank_never_overflows_import(tmp_path):
+    p=tmp_path/"rank.txt";p.write_text(summary(27,payout="$1").replace("Hero, $0","Hero, $"+("9"*40)))
+    with closing(connect(":memory:")) as c:
+        assert not import_paths(c,[p])[1]
+        assert explore(c,{"financial":True})["total"]["count"]==0
+        assert c.execute("SELECT conflict FROM tournament_finance").fetchone()[0]==1

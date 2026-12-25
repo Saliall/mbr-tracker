@@ -4,5 +4,7 @@
   "session_windows": 2796,
   "verified_final_places": 2059,
   "verified_first_final_chips_bb_rank_share_bins": 2057,
-  "skipped_ambiguous_format": 40
+  "skipped_ambiguous_format": 40,
+  "omitted_from_complete_placement_distribution": 18,
+  "omitted_from_complete_entry_bin_distribution": 18
 }

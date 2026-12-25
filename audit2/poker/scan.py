@@ -14,6 +14,7 @@ def scan(raw, hero_ledger=None):
     folder = set()
     seen = {}
     price = step = bb
+    bigseat = None
     street = -1
     raises = 0
     aggressors = []
@@ -28,6 +29,8 @@ def scan(raw, hero_ledger=None):
             stack[name] = int(chips.replace(",", ""))
         elif line.startswith("*** HOLE"):
             street = 0
+            if bigseat is None:
+                raise ValueError("missing posted big blind")
             cursor = bigseat
         elif line.startswith(("*** FLOP", "*** TURN", "*** RIVER")):
             street += 1

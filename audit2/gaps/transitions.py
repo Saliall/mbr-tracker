@@ -30,4 +30,6 @@ def run(c,hands,sums):
         assert Counter(finishes)==Counter(reports['placements']);result['full_placement_distribution_checks']+=1
     if sum(bins.values())==reports['metrics']['probable']:
         assert [bins[i] for i in range(6)]==reports['bins'];result['full_bin_distribution_checks']+=1
+    result['omitted_from_complete_placement_distribution']=reports['metrics']['placements_n']-len(finishes)
+    result['omitted_from_complete_entry_bin_distribution']=reports['metrics']['probable']-sum(bins.values())
     return result

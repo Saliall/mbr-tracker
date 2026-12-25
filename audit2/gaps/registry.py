@@ -63,6 +63,8 @@ def load(name):
 
 def main():
     receipts=json.loads((DIR/'receipts.json').read_text());groups=load('FEATURE');stats=load('STAT');assert len(groups)==len({(r['group'],r['key']) for r in groups})==273;assert len(stats)==57
+    legitimate={f"{name}:{r['group']}:{r['key']}" for name,rows in [('FEATURE',groups),('STAT',stats)] for r in rows}
+    assert set(receipts)<=legitimate, set(receipts)-legitimate
     for category,records in [('FEATURE',groups),('STAT',stats)]:
         rows=[]
         for n,r in enumerate(records,2):
@@ -72,9 +74,13 @@ def main():
                 prior+=(' group-level source / adjacent tests only; no row-specific exhaustive claim' if prev.startswith('PARTIAL') else ' as-bounded Stage-I evidence (see referenced row)')
             else:
                 risk=f'{key}: wrong opportunity on rare prefix or multi-decision hand';method='Rebuild opportunities, hits and decision multiplicity directly from raw street actions; vary forced all-ins, short raises, prior voluntary investment, and resulting stage.';gap=f'{key}: rare adverse prefixes and alternative interpretations beyond Stage-I raw validation'
-            rec=receipts.get(f'{category}:{group}:{key}',{});rows.append([group,key,prior,prev,rec.get('evidence','None; no independent Stage-II item-specific receipt.'),rec.get('status','RETAIN'),rec.get('limit',gap),risk,method]);
+            rec=receipts.get(f'{category}:{group}:{key}',{});change=rec.get('status','RETAIN')
+            baseline=('SAMPLE' if 'SAMPLE ONLY' in prev else 'PARTIAL' if prev.startswith('PARTIAL') else 'FOCUSED' if category=='FEATURE' else 'RAW_PAIR_AND_TRANSPORT')
+            if baseline=='PARTIAL' and change=='ADDITIONAL_FOCUSED':change='EXTENDED_PARTIAL'
+            now='FOCUSED' if change=='NEW_FOCUSED' else baseline
+            rows.append([group,key,prior,prev,rec.get('evidence','None; no independent Stage-II item-specific receipt.'),change,now,rec.get('limit',gap),risk,method]);
         with (DIR/f'{category}_REGISTER.tsv').open('w') as f:
-            w=csv.writer(f,delimiter='\t',lineterminator='\n');w.writerow(['group','key','stage1_evidence','stage1_status','stage2_receipt','stage2_change','remaining_gap','risk','independent_method']);w.writerows(rows)
+            w=csv.writer(f,delimiter='\t',lineterminator='\n');w.writerow(['group','key','stage1_evidence','stage1_status','stage2_receipt','stage2_change','resulting_scoped_status','remaining_gap','risk','independent_method']);w.writerows(rows)
         print(category,dict(Counter(r[5] for r in rows)))
 
 if __name__=='__main__':main()

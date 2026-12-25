@@ -6,6 +6,7 @@ import {formatMessage,t} from "./i18n";
 import {matrixTarget} from "./profileNavigation";
 import {handClasses} from "./RangeEditor";
 import type {Filters} from "./data";
+import {profilePositionOrder} from "./profileLayout";
 import {validPostedBlindRange} from "./blindFilter";
 
 const groups = [
@@ -69,6 +70,9 @@ function validBasics(obj:unknown,complete=false):obj is Partial<Basic>{
   if(!isRecord(obj)||Object.keys(obj).some(k=>!basicKeys.includes(k as typeof basicKeys[number])))return false;
   if(!basicKeys.every(k=>obj[k]===undefined&&(!complete||k==="bb_from"||k==="bb_to"||k==="level") || typeof obj[k]==="string"&&obj[k].length<40))return false;
   const x=obj as Partial<Basic>;
+  // Mirror the database monetary grammar losslessly: no float, exponent or zero.
+  if(x.buyin&&(!/^[0-9]+(?:[.,][0-9]+)?$/.test(x.buyin)||!/[1-9]/.test(x.buyin)))return false;
+  if(x.position&&!profilePositionOrder.includes(x.position))return false;
   if((x.date_from&&!fieldDate(x.date_from))||(x.date_to&&!fieldDate(x.date_to)))return false;
   if(x.date_from&&x.date_to&&x.date_from>=x.date_to)return false;
   for(const key of ["min_bb","max_bb"] as const)if(x[key]&&(!fieldNumber(x[key])||Number(x[key])<0))return false;

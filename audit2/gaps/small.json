@@ -8,6 +8,8 @@
   "skipped_ambiguous_format": 1,
   "full_placement_distribution_checks": 1,
   "full_bin_distribution_checks": 1,
+  "omitted_from_complete_placement_distribution": 0,
+  "omitted_from_complete_entry_bin_distribution": 0,
   "stack_exact_lists": 12,
   "stack_weighted_pairs": 514,
   "popup_pairs": 130,
