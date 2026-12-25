@@ -49,6 +49,11 @@ def parse(block,masked=None):
                 s,desc=match(r'Seat (\d+): (.+)',line);s=int(s)
                 need(s in seats and s not in summseat,"summary seat missing/duplicate")
                 name=seats[s][0];need(desc==name or desc.startswith(name+' '),"summary player mismatch");summseat.add(s)
+                labels_here=re.match(r'(?: \((?:button|small blind|big blind)\))*',desc[len(name):]).group()
+                circular=d.ring(d.names[d.button]);blind_sb=d.names[d.button] if len(d.seats)==2 else circular[0]
+                if '(button)' in labels_here:need(s==d.button,'false summary button')
+                if '(small blind)' in labels_here:need(name==blind_sb,'false summary small blind')
+                if '(big blind)' in labels_here:need(name==d.big,'false summary big blind')
                 hole=re.search(r'(?:showed|mucked) \[([^\]]+)\]',desc)
                 if hole:d.show(name,hole.group(1).split())
                 won=re.search(r'(?:won|collected) \(([\d,]+)\)',desc)
