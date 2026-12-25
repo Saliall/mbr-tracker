@@ -20,3 +20,17 @@ All validation/spot processes use stdlib only. The separate physical witness opt
 * `alternate-42424.json`: independently validated 250 synthetic hands on a different seed as a fast smoke run. This and the primary repeated-seed run are not the application comparison.
 * `mutate_compare.py`: run **only** on an independently frozen real product capture. You need --compare audit3/compare --actual <capture directory> --math audit3/math/frozen --stats audit3/stats/expected --out mutations.json. Perturbations live only in a temporary directory, not in immutable baseline records. A mutant kills only when a designated discrepancy family appears on controls previously in full agreement, not merely when an already-red pipeline stays red.
 * A non-green result or truncated/sparse evidence is a reason to investigate, not to change the expected result without proof. Raw terms/definitions and unverified domains in ORACLE_REVIEW.md.
+
+## Post-freeze native acceptance
+
+All source archives, previous capture databases and corrected expected results remain read-only. The baseline permanent product is the commit from AUDIT3_TASK.md; candidate acceptance uses b6292342a6c2879d59d9a98c6e1358dc614c35c7 (four product blobs verified against the remote reference). Use separate checked-out trees OLD and CANDIDATE. Run:
+
+```sh
+python audit3/qa/accept_parser.py --raw corpus/hands.txt --product "$CANDIDATE" --out parser.json
+python audit3/qa/negative_acceptance.py --raw corpus/hands.txt --product "$CANDIDATE" --out negative.json
+python audit3/qa/accept_migration.py --baseline-db "$BASE_CAPTURE/isolated/MBRTracker/tracker.sqlite3" --old-product "$OLD" --candidate "$CANDIDATE" --raw corpus/hands.txt --out migration.json
+python audit3/qa/raise_audit.py --raw corpus/hands.txt --diff "$CHECKS/decisions/differences.jsonl.gz" --out raise-contract.json
+python audit3/qa/mutate_compare.py --compare audit3/compare --actual "$CAPTURE" --math audit3/math/frozen --stats audit3/stats/expected --out mutations.json
+```
+
+The migration harness makes provider-native SQLite backups into a new temporary directory. Six source-normalized old-dialect controls are passed only into the old checkout, not into the primary capture. Full rows of hands and tournaments, player nonposition fields, unaffected stats/positions/context and original backup state are compared. A separate local failure control injects a +1 transfer into a temporary copy; guarded migration must neither commit an earlier repair nor mark an unchecked migration complete. This deliberately damaged copy is never a user database.
