@@ -25,7 +25,7 @@ def match(pattern,line,flags=0):
     m=re.fullmatch(pattern,line,flags)
     need(m,f"unparsed line: {line!r} ({pattern[:70]})");return m.groups()
 
-def parse(block):
+def parse(block,masked=None):
     lines=[x.strip() for x in block.splitlines() if x.strip()]; i=0
     hid,tid,sb,bb,ante,dt=match(rf"Poker Hand #(\w+): Tournament #(\d+), .+?Hold'em No Limit - Level\s*\d+\s*\(({D})/({D})(?:\(({D})\))?\) - ([\d/: -]+)",lines[i]);i+=1
     dt=asdt(dt);sb,bb,ante=num(sb),num(bb),num(ante or '0')
@@ -93,6 +93,9 @@ def parse(block):
         acts.append((d.street,n,k,v));labels['actions']+=1
     need(summary and total is not None, 'missing pot summary')
     if summseat: need(summseat==seats.keys(),"not all seat summaries supplied")
+    if masked is not None:
+        for name,c in masked.items():
+            need(name not in d.cards,"masked witness overwrites a known holding"); d.show(name,c)
     final=d.finish(total,collect)
     return dict(hid=hid,tid=tid,dt=dt,cap=cap,btn=int(btn),seats=seats,initial=d.initial,final=final,
         sb=sb,bb=bb,ante=ante,board=d.board,holes=d.cards,nets={n:final[n]-v for n,v in d.initial.items()},
@@ -153,17 +156,23 @@ def check_sequence(tid,rows,summary,complete):
 
 def audit(args):
     groups=defaultdict(list);used=set(); counts=Counter(); covers=defaultdict(Counter); errs=[];sig=set(); hashes={}
+    masked=defaultdict(dict);tested_masked=set()
+    if args.masked:
+        for record in csv.DictReader(Path(args.masked).open(),delimiter='\t'):
+            key=record['hand_id'];n=record['player'];need(n not in masked[key],"duplicate hidden witness");masked[key][n]=record['hidden_physical_holding'].split()
     trace=open(args.trace,'w') if args.trace else None
     def err(s):errs.append(s)
     for tag,paths in [('main',args.hands),('witness',args.witness or [])]:
         for filename,blob in blobs(paths):
-            hashes[filename]=hashlib.sha256(blob.encode()).hexdigest()
+            hashes[tag+':'+Path(filename).name]=hashlib.sha256(blob.encode()).hexdigest()
             for b in re.split(r'(?m)(?=^Poker Hand #)',blob):
                 if not b.strip():continue
                 try:
                     r=parse(b);hid=r['hid'];need(hid not in used,'duplicate hand '+hid);used.add(hid)
                     need(('Hero' in r['initial'])==(tag=='main'),'main/witness Hero assignment')
-                    groups[r['tid']].append(r);counts[tag]+=1
+                    groups[r['tid']].append({k:r[k] for k in ('hid','dt','cap','seats','initial','final','winners')});counts[tag]+=1
+                    if hid in masked:
+                        physical=parse(b,masked[hid]);need(physical['final']==r['final'],'masked award changed');tested_masked.add(hid)
                     if tag=='main':
                         sig.add(r['signature'])
                         for k,v in [('stage',r['cap']),('seats',len(r['seats'])),('level',(r['sb'],r['bb'],r['ante'])),('board_cards',len(r['board']))]:covers[k][str(v)]+=1
@@ -171,6 +180,7 @@ def audit(args):
                         if trace:trace.write(json.dumps({k:r[k] for k in ('hid','tid','cap','bb','initial','nets','put','winners','flags','actions')},sort_keys=True)+'\n')
                 except (Invalid,ValueError,TypeError,KeyError,IndexError,StopIteration) as e:
                     err(f"{tag}:{b.splitlines()[0]}: {type(e).__name__}: {e}")
+    if set(masked)!=tested_masked:err('masked witness references an absent/failed hand')
     if trace:trace.close()
     summaries={}
     for filename,b in blobs(args.summaries or []):
@@ -183,11 +193,11 @@ def audit(args):
         try: check_sequence(t,rows,summaries.get(t),bool(args.witness))
         except (Invalid,ValueError,TypeError,KeyError,IndexError) as e:err(f"tournament {t}: {e}")
     return dict(error_count=len(errs),errors=errs[:50],counts=counts,coverage=covers,distinct_action_shapes=len(sig),
-                tournaments=len(groups),summaries=len(summaries),input_normalized_sha256=hashes,full_witnesses=bool(args.witness))
+                tournaments=len(groups),summaries=len(summaries),masked_rows_checked=sum(len(masked[k]) for k in tested_masked),input_normalized_sha256=hashes,full_witnesses=bool(args.witness))
 
 def main():
     a=argparse.ArgumentParser(description=__doc__);a.add_argument('--hands',nargs='+',required=True);a.add_argument('--witness',nargs='+')
-    a.add_argument('--summaries',nargs='+');a.add_argument('--expected',type=int,default=10000);a.add_argument('--trace');a.add_argument('--out')
+    a.add_argument('--summaries',nargs='+');a.add_argument('--masked',help='optional separate physical audit; never used for expected analytics');a.add_argument('--expected',type=int,default=10000);a.add_argument('--trace');a.add_argument('--out')
     args=a.parse_args();out=audit(args);text=json.dumps(out,indent=2,ensure_ascii=False,sort_keys=True)
     if args.out:Path(args.out).write_text(text+'\n')
     print(text);return 1 if out['error_count'] else 0
