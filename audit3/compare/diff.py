@@ -51,9 +51,10 @@ def exact_ids(ledger,label,e,a,ordered=True):
 
 
 def math_diff(expected,actual,players,ledger):
-    ah={r['id']:r for r in readj(actual)};ps=collections.defaultdict(dict)
-    for r in readj(players):ps[r['hand_id']][r['name']]=r
-    expected_rows=list(readj(expected));exact_ids(ledger,'math-hands',[r['id'] for r in expected_rows],list(ah),False)
+    actual_rows=list(readj(actual));ah={r['id']:r for r in actual_rows};ps=collections.defaultdict(dict)
+    for r in readj(players):
+        h,n=r['hand_id'],r['name'];ledger.eq('player:duplicate',[h,n],False,n in ps[h]);ps[h][n]=r
+    expected_rows=list(readj(expected));exact_ids(ledger,'math-hands',[r['id'] for r in expected_rows],[r['id'] for r in actual_rows],False)
     for e in expected_rows:
         h=e['id'];a=ah.get(h)
         if a is None:continue
@@ -64,12 +65,15 @@ def math_diff(expected,actual,players,ledger):
         known=a['ev_status'] in ('actual','river','adjusted');ledger.eq('math:ev-known',h,e['ev_net'] is not None,known)
         ledger.num('math:ev_net',h,e['ev_net'],a['ev'] if known else None)
         if 'ev_bb' in e:ledger.num('math:ev_bb',h,e['ev_bb'],a['ev']/a['bb'] if known and a['ev'] is not None else None)
+        ledger.eq('math:stage',h,e['stage'].lower(),a['stage'])
+        ledger.eq('math:time',h,e['dt'].replace('-','/'),a['played'])
         if 'players' in e and isinstance(e['players'],dict):
             exact_ids(ledger,'roster:'+h,list(e['players']),list(pp),False)
             for who,pr in e['players'].items():
                 if who not in pp:continue
-                for k,raw in [('paid','paid'),('collected','won'),('stack','stack'),('folded','folded')]:
-                    if k in pr:ledger.eq('player:'+k,[h,who],pr[k],pp[who][raw])
+                if not isinstance(pr,list) or len(pr)!=5:raise ValueError(('unknown independent participant schema',h,who))
+                ar=pp[who];ret=sum(x[3] for x in actions if x[1]==who and x[2]=='return')
+                for name,ev,av in zip(('stack','gross-paid','refund','paid','collected'),pr,[ar['stack'],ar['paid']+ret,ret,ar['paid'],ar['won']],strict=True):ledger.eq('player:'+name,[h,who],ev,av)
 
 
 def main():
