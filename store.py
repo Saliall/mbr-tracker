@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS audit24_state(done INTEGER PRIMARY KEY CHECK(done=1))
 CREATE TABLE IF NOT EXISTS audit241_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS audit_real_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS audit_stage_evidence_state(done INTEGER PRIMARY KEY CHECK(done=1));
+CREATE TABLE IF NOT EXISTS audit2_stage_order_state(done INTEGER PRIMARY KEY CHECK(done=1));
+CREATE TABLE IF NOT EXISTS audit2_ev_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS ev_diagnostics(hand_id TEXT PRIMARY KEY REFERENCES hands(id) ON DELETE CASCADE,reason TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS summary_diagnostics(digest TEXT PRIMARY KEY,raw TEXT NOT NULL,reason TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS hands_buyin ON hands(buyin);
@@ -161,6 +163,8 @@ def connect(path=None, *, migrate=True, progress=lambda n:None):
             rebuild_analysis(c,progress)
             migrate_audit24(c)
             migrate_real_integrity(c,progress)
+            migrate_stage_order(c)
+            migrate_audit2_ev(c)
         return c
     except Exception:
         c.close(); raise
@@ -314,6 +318,13 @@ def classify_short_chain(c,h,finishes):
     if not lo or any(r['stage']=='final' for r in rows[:lo]): return None
     prev=rows[lo-1]; following=rows[hi+1] if hi+1<len(rows) else None
     if prev['stage']!='rush' or prev['table_size']!=5 or evidence.started>prev['played']: return None
+    # A stable display tiebreak (hand ID as TEXT) is not chronological evidence.
+    # Interior ties are caught by the strict chain below; these two neighbours
+    # lie just OUTSIDE it, tying either candidate witness.
+    if lo>=2 and rows[lo-2]['played']==prev['played']:
+        return None
+    if following and hi+2<len(rows) and rows[hi+2]['played']==following['played']:
+        return None
     chain=rows[lo-1:hi+2]
     def label(r):
         m=TABLE.fullmatch(r['raw'].splitlines()[1])
@@ -339,6 +350,11 @@ def classify_short_chain(c,h,finishes):
 def classify_boundary(c,h,finishes=None):
     """Infer only well-supported Rush continuity; absence of Final alone never proves it."""
     if h.stage!='unknown': return None
+    # Final cannot precede a later Rush in this single-entry tournament.
+    # Keep contradictory explicit headers intact; do not extend them by inference.
+    if c.execute("SELECT 1 FROM hands WHERE tournament=? AND table_size=9 AND played<=? LIMIT 1",
+                 (h.tournament,h.date)).fetchone():
+        return None
     if chain:=classify_short_chain(c,h,finishes): return chain
     if h.table_size!=2 or len(h.players)!=2: return None
     if c.execute("SELECT 1 FROM partial_tournaments WHERE tournament=?",(h.tournament,)).fetchone():
@@ -444,6 +460,31 @@ def _reclassify_unknown(c, progress=lambda event:None, *, new_only=False, finish
         if sum(counts.values())%25==0: progress({'classified':sum(counts.values())})
     return dict(counts)
 
+def migrate_stage_order(c):
+    """Withdraw only stale inferred phases. Preserve raw, player facts and net."""
+    marker = 'SELECT 1 FROM audit2_stage_order_state'
+    if c.execute(marker).fetchone():
+        return
+    with c:
+        c.execute('BEGIN IMMEDIATE')
+        if not c.execute(marker).fetchone():
+            _revoke_stale_stage(c)
+            c.execute('INSERT INTO audit2_stage_order_state VALUES(1)')
+
+
+def migrate_audit2_ev(c):
+    """Repair the narrowly identified mixed-pot ambiguity after phase repair."""
+    marker = "SELECT 1 FROM audit2_ev_state"
+    if c.execute(marker).fetchone():
+        return
+    from ev import repair_dead_cap_awards
+    with c:
+        c.execute("BEGIN IMMEDIATE")
+        if not c.execute(marker).fetchone():
+            repair_dead_cap_awards(c)
+            c.execute("INSERT INTO audit2_ev_state VALUES(1)")
+
+
 def _finish_commercial_repair(c):
     # All three repairs share the writer transaction. The completion marker
     # must not survive failure of any component.
@@ -497,6 +538,8 @@ def _import_paths(c,paths,progress,*,detailed,batch_size,pool,cancelled):
     rebuild_analysis(c,progress)
     migrate_audit24(c)
     migrate_real_integrity(c,progress)
+    migrate_stage_order(c)
+    migrate_audit2_ev(c)
     counts=Counter(); errors=[]; reason=Counter(); found_count=hand_errors=source_errors=0
     touched=set(); finishes={}; money={}; summary_count=0; prior=Counter(); summary_diagnostics={}
     c.execute('CREATE TEMP TABLE IF NOT EXISTS ux_unknown(id TEXT PRIMARY KEY) WITHOUT ROWID')

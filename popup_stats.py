@@ -171,15 +171,20 @@ def frequencies(c,q,args,f):
 
 def results(c,q,args,f):
     dim=axis(f)
+    def subtotal(bucket):
+        # NULL in a nonempty bucket means unknown chips, not a zero contribution.
+        return (f"CASE WHEN count(*) FILTER (WHERE bucket='{bucket}')="
+                f"count(net) FILTER (WHERE bucket='{bucket}') "
+                f"THEN sum(net) FILTER (WHERE bucket='{bucket}') END")
     sql=f"""WITH picked AS (SELECT {dim} g,{result_case()} bucket,h.net,h.ev,h.bb,h.ev_status{with_wtsd(q)})
      SELECT g,count(*) hands, CASE WHEN count(net)=count(*) THEN sum(net) END net,
      CASE WHEN count(net)=count(*) AND min(coalesce(bb,0))>0 THEN 100*avg(1.0*net/bb) END bb100,
      CASE WHEN count(ev)=count(*) AND min(coalesce(bb,0))>0
                 AND sum({coverage_sql()[0]})=0
            THEN 100*avg(1.0*ev/bb) END evbb100,
-     sum(CASE WHEN bucket='showdown' THEN net END) showdown,
-     sum(CASE WHEN bucket='non_showdown' THEN net END) non_showdown,
-     sum(CASE WHEN bucket='unknown' THEN net END) unknown,
+     {subtotal('showdown')} showdown,
+     {subtotal('non_showdown')} non_showdown,
+     {subtotal('unknown')} unknown,
      sum(bucket='showdown') showdown_hands, sum(bucket='non_showdown') non_showdown_hands,
      sum(bucket='unknown') unknown_hands,sum({coverage_sql()[0]}) unresolved,sum({coverage_sql()[1]}) missing_numeric,sum({coverage_sql()[2]}) missing_status FROM picked GROUP BY g"""
     return dict(rows={str(r["g"] or "unknown"):dict(r) for r in c.execute(sql,args)})

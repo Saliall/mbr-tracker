@@ -13,7 +13,7 @@ from popup_stats import DIRECT_SAMPLE
 FORMAT = 1
 # A frozen baseline contains aggregates, not recoverable historic membership.
 # The audited CBet/selection/stage definitions may invalidate that membership.
-SEMANTIC = "commercial-audit-v8"
+SEMANTIC = "commercial-audit-v9"
 DATE = "%Y/%m/%d %H:%M:%S"
 KEYS = {"stage","position","min_bb","max_bb","buyin","date_from","date_to","level","bb_from","bb_to","research",
         "seats","chosen","profile_depth","popup_scope","stack_filter","cbet_filter","leak_direct_sample"}

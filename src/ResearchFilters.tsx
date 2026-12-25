@@ -42,6 +42,9 @@ type Saved = Record<string,Preset>;
 const LEGACY_PRESETS="mbr-research-presets-v1";
 const PRESETS="mbr-research-presets-alpha15-v1";
 const isRecord=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
+const reversedResearchBounds=(v:Record<string,unknown>)=>
+  [["net_min","net_max"],["delta_min","delta_max"]].some(([lo,hi])=>
+    typeof v[lo]==="string"&&v[lo]!==""&&typeof v[hi]==="string"&&v[hi]!==""&&Number(v[lo])>Number(v[hi]));
 export function validResearch(value:unknown):value is Research {
   if(!isRecord(value))return false;
   return Object.entries(value).every(([k,v])=>{
@@ -51,7 +54,7 @@ export function validResearch(value:unknown):value is Research {
     if(Object.prototype.hasOwnProperty.call(allowed,k))return typeof v==="string"&&(v===""||allowed[k].some(([x])=>x===v));
     if(numeric.some(([key])=>k===key))return typeof v==="string"&&(v===""||(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v)&&Number.isFinite(Number(v))));
     return false;
-  })&&(!value.relative||!!value.post_street);
+  })&&(!value.relative||!!value.post_street)&&!reversedResearchBounds(value);
 }
 function validBasics(obj:unknown,complete=false):obj is Partial<Basic>{
   if(!isRecord(obj)||Object.keys(obj).some(k=>!basicKeys.includes(k as typeof basicKeys[number])))return false;
@@ -184,6 +187,7 @@ export function ResearchFilters({stage,draft,basics,setDraft,applied,apply,loadP
             {group==="Results"&&numeric.map(([key,label])=><label key={key}>{t(label)}<input aria-label={t(label)} type="number" step="any"
               value={draftValues[key]??""} onChange={e=>update(key,e.target.value)}/></label>)}
           </div></fieldset>)}
+          {reversedResearchBounds(draft)&&<span role="alert" className="negative">{ru?"Минимум результата или разницы net − EV не может быть больше максимума.":"Minimum net or net minus EV cannot exceed its maximum."}</span>}
           <small>{t("Result limits are in chips. Opponent and IP/OOP filters exclude ambiguous spots.")}</small>
           <div className="research-presets">
             <label>{t("Filter preset name")}<input aria-label={t("Filter preset name")} type="text" maxLength={40} value={name} onChange={e=>setName(e.target.value)}/></label>

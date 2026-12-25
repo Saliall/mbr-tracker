@@ -1,3 +1,4 @@
+import {mergeResults,type Result} from "./popupTotals";
 import {leakCell,leakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {useEffect,useRef,useState} from "react";
@@ -15,7 +16,6 @@ import "./statistics-popup.css";
 export type PopupStart={family:string;stat?:string;position?:string};
 type Pair=[number,number];
 type Frequency={hands:number;stats:Record<string,Pair>};
-type Result={hands:number;net:number|null;bb100:number|null;evbb100:number|null;showdown:number|null;non_showdown:number|null;unknown:number|null;showdown_hands:number;non_showdown_hands:number;unknown_hands:number};
 type Rows<T>={rows:Record<string,T>};
 const order=["UTG","UTG+1","MP","MP+1","HJ","CO","BTN","BTN/SB","SB","BB"];
 const depths=[["under10","<10 BB"],["mid10","10–<20 BB"],["mid20","20–<40 BB"],["over40","40+ BB"]] as const;
@@ -29,20 +29,6 @@ function ranks(axis:Axis,group:string){
   const n=["position","opener","aggressor","pusher"].includes(axis)?order.indexOf(group):["depth","push_depth"].includes(axis)?depths.findIndex(([k])=>k===group):axis==="seats"?-Number(group):0;
   return group==="total"?-1000:n===-1&&axis!=="seats"?1000:n;
 }
-function mergeResults(rows:Result[]):Result {
-  const count=(key:"hands"|"showdown_hands"|"non_showdown_hands"|"unknown_hands")=>rows.reduce((n,r)=>n+r[key],0);
-  const hands=count("hands");
-  const sum=(key:"showdown"|"non_showdown"|"unknown")=>{
-    const available=rows.filter(r=>r[key]!==null);
-    return available.length?available.reduce((total,row)=>total+row[key]!,0):null;
-  };
-  const full=(key:"net"|"bb100"|"evbb100",weighted=false)=>rows.every(r=>r[key]!==null)?
-    rows.reduce((total,row)=>total+row[key]!*(weighted?row.hands/hands:1),0):null;
-  return {hands,net:full("net"),bb100:full("bb100",true),evbb100:full("evbb100",true),
-    showdown:sum("showdown"),non_showdown:sum("non_showdown"),unknown:sum("unknown"),
-    showdown_hands:count("showdown_hands"),non_showdown_hands:count("non_showdown_hands"),unknown_hands:count("unknown_hands")};
-}
-
 export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start:PopupStart;stage:string;data:Snapshot;query:Record<string,unknown>;openReplay:OpenReplay;close:()=>void}) {
   const configs=templatesFor(stage);
   const [family,setFamily]=useState(start.family);

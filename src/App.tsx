@@ -343,7 +343,7 @@ export default function App() {
 
         {selected&&!analysisFromReplay&&<FloatingReplay close={()=>choose(undefined)}>
           <Replay key={JSON.stringify([refresh,data.database])} hand={selected} moment={selected.moment}
-            backLabel={selected.from} back={()=>choose(undefined)} selection={selected.selection}
+            backLabel={selected.from} back={()=>{go(selected.from);choose(undefined);}} selection={selected.selection}
             onNeighbor={(id,_handStage,selection,moment)=>choose({id,from:selected.from,selection,moment})}
             onLookup={id=>choose({id,from:selected.from})}
             onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,selection:replaySelectionAt(selected,id),moment:{action,street},scroll:window.scrollY});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />
@@ -352,8 +352,8 @@ export default function App() {
           {analysisFromReplay&&selected&&<button className="btn return-to-replay" onClick={()=>{go(selected.from);setAnalysisFromReplay(false);requestAnimationFrame(()=>window.scrollTo(0,selected.scroll??0));}}>{t("Back to replayer")}</button>}
           <DecisionWorkbench key={refresh} initial={analysisTarget} />
         </>}
-        {page === "Decision Review" && <DecisionReview key={JSON.stringify([refresh,filters])} filters={filters} analyze={(id,action)=>{setStage("final");setAnalysisTarget({id,action});go("Decision Analysis");}}
-          replay={(id,action,street,selection)=>{choose({id,from:"Decision Review",moment:{action,street},selection});setAnalysisFromReplay(false);}} />}
+        {showSource("Decision Review") && <div hidden={page!=="Decision Review"}><DecisionReview key={JSON.stringify([refresh,filters])} filters={filters} analyze={(id,action)=>{setStage("final");setAnalysisTarget({id,action});go("Decision Analysis");}}
+          replay={(id,action,street,selection)=>{choose({id,from:"Decision Review",moment:{action,street},selection});setAnalysisFromReplay(false);}} /></div>}
         {page==="Settings"&&<WorkspaceSettings data={data} compact={compact} setCompact={()=>{
           const next=!compact;try{localStorage.setItem("dense",next?"1":"0");}catch{/* Session only. */}density(next);
         }} importer={importer} refreshArchive={refreshArchive} exportDiagnostics={exportDiagnostics} busy={!!task||importing}/>}

@@ -47,7 +47,12 @@ def locked_plan(h,names):
 def mixed_award(h,players,corrected,retained,guaranteed):
     def bounds(layers):
         lo=hi=0
+        # Dead chips fund a physical pot; a folded player's contribution cap
+        # does not create another odd chip. Eligible masks distinguish actual pots.
+        pots={}
         for mask,amount in layers:
+            pots[mask]=pots.get(mask,0)+amount
+        for mask,amount in pots.items():
             share=payout(players,h.board,[mask],[amount])
             if share<0: return None
             lo+=floor(share+1e-9); hi+=ceil(share-1e-9)
@@ -161,3 +166,28 @@ def adjusted(h,diagnostics=None):
         else:
             delta=expected_total+guaranteed+retained_award-hero.won
     return float(actual)+delta,('partial' if resolved else 'unresolved') if unresolved else ('adjusted' if resolved else 'river')
+
+
+def repair_dead_cap_awards(c):
+    """Called under the audit II migration transaction. Previous ambiguity was diagnostic."""
+    from core import parse
+    repaired=0
+    rows=c.execute("""SELECT h.id,h.raw,h.net,h.ev_status FROM hands h JOIN ev_diagnostics d
+        ON d.hand_id=h.id WHERE d.reason=? AND h.ev_status IN ('partial','adjusted')""",(AMBIGUOUS_AWARD,)).fetchall()
+    for ident,raw,net,status in rows:
+        h=parse(raw)
+        if h.id!=ident or h.hero.won-h.hero.paid!=net:
+            raise ValueError('Stored mixed EV evidence is inconsistent')
+        plan=_mixed_plan(h)
+        if plan is None:
+            continue
+        _,corrected,retained,_=plan
+        if all(len(layers)==len({mask for mask,_ in layers}) for layers in (corrected,retained)):
+            continue
+        notes=[]
+        value,state=adjusted(h,notes)
+        if not notes and state==status:
+            c.execute('UPDATE hands SET ev=? WHERE id=?',(value,ident))
+            c.execute('DELETE FROM ev_diagnostics WHERE hand_id=?',(ident,))
+            repaired+=1
+    return repaired
