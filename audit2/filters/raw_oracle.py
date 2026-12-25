@@ -41,6 +41,7 @@ class Facts:
     depth: float
     buy: str
     cards: frozenset
+    stage_hint: str
 
 
 def parse(text):
@@ -65,6 +66,7 @@ def parse(text):
     folded, acted, events, post = set(), set(), set(), set()
     raises, callers, volunteers = [], [], set()
     clean_first = False
+    raise_increment = 0
     street = -1
     for line in text.splitlines()[2:]:
         if line.startswith("*** "):
@@ -156,4 +158,4 @@ def parse(text):
         acted.add(name)
         live[name]=to
     depth=min(seats[hero][1],max(s for n,(_,s) in seats.items() if n!=hero))/bb
-    return Facts(key,frozenset(events),int(level),bb,cls,len(seats),frozenset(post),day,depth,buy,frozenset(cardset))
+    return Facts(key,frozenset(events),int(level),bb,cls,len(seats),frozenset(post),day,depth,buy,frozenset(cardset),{5:"rush",9:"final"}.get(size,""))
