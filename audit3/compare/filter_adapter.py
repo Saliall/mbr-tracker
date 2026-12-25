@@ -43,6 +43,26 @@ def req(tree,stage,order):
         elif k=='post':research['post_street'],research['post_action']=v.split(':')
         elif k=='relative':
             s,pos=v.split(':');ts.append(dict(kind=pos,street=STREET[s]))
+        elif k=='role_keys':
+            role,state=v.split(':')
+            if role=='any':role='sole'
+            if role=='aggressor':raise NotExposed('aggressor requires postflop street')
+            if state=='absent':raise NotExposed('role absent is excluded, not a clickable stack cell')
+            spec=dict(basis='opponent',edges=[1],role=role,street=0)
+            if state not in ('unique','ambiguous'):spec['position']=state
+            p['stack_filter']=dict(spec=spec,cells=[dict(band=b) for b in ([-3] if state=='ambiguous' else [0,1])])
+        elif k in ('pre_line','hero_pre_line'):
+            if op=='prefix':raise NotExposed('UI offers exact, fragment and ordered; not prefix')
+            mode=('hero' if k=='hero_pre_line' and op=='exact' else 'ordered' if op=='sequence' else 'exact')
+            who='hero' if k=='hero_pre_line' else 'any'
+            ts.append(dict(kind='line',street=0,mode=mode,steps=[dict(who=who,action=vv) for vv in v]))
+        elif k=='street_sequence':
+            from itertools import groupby
+            for ss,terms in groupby([vv.split(':') for vv in v],lambda x:x[0]):
+                ts.append(dict(kind='line',street=STREET[ss],mode='ordered',steps=[dict(who='villain' if who=='other' else who,action=ac) for _,who,ac in terms]))
+        elif k=='hero_exit' and v in STREET:
+            # Exit via fold; distinct from last street seen at reception of pot.
+            p['street']=v;p['action']='folds'
         elif k=='roles':
             if v=='aggressor':raise NotExposed('aggressor requires postflop street')
             ts.append(dict(kind='heroRole',role=v,street=0))

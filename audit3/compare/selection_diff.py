@@ -20,7 +20,8 @@ class Wide:
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True,type=Path);p.add_argument('--gate',required=True,type=Path);p.add_argument('--actual',required=True,type=Path);p.add_argument('--product',type=Path,default=Path(__file__).resolve().parents[2]);p.add_argument('--selections',required=True,type=Path);p.add_argument('--out',required=True,type=Path);args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True,type=Path);p.add_argument('--gate',required=True,type=Path);p.add_argument('--actual',required=True,type=Path);p.add_argument('--product',type=Path,default=Path(__file__).resolve().parents[2]);p.add_argument('--selections',required=True,type=Path);p.add_argument('--out',required=True,type=Path);p.add_argument('--shards',type=int,default=1);p.add_argument('--shard',type=int,default=0);args=p.parse_args()
+    if not 0<=args.shard<args.shards:raise ValueError('invalid shard')
     freeze(args.gate,args.root);assert json.loads((args.actual/'capture.json').read_text())['gate_sha256']==digest(args.gate)
     sys.path.insert(0,str(args.product.resolve()));from explorer import explore;import store
     args.out.mkdir(parents=True,exist_ok=False);database=args.actual/'isolated/MBRTracker/tracker.sqlite3'
@@ -28,7 +29,8 @@ def main():
     phases={r['id']:r['stage'] for r in readj(args.actual/'hands.jsonl.gz')}
     with closing(store.connect(database,migrate=False)) as c,gzwrite(args.out/'differences.jsonl.gz') as out,gzwrite(args.out/'actual_ids.jsonl.gz') as rec:
         l=Ledger(out);mem=collections.OrderedDict();c.execute('pragma query_only=ON')
-        for query in readj(args.selections):
+        for i,query in enumerate(readj(args.selections)):
+            if i%args.shards!=args.shard:continue
             key=query['key'];where=query['where'];order=query['order'];cases+=1
             try:
                 calls={s:req(where,s,order) for s in ('rush','final')}
