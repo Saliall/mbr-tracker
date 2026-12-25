@@ -7,3 +7,6 @@ Actual tracker execution on this cohort was prohibited before all listed commits
 - QA 08ee400d358ead35e18b3444b39135cad4058036 (corpus validation b34fecf987d67eb9c3d1e8ff9f08564d28b8f5fc, 494873 independent cross checks, 22 exact EV sample comparisons, 0 remaining oracle cross-check discrepancies)
 - Native baseline audit.2 tag 20d3137c73da2ed1cf0bd9b43accb8b895fa8ade; source equivalent baa2d82415a1046dcf1b672ed89676cf6e9152fd.
 Status: AUTHORIZED for *baseline comparison only*, once compare agent materializes and locally verifies every manifest, raw input and expected artifact hash; compare gate JSON must be committed separately before invoking tracker. Import only visible corpus + 612 summaries, never off-camera witnesses. Preserve baseline before fixing anything. All discrepancies classified, alternatives distinguished. Changes to frozen output only with separate correction proof; no silent overwrite.
+
+## HOLD
+QA reported new independent all-in selection ambiguity involving two raw IDs immediately after authorization. Comparison agent confirmed **no product invocation on synthetic corpus or pilot**, no actual results exist. Gate paused pending independently documented resolution. Prior freeze commits remain immutable.
