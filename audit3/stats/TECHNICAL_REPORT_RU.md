@@ -297,3 +297,96 @@ python postfreeze_diagnostic.py ../generator/corpus/hands.txt /path/to/baseline-
 ```
 Она читает baseline-capture/hands.jsonl.gz (accepted IDs) и stat_rows.csv.gz (exact pairs). Полученный JSON baseline в ea9b3b; должно быть 9393 accepted, pair_mismatch={} и 474013 checked. При использовании новой версии/корпуса изменится результат; не подменять зафиксированный исходный.
 6. Координатор предоставит исправленный штатный импорт и итоговую сборку; контрольные результаты повторного прогона добавляются отдельным приложением, не заменяя ни исходные ожидания, ни baseline сравнение.
+
+
+## Приложение А. Повторный штатный импорт: все 10 000 ID (candidate1)
+
+Версия интеграционного агента 22f57c15 (ремонт импорта выполнен координатором, без изменения статистических формул). Capture: native import 10 000; integrity ok, foreign_key_errors=0. Поля hand_player исходного fixture остаются неизменными. SHA-256 фактического stat_rows.csv.gz = `f78bb4cd2c3e20dbcc8e004a903af1eb7883d4f86f6edae8efe11ccb9624c493`; hands.jsonl.gz = `0c8ada2b1ebf4b43cbdfae9daf0bfe107de483f9923fb6cee4d96385cc36cae7`. Первичная интеграционная проверка имеет 164 070 различных stat/player/hand пар по заранее независимо принятым определениям. Это не число подтверждённых багов.
+
+Вторичный документированный crosswalk, ровно тот же код 17a781b, после полного импорта: **504 316 exact pair checks, 0 residual mismatches, все 57 ключей**. Это численно точное соответствие специальным определениям MBR на полном корпусе, а не утверждение, что независимый primary должен всегда совпадать с продуктом. [POSTFREEZE_CANDIDATE1_DIAGNOSTIC.json](https://github.com/Saliall/mbr-tracker/blob/6aa02824c952020c486ffdb0ca1b887d21786cc0/audit3/stats/POSTFREEZE_CANDIDATE1_DIAGNOSTIC.json). На всех руках после ремонта были наблюдения всех 57 метрик; raw не изменён. Сохранены исходные доказательства.
+
+| Ключ | Primary Δ, 10k | Secondary D, 10k | Secondary Δ |
+|---|---:|---:|---:|
+| 3Bet vs Steal | 109 | 2313 | 0 |
+| 3bet | 42 | 15057 | 0 |
+| 4bet | 1 | 5755 | 0 |
+| Call direct push | 1694 | 91 | 0 |
+| Call direct push · Cover | 1090 | 69 | 0 |
+| Call direct push · Covered | 560 | 21 | 0 |
+| Call direct push · Equal | 44 | 1 | 0 |
+| Call push | 142 | 1785 | 0 |
+| Call vs 3bet | 4481 | 1645 | 0 |
+| Call vs 4bet | 1570 | 659 | 0 |
+| Call vs Steal | 0 | 2422 | 0 |
+| Call vs open | 5017 | 16155 | 0 |
+| Check raise | 4 | 5610 | 0 |
+| Cold call | 5357 | 10297 | 0 |
+| Delayed Turn cbet | 318 | 723 | 0 |
+| Flop bet | 12210 | 7090 | 0 |
+| Flop cbet | 0 | 3230 | 0 |
+| Flop check-raise | 2 | 3581 | 0 |
+| Flop donk | 0 | 4986 | 0 |
+| Flop fold facing wager | 6665 | 4607 | 0 |
+| Flop raise | 6189 | 3934 | 0 |
+| Fold direct push | 1694 | 91 | 0 |
+| Fold vs 3bet | 4481 | 1645 | 0 |
+| Fold vs 4bet | 1570 | 659 | 0 |
+| Fold vs River cbet | 0 | 323 | 0 |
+| Fold vs Steal | 0 | 2422 | 0 |
+| Fold vs Turn cbet | 0 | 446 | 0 |
+| Fold vs flop cbet | 0 | 1847 | 0 |
+| Fold vs open | 5017 | 16155 | 0 |
+| Iso | 0 | 16140 | 0 |
+| Limp | 0 | 25245 | 0 |
+| Missed Flop cbet | 0 | 3230 | 0 |
+| Open push | 0 | 12912 | 0 |
+| PFR | 906 | 46405 | 0 |
+| PFR legal | 26601 | 18258 | 0 |
+| Push | 48 | 44871 | 0 |
+| RFI | 0 | 12912 | 0 |
+| Raise | 26607 | 18258 | 0 |
+| Rejam | 12928 | 8500 | 0 |
+| River bet | 7204 | 4028 | 0 |
+| River cbet | 0 | 347 | 0 |
+| River check-raise | 0 | 1886 | 0 |
+| River fold facing wager | 4452 | 2476 | 0 |
+| River raise | 3731 | 1945 | 0 |
+| Squeeze | 1107 | 3640 | 0 |
+| Steal | 0 | 6139 | 0 |
+| Turn bet | 9768 | 5575 | 0 |
+| Turn cbet | 0 | 579 | 0 |
+| Turn check-raise | 2 | 2488 | 0 |
+| Turn fold facing wager | 4851 | 3062 | 0 |
+| Turn probe | 399 | 861 | 0 |
+| Turn raise | 4276 | 2496 | 0 |
+| VPIP | 906 | 46405 | 0 |
+| W$SD | 0 | 20186 | 0 |
+| WTSD | 0 | 27960 | 0 |
+| WTSD postflop | 2027 | 25933 | 0 |
+| WWSF | 0 | 27960 | 0 |
+
+[Расширенный STAT_REGISTER](https://github.com/Saliall/mbr-tracker/blob/c4c47843fad44498c86e028869833bbc7f667b00/audit3/stats/STAT_REGISTER.tsv) сохраняет все предыдущие строки и добавляет точные baseline/postrepair counts, различие определений и остаточный риск. Не повышает автоматически статус непроверенных UI/transport поверхностей.
+
+## Приложение Б. Полученная независимая QA-проверка
+
+QA-субагент отдельно написал raw parser и независимо сопоставил мои замороженные exact counts шести метрик: VPIP, PFR, WTSD, WTSD postflop (его первичная конвенция saw-flop соответствует моей), W$SD, WWSF. По каждой 47 311 player/hand пар, всего **283 866 exact pairs, 0 несоответствий**, без вызова tracker. QA receipt [full4-crosscheck.json](https://github.com/Saliall/mbr-tracker/blob/dot/audit3-qa/audit3/qa/full4-crosscheck.json) (QA сообщил отдельную контрольную точку 08ee400d…). Не экстраполирую эту независимую проверку на остальные 51 стат; для них предъявлены собственный оракул, тестовые примеры и техническое сравнение.
+
+QA также самостоятельно разрешил все 16 расхождений decision:raise_legal исходного импорта и 18 после ремонта (9436 total decision positions в 3622 Final): 18/18 — formal 1 vs contestable 0. Пример BR853000410077: у Hero remaining 6138, due4803, цена4803, право повторного открытия не закрыто, но единственный другой действующий соперник Sim07 может внести всего598. Дополнительная сумма выше цены 4803 полностью неоспорима. Независимый QA подтвердил именно классификацию модели; остаточных расхождений по документированному §6 нет. [QA full4 raise-contract](https://github.com/Saliall/mbr-tracker/blob/dot/audit3-qa/audit3/qa/full4-raise-contract.json) и [baseline-raise-contract](https://github.com/Saliall/mbr-tracker/blob/dot/audit3-qa/audit3/qa/baseline-raise-contract.json).
+
+## Приложение В. Проверка существующих UI-определений
+
+После заморозки прочитан src/StatInfo.tsx, а также существующие названия/шаблоны в i18n.ts, profileLayout.ts, popupTemplates.json. Это постфактум проверка представления, не доказательство визуального отображения на каждом разрешении. У Direct shove профиль уже подписан «two live players», tooltip содержит условие ровно двух живых; Cold Call назван Non-closing cold call, объяснён pending reraiser; Call vs open объясняет previous limps; WTSD postflop — actual decision. Эти тексты корректны относительно специального контракта, redesign не нужен.
+
+Уже существует обобщённая приписка про nominal raises для 14 raise stat helps. Уточнить её, чтобы не смешивать «оппонент не может покрыть весь новый рейз» (но может покрыть часть, что создаёт side pot) с «никто вообще не может добавить ни одной фишки выше текущей цены». Точное предложенное двуязычное изменение только текста:
+- RU: «Считается формальное право повысить, даже если ни один соперник не может внести фишки сверх текущей цены и вся прибавка будет возвращена.»
+- EN: “Counts the formal right to raise, even if no opponent can contribute chips above the current price and the entire increase would be returned.”
+
+У Delayed Turn C-Bet и Turn probe текущая формулировка «оба оставшихся… и никто не в олл-ине» может пониматься как требование всего двух живых игроков; на самом деле должны быть ровно два способных действовать, третий live all-in возможен. Предложенное уточнение:
+- RU: «…после флопа, который прочекали ровно два игрока, способных действовать. Другой живой игрок может быть уже в олл-ине.»
+- EN: “…after exactly two players able to act checked through the flop. Another live player may already be all-in.”
+
+Решение о внесении только этих изменений текста передано координатору. Изменения числовой статистической логики или существующей UI-композиции не запрошены и не выполнялись.
+
+### Заключение моей области
+
+На первом native baseline была реальная проблема полного импорта, поэтому невозможно было подтвердить полную аналитическую базу. После ремонта кандидат принял все 10 000 утверждённых синтетических историй. Первая независимая модель не притворяется совпадающей с принадлежащими MBR специальными метриками: 164 070 исходных несовпадений сохранены. Содержательное исследование заранее зарегистрированных альтернатив, формального контракта, специального HU/closing-call scope, и отдельная диагностика показывают **0 необъяснённых exact pair differences для игровых статов в этой конкретной базе**. По моей линии не нужна смена числовой версии статов или ломающее существующие архивы изменение formal raise rules. Вывод ограничен конечным набором сценариев; не доказывает абсолютную корректность аналитики, моделей EV, выборок, финансов, матриц и UI. Эти области имеют отдельные отчёты.
