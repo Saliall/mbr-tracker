@@ -1,0 +1,40 @@
+Poker Hand #BR853002190074: Tournament #75000219, Mystery Battle Royale $10 Hold'em No Limit - Level9(200/400(80)) - 2025/09/24 16:51:09
+Table '1' 9-max Seat #3 is the button
+Seat 3: Sim06 (17532 in chips)
+Seat 9: Hero (468 in chips)
+Hero: posts the ante 80
+Sim06: posts the ante 80
+Sim06: posts small blind 200
+Hero: posts big blind 388 and is all-in
+*** HOLE CARDS ***
+Dealt to Sim06
+Dealt to Hero [Ac Jc]
+Sim06: folds
+Uncalled bet (188) returned to Hero
+*** SHOWDOWN ***
+Hero collected 560 from pot
+*** SUMMARY ***
+Total pot 560 | Rake 0
+Seat 3: Sim06 (button) (small blind) folded before Flop
+Seat 9: Hero (big blind) won (560)
+
+Poker Hand #BR853002390067: Tournament #75000239, Mystery Battle Royale $10 Hold'em No Limit - Level2(20/40(8)) - 2025/09/24 22:44:52
+Table '21' 5-max Seat #2 is the button
+Seat 1: Hero (37 in chips)
+Seat 2: Sim16 (2806 in chips)
+Hero: posts the ante 8
+Sim16: posts the ante 8
+Sim16: posts small blind 20
+Hero: posts big blind 29 and is all-in
+*** HOLE CARDS ***
+Dealt to Hero [4d Ts]
+Dealt to Sim16
+Sim16: folds
+Uncalled bet (9) returned to Hero
+*** SHOWDOWN ***
+Hero collected 56 from pot
+*** SUMMARY ***
+Total pot 56 | Rake 0
+Seat 1: Hero (big blind) won (56)
+Seat 2: Sim16 (button) (small blind) folded before Flop
+

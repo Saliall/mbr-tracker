@@ -1,0 +1,1012 @@
+{
+  "net_chips": {
+    "5": 9994,
+    "9": 80006,
+    "all": 90000
+  },
+  "spots": [
+    {
+      "actual_net": -508,
+      "board": [
+        "Tc",
+        "8h",
+        "Ah"
+      ],
+      "expected_hero_net_fair": "716458/741",
+      "expected_hero_net_integer_awards": "37708/39",
+      "hand": "BR853000030025",
+      "hero_contribution": 760,
+      "holdings": {
+        "Hero": [
+          "Kd",
+          "Ac"
+        ],
+        "Sim10": [
+          "9h",
+          "Ts"
+        ],
+        "Sim13": [
+          "Th",
+          "Kh"
+        ],
+        "Sim16": [
+          "6h",
+          "Ks"
+        ],
+        "Sim17": [
+          "9s",
+          "6c"
+        ]
+      },
+      "layers": [
+        [
+          3485,
+          [
+            "Hero",
+            "Sim10",
+            "Sim13",
+            "Sim16",
+            "Sim17"
+          ]
+        ],
+        [
+          252,
+          [
+            "Hero",
+            "Sim10",
+            "Sim16",
+            "Sim17"
+          ]
+        ]
+      ],
+      "live": 5,
+      "lock_street": 2,
+      "possible_runouts": 741,
+      "stage": 5
+    },
+    {
+      "actual_net": -812,
+      "board": [
+        "Ah",
+        "4s",
+        "5h",
+        "8d"
+      ],
+      "expected_hero_net_fair": "-2711/6",
+      "expected_hero_net_integer_awards": "-2711/6",
+      "hand": "BR853000030035",
+      "hero_contribution": 812,
+      "holdings": {
+        "Hero": [
+          "9c",
+          "6c"
+        ],
+        "Sim14": [
+          "6d",
+          "5s"
+        ],
+        "Sim15": [
+          "8h",
+          "3d"
+        ]
+      },
+      "layers": [
+        [
+          1611,
+          [
+            "Hero",
+            "Sim14",
+            "Sim15"
+          ]
+        ],
+        [
+          550,
+          [
+            "Hero",
+            "Sim15"
+          ]
+        ]
+      ],
+      "live": 3,
+      "lock_street": 3,
+      "possible_runouts": 42,
+      "stage": 5
+    },
+    {
+      "actual_net": 362,
+      "board": [
+        "8h",
+        "7c",
+        "5c",
+        "9d"
+      ],
+      "expected_hero_net_fair": "2715/11",
+      "expected_hero_net_integer_awards": "2715/11",
+      "hand": "BR853000030036",
+      "hero_contribution": 362,
+      "holdings": {
+        "Hero": [
+          "9s",
+          "2s"
+        ],
+        "Sim15": [
+          "7s",
+          "Kh"
+        ]
+      },
+      "layers": [
+        [
+          724,
+          [
+            "Hero",
+            "Sim15"
+          ]
+        ]
+      ],
+      "live": 2,
+      "lock_street": 3,
+      "possible_runouts": 44,
+      "stage": 5
+    },
+    {
+      "actual_net": 921,
+      "board": [
+        "Ts",
+        "3c",
+        "Kc",
+        "Qc"
+      ],
+      "expected_hero_net_fair": "921",
+      "expected_hero_net_integer_awards": "921",
+      "hand": "BR853000030060",
+      "hero_contribution": 921,
+      "holdings": {
+        "Hero": [
+          "Jh",
+          "Qh"
+        ],
+        "Sim15": [
+          "2s",
+          "8d"
+        ]
+      },
+      "layers": [
+        [
+          1842,
+          [
+            "Hero",
+            "Sim15"
+          ]
+        ]
+      ],
+      "live": 2,
+      "lock_street": 3,
+      "possible_runouts": 44,
+      "stage": 5
+    },
+    {
+      "actual_net": -859,
+      "board": [
+        "Kh",
+        "2h",
+        "6d"
+      ],
+      "expected_hero_net_fair": "-26881/39",
+      "expected_hero_net_integer_awards": "-26881/39",
+      "hand": "BR853000040031",
+      "hero_contribution": 859,
+      "holdings": {
+        "Hero": [
+          "4s",
+          "2d"
+        ],
+        "Sim03": [
+          "5s",
+          "3s"
+        ],
+        "Sim10": [
+          "Ah",
+          "Tc"
+        ],
+        "Sim11": [
+          "9h",
+          "9c"
+        ],
+        "Sim15": [
+          "3c",
+          "2s"
+        ]
+      },
+      "layers": [
+        [
+          2920,
+          [
+            "Hero",
+            "Sim03",
+            "Sim10",
+            "Sim11",
+            "Sim15"
+          ]
+        ],
+        [
+          1100,
+          [
+            "Hero",
+            "Sim03",
+            "Sim10",
+            "Sim11"
+          ]
+        ]
+      ],
+      "live": 5,
+      "lock_street": 2,
+      "possible_runouts": 741,
+      "stage": 5
+    },
+    {
+      "actual_net": -83,
+      "board": [
+        "4d",
+        "Qh",
+        "9s",
+        "Th"
+      ],
+      "expected_hero_net_fair": "-83",
+      "expected_hero_net_integer_awards": "-83",
+      "hand": "BR853000040062",
+      "hero_contribution": 83,
+      "holdings": {
+        "Hero": [
+          "6s",
+          "2c"
+        ],
+        "Sim09": [
+          "3s",
+          "2d"
+        ],
+        "Sim10": [
+          "Kd",
+          "Ts"
+        ]
+      },
+      "layers": [
+        [
+          249,
+          [
+            "Hero",
+            "Sim09",
+            "Sim10"
+          ]
+        ]
+      ],
+      "live": 3,
+      "lock_street": 3,
+      "possible_runouts": 42,
+      "stage": 5
+    },
+    {
+      "actual_net": 1137,
+      "board": [
+        "9s",
+        "Ts",
+        "Kh"
+      ],
+      "expected_hero_net_fair": "21926/155",
+      "expected_hero_net_integer_awards": "21926/155",
+      "hand": "BR853000040073",
+      "hero_contribution": 342,
+      "holdings": {
+        "Hero": [
+          "Tc",
+          "5c"
+        ],
+        "Sim04": [
+          "8s",
+          "Ad"
+        ],
+        "Sim06": [
+          "8h",
+          "5d"
+        ],
+        "Sim08": [
+          "2h",
+          "6d"
+        ],
+        "Sim09": [
+          "Qh",
+          "9h"
+        ],
+        "Sim11": [
+          "7d",
+          "As"
+        ],
+        "Sim12": [
+          "Ac",
+          "8d"
+        ],
+        "Sim16": [
+          "3d",
+          "Th"
+        ],
+        "Sim17": [
+          "5h",
+          "8c"
+        ]
+      },
+      "layers": [
+        [
+          1998,
+          [
+            "Hero",
+            "Sim04",
+            "Sim06",
+            "Sim08",
+            "Sim09",
+            "Sim11",
+            "Sim12",
+            "Sim16",
+            "Sim17"
+          ]
+        ],
+        [
+          960,
+          [
+            "Hero",
+            "Sim04",
+            "Sim06",
+            "Sim08",
+            "Sim09",
+            "Sim11",
+            "Sim12",
+            "Sim16"
+          ]
+        ]
+      ],
+      "live": 9,
+      "lock_street": 2,
+      "possible_runouts": 465,
+      "stage": 9
+    },
+    {
+      "actual_net": -712,
+      "board": [
+        "4c",
+        "3d",
+        "2c"
+      ],
+      "expected_hero_net_fair": "-168744/247",
+      "expected_hero_net_integer_awards": "-168744/247",
+      "hand": "BR853000080011",
+      "hero_contribution": 712,
+      "holdings": {
+        "Hero": [
+          "Td",
+          "9s"
+        ],
+        "Sim05": [
+          "Qh",
+          "Qs"
+        ],
+        "Sim07": [
+          "8c",
+          "8h"
+        ],
+        "Sim12": [
+          "Th",
+          "Jd"
+        ],
+        "Sim17": [
+          "4s",
+          "4d"
+        ]
+      },
+      "layers": [
+        [
+          3560,
+          [
+            "Hero",
+            "Sim05",
+            "Sim07",
+            "Sim12",
+            "Sim17"
+          ]
+        ]
+      ],
+      "live": 5,
+      "lock_street": 2,
+      "possible_runouts": 741,
+      "stage": 5
+    },
+    {
+      "actual_net": 1926,
+      "board": [
+        "6d",
+        "7s",
+        "4s",
+        "2d"
+      ],
+      "expected_hero_net_fair": "11925/7",
+      "expected_hero_net_integer_awards": "11925/7",
+      "hand": "BR853000100033",
+      "hero_contribution": 1692,
+      "holdings": {
+        "Hero": [
+          "5h",
+          "3c"
+        ],
+        "Sim09": [
+          "4h",
+          "8s"
+        ],
+        "Sim11": [
+          "Qh",
+          "5s"
+        ]
+      },
+      "layers": [
+        [
+          702,
+          [
+            "Hero",
+            "Sim09",
+            "Sim11"
+          ]
+        ],
+        [
+          2916,
+          [
+            "Hero",
+            "Sim09"
+          ]
+        ]
+      ],
+      "live": 3,
+      "lock_street": 3,
+      "possible_runouts": 42,
+      "stage": 5
+    },
+    {
+      "actual_net": -952,
+      "board": [
+        "5d",
+        "9d",
+        "9c"
+      ],
+      "expected_hero_net_fair": "-44744/55",
+      "expected_hero_net_integer_awards": "-44744/55",
+      "hand": "BR853000100057",
+      "hero_contribution": 952,
+      "holdings": {
+        "Hero": [
+          "3c",
+          "2c"
+        ],
+        "Sim06": [
+          "Qs",
+          "Qc"
+        ]
+      },
+      "layers": [
+        [
+          1904,
+          [
+            "Hero",
+            "Sim06"
+          ]
+        ]
+      ],
+      "live": 2,
+      "lock_street": 2,
+      "possible_runouts": 990,
+      "stage": 9
+    },
+    {
+      "actual_net": -5937,
+      "board": [
+        "2c",
+        "Ks",
+        "3s",
+        "5d"
+      ],
+      "expected_hero_net_fair": "-69261/14",
+      "expected_hero_net_integer_awards": "-69261/14",
+      "hand": "BR853000130043",
+      "hero_contribution": 5937,
+      "holdings": {
+        "Hero": [
+          "9h",
+          "Kc"
+        ],
+        "Sim12": [
+          "Kd",
+          "5s"
+        ],
+        "Sim14": [
+          "7c",
+          "Ah"
+        ]
+      },
+      "layers": [
+        [
+          5739,
+          [
+            "Hero",
+            "Sim12",
+            "Sim14"
+          ]
+        ],
+        [
+          8118,
+          [
+            "Hero",
+            "Sim12"
+          ]
+        ]
+      ],
+      "live": 3,
+      "lock_street": 3,
+      "possible_runouts": 42,
+      "stage": 9
+    },
+    {
+      "actual_net": -8721,
+      "board": [
+        "2c",
+        "Qd",
+        "Ks"
+      ],
+      "expected_hero_net_fair": "45543/11",
+      "expected_hero_net_integer_awards": "45543/11",
+      "hand": "BR853000160100",
+      "hero_contribution": 8721,
+      "holdings": {
+        "Hero": [
+          "2d",
+          "7h"
+        ],
+        "Sim07": [
+          "5s",
+          "Ah"
+        ]
+      },
+      "layers": [
+        [
+          17442,
+          [
+            "Hero",
+            "Sim07"
+          ]
+        ]
+      ],
+      "live": 2,
+      "lock_street": 2,
+      "possible_runouts": 990,
+      "stage": 9
+    },
+    {
+      "actual_net": 884,
+      "board": [
+        "4s",
+        "9c",
+        "8d"
+      ],
+      "expected_hero_net_fair": "91052/495",
+      "expected_hero_net_integer_awards": "91052/495",
+      "hand": "BR853000200076",
+      "hero_contribution": 884,
+      "holdings": {
+        "Hero": [
+          "7h",
+          "9d"
+        ],
+        "Sim02": [
+          "Qd",
+          "Td"
+        ]
+      },
+      "layers": [
+        [
+          1768,
+          [
+            "Hero",
+            "Sim02"
+          ]
+        ]
+      ],
+      "live": 2,
+      "lock_street": 2,
+      "possible_runouts": 990,
+      "stage": 5
+    },
+    {
+      "actual_net": -3188,
+      "board": [
+        "5c",
+        "7s",
+        "2s",
+        "Kd"
+      ],
+      "expected_hero_net_fair": "32877/22",
+      "expected_hero_net_integer_awards": "32877/22",
+      "hand": "BR853000300029",
+      "hero_contribution": 3188,
+      "holdings": {
+        "Hero": [
+          "Js",
+          "6h"
+        ],
+        "Sim11": [
+          "3c",
+          "4h"
+        ]
+      },
+      "layers": [
+        [
+          6646,
+          [
+            "Hero",
+            "Sim11"
+          ]
+        ]
+      ],
+      "live": 2,
+      "lock_street": 3,
+      "possible_runouts": 44,
+      "stage": 9
+    },
+    {
+      "actual_net": 328,
+      "board": [
+        "7d",
+        "Jd",
+        "8d",
+        "9h"
+      ],
+      "expected_hero_net_fair": "-263/6",
+      "expected_hero_net_integer_awards": "-263/6",
+      "hand": "BR853000320023",
+      "hero_contribution": 155,
+      "holdings": {
+        "Hero": [
+          "7h",
+          "Kd"
+        ],
+        "Sim01": [
+          "Tc",
+          "2c"
+        ],
+        "Sim08": [
+          "8h",
+          "Kc"
+        ]
+      },
+      "layers": [
+        [
+          483,
+          [
+            "Hero",
+            "Sim01",
+            "Sim08"
+          ]
+        ]
+      ],
+      "live": 3,
+      "lock_street": 3,
+      "possible_runouts": 42,
+      "stage": 5
+    },
+    {
+      "actual_net": -591,
+      "board": [
+        "7h",
+        "Tc",
+        "Qh",
+        "4s"
+      ],
+      "expected_hero_net_fair": "6651/14",
+      "expected_hero_net_integer_awards": "6651/14",
+      "hand": "BR853000400017",
+      "hero_contribution": 591,
+      "holdings": {
+        "Hero": [
+          "Qs",
+          "Js"
+        ],
+        "Sim16": [
+          "9h",
+          "Th"
+        ],
+        "Sim17": [
+          "Kh",
+          "9d"
+        ]
+      },
+      "layers": [
+        [
+          1791,
+          [
+            "Hero",
+            "Sim16",
+            "Sim17"
+          ]
+        ]
+      ],
+      "live": 3,
+      "lock_street": 3,
+      "possible_runouts": 42,
+      "stage": 5
+    },
+    {
+      "actual_net": -690,
+      "board": [
+        "Qs",
+        "8d",
+        "9h"
+      ],
+      "expected_hero_net_fair": "-141105/247",
+      "expected_hero_net_integer_awards": "-141105/247",
+      "hand": "BR853000400018",
+      "hero_contribution": 690,
+      "holdings": {
+        "Hero": [
+          "2h",
+          "7d"
+        ],
+        "Sim02": [
+          "As",
+          "Qd"
+        ],
+        "Sim04": [
+          "3s",
+          "9s"
+        ],
+        "Sim08": [
+          "7s",
+          "5d"
+        ],
+        "Sim10": [
+          "4h",
+          "9c"
+        ]
+      },
+      "layers": [
+        [
+          3450,
+          [
+            "Hero",
+            "Sim02",
+            "Sim04",
+            "Sim08",
+            "Sim10"
+          ]
+        ]
+      ],
+      "live": 5,
+      "lock_street": 2,
+      "possible_runouts": 741,
+      "stage": 5
+    },
+    {
+      "actual_net": -2361,
+      "board": [
+        "5h",
+        "Jd",
+        "9s"
+      ],
+      "expected_hero_net_fair": "750798/205",
+      "expected_hero_net_integer_awards": "750798/205",
+      "hand": "BR853000470070",
+      "hero_contribution": 2361,
+      "holdings": {
+        "Hero": [
+          "Kc",
+          "Js"
+        ],
+        "Sim04": [
+          "8d",
+          "3h"
+        ],
+        "Sim10": [
+          "6c",
+          "Jh"
+        ],
+        "Sim16": [
+          "7s",
+          "9d"
+        ]
+      },
+      "layers": [
+        [
+          9444,
+          [
+            "Hero",
+            "Sim04",
+            "Sim10",
+            "Sim16"
+          ]
+        ]
+      ],
+      "live": 4,
+      "lock_street": 2,
+      "possible_runouts": 820,
+      "stage": 9
+    },
+    {
+      "actual_net": -109,
+      "board": [
+        "3c",
+        "5c",
+        "As",
+        "Ad"
+      ],
+      "expected_hero_net_fair": "-133/22",
+      "expected_hero_net_integer_awards": "-133/22",
+      "hand": "BR853000970021",
+      "hero_contribution": 147,
+      "holdings": {
+        "Hero": [
+          "8s",
+          "4d"
+        ],
+        "Sim17": [
+          "Kd",
+          "9h"
+        ]
+      },
+      "layers": [
+        [
+          453,
+          [
+            "Hero",
+            "Sim17"
+          ]
+        ],
+        [
+          38,
+          [
+            "Hero"
+          ]
+        ]
+      ],
+      "live": 2,
+      "lock_street": 3,
+      "possible_runouts": 44,
+      "stage": 5
+    },
+    {
+      "actual_net": 984,
+      "board": [
+        "3d",
+        "5d",
+        "2c",
+        "2d"
+      ],
+      "expected_hero_net_fair": "14076/11",
+      "expected_hero_net_integer_awards": "14076/11",
+      "hand": "BR853001220060",
+      "hero_contribution": 1980,
+      "holdings": {
+        "Hero": [
+          "Ks",
+          "8c"
+        ],
+        "Sim11": [
+          "Ac",
+          "3c"
+        ]
+      },
+      "layers": [
+        [
+          2168,
+          [
+            "Hero",
+            "Sim11"
+          ]
+        ],
+        [
+          2964,
+          [
+            "Hero"
+          ]
+        ]
+      ],
+      "live": 2,
+      "lock_street": 3,
+      "possible_runouts": 44,
+      "stage": 9
+    },
+    {
+      "actual_net": -302,
+      "board": [
+        "2h",
+        "4c",
+        "3h"
+      ],
+      "expected_hero_net_fair": "-120181/495",
+      "expected_hero_net_integer_awards": "-120181/495",
+      "hand": "BR853002320043",
+      "hero_contribution": 302,
+      "holdings": {
+        "Hero": [
+          "7c",
+          "Qc"
+        ],
+        "Sim14": [
+          "5h",
+          "6d"
+        ]
+      },
+      "layers": [
+        [
+          1106,
+          [
+            "Hero",
+            "Sim14"
+          ]
+        ],
+        [
+          364,
+          [
+            "Sim14"
+          ]
+        ]
+      ],
+      "live": 2,
+      "lock_street": 2,
+      "possible_runouts": 990,
+      "stage": 9
+    },
+    {
+      "actual_net": -234,
+      "board": [
+        "9s",
+        "Td",
+        "2d"
+      ],
+      "expected_hero_net_fair": "-131/165",
+      "expected_hero_net_integer_awards": "-131/165",
+      "hand": "BR853005950083",
+      "hero_contribution": 234,
+      "holdings": {
+        "Hero": [
+          "3d",
+          "5s"
+        ],
+        "Sim04": [
+          "Jh",
+          "4d"
+        ]
+      },
+      "layers": [
+        [
+          966,
+          [
+            "Hero",
+            "Sim04"
+          ]
+        ],
+        [
+          738,
+          [
+            "Sim04"
+          ]
+        ]
+      ],
+      "live": 2,
+      "lock_street": 2,
+      "possible_runouts": 990,
+      "stage": 9
+    }
+  ],
+  "sum_net_bb": "1182409/1200",
+  "tally": {
+    "(2, 2, False)": 3,
+    "(2, 2, True)": 2,
+    "(2, 3, False)": 3,
+    "(2, 3, True)": 3,
+    "(3, 2, False)": 3,
+    "(3, 2, True)": 2,
+    "(3, 3, False)": 3,
+    "(3, 3, True)": 3
+  }
+}

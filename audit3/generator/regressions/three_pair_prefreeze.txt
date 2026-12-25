@@ -1,0 +1,29 @@
+Poker Hand #BR853000050074: Tournament #75000005, Mystery Battle Royale $25 Hold'em No Limit - Level6(75/150(30)) - 2025/09/22 01:25:52
+Table '1' 9-max Seat #6 is the button
+Seat 2: Sim08 (15908 in chips)
+Seat 6: Sim05 (2092 in chips)
+Sim08: posts the ante 30
+Sim05: posts the ante 30
+Sim05: posts small blind 75
+Sim08: posts big blind 150
+*** HOLE CARDS ***
+Dealt to Sim08
+Dealt to Sim05
+Sim05: calls 75
+Sim08: checks
+*** FLOP *** [Ac 9c Qc]
+Sim08: checks
+Sim05: bets 1912 and is all-in
+Sim08: calls 1912
+Sim08: shows [Td 9d]
+Sim05: shows [6c 8s]
+*** TURN *** [Ac 9c Qc] [Qd]
+*** RIVER *** [Ac 9c Qc Qd] [Ad]
+*** SHOWDOWN ***
+Sim08 collected 2092 from pot
+Sim05 collected 2092 from pot
+*** SUMMARY ***
+Total pot 4184 | Rake 0
+Board [Ac 9c Qc Qd Ad]
+Seat 2: Sim08 (big blind) showed [Td 9d] and won (2092)
+Seat 6: Sim05 (button) (small blind) showed [6c 8s] and won (2092)
