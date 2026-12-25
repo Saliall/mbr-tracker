@@ -43,7 +43,7 @@ def writej(path,obj):
 
 def freeze(path,root):
     gate=json.loads(path.read_text(encoding='utf8'));root=root.resolve()
-    if gate.get('status')!='AUTHORIZED' or set(gate.get('commits',{}))<{'generator','stats','math','sets','qa'}:
+    if gate.get('status')!='AUTHORIZED' or not {'generator','stats','math','sets','qa'}<=set(gate.get('commits',{})):
         raise ValueError('Missing signed-off freeze records: refuse product execution')
     if not gate.get('files') or not gate.get('native_inputs'):raise ValueError('Missing protected input manifest')
     for name,value in gate['files'].items():
