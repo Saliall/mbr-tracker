@@ -292,7 +292,7 @@ def retain_finishes(c, finishes, *, explicit=False):
 
 def _neighbor(c,h,direction):
     order,op=('DESC','<') if direction=='previous' else ('ASC','>')
-    return c.execute("SELECT h.stage,h.raw,h.buyin,h.played,h.net,p.stack FROM hands h "
+    return c.execute("SELECT h.stage,h.raw,h.buyin,h.played,h.net,h.level,p.stack FROM hands h "
                      "JOIN players p ON p.hand_id=h.id AND p.name='Hero' "
                      f"WHERE h.tournament=? AND h.played{op}? ORDER BY h.played {order},h.id {order} LIMIT 2",
                      (h.tournament,h.date)).fetchall()
@@ -306,7 +306,7 @@ def classify_short_chain(c,h,finishes):
         return None
     if c.execute("SELECT 1 FROM partial_tournaments WHERE tournament=?",(h.tournament,)).fetchone():
         return None
-    rows=c.execute("""SELECT h.id,h.stage,h.table_size,h.buyin,h.played,h.net,h.raw,p.stack,
+    rows=c.execute("""SELECT h.id,h.stage,h.table_size,h.buyin,h.played,h.net,h.level,h.raw,p.stack,
                       (SELECT count(*) FROM players WHERE hand_id=h.id) AS seats
                       FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero'
                       WHERE h.tournament=? ORDER BY h.played,h.id""",(h.tournament,)).fetchall()
@@ -330,7 +330,7 @@ def classify_short_chain(c,h,finishes):
         m=TABLE.fullmatch(r['raw'].splitlines()[1])
         return m[1] if m else None
     if any(r['buyin']!=h.buyin for r in chain): return None
-    if any(a['played']>=b['played'] or a['stack']+a['net']!=b['stack'] for a,b in zip(chain,chain[1:])): return None
+    if any(a['played']>=b['played'] or a['level']>b['level'] or a['stack']+a['net']!=b['stack'] for a,b in zip(chain,chain[1:])): return None
     group=rows[lo:hi+1]
     if any(not 2<=r['seats']<=r['table_size'] or r['stage'] not in ('unknown','rush')
            or label(r)!=h.table_label for r in group): return None
@@ -342,7 +342,8 @@ def classify_short_chain(c,h,finishes):
             return 'rush_verified_by_tournament_summary'
     elif (following['stage']=='final' and following['table_size']==9
           and following['seats']>max(r['seats'] for r in group)
-          and label(following)!=h.table_label and 1<=evidence.place<=9):
+          and label(following)!=h.table_label
+          and 1<=evidence.place<=min(r['seats'] for r in rows if r['stage']=='final')):
         return 'rush_short_chain_before_final'
     return None
 
@@ -371,7 +372,8 @@ def classify_boundary(c,h,finishes=None):
         table=TABLE.fullmatch(header[0]) if header else None
         return bool(table and int(table[2])==5 and (not same_table or table[1]==h.table_label))
     previous=_neighbor(c,h,'previous')
-    if not certain(previous, same_table=False) or previous[0]['stack']+previous[0]['net']!=h.hero.stack:
+    if (not certain(previous, same_table=False) or previous[0]['level']>h.level or
+            previous[0]['stack']+previous[0]['net']!=h.hero.stack):
         return None
     next_=_neighbor(c,h,'next')
     after=h.hero.stack+h.hero.won-h.hero.paid
@@ -385,7 +387,7 @@ def classify_boundary(c,h,finishes=None):
         if (evidence is None or evidence.buyin != buyin or evidence.started > previous[0]['played']
                 or (h.finish_place is not None and evidence.place != h.finish_place)):
             return None
-    if certain(previous) and certain(next_) and after>0 and next_[0]['stack']==after and h.finish_place is None:
+    if certain(previous) and certain(next_) and next_[0]['level']>=h.level and after>0 and next_[0]['stack']==after and h.finish_place is None:
         return 'rush_between_confirmed_hands'
     if after==0 and not next_ and not c.execute(
             "SELECT 1 FROM hands WHERE tournament=? AND stage='final' LIMIT 1",(h.tournament,)).fetchone():

@@ -24,7 +24,7 @@ def test_unordered_boundary_witnesses_are_not_proof(tmp_path, side, matching_fir
     chain=chain.replace(match, match.replace(old,"BR60:" if matching_first else "BR80:"))
     wrong=wrong.replace(old,"BR80:" if matching_first else "BR60:")
     source=write(tmp_path,"archive.txt",chain+"\n"+wrong)
-    summary=write(tmp_path,"summary.txt",finished_summary(place=8))
+    summary=write(tmp_path,"summary.txt",finished_summary(place=5))
     with closing(connect(":memory:")) as db:
         _,errors=import_paths(db,[source,summary])
         assert errors==[]
@@ -67,7 +67,7 @@ def test_migration_withdraws_only_uncertain_stages_and_is_atomic(tmp_path, monke
     path = tmp_path / "existing.sqlite"
     chain=short_to_final()
     p=write(tmp_path,"archive.txt",chain)
-    s=write(tmp_path,"summary.txt",finished_summary(place=8))
+    s=write(tmp_path,"summary.txt",finished_summary(place=5))
     # Import the old, plausible proof. Introduce a tied predecessor afterwards.
     with closing(connect(path)) as db:
         assert import_paths(db,[p,s])[1]==[]
@@ -129,3 +129,31 @@ def test_desktop_prepare_cleans_legacy_ghost_stats_without_reimport(tmp_path):
         assert list(db.execute("SELECT 1 FROM stats"))==[]
         assert tuple(db.execute("SELECT stage,net FROM hands").fetchone())==("unknown",0)
         assert list(db.execute("SELECT 1 FROM audit2_stage_order_state"))
+
+
+@pytest.mark.parametrize("reason",["place","level"])
+def test_finish_witness_requires_consistent_final_field_and_levels(tmp_path,reason):
+    chain=short_to_final()
+    # Independent negative controls keep the entire good chain except one
+    # fact: place beyond the five survivors, or backward level to the Final.
+    if reason=="level":
+        chain=chain.replace("Level1(10/20(0))","Level7(10/20(0))")
+    finish=finished_summary(place=8 if reason=="place" else 5)
+    with closing(connect(":memory:")) as db:
+        _,errors=import_paths(db,[write(tmp_path,"archive.txt",chain),write(tmp_path,"summary.txt",finish)])
+        assert errors==[]
+        assert [x[0] for x in db.execute("SELECT stage FROM hands WHERE table_size IN(3,4) ORDER BY id")]==["unknown","unknown"]
+
+
+def test_newer_final_with_fewer_seats_invalidates_old_finish_witness(tmp_path):
+    from tests.test_decision_state import archive
+    later=archive({"Hero":740,"V":100},"Hero: folds\nUncalled bet (10) returned to V",20,
+                  size=9,winner="V").replace("BR9:","BR90:").replace("Tournament #77,","Tournament #1,").replace(
+        "Royale $2.50","Royale $1").replace("00:00:00","00:03:00")
+    with closing(connect(":memory:")) as db:
+        source=write(tmp_path,"archive.txt",short_to_final())
+        summary=write(tmp_path,"summary.txt",finished_summary(place=5))
+        assert not import_paths(db,[source,summary])[1]
+        assert db.execute("SELECT COUNT(*) FROM hands WHERE stage='rush'").fetchone()[0]==3
+        assert not import_paths(db,[write(tmp_path,"later.txt",later)])[1]
+        assert [x[0] for x in db.execute("SELECT stage FROM hands WHERE table_size IN(3,4) ORDER BY id")]==["unknown","unknown"]

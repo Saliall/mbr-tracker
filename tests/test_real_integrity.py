@@ -15,7 +15,7 @@ from tests.test_ux_import import early, heads_up, finished_summary
 
 def short(ident=31,size=3,label='S',stamp='00:00:30',stack=714):
     return archive({'Hero':stack,'V':100,'W':100},'Hero: folds\nV: folds',30,
-                   winner='W',size=size,hero='[Ac Kd]').replace('#BR9:',f'#BR{ident}:').replace(
+                   winner='W',size=size,hero='[Ac Kd]').replace('Level 7(', 'Level1(').replace('#BR9:',f'#BR{ident}:').replace(
         'Tournament #77,','Tournament #1,').replace('Royale $2.50','Royale $1').replace(
         "Table '1'",f"Table '{label}'").replace('2026/01/01 00:00:00','2026/01/01 '+stamp)
 
@@ -85,7 +85,7 @@ def test_nominal_call_after_early_excess_ante_refund():
 
 def test_chain_before_confirmed_final(tmp_path):
     p=write(tmp_path,'hands.txt',short_to_final())
-    s=write(tmp_path,'summary.txt',finished_summary(place=8))
+    s=write(tmp_path,'summary.txt',finished_summary(place=5))
     with closing(store.connect(':memory:')) as c:
         assert store.import_paths(c,[p,s])==({'rush':3,'final':1},[])
         assert c.execute("SELECT COUNT(*) FROM hands WHERE stage='unknown'").fetchone()[0]==0
@@ -109,7 +109,7 @@ def test_chain_terminal_bust_and_missing_evidence(tmp_path):
 def test_conflicting_or_gapped_short_chain_stays_unknown(tmp_path,bad_summary,gap):
     raw=short_to_final().replace('Seat 3: Hero (714','Seat 3: Hero (715') if gap else short_to_final()
     p=write(tmp_path,'hands.txt',raw)
-    s=write(tmp_path,'summary.txt',finished_summary(place=10 if bad_summary else 8))
+    s=write(tmp_path,'summary.txt',finished_summary(place=10 if bad_summary else 5))
     with closing(store.connect(':memory:')) as c:
         assert not store.import_paths(c,[p,s])[1]
         assert c.execute("SELECT COUNT(*) FROM hands WHERE stage='unknown'").fetchone()[0]==2
@@ -117,7 +117,7 @@ def test_conflicting_or_gapped_short_chain_stays_unknown(tmp_path,bad_summary,ga
 
 def test_existing_archive_migration_without_recomputing_other_equity(tmp_path,monkeypatch):
     p=write(tmp_path,'hands.txt',short_to_final())
-    s=write(tmp_path,'summary.txt',finished_summary(place=8));f=write(tmp_path,'fractional.txt',fractional_summary())
+    s=write(tmp_path,'summary.txt',finished_summary(place=5));f=write(tmp_path,'fractional.txt',fractional_summary())
     db=tmp_path/'legacy.sqlite'
     with closing(store.connect(db)) as c:
         assert not store.import_paths(c,[p,s,f])[1]
@@ -154,7 +154,7 @@ def test_late_final_import_resolves_only_touched_tournament(tmp_path):
     later='Poker Hand #BR33:'+raw.rsplit('Poker Hand #BR33:',1)[1]
     p=write(tmp_path,'before.txt',before)
     f=write(tmp_path,'later.txt',later)
-    s=write(tmp_path,'summary.txt',finished_summary(place=8))
+    s=write(tmp_path,'summary.txt',finished_summary(place=5))
     with closing(store.connect(':memory:')) as c:
         assert store.import_paths(c,[p,s])[0]=={'rush':1,'unknown':2}
         counts,errors,audit=store.import_paths(c,[f],detailed=True)

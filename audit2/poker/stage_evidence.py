@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 import json
 import re
 import sys
+import sqlite3
 from pathlib import Path
 from scan import raws
 
@@ -34,5 +35,32 @@ def check(path):
     return dict(count)
 
 
+def levels_and_places(dbpath):
+    """Independent ordered pass over persisted fields; separate from ZIP census."""
+    counts=Counter()
+    former=None
+    short=0
+    q="""SELECT h.tournament,h.table_size,h.level,
+           (SELECT count(*) FROM players p WHERE p.hand_id=h.id),json_extract(f.evidence,'$[3]')
+         FROM hands h LEFT JOIN pokercraft_finishes f ON f.tournament=h.tournament
+         ORDER BY h.tournament,h.played,h.id"""
+    with sqlite3.connect(Path(dbpath).resolve().as_uri()+'?mode=ro',uri=True) as db:
+        for tournament,cap,level,nseats,finish in db.execute(q):
+            if former and former[0]!=tournament: short=0
+            if cap in (2,3,4):short+=1
+            if former and former[0]==tournament:
+                counts["backwards_any"]+=level<former[2]
+                if cap==9 and former[1]!=9:
+                    counts["to_final"]+=1
+                    counts["short_hands_before_final"]+=short
+                    counts["short_hands_final_cap_conflict"]+=short*bool(finish and finish>nseats)
+                if cap==9 and short:
+                    counts["later_final_cap_conflict_observations"]+=bool(finish and finish>nseats)
+            former=tournament,cap,level
+    return dict(counts)
+
+
 if __name__=="__main__":
     print(json.dumps(check(Path(sys.argv[1])),sort_keys=True))
+    if len(sys.argv)>2:
+        print(json.dumps(levels_and_places(sys.argv[2]),sort_keys=True))
