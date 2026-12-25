@@ -456,6 +456,7 @@ def _finish_commercial_repair(c):
 
 def migrate_real_integrity(c,progress=lambda n:None):
     """Repair only source-supported gaps. The additive schema snapshot precedes this transaction."""
+    financial.restore_cash_guards(c)
     if c.execute('SELECT 1 FROM audit_real_state').fetchone():
         if not c.execute('SELECT 1 FROM audit_stage_evidence_state').fetchone():
             with c:
@@ -477,7 +478,7 @@ def migrate_real_integrity(c,progress=lambda n:None):
             if row is None or row['cost'] is not None or row['conflict']: continue
             recovered={}
             financial.collect(recovered,ident,raw)
-            cost,payout,conflict=recovered[ident]
+            cost,payout,conflict=recovered[ident][:3]
             if cost is not None and payout is not None and payout==row['payout'] and not conflict:
                 financial.retain(c,recovered)
         _revoke_stale_stage(c)

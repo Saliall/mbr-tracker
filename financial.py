@@ -5,6 +5,9 @@ import re
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS tournament_finance(
     tournament TEXT PRIMARY KEY, cost INTEGER, payout INTEGER, conflict INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS tournament_cash_guard(
+    tournament TEXT PRIMARY KEY, rank_floor INTEGER NOT NULL, cost_conflict INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS audit2_cash_guard_state(done INTEGER PRIMARY KEY CHECK(done=1));
 """
 
 _AMOUNT = r'\$([0-9]{1,9}(?:[.,][0-9]{1,2})?)'
@@ -39,30 +42,77 @@ def merge(old, new):
     return tuple(a if a is not None else b for a,b in zip(old[:2],new[:2])) + (0,)
 
 
-def collect(records, ident, text):
+_RANK = re.compile(r"\d+(?:st|nd|rd|th)\s*:\s*Hero,\s*\$([0-9]+(?:[.,][0-9]{1,2})?)")
+
+
+def combine_evidence(old, new):
+    # First three items are compatible with previous cost/payout/conflict rows.
+    def guards(record):
+        return record[3:] if record and len(record) == 5 else (0, 0)
+    floor = max(guards(old)[0], guards(new)[0])
+    bad_cost = max(guards(old)[1], guards(new)[1])
+    cost, payout, conflict = merge(old[:3] if old else None, new[:3])
+    if payout is not None and payout < floor or bad_cost and cost is not None:
+        cost, payout, conflict = None, None, 1
+    return cost, payout, conflict, floor, bad_cost
+
+
+def extract(text, finish):
     cost,payout,conflict=parse_money(text)
+    prize=next((m for line in text.splitlines() if (m:=_RANK.fullmatch(line.strip()))),None)
+    # Format supports at most 999,999,999.99 USD total. Any rank above that
+    # supplies the same impossible lower bound; never overflow SQLite INTEGER.
+    floor=int(min(Decimal(prize[1].replace(",", ".")),Decimal(10**9))*100) if prize else 0
+    bad_cost=int(finish is not None and cost is not None and Decimal(cost)/100 != finish.buyin)
+    if bad_cost:cost=None
+    issue="; ".join(reason for value,reason in ((cost,"Missing or inconsistent buy-in components"),(payout,"Missing or malformed payout")) if value is None)
+    if payout is not None and payout < floor:
+        issue="Conflicting payout below recorded Hero rank prize"
+    return (cost,payout,conflict,floor,bad_cost),issue
+
+
+def collect(records, ident, text):
     from core import tournament_finish
     evidence=tournament_finish(text)
-    # tournament_finish accepts indentation, so use the same normalized rank
-    # row here. A contradictory total is evidence of a conflict, not a missing
-    # value: NULL alone could silently retain a bad non-NULL legacy payout.
-    rank = re.compile(r"(\d+)(?:st|nd|rd|th)\s*:\s*Hero,\s*\$([0-9]+(?:[.,][0-9]{1,2})?)")
-    prize = next((m for line in text.splitlines() if (m := rank.fullmatch(line.strip()))), None)
-    if prize and payout is not None and payout < cents(prize[2]):
-        records[ident] = merge(records.get(ident), (None, None, 1))
-        return "Conflicting payout below recorded Hero rank prize"
-    if evidence is not None and cost is not None and Decimal(cost)/100 != evidence[1].buyin:
-        cost=None
-    records[ident] = merge(records.get(ident), (cost,payout,conflict))
-    return "; ".join(reason for value,reason in ((cost,"Missing or inconsistent buy-in components"),(payout,"Missing or malformed payout")) if value is None)
+    value,issue=extract(text,evidence[1] if evidence else None)
+    records[ident]=combine_evidence(records.get(ident),value)
+    return issue
 
 
 def retain(c, records):
     for ident, value in records.items():
-        row = c.execute('SELECT cost,payout,conflict FROM tournament_finance WHERE tournament=?',(ident,)).fetchone()
-        result = merge(tuple(row) if row is not None else None, value)
+        row=c.execute("""SELECT f.cost,f.payout,f.conflict,coalesce(g.rank_floor,0),coalesce(g.cost_conflict,0)
+             FROM tournament_finance f LEFT JOIN tournament_cash_guard g USING(tournament)
+             WHERE f.tournament=?""",(ident,)).fetchone()
+        result=combine_evidence(tuple(row) if row is not None else None, value)
         c.execute('INSERT INTO tournament_finance VALUES(?,?,?,?) ON CONFLICT(tournament) DO UPDATE SET cost=excluded.cost,payout=excluded.payout,conflict=excluded.conflict WHERE cost IS NOT excluded.cost OR payout IS NOT excluded.payout OR conflict!=excluded.conflict',
-                  (ident,*result))
+                  (ident,*result[:3]))
+        if any(result[3:]):
+            c.execute("""INSERT INTO tournament_cash_guard VALUES(?,?,?) ON CONFLICT(tournament) DO UPDATE SET
+                rank_floor=excluded.rank_floor,cost_conflict=excluded.cost_conflict
+                WHERE rank_floor!=excluded.rank_floor OR cost_conflict!=excluded.cost_conflict""",(ident,*result[3:]))
+
+
+def restore_cash_guards(c):
+    """Only existing diagnostic source texts can prove a legacy floor/contradiction."""
+    if c.execute("SELECT 1 FROM audit2_cash_guard_state").fetchone():return
+    from core import tournament_finish
+    from store import saved_tournament_finish
+    with c:
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("SELECT 1 FROM audit2_cash_guard_state").fetchone():return
+        for raw, in c.execute("SELECT raw FROM summary_diagnostics"):
+            try:proof=tournament_finish(raw)
+            except ValueError:continue
+            if not proof:continue
+            ident,finish=proof
+            if saved_tournament_finish(c,ident).get(ident)!=finish:continue
+            if not c.execute("SELECT 1 FROM tournament_finance WHERE tournament=?",(ident,)).fetchone():continue
+            (_,payout,_,floor,bad_cost),_=extract(raw,finish)
+            conflict=int(payout is not None and payout<floor)
+            # Do not backfill money from a diagnostic. Replay only constraints.
+            if floor or bad_cost or conflict:retain(c,{ident:(None,None,conflict,floor,bad_cost)})
+        c.execute("INSERT INTO audit2_cash_guard_state VALUES(1)")
 
 
 def copy_whole(c):
@@ -78,8 +128,8 @@ def copy_whole(c):
             buyin, started, players, place = json.loads(evidence)
             finishes[ident] = TournamentFinish(Decimal(buyin), started, players, place)
     retain_finishes(c, finishes)
-    records = {r[0]: tuple(r[1:]) for r in c.execute("""SELECT f.* FROM src.tournament_finance f
-               JOIN groups_to_copy g ON g.t=f.tournament""")}
+    records = {r[0]: tuple(r[1:]) for r in c.execute("""SELECT f.*,coalesce(guard.rank_floor,0),coalesce(guard.cost_conflict,0) FROM src.tournament_finance f
+               LEFT JOIN src.tournament_cash_guard guard USING(tournament) JOIN groups_to_copy g ON g.t=f.tournament""")}
     retain(c, records)
 
 
