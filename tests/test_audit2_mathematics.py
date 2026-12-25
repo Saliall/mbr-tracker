@@ -77,3 +77,24 @@ def test_weighted_roi_zero_missing_and_nondup(tmp_path):
             r=report(c,{})
             assert r['known']==3 and r['total']==dict(count=2,cost=125,payout=200,profit=75,roi=60.,average=37.5)
             assert r['graph'][-1]==[2,75]
+
+
+def test_saved_mixed_award_repair_is_selective_and_idempotent(tmp_path):
+    from ev import repair_dead_cap_awards
+    path=tmp_path/'ledger.sqlite'
+    text=tmp_path/'hands.txt'
+    text.write_text(split_history(185)+'\n'+split_history(186).replace('#BR9:','#BR10:'),encoding='utf-8')
+    with closing(store.connect(path)) as c:
+        assert not store.import_paths(c,[text])[1]
+        with c:
+            c.execute("UPDATE hands SET ev=72.85 WHERE id='BR9'")
+            c.execute("INSERT OR REPLACE INTO ev_diagnostics VALUES('BR9','ambiguous_odd_chip')")
+        fields='id,raw,digest,net,actions'
+        observed=list(c.execute(f'SELECT {fields} FROM hands ORDER BY id'))
+        ambiguous=c.execute("SELECT ev FROM hands WHERE id='BR10'").fetchone()[0]
+        with c: assert repair_dead_cap_awards(c)==1
+        with c: assert repair_dead_cap_awards(c)==0
+        assert list(c.execute(f'SELECT {fields} FROM hands ORDER BY id'))==observed
+        assert c.execute("SELECT ev FROM hands WHERE id='BR9'").fetchone()[0]==pytest.approx(73.35)
+        assert tuple(c.execute("SELECT hand_id,reason FROM ev_diagnostics").fetchone())==('BR10','ambiguous_odd_chip')
+        assert c.execute("SELECT ev FROM hands WHERE id='BR10'").fetchone()[0]==ambiguous
