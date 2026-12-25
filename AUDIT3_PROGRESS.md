@@ -27,3 +27,10 @@ QA независимые правила 4126409ab74183459e758f45e4c4e055fc99a99
 ## Контрольная точка B — контроль baseline и протоколы
 - Изолированная чистая копия audit.2: Python 3.12.16; native g++ -O3 -std=c++17 -shared -fPIC equity.cpp -o equity.so; requirements-dev.txt; `python -m pytest --benchmark-disable -q` — 590 passed, 16 subtests passed (60.34s); Node 24.24: 14/14; TypeScript, vite build, popup totals, локализация PASS; локальный native package-smoke (не Windows exe) version audit.2, equity=0.5, preflop digest fc0cd21d…fcc1.
 - math prereg cb64782dc2528e7d7594e1736a95711f66bd8b42; sets prereg b19a4f5ea4457d8983be2a02a2230b27f93596c0; compare names-only inventory 99dd1b386bfb8b4ff3c68a79e23307ad53f67d1f (273 surfaces, 57 stats). Генератор/валидатор формируют корпус независимым образом; математические оракулы не получают фактических результатов. Затвор сравнения закрыт.
+
+## Контрольная точка C — предварительный синтетический прогон (ещё НЕ freeze)
+- QA independent validator 50def1616002d8885bff8cbd8c0c5f4d9c2cfd3f; 6 tests, 13 deliberate invalid cases identified. Preliminary generator defect BR853000050074 (mismatched kicker / spurious tie) found by independent validator and returned to generator before any tracker comparison. Generator also independently identified 28 mandatory-showdown visibility anomalies; correction before freeze. These are generator defects, NOT tracker findings.
+- stats 5613837692e9e82322772373d174b97e05a73288, all 57 named counters independently modeled, primary and alternate semantics; 9 manual tests passed.
+- sets 2db89e63b90f5a6a0ebc8b01a3be1056caac6a7f, 8 tests, pilot 80 hands/5 summaries, 1142 query keys; candidate run only.
+- math 86cfaff546595f46ee87f71117fa7dfbee6b49bc: provisional 10,000 + 615 summaries, 429,416,169 exact board completions after caching (15.46s), nine math tests, exhaustive five-card category counts 2,598,960 and 20,000 seven-card best-of-21. 248 null (239 subsequent folds, 9 unknown holes); no product results used. Final results await frozen corpus.
+- compare 7463e408acc26e03170545e6fa9737f070e79f79, native filter/bridge harness, gate closed.
