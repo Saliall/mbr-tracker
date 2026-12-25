@@ -1,0 +1,369 @@
+{
+  "explained": 18,
+  "rows": [
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853000410077",
+      "independent": {
+        "formal": 1,
+        "hero_due": 4803,
+        "hero_remaining": 6138,
+        "opponent_max_live": {
+          "Sim07": 598
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 4,
+        "wager": 4803
+      },
+      "index": 3
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853000410081",
+      "independent": {
+        "formal": 1,
+        "hero_due": 4915,
+        "hero_remaining": 8743,
+        "opponent_max_live": {
+          "Sim07": 658
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 1,
+        "wager": 4990
+      },
+      "index": 0
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853001310071",
+      "independent": {
+        "formal": 1,
+        "hero_due": 5234,
+        "hero_remaining": 10034,
+        "opponent_max_live": {
+          "Sim09": 2192
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 3,
+        "wager": 5234
+      },
+      "index": 2
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853001440037",
+      "independent": {
+        "formal": 1,
+        "hero_due": 4101,
+        "hero_remaining": 6119,
+        "opponent_max_live": {
+          "Sim03": 1123,
+          "Sim04": 896,
+          "Sim05": 432,
+          "Sim12": 1526,
+          "Sim17": 2963
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 4,
+        "wager": 4101
+      },
+      "index": 3
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853002650066",
+      "independent": {
+        "formal": 1,
+        "hero_due": 3305,
+        "hero_remaining": 3663,
+        "opponent_max_live": {
+          "Sim05": 3123,
+          "Sim06": 446,
+          "Sim09": 1663,
+          "Sim16": 1570
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 4,
+        "wager": 3305
+      },
+      "index": 3
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853003190026",
+      "independent": {
+        "formal": 1,
+        "hero_due": 4407,
+        "hero_remaining": 6606,
+        "opponent_max_live": {
+          "Sim10": 886
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 3,
+        "wager": 4407
+      },
+      "index": 2
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853003370056",
+      "independent": {
+        "formal": 1,
+        "hero_due": 4188,
+        "hero_remaining": 7188,
+        "opponent_max_live": {
+          "Sim01": 930,
+          "Sim02": 1012,
+          "Sim03": 599,
+          "Sim15": 3363
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 2,
+        "wager": 4188
+      },
+      "index": 1
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853003600068",
+      "independent": {
+        "formal": 1,
+        "hero_due": 4929,
+        "hero_remaining": 9672,
+        "opponent_max_live": {
+          "Sim10": 2262,
+          "Sim12": 201,
+          "Sim17": 36
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 4,
+        "wager": 4929
+      },
+      "index": 3
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853003600076",
+      "independent": {
+        "formal": 1,
+        "hero_due": 4148,
+        "hero_remaining": 10683,
+        "opponent_max_live": {
+          "Sim10": 2629
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 4,
+        "wager": 4148
+      },
+      "index": 3
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853003980045",
+      "independent": {
+        "formal": 1,
+        "hero_due": 6289,
+        "hero_remaining": 6991,
+        "opponent_max_live": {
+          "Sim03": 2583,
+          "Sim10": 1977
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 1,
+        "wager": 6289
+      },
+      "index": 0
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853003980047",
+      "independent": {
+        "formal": 1,
+        "hero_due": 2523,
+        "hero_remaining": 13360,
+        "opponent_max_live": {
+          "Sim10": 1797
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 1,
+        "wager": 2623
+      },
+      "index": 0
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853004320058",
+      "independent": {
+        "formal": 1,
+        "hero_due": 2244,
+        "hero_remaining": 8247,
+        "opponent_max_live": {
+          "Sim10": 2150
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 3,
+        "wager": 2244
+      },
+      "index": 2
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853004520042",
+      "independent": {
+        "formal": 1,
+        "hero_due": 3446,
+        "hero_remaining": 4317,
+        "opponent_max_live": {
+          "Sim06": 540,
+          "Sim07": 495,
+          "Sim10": 3445,
+          "Sim13": 795,
+          "Sim14": 1860,
+          "Sim15": 1396,
+          "Sim17": 626
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 2,
+        "wager": 3446
+      },
+      "index": 1
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853004720055",
+      "independent": {
+        "formal": 1,
+        "hero_due": 829,
+        "hero_remaining": 1070,
+        "opponent_max_live": {
+          "Sim02": 52
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 2,
+        "wager": 829
+      },
+      "index": 2
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853005070064",
+      "independent": {
+        "formal": 1,
+        "hero_due": 2220,
+        "hero_remaining": 6434,
+        "opponent_max_live": {
+          "Sim11": 2110
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 4,
+        "wager": 2220
+      },
+      "index": 3
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853005080046",
+      "independent": {
+        "formal": 1,
+        "hero_due": 6324,
+        "hero_remaining": 7600,
+        "opponent_max_live": {
+          "Sim08": 3410
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 3,
+        "wager": 6324
+      },
+      "index": 2
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853005700064",
+      "independent": {
+        "formal": 1,
+        "hero_due": 2248,
+        "hero_remaining": 3558,
+        "opponent_max_live": {
+          "Sim04": 1986
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 4,
+        "wager": 2248
+      },
+      "index": 3
+    },
+    {
+      "actual": 1,
+      "expected": 0,
+      "explained": true,
+      "hand": "BR853006070033",
+      "independent": {
+        "formal": 1,
+        "hero_due": 3674,
+        "hero_remaining": 8215,
+        "opponent_max_live": {
+          "Sim02": 988,
+          "Sim03": 490,
+          "Sim09": 2189
+        },
+        "raising_rights_open": true,
+        "strategic": 0,
+        "street": 4,
+        "wager": 3674
+      },
+      "index": 3
+    }
+  ],
+  "tested": 18
+}
