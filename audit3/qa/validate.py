@@ -80,7 +80,9 @@ def parse(block,masked=None):
         if t in ("mucks hand","doesn't show hand","mucks"): continue
         if t.startswith('posts '):
             k,v=match(rf'posts (?:the )?(ante|small blind|big blind) ({D})(?: and is all-in)?',t)
-            d.forced(n,k,num(v));continue
+            d.forced(n,k,num(v))
+            if not d.stack[n]:allin_decisions.append((1,n))
+            continue
         allin=t.endswith(' and is all-in')
         if allin: t=t.removesuffix(' and is all-in')
         if t in ('folds','checks'): k=t[:-1]; v=0;delta=None
