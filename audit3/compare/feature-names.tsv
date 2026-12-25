@@ -1,0 +1,274 @@
+group	key
+global filter	stage Rush/Final
+global filter	position incl BTN/SB
+global filter	date_from inclusive
+global filter	date_to exclusive
+global filter	period presets all,1,7,30,90,custom
+global filter	buyin exact nominal
+global filter	min_bb effective inclusive
+global filter	max_bb effective exclusive
+global filter	bb_from/to posted inclusive
+global filter	legacy level
+global filter	applied vs draft
+global filter	preset import/export/reset
+global filter	archive scope date+buyin only
+global filter	local session/leak/decision scope
+research option	pre_event=limp
+research option	pre_event=open
+research option	pre_event=call_open
+research option	pre_event=threebet
+research option	pre_event=fourbet
+research option	pre_event=squeeze
+research option	pre_event=fold_threebet
+research option	pre_event=push
+research option	pre_event=call_push
+research option	pre_event=open_push
+research option	pre_event=cold_call
+research option	pre_event=rejam
+research option	pre_event=call_direct_push
+research option	pre_event=fold_fourbet
+research option	pots=unraised
+research option	pots=single
+research option	pots=threebet
+research option	pots=fourbet
+research option	pots=reraised
+research option	post_street=flop
+research option	post_street=turn
+research option	post_street=river
+research option	post_action=bets
+research option	post_action=checks
+research option	post_action=calls
+research option	post_action=raises
+research option	post_action=folds
+research option	post_action=cbet
+research option	post_action=fold_cbet
+research option	post_action=check_raise
+research option	post_action=missed_cbet
+research option	post_action=delayed_cbet
+research option	post_action=turn_probe
+research option	relative=ip
+research option	relative=oop
+research option	outcome=won
+research option	outcome=lost
+research option	outcome=flat
+research option	showdown=yes
+research option	showdown=no
+research filter	table_players 2..9
+research filter	opponent sole position
+research filter	net_min/max
+research filter	delta_min/max
+research filter	holding all 169
+research filter	tree AND/OR/NOT
+research filter	relative requires street
+line kind	line
+line kind	role
+line kind	heroRole
+line kind	position
+line kind	stack
+line kind	players
+line kind	participants
+line kind	card
+line kind	holding
+line kind	raises
+line kind	limped
+line kind	seen
+line kind	acted
+line kind	end
+line kind	exit
+line kind	ip
+line kind	oop
+line kind	middle
+line kind	net
+line kind	split
+line kind	allin
+line kind	adjusted
+line kind	missing
+line kind	showdown
+line role	any
+line role	first
+line role	open
+line role	limp
+line role	call
+line role	3bet
+line role	4bet
+line role	last
+line role	push
+line role	reply
+line role	aggressor
+line composition	AND
+line composition	OR
+line composition	NOT
+line composition	street sequence
+line composition	action actors
+line composition	strict/exact sequence vs patterns
+line composition	action bounds and unit
+line composition	roleStreet
+line composition	numeric bounds
+line composition	validation/nesting and presets
+hand history filter	street
+hand history filter	action
+hand history filter	pot_type
+hand history filter	outcome
+hand history filter	showdown
+hand history filter	allin
+hand history filter	hero_card
+hand history filter	hero_card2
+hand history filter	seats
+hand history filter	net_min
+hand history filter	net_max
+hand history filter	ev_min
+hand history filter	ev_max
+hand history filter	delta_min
+hand history filter	delta_max
+hand history filter	search hand ID/cards/position
+hand history filter	sort played/net/ev/effective/position ASC/DESC
+hand history filter	chips/BB units and sort
+hand history filter	pagination
+hand history filter	raw/source/replay
+profile local context	position
+profile local context	depth
+profile local context	seats
+profile local context	pot
+profile local context	result
+profile local context	opener
+profile local context	aggressor/context_stat
+profile local context	pusher
+profile local context	push_depth
+profile local context	sizing
+profile local context	street
+profile local context	relative
+profile local context	direct
+profile local context	holding
+profile local context	hits
+profile local context	opportunities
+profile local context	missed
+profile local context	unknown vs 0
+profile local context	pin/hover
+profile local context	AGG factor/share
+profile local context	sample distribution
+popup template	rush:opening
+popup template	rush:blind
+popup template	rush:steal
+popup template	rush:cold
+popup template	rush:three
+popup template	rush:responses
+popup template	rush:limp
+popup template	rush:push
+popup template	rush:cbet
+popup template	rush:vscbet
+popup template	rush:delay
+popup template	rush:checkraise
+popup template	rush:showdown
+popup template	rush:results
+popup template	final:push
+popup template	final:opening
+popup template	final:blind
+popup template	final:responses
+popup template	final:three
+popup template	final:cold
+popup template	final:steal
+popup template	final:limp
+popup template	final:cbet
+popup template	final:vscbet
+popup template	final:delay
+popup template	final:checkraise
+popup template	final:showdown
+popup template	final:results
+advanced cbet	flop/turn/river chain
+advanced cbet	sizing bins and boundaries
+advanced cbet	response raise/call/fold
+advanced cbet	IP/OOP decision
+advanced cbet	opponent role
+advanced cbet	direct/continuation/missed
+advanced cbet	matrix & exact hand drilldown
+stack analytics	hero starting stack
+stack analytics	role-bound effective stack
+stack analytics	role sole/first/open/limp/call/3bet/4bet/last/push/reply/aggressor
+stack analytics	opponent position
+stack analytics	role street
+stack analytics	custom positive BB boundaries
+stack analytics	unknown/ambiguity buckets
+stack analytics	positions
+stack analytics	stacks
+stack analytics	cross-tab
+stack analytics	chosen multi cells
+stack analytics	hand share
+stack analytics	weighted rate
+stack analytics	row graph
+stack analytics	hand list
+reports/graphs	hands count
+reports/graphs	chip net
+reports/graphs	BB/100
+reports/graphs	all-in EV chips
+reports/graphs	EV BB/100
+reports/graphs	showdown/non-showdown/unclassified net
+reports/graphs	coverage status
+reports/graphs	rates ready
+reports/graphs	volume days
+reports/graphs	cumulative and range graphs
+reports/graphs	BB/chips/USD and units
+reports/graphs	compare by position/stack
+reports/graphs	ROI
+reports/graphs	currency/financial coverage
+reports/graphs	fees/entry/rewards/bounties
+reports/graphs	time and limit scope
+tournaments and Rush→Final	date/buyin archive scope
+tournaments and Rush→Final	tournament ID search
+tournaments and Rush→Final	result/coverage status
+tournaments and Rush→Final	sort columns
+tournaments and Rush→Final	first observed vs actual start
+tournaments and Rush→Final	starting stack BB/chips
+tournaments and Rush→Final	bins and day
+tournaments and Rush→Final	confirmed vs probable
+tournaments and Rush→Final	places first/top3/other
+tournaments and Rush→Final	daily and cumulative outcomes
+tournaments and Rush→Final	first Final replay / all tournament hands
+sessions	gap grouping
+sessions	date/day selector
+sessions	both stages session counts
+sessions	incomplete time
+sessions	duration and volume
+sessions	financial coverage
+sessions	session history/pagination
+leak tracker	goal from stat/matrix/context
+leak tracker	scope saved per DB
+leak tracker	baseline hits/opps and period
+leak tracker	goal thresholds
+leak tracker	weighted progress
+leak tracker	pinned overview
+leak tracker	edit/archive/restore
+leak tracker	drilldown and replay
+replayer	all source paths history/profile/popup/tournament/review
+replayer	virtual summary pages
+replayer	ID sorting and preserving index
+replayer	previous/next/collapse/resize
+replayer	raw history vs table
+replayer	known cards vs hidden
+replayer	timeline chips/returns/sidepots
+replayer	exact decision moment/return
+replayer	manual lookup clears incompatible cursor
+decision retrospective laboratory	Final archived decisions only
+decision retrospective laboratory	observed prefix and action availability
+decision retrospective laboratory	pot odds / eligible pot / amount to call
+decision retrospective laboratory	recorded ranges and exact equity
+decision retrospective laboratory	known-card/all-in EV distinction
+decision retrospective laboratory	ICM rule profile and assumptions
+decision retrospective laboratory	bounty/partial monetary gap
+decision retrospective laboratory	advanced 100-hand batch
+decision retrospective laboratory	resumable ranked scan/receipt
+decision retrospective laboratory	unsupported/incomplete rosters
+decision retrospective laboratory	no verified PokerOK payout profile
+decision retrospective laboratory	source replay/return
+data and operation scope	native input hand history
+data and operation scope	summary parsing
+data and operation scope	dedupe by ID+digest
+data and operation scope	conflict reporting
+data and operation scope	Rush/Final/unknown stage
+data and operation scope	limit normalization
+data and operation scope	full original raw data and cards
+data and operation scope	database catalogue/switch/backup/restore
+data and operation scope	schema and analysis revision
+data and operation scope	atomic import/cancel/recovery
+data and operation scope	cache revision and lane cancellation
+data and operation scope	missing/corrupt archive diagnostics
+data and operation scope	manual updater

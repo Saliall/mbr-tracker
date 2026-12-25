@@ -1,0 +1,58 @@
+key	group	label
+3Bet vs Steal	Preflop	3Bet vs Steal
+3bet	Preflop	3-Bet
+4bet	Preflop	4-Bet
+Call direct push	Preflop	Call direct shove
+Call direct push · Cover	Preflop	Call shove · covers
+Call direct push · Covered	Preflop	Call shove · covered
+Call direct push · Equal	Preflop	Call shove · equal
+Call push	Preflop	Call vs all-in raiser (legacy)
+Call vs 3bet	Preflop	Call vs 3-Bet
+Call vs 4bet	Preflop	Call vs 4-Bet
+Call vs Steal	Preflop	Call vs Steal
+Call vs open	Preflop	Call Open Raise
+Check raise	Postflop	Check-raise
+Cold call	Preflop	Cold Call
+Delayed Turn cbet	Turn	Delayed Turn C-Bet
+Flop bet	Flop	Flop Bet
+Flop cbet	Flop	Flop C-Bet
+Flop check-raise	Flop	Flop Check-Raise
+Flop donk	Flop	Flop donk
+Flop fold facing wager	Flop	Flop Fold vs bet
+Flop raise	Flop	Flop Raise
+Fold direct push	Preflop	Fold direct shove
+Fold vs 3bet	Preflop	Fold vs 3-Bet
+Fold vs 4bet	Preflop	Fold vs 4-Bet
+Fold vs River cbet	River	Fold to River CBet
+Fold vs Steal	Preflop	Fold vs Steal
+Fold vs Turn cbet	Turn	Fold to Turn CBet
+Fold vs flop cbet	Flop	Fold vs Flop C-Bet
+Fold vs open	Preflop	Fold vs open
+Iso	Preflop	Iso
+Limp	Preflop	Limp
+Missed Flop cbet	Flop	Missed Flop C-Bet
+Open push	Preflop	Open shove
+PFR	Preflop	PFR
+PFR legal	Preflop	PFR when legal
+Push	Preflop	Push
+RFI	Preflop	RFI
+Raise	Preflop	Raise per opportunity
+Rejam	Preflop	Rejam
+River bet	River	River Bet
+River cbet	River	River C-Bet
+River check-raise	River	River Check-Raise
+River fold facing wager	River	River Fold vs bet
+River raise	River	River Raise
+Squeeze	Preflop	Squeeze
+Steal	Preflop	Steal
+Turn bet	Turn	Turn Bet
+Turn cbet	Turn	Turn C-Bet
+Turn check-raise	Turn	Turn Check-Raise
+Turn fold facing wager	Turn	Turn Fold vs bet
+Turn probe	Turn	Turn probe
+Turn raise	Turn	Turn Raise
+VPIP	Preflop	VPIP
+W$SD	Showdown	W$SD
+WTSD	Showdown	WTSD
+WTSD postflop	Showdown	WTSD postflop
+WWSF	Showdown	WWSF
