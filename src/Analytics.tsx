@@ -98,7 +98,7 @@ export function Metrics({ data, stage = "rush", nonShowdown, roi }: { data: Pick
                 t([
                   "Selected hands · daily volume (up to 45 active days)",
                   "Cumulative net won in big blinds",
-                  "Known-card all-in EV · preliminary",
+                  "All-in chip EV uses contenders’ cards; even shown folded cards are ignored.",
                   "Big blinds won per 100 hands",
                   "All-in EV per 100 hands · preliminary",
                   "Non-showdown result in BB per 100 hands in the entire selection. Unclassified hands remain in the denominator.",
@@ -138,7 +138,7 @@ export type ExtraLine={id?:string;name:string;color:string;points:number[]};
 const graphColors=["",seriesColors.net,seriesColors.ev];
 const chartHelp:Record<string,string>={
   Net:"Net result: chips collected minus chips committed, including returns.",
-  EV:"All-in result based on known cards. This is not the EV of a strategy.",
+  EV:"All-in chip EV uses contenders’ cards. Folded cards are ignored even if shown. This is not strategy EV.",
   Showdown:"Net result of hands in which Hero reached showdown.",
   "Non-showdown":"Net result of hands in which Hero did not reach showdown.",
   Unclassified:"Hands for which the archive cannot reliably establish a result class.",
