@@ -46,6 +46,8 @@ def surfaces(s,m,stats,actual,l,qt):
         e=ag['hands']['stage:'+st.title()];a=ui[st];aa=a['summary'];p=ui[st+'-profile'];stageE={k:v for k,v in E.items() if v['stage'].lower()==st}
         for j,k in [('n','n'),('net','chips'),('bb100','bb100'),('ev_missing','unresolved'),('chip_ev_full','ev'),('ev_bb100_full','evbb100')]:
             for fam,src in [('overview',aa),('profile',p['summary'])]:l.num(fam+':'+k,st,e[j],src[k],absolute=1e-7)
+        for code,curve in [('chips',a['graph']),('bb',ui[st+'-bbgraph']['graph'])]:
+            xx=[row[0] for row in curve];n=aa['n'];step=max(1,(n+899)//900);contract=[0]+list(range(step,n+1,step));contract+=([n] if contract[-1]!=n else []);l.eq('graph:x-index-contract',[st,code],contract,xx)
         for i,net,ev in a['graph']:
             if i==0:continue
             point=sg[st].get(i,{})
