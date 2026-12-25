@@ -1,0 +1,23 @@
+{
+  "checks": {
+    "graph:ID": 40000,
+    "graph:bb": 40000,
+    "graph:chips": 40000,
+    "graph:nonshowdown": 40000,
+    "graph:scope cardinality": 17,
+    "graph:showdown": 40000,
+    "profile:button_offset": 47311,
+    "profile:collected": 47311,
+    "profile:net": 47311,
+    "profile:own_allin": 47311,
+    "profile:paid": 47311,
+    "profile:seat": 47311,
+    "profile:start": 47311,
+    "session:IDs/order": 308,
+    "session:duration": 308,
+    "session:net": 308
+  },
+  "discrepancies": {},
+  "examples": [],
+  "total": 532118
+}
