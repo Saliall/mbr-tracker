@@ -5,7 +5,7 @@ import argparse, csv, gzip, io, json, os, sys, tempfile
 from pathlib import Path
 from copy import deepcopy
 from fractions import Fraction
-from collections import Counter
+from collections import Counter,defaultdict
 
 def main():
  a=argparse.ArgumentParser(description=__doc__);a.add_argument('--compare',type=Path,required=True);a.add_argument('--actual',type=Path,required=True)
@@ -24,7 +24,8 @@ def main():
     if expect and expect not in keys:survivors.append([k,expect,keys])
  m={r['id']:r for r in readj(arg.math/'hands.jsonl.gz')}
  # Hand and players must already exactly reconcile, avoiding false kills in a non-green audit.
- native=readj(arg.actual/'hands.jsonl.gz');pres=list(readj(arg.actual/'players.jsonl.gz'))
+ native=readj(arg.actual/'hands.jsonl.gz');pres=defaultdict(list)
+ for row in readj(arg.actual/'players.jsonl.gz'):pres[row['hand_id']].append(row)
  with tempfile.TemporaryDirectory() as tmp:
     t=Path(tmp);src=t/'e.gz';act=t/'a.gz';pts=t/'p.gz'
     def runmath(orig,p0,exp):
@@ -34,11 +35,12 @@ def main():
         return lambda l: math_diff(src,act,pts,l)
     eligible=[]
     for r in native:
-        h=r['id'];p=[z for z in pres if z['hand_id']==h];e=m[h]
+        h=r['id'];p=pres[h];e=m[h]
+        if r['ev'] is None:continue
         f=runmath([r],p,[e]);l=Ledger(io.StringIO());f(l)
         if not l.counts:eligible.append((r,p,e))
         if len(eligible)>=4:break
-    assert len(eligible)>=2,'no agreeing control rows'
+    assert len(eligible)>=4,'fewer than four agreeing control rows'
     r,p,e=eligible[0];rid=r['id'];measure('native math baseline',None,runmath([r],p,[e]))
     for k,family,field,val in [('chip +1','math:net','net',r['net']+1),('EV +0.01','math:ev_net','ev',r['ev']+.01),('known EV → null','math:ev-known','ev_status','unknown')]:
         mod=dict(r);mod[field]=val;measure(k,family,runmath([mod],p,[e]))
