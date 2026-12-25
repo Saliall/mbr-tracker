@@ -129,20 +129,21 @@ def parse(raw,hero='Hero'):
         for n in contestants:players[n]['sees'].add(s)
         order=[n for n in clockwise if n in capable]
         street_acts=[a for a in acts if a[0]==s]
-        checked=set();last_bet=None;origin=None;lead=None
+        checked=set();last_bet=None;origin=None;lead=None;nbets=0
         for _,n,k,d,to,tc,ai,potsz in street_acts:
             p=players[n];p['acted'].add(s);tags=p['post']
             tags.add(s+':'+k)
             if len(order)>1 and n in order:
                 rel='ip' if n==order[-1] else 'oop' if n==order[0] else 'middle'
                 p['relative'].add(s+':'+rel)
-            if origin==last_bet and origin and n!=origin and k=='folds':tags.add(s+':fold_cbet')
+            if nbets==1 and origin and n!=origin and k=='folds':tags.add(s+':fold_cbet')
             if k=='checks':
                 checked.add(n)
                 if n==cbet_candidate and last_bet is None:
                     tags.add(s+':missed_cbet')
                     if s=='flop':flop_missed=n
             if k in ('bets','raises'):
+                nbets+=1
                 if k=='raises' and n in checked:tags.add(s+':check_raise')
                 if lead is None:
                     lead=n

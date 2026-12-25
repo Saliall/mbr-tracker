@@ -7,6 +7,7 @@ from datetime import datetime
 from fractions import Fraction as Q
 from pathlib import Path
 from raw import parse
+from additional import financials,role_stacks
 from selections import test, queryplan, sorted_rows, totals
 
 def friendly(x):
@@ -159,8 +160,10 @@ def run(a):
             emit(dict(tournament=tid,ids=[h['id'] for h in rs],rush=[h['id'] for h in rs if h['stage']=='Rush'],
                 final=[h['id'] for h in rs if h['stage']=='Final'],first_observed=rs[0]['played'],first_final=f['id'] if f else None,
                 first_final_stack_bb=f['hero_bb'] if f else None,first_final_stack_chips=f['start'] if f else None,summary=summaries.get(tid),aggregate=totals(rs)))
+    with output(out/'role-stacks.jsonl.gz') as emit:role_stacks(hh,emit)
+    with output(out/'finances.jsonl.gz') as emit:financials(hh,summaries,sessions,emit)
     info=dict(format=1,hands=len(hh),players=len(profile),first=hh[0]['id'],last=hh[-1]['id'],input_sha256=input_hashes,
-              program_sha256={f:sha(Path(__file__).parent/f) for f in ('run.py','raw.py','selections.py','PROTOCOL.md','DEFINITIONS.md')},
+              program_sha256={f:sha(Path(__file__).parent/f) for f in ('run.py','raw.py','selections.py','additional.py','PROTOCOL.md','DEFINITIONS.md')},
               output_sha256={p.name:sha(p) for p in sorted(out.glob('*.gz'))},**progress)
     (out/'MANIFEST.json').write_text(json.dumps(info,indent=2,sort_keys=True)+'\n');print(txt({k:v for k,v in info.items() if not k.endswith('sha256')}))
 if __name__=='__main__':
