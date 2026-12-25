@@ -113,7 +113,11 @@ class Dealer:
         need(v==extra,f"refund {v} != unmatched wager {extra}")
         self.stack[n]+=v;self.put[n]-=v;self.live[n]-=v
         self.flags.add("refund")
+    def closed_money(self):
+        live=sorted((self.live[n] for n in self.initial),reverse=True)
+        need(live[0]==live[1],f"uncalled wager still inside pot: excess {live[0]-live[1]}")
     def next(self,board):
+        self.closed_money()
         need(not self.wait and len(self.out)<len(self.initial)-1,"board after incomplete/terminal hand")
         need(len(board)=={1:3,2:4,3:5}.get(self.street) and board[:len(self.board)]==self.board,"wrong board length/prefix")
         self.street+=1;self.board=board;self.pos=self.names[self.button];self.wait=self.awake()
@@ -127,17 +131,20 @@ class Dealer:
         self.cards[n]=c;self.unique()
     def finish(self,total,collect):
         need(not self.wait,"premature end; still awaiting "+str(self.wait))
-        self.unique();need(all(n in self.initial and n not in self.out and v>=0 for n,v in collect.items()),"ineligible or negative award")
+        self.closed_money(); self.unique();need(all(n in self.initial and n not in self.out and v>=0 for n,v in collect.items()),"ineligible or negative award")
         need(total==sum(self.put.values())==sum(collect.values()),f"pot conservation {total}/{sum(self.put.values())}/{sum(collect.values())}")
         players=set(self.initial)-self.out
         need(len(players)==1 or len(self.board)==5,"showdown before fifth board card")
-        gross=Counter();low=0; partial=False; maxima=Counter()
+        gross=Counter();low=0; partial=False; maxima=Counter(); pools=[]
         for level in sorted(set(self.put.values())-{0}):
             paid={n for n,p in self.put.items() if p>=level}
             eligible=paid-self.out;need(eligible,"layer without eligible player")
             chips=(level-low)*len(paid);low=level
+            if pools and pools[-1][0]==eligible: pools[-1]=(eligible,chips+pools[-1][1])
+            else: pools.append((eligible,chips))
+        if len(pools)>1 and any(len(p)>1 for p,_ in pools): self.flags.add("side_pot")
+        for eligible,chips in pools:
             if len(eligible)>1:
-                if max(self.put.values())>level: self.flags.add("side_pot")
                 if not eligible<=self.cards.keys():
                     partial=True; known=eligible & self.cards.keys()
                     if known:
