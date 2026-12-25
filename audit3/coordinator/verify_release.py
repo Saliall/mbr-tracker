@@ -12,10 +12,10 @@ def check(root,actual,qt,pins,archive):
     expected={h['id']:h for h in read(math/'hands.jsonl.gz')}
     got={h['id']:h for h in read(actual/'hands.jsonl.gz')}
     assert len(expected)==len(got)==10000 and expected.keys()==got.keys()
-    imported=json.loads((actual/'import.json').read_text())[2]
+    imported=json.loads((actual/'import.json').read_text(encoding='utf-8'))[2]
     assert (imported['found'],imported['imported'],imported['rush'],imported['final'],imported['tournament_summaries'])==(10000,10000,6378,3622,612)
     assert not any(imported[k] for k in ('duplicates','hand_errors','source_errors','stopped','unknown'))
-    receipt=json.loads((actual/'capture.json').read_text()); assert receipt['integrity']=='ok' and receipt['foreign_key_errors']==0
+    receipt=json.loads((actual/'capture.json').read_text(encoding='utf-8')); assert receipt['integrity']=='ok' and receipt['foreign_key_errors']==0
     for hid,e in expected.items():
         a=got[hid]
         assert (a['bb'],a['net'],a['stage'],a['tournament'],a['played'])==(e['bb'],e['net'],e['stage'].lower(),e['tournament'],e['dt']),hid
@@ -31,12 +31,12 @@ def check(root,actual,qt,pins,archive):
     assert finance.keys()==money.keys() and len(finance)==612
     for k,e in finance.items():
         assert (money[k]['cost'],money[k]['payout'],money[k]['conflict'])==(e['cost_cents'],e['payout_cents'],0),k
-    ui=json.loads(qt.read_text());assert ui['rendered']
+    ui=json.loads(qt.read_text(encoding='utf-8'));assert ui['rendered']
     for stage in ('Rush','Final'):
         ids=sorted((n for n,e in expected.items() if e['stage']==stage),key=lambda h:(-int(''.join(c for c in expected[h]['dt'] if c.isdigit())),h))
         assert ui[stage]['ids']==ids and ids[0] in ui[stage]['replay'],stage
     # User-downloadable import files only; original witness archive excluded.
-    inputs=json.loads(pins.read_text())['native_inputs'];assert len(inputs)==613
+    inputs=json.loads(pins.read_text(encoding='utf-8'))['native_inputs'];assert len(inputs)==613
     corpus=root/'audit3/generator/corpus'
     archive.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
