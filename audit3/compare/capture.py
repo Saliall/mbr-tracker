@@ -24,6 +24,7 @@ def capture(db, run, out):
     jsonl(out/'ev_diagnostics.jsonl.gz',(dict(r) for r in q('select * from ev_diagnostics order by hand_id')))
     ui={}
     for phase in ('rush','final'):
+        print('CAPTURE bridge stage',phase,flush=True)
         ui[phase]=run('explore',{'stage':phase,'chips':True,'breakdown':True,'compare_lines':True})
         ui[phase+'-bbgraph']=run('explore',{'stage':phase,'chips':False,'graph_only':True})
         ui[phase+'-profile']=run('explore',{'stage':phase,'profile_only':True})
@@ -50,7 +51,11 @@ def main():
     gate=freeze(args.gate,args.root);out=args.out.resolve();out.mkdir(parents=True,exist_ok=False)
     os.environ['LOCALAPPDATA']=str(out/'isolated');sys.path.insert(0,str(args.product.resolve()));import desktop
     sources=[str((args.root/p).resolve()) for p in gate['native_inputs']]
-    audit=desktop.run('import',sources,audit_import=True,import_context={});writej(out/'import.json',audit)
+    last=[-1]
+    def progress(v):
+        if isinstance(v,dict) and 'processed' in v and (v['processed']//500!=last[0] or v.get('import_phase')=='done'):
+            print('NATIVE IMPORT',v,flush=True);last[0]=v['processed']//500
+    audit=desktop.run('import',sources,report=progress,audit_import=True,import_context={});writej(out/'import.json',audit)
     status=desktop.run('status',{});p=status.pop('path');writej(out/'status.json',{k:v for k,v in status.items() if k!='database_id'})
     with closing(sqlite3.connect(Path(p).resolve().as_uri()+'?mode=ro',uri=True)) as db:
         db.row_factory=sqlite3.Row;record=capture(db,desktop.run,out)

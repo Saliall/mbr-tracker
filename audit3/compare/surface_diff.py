@@ -38,6 +38,9 @@ def surfaces(s,m,stats,actual,l,qt):
     sg=collections.defaultdict(dict)
     for g in readj(s/'graphs.jsonl.gz'):
         if g['scope'].startswith('stage:'):sg[g['scope'][6:].lower()][g['i']]=g
+    if (s.parent/'frozen-ev/graphs.jsonl.gz').is_file():
+        for g in readj(s.parent/'frozen-ev/graphs.jsonl.gz'):
+            if g['scope'].startswith('stage:'):sg[g['scope'][6:].lower()][g['i']]['ev_total']=g['ev']
     for st in ('rush','final'):
         e=ag['hands']['stage:'+st.title()];a=ui[st];aa=a['summary'];p=ui[st+'-profile'];stageE={k:v for k,v in E.items() if v['stage'].lower()==st}
         for j,k in [('n','n'),('net','chips'),('bb100','bb100'),('ev_missing','unresolved'),('chip_ev_full','ev'),('ev_bb100_full','evbb100')]:
