@@ -98,9 +98,9 @@ export function Metrics({ data, stage = "rush", nonShowdown, roi }: { data: Pick
                 t([
                   "Selected hands · daily volume (up to 45 active days)",
                   "Cumulative net won in big blinds",
-                  "All-in chip EV uses contenders’ cards, ignores folded cards even if shown, and splits ties fractionally.",
+                  "Retrospective all-in chip EV uses final eligible contenders’ cards. Folded cards are ignored; ties use fractional shares. Stored fallback values may be included; see coverage. Not strategy EV.",
                   "Big blinds won per 100 hands",
-                  "All-in EV per 100 hands · preliminary",
+                  "Retrospective all-in chip EV per 100 selected hands; stored fallback values may be included. See coverage. Not strategy EV.",
                   "Non-showdown result in BB per 100 hands in the entire selection. Unclassified hands remain in the denominator.",
                 ][i])
               }
@@ -138,7 +138,7 @@ export type ExtraLine={id?:string;name:string;color:string;points:number[]};
 const graphColors=["",seriesColors.net,seriesColors.ev];
 const chartHelp:Record<string,string>={
   Net:"Net result: chips collected minus chips committed, including returns.",
-  EV:"All-in chip EV uses contenders’ cards. Folded cards are ignored even if shown. Ties use fractional shares, not room-specific odd chips. This is not strategy EV.",
+  EV:"Retrospective all-in chip EV uses final eligible contenders’ cards, even when later actions determined eligibility. Folded cards are ignored; ties use fractional shares, not room-specific odd chips. Stored fallback values may be included; see coverage. This is not strategy EV.",
   Showdown:"Net result of hands in which Hero reached showdown.",
   "Non-showdown":"Net result of hands in which Hero did not reach showdown.",
   Unclassified:"Hands for which the archive cannot reliably establish a result class.",

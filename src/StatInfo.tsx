@@ -47,8 +47,8 @@ const special: [string,StatSpec["group"],string,string,string][]=[
   ["Call direct push","Preflop","Call direct shove","Колл / решения с суммой к коллу против последнего префлоп-рейзера в олл-ине, когда остались только он и Hero. Короткий олл-ин учитывается; принудительный блайнд — нет.","Call / decisions facing the last preflop raiser already all-in, with chips to call and only the two players still live. Includes legal short raises; excludes forced blinds."],
   ["Fold direct push","Preflop","Fold direct shove","Фолд / те же решения против прямого пуша, когда остались только Hero и рейзер.","Fold / the same direct all-in decisions with only Hero and the raiser still live."],
   ["Missed Flop cbet","Flop","Missed Flop C-Bet","Чек / первое решение префлоп-агрессора на флопе без ставок, если он мог поставить.","Check / the preflop aggressor's first decision on an unbet flop when a legal bet was available."],
-  ["Delayed Turn cbet","Turn","Delayed Turn C-Bet","Ставка префлоп-агрессора / первое решение на тёрне без ставок после флопа, где оба оставшихся соперника прочекали и никто не в олл-ине.","Bet / the preflop aggressor's first legal betting decision on an unbet turn after both remaining players checked the flop and neither is all-in."],
-  ["Turn probe","Turn","Turn probe","Ставка не от префлоп-агрессора / первая возможность поставить на тёрне до его хода, когда оба оставшихся игрока прочекали флоп и не в олл-ине.","Lead / the non-aggressor's first legal turn bet before the preflop aggressor acts, after both remaining players checked the flop and neither is all-in."],
+  ["Delayed Turn cbet","Turn","Delayed Turn C-Bet","Ставка префлоп-агрессора / первое решение на тёрне без ставок, если на флопе ровно два игрока могли действовать и оба прочекали. Другой участник может быть в олл-ине.","Bet / the preflop aggressor's first legal betting decision on an unbet turn after exactly two players able to act checked the flop. Other live players may be all-in."],
+  ["Turn probe","Turn","Turn probe","Ставка не от префлоп-агрессора / первая возможность поставить на тёрне до его хода, если на флопе ровно два игрока могли действовать и оба прочекали. Другой участник может быть в олл-ине.","Lead / the non-aggressor's first legal turn bet before the preflop aggressor acts, after exactly two players able to act checked the flop. Other live players may be all-in."],
 ];
 for(const [key,group,label,help,en] of special) STATS[key]={group,label,help,en};
 for(const [key,label,ru,en] of [
@@ -68,8 +68,8 @@ for(const street of ["Flop","Turn","River"] as const) {
 for (const key of ["3bet","4bet","Push","Squeeze","Raise","PFR legal","3Bet vs Steal",
                    "Check raise","Flop check-raise","Turn check-raise","River check-raise",
                    "Flop raise","Turn raise","River raise"]) {
-  STATS[key].help += " Возможен и номинальный рейз: у соперника остались фишки, но он не может уравнять прибавку.";
-  STATS[key].en += " Includes nominal raises when an opponent has chips left but cannot match the increase.";
+  STATS[key].help += " Включены номинальные возможности рейза: у соперника есть фишки, но никто не может внести больше текущей цены; прибавка полностью возвратится.";
+  STATS[key].en += " Includes nominal raise opportunities when an opponent has chips left but no opponent can contribute above the current price; the full increase would be returned.";
 }
 export function frequency(value:number|null|undefined, digits=1, empty="—") {
   if(value==null||!Number.isFinite(value))return empty;

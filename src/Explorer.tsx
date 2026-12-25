@@ -97,7 +97,7 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
       {Object.entries(historyNumbers).map(([k,label])=><label key={k}>{t(label)} <input className="btn hand-number" type="number" step="any"
         aria-label={t(label)} value={advanced[k]??""} onChange={e=>{setAdvanced({...advanced,[k]:e.target.value});reset();}}/></label>)}
       <button className="btn" onClick={()=>{setAdvanced({});reset();}}>{t("Reset hand filters")}</button>
-      <span>{t("These filters narrow this hand list and its replay only, not the statistics above. Street requires a recorded Hero action. Result bounds are inclusive, in chips; EV bounds require covered EV. All-in tests a fully committed stack of any non-folded player.")}</span>
+      <span>{t("These filters narrow this hand list and its replay only, not the statistics above. Street requires a recorded Hero action. Result bounds are inclusive, in chips; EV bounds require covered EV. All-in tests a non-folded player’s full stack committed after uncalled returns, not every earlier all-in declaration.")}</span>
     </div></details>
     {invalid?<p className="empty" role="alert" data-invalid-hand-range>{t(duplicateCard?"The two Hero cards must be different.":"The minimum cannot exceed the maximum. Correct the list filters.")}</p>:!d ? <p className="empty" role={result?.error?"alert":"status"}>{result?.error??t('Loading hands…')}</p> : <>
     {raw&&<div className="raw-history"><button className="btn" onClick={()=>show('')}>{t("Close")} {raw}</button><Raw id={raw}/></div>}
