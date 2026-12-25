@@ -1,0 +1,526 @@
+{
+  "real": {
+    "dealt_provenance": {
+      "hands": 104937,
+      "initial_pair": 104937,
+      "initial_single": 0,
+      "multiple_explicit_deals": 0,
+      "source_difference": 0,
+      "summary_deal_text": 0
+    },
+    "exact_preflop": {
+      "basic": {
+        "call_direct_push": {
+          "expected": 2041,
+          "extra": 0,
+          "missing": 0,
+          "observed": 2041
+        },
+        "call_open": {
+          "expected": 8320,
+          "extra": 0,
+          "missing": 0,
+          "observed": 8320
+        },
+        "call_push": {
+          "expected": 3742,
+          "extra": 0,
+          "missing": 0,
+          "observed": 3742
+        },
+        "cold_call": {
+          "expected": 2211,
+          "extra": 0,
+          "missing": 0,
+          "observed": 2211
+        },
+        "fold_fourbet": {
+          "expected": 24,
+          "extra": 0,
+          "missing": 0,
+          "observed": 24
+        },
+        "fold_threebet": {
+          "expected": 2517,
+          "extra": 0,
+          "missing": 0,
+          "observed": 2517
+        },
+        "fourbet": {
+          "expected": 793,
+          "extra": 0,
+          "missing": 0,
+          "observed": 793
+        },
+        "limp": {
+          "expected": 1388,
+          "extra": 0,
+          "missing": 0,
+          "observed": 1388
+        },
+        "open": {
+          "expected": 21928,
+          "extra": 0,
+          "missing": 0,
+          "observed": 21928
+        },
+        "open_push": {
+          "expected": 6149,
+          "extra": 0,
+          "missing": 0,
+          "observed": 6149
+        },
+        "push": {
+          "expected": 13866,
+          "extra": 0,
+          "missing": 0,
+          "observed": 13866
+        },
+        "rejam": {
+          "expected": 2134,
+          "extra": 0,
+          "missing": 0,
+          "observed": 2134
+        },
+        "squeeze": {
+          "expected": 767,
+          "extra": 0,
+          "missing": 0,
+          "observed": 767
+        },
+        "threebet": {
+          "expected": 4247,
+          "extra": 0,
+          "missing": 0,
+          "observed": 4247
+        }
+      },
+      "checks": 29,
+      "errors": {},
+      "hands": 104937,
+      "source_stages": {
+        "final": 35488,
+        "inference_needed": 83,
+        "rush": 69366
+      },
+      "wrong_stage": 0
+    },
+    "named_postflop_expected_extra_missing": {
+      "any:cbet": [
+        6557,
+        0,
+        0
+      ],
+      "any:check_raise": [
+        677,
+        0,
+        0
+      ],
+      "any:delayed_cbet": [
+        180,
+        0,
+        0
+      ],
+      "any:fold_cbet": [
+        2118,
+        0,
+        0
+      ],
+      "any:missed_cbet": [
+        1202,
+        0,
+        0
+      ],
+      "any:turn_probe": [
+        374,
+        0,
+        0
+      ],
+      "flop:cbet": [
+        6557,
+        0,
+        0
+      ],
+      "flop:check_raise": [
+        636,
+        0,
+        0
+      ],
+      "flop:delayed_cbet": [
+        0,
+        0,
+        0
+      ],
+      "flop:fold_cbet": [
+        1871,
+        0,
+        0
+      ],
+      "flop:missed_cbet": [
+        1202,
+        0,
+        0
+      ],
+      "flop:turn_probe": [
+        0,
+        0,
+        0
+      ],
+      "river:cbet": [
+        182,
+        0,
+        0
+      ],
+      "river:check_raise": [
+        2,
+        0,
+        0
+      ],
+      "river:delayed_cbet": [
+        0,
+        0,
+        0
+      ],
+      "river:fold_cbet": [
+        37,
+        0,
+        0
+      ],
+      "river:missed_cbet": [
+        0,
+        0,
+        0
+      ],
+      "river:turn_probe": [
+        0,
+        0,
+        0
+      ],
+      "turn:cbet": [
+        1391,
+        0,
+        0
+      ],
+      "turn:check_raise": [
+        39,
+        0,
+        0
+      ],
+      "turn:delayed_cbet": [
+        180,
+        0,
+        0
+      ],
+      "turn:fold_cbet": [
+        210,
+        0,
+        0
+      ],
+      "turn:missed_cbet": [
+        0,
+        0,
+        0
+      ],
+      "turn:turn_probe": [
+        374,
+        0,
+        0
+      ]
+    },
+    "sole_BB_expected_extra_missing": {
+      "all": [
+        2214,
+        0,
+        0
+      ],
+      "flopbets": [
+        357,
+        0,
+        0
+      ],
+      "flopraises": [
+        25,
+        0,
+        0
+      ],
+      "riverbets": [
+        31,
+        0,
+        0
+      ],
+      "riverraises": [
+        5,
+        0,
+        0
+      ],
+      "turnbets": [
+        79,
+        0,
+        0
+      ],
+      "turnraises": [
+        6,
+        0,
+        0
+      ]
+    }
+  },
+  "small": {
+    "exact_preflop": {
+      "basic": {
+        "call_direct_push": {
+          "expected": 65,
+          "extra": 0,
+          "missing": 0,
+          "observed": 65
+        },
+        "call_open": {
+          "expected": 286,
+          "extra": 0,
+          "missing": 0,
+          "observed": 286
+        },
+        "call_push": {
+          "expected": 128,
+          "extra": 0,
+          "missing": 0,
+          "observed": 128
+        },
+        "cold_call": {
+          "expected": 65,
+          "extra": 0,
+          "missing": 0,
+          "observed": 65
+        },
+        "fold_fourbet": {
+          "expected": 0,
+          "extra": 0,
+          "missing": 0,
+          "observed": 0
+        },
+        "fold_threebet": {
+          "expected": 120,
+          "extra": 0,
+          "missing": 0,
+          "observed": 120
+        },
+        "fourbet": {
+          "expected": 26,
+          "extra": 0,
+          "missing": 0,
+          "observed": 26
+        },
+        "limp": {
+          "expected": 52,
+          "extra": 0,
+          "missing": 0,
+          "observed": 52
+        },
+        "open": {
+          "expected": 761,
+          "extra": 0,
+          "missing": 0,
+          "observed": 761
+        },
+        "open_push": {
+          "expected": 193,
+          "extra": 0,
+          "missing": 0,
+          "observed": 193
+        },
+        "push": {
+          "expected": 453,
+          "extra": 0,
+          "missing": 0,
+          "observed": 453
+        },
+        "rejam": {
+          "expected": 77,
+          "extra": 0,
+          "missing": 0,
+          "observed": 77
+        },
+        "squeeze": {
+          "expected": 33,
+          "extra": 0,
+          "missing": 0,
+          "observed": 33
+        },
+        "threebet": {
+          "expected": 153,
+          "extra": 0,
+          "missing": 0,
+          "observed": 153
+        }
+      },
+      "checks": 309,
+      "errors": {},
+      "hands": 3527,
+      "source_stages": {
+        "final": 1207,
+        "inference_needed": 1,
+        "rush": 2319
+      },
+      "wrong_stage": 0
+    },
+    "named_postflop_expected_extra_missing": {
+      "any:cbet": [
+        236,
+        0,
+        0
+      ],
+      "any:check_raise": [
+        22,
+        0,
+        0
+      ],
+      "any:delayed_cbet": [
+        8,
+        0,
+        0
+      ],
+      "any:fold_cbet": [
+        77,
+        0,
+        0
+      ],
+      "any:missed_cbet": [
+        42,
+        0,
+        0
+      ],
+      "any:turn_probe": [
+        10,
+        0,
+        0
+      ],
+      "flop:cbet": [
+        236,
+        0,
+        0
+      ],
+      "flop:check_raise": [
+        20,
+        0,
+        0
+      ],
+      "flop:delayed_cbet": [
+        0,
+        0,
+        0
+      ],
+      "flop:fold_cbet": [
+        69,
+        0,
+        0
+      ],
+      "flop:missed_cbet": [
+        42,
+        0,
+        0
+      ],
+      "flop:turn_probe": [
+        0,
+        0,
+        0
+      ],
+      "river:cbet": [
+        7,
+        0,
+        0
+      ],
+      "river:check_raise": [
+        0,
+        0,
+        0
+      ],
+      "river:delayed_cbet": [
+        0,
+        0,
+        0
+      ],
+      "river:fold_cbet": [
+        1,
+        0,
+        0
+      ],
+      "river:missed_cbet": [
+        0,
+        0,
+        0
+      ],
+      "river:turn_probe": [
+        0,
+        0,
+        0
+      ],
+      "turn:cbet": [
+        47,
+        0,
+        0
+      ],
+      "turn:check_raise": [
+        2,
+        0,
+        0
+      ],
+      "turn:delayed_cbet": [
+        8,
+        0,
+        0
+      ],
+      "turn:fold_cbet": [
+        7,
+        0,
+        0
+      ],
+      "turn:missed_cbet": [
+        0,
+        0,
+        0
+      ],
+      "turn:turn_probe": [
+        10,
+        0,
+        0
+      ]
+    },
+    "sole_BB_expected_extra_missing": {
+      "all": [
+        83,
+        0,
+        0
+      ],
+      "flopbets": [
+        15,
+        0,
+        0
+      ],
+      "flopraises": [
+        0,
+        0,
+        0
+      ],
+      "riverbets": [
+        0,
+        0,
+        0
+      ],
+      "riverraises": [
+        0,
+        0,
+        0
+      ],
+      "turnbets": [
+        2,
+        0,
+        0
+      ],
+      "turnraises": [
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}
