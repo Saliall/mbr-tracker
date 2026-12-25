@@ -64,7 +64,12 @@ def parse(txt):
             continue
         m=re.fullmatch(r'(folds|checks|calls|bets|raises)(?: ([\d,]+))?(?: to ([\d,]+))?(?: and is all-in)?',v)
         if not m: raise ValueError(f'{hid}: unsupported action {v}')
-        verb,q,t=m.groups(); due=max(0,price-paid[p]);to=paid[p]+(N(q) if q else 0) if t is None else N(t);cost=to-paid[p]
+        verb,q,t=m.groups()
+        # A short posted BB still establishes the nominal bring-in in multiway play.
+        # If no other live contender can cover that nominal price, only the largest
+        # reachable live stake can be relevant to the effective amount to call.
+        counterparty=max((paid[o]+chips[o] for o in live if o!=p),default=0)
+        due=max(0,min(price,counterparty)-paid[p]);to=paid[p]+(N(q) if q else 0) if t is None else N(t);cost=to-paid[p]
         if cost<0 or cost>chips[p] or p not in live: raise ValueError(f'{hid}: invalid commitment {line}')
         awake=frozenset(x for x in live if chips[x]>0)
         # Reopening is personal since latest action. A prior check may raise a legal full opening wager.
