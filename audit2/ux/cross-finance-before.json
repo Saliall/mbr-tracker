@@ -1,0 +1,25 @@
+{
+  "holdings": {
+    "pass": true,
+    "proven_groups": 4,
+    "checked_frames": 63,
+    "matrix_known": 1
+  },
+  "ev_help": {
+    "pass": true,
+    "metric_title": true,
+    "legend_title": true,
+    "language": "en"
+  },
+  "cash_numbers": {
+    "pass": true,
+    "known": 1,
+    "confirmed": 0,
+    "missing_cells": 5,
+    "roi_tile_missing": true
+  },
+  "failure": {
+    "pass": false,
+    "error": "already imported contradictory original; advice only requests original import"
+  }
+}

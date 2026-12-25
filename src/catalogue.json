@@ -1107,6 +1107,7 @@
   "Payouts": "Выплаты",
   "Profit": "Профит",
   "Profit / tournament": "Профит за турнир",
+  "No confirmed results. Check the original Tournament Summary files for missing or conflicting costs and payouts.": "Нет подтверждённых результатов. Проверьте стоимость участия и выплаты в оригинальных итогах турниров: суммы отсутствуют или противоречат друг другу.",
   "Import original Tournament Summary files to calculate ROI.": "Для расчёта ROI импортируйте оригинальные итоги турниров PokerCraft.",
   "Tournament profit (USD)": "Профит по турнирам (USD)",
   "Cumulative profit": "Накопленный профит",
