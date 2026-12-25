@@ -177,7 +177,7 @@ def _snapshot(
     ]
     if any(not p["position"] for p in ps.values()):
         unknown.append("positions")
-    if not any(a["kind"] == "small blind" for a in actions):
+    if not any(p["position"] in ("SB", "BTN/SB") for p in ps.values()):
         unknown.append("small_blind_seat")
     if hole is None or None in hole:
         unknown.append("hole")
@@ -295,6 +295,14 @@ def _replay(raw):
         if line == "*** HOLE CARDS ***":
             require("Hero" in ps and not street, "missing Hero or duplicate deal")
             require(not ante or set(antes) == set(ps), "missing ante")
+            # Explicit terminal summary seat marking is allowed to recover a
+            # blind assignment only when forced ante left no stack to post.
+            seat_ids={n:p["seat"] for n,p in ps.items()}
+            exhausted={n for n,p in ps.items() if p["start"]>0 and p["start"]==antes.get(n) and not p["stack"]}
+            for role in ("small blind", "big blind"):
+                if role not in posts:
+                    owner=core.exhausted_blind_seat(summary,seat_ids,exhausted,role)
+                    if owner: posts[role]=owner
             require(size == 9 or "small blind" in posts, "missing SB")
             _positions(ps, posts, button, size)
             meta.update(participants=len(ps), field_size=len(ps) if size == 9 else None)
@@ -335,6 +343,12 @@ def _replay(raw):
             continue
         if ": shows " in line:
             continue
+        if line.endswith(": mucks hand"):
+            name=line[:-len(": mucks hand")]
+            require(street=="river" and name in ps and not ps[name]["folded"] and sum(not p["folded"] for p in ps.values())>1,"muck outside completed showdown")
+            _closed(ps,acted,price,ending=True)
+            finished=True
+            continue
         if x := re.fullmatch(r"(.+) collected " + NUM + r" from pot", line):
             require(x[1] in ps and not ps[x[1]]["folded"], "invalid collector")
             finished = True
@@ -368,7 +382,7 @@ def _replay(raw):
             if x := re.fullmatch(
                 r"posts (the ante|small blind|big blind) "
                 + NUM
-                + r"(?: and is all-in)?",
+                + r"( and is all-in)?",
                 text,
             ):
                 kind, delta = x[1], integer(x[2])
@@ -381,6 +395,7 @@ def _replay(raw):
                     ),
                     "invalid post",
                 )
+                require(not x[3] or delta==p["stack"],"forced all-in inconsistent with stack")
                 if kind == "the ante":
                     require(name not in antes, "duplicate ante")
                     antes[name] = delta

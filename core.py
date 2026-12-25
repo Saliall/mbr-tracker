@@ -73,6 +73,23 @@ def forced_ante_refund(street, name, amount, antes, paid, stacks, acted, folded=
             and amount > 0 and amount == antes[name] - max(antes[n] for n in opponents))
 
 
+def exhausted_blind_seat(summary, seats, exhausted, role):
+    """Use explicit summary role only when forced ante exhausted its owner.
+
+    No positional inference or fabricated zero-chip post: a dead SB can remain
+    absent. A conflicting or ambiguous summary annotation is not evidence.
+    """
+    names=[]
+    for name,seat in seats.items():
+        pattern=rf'^Seat {seat}: {re.escape(name)}((?: \((?:button|small blind|big blind)\))+)(?: |$)'
+        for match in re.finditer(pattern,summary,re.M):
+            if f'({role})' in match[1]: names.append(name)
+    if not names: return None
+    if len(names)!=1 or names[0] not in exhausted:
+        raise ValueError('inconsistent absent blind summary')
+    return names[0]
+
+
 def parse(raw):
     lines=raw.strip().splitlines(); m=HEADER.fullmatch(lines[0]); t=TABLE.fullmatch(lines[1]) if len(lines)>1 else None
     if not m or not t: raise ValueError('unsupported header/table')
@@ -119,6 +136,13 @@ def parse(raw):
             h.players[x[2]]=Player(int(x[1]),integer(x[3])); continue
         if line=='*** HOLE CARDS ***':
             street=0; seen_hole=True; price=h.bb
+            # A seat can have the assigned blind but no blind payment left after
+            # ante. Only an explicit matching summary role establishes it.
+            summary_text=raw.partition('*** SUMMARY ***')[2]
+            seat_ids={n:p.seat for n,p in h.players.items()}
+            exhausted={n for n,p in h.players.items() if p.stack>0 and p.paid==p.stack==antes[n]}
+            if sb_name is None: sb_name=exhausted_blind_seat(summary_text,seat_ids,exhausted,'small blind')
+            if bb_name is None: bb_name=exhausted_blind_seat(summary_text,seat_ids,exhausted,'big blind')
             continue
         if line.startswith('*** ') and any(line.startswith('*** '+s) for s in ('FLOP','TURN','RIVER')):
             new = cards(line)
@@ -155,8 +179,17 @@ def parse(raw):
             hole(x[1],x[2]); h.reveals.append((len(h.actions),street,x[1],h.players[x[1]].cards)); showdown_evidence=True; continue
         if ': ' not in line: raise ValueError('unknown line: '+line[:80])
         name,action=line.split(': ',1); p=h.players[name]
-        if (x:=re.fullmatch(r'posts (the ante|small blind|big blind) '+NUM,action)):
+        if action=='mucks hand':
+            live=[n for n,q in h.players.items() if not q.folded]
+            able=[n for n in live if not h.players[n].allin]
+            closed=(all(n in acted and invested[n]==price for n in able) if len(able)>1
+                    else not able or invested[able[0]]>=max(invested[n] for n in live))
+            if street!=3 or len(live)<2 or p.folded or not closed:
+                raise ValueError('muck outside completed showdown')
+            showdown_evidence=True; continue
+        if (x:=re.fullmatch(r'posts (the ante|small blind|big blind) '+NUM+r'( and is all-in)?',action)):
             typ=x[1]; amount=integer(x[2]); p.paid+=amount
+            if x[3] and p.paid!=p.stack: raise ValueError('forced all-in inconsistent with stack')
             if typ!='the ante': invested[name]+=amount
             else: antes[name]+=amount
             if typ=='small blind': sb_name=name
