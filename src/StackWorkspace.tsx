@@ -67,8 +67,19 @@ function StackWorkspace({stage,filters,openReplay,mode}:{stage:string;filters:Fi
   if(!d)return [];
   const positions=mode==='cross'?[...new Set(d.rows.map(r=>r.position))]:[''];const result:Row[]=[];
   for(const p of positions){for(let b=0;b<=spec.edges.length;b++)result.push(d.rows.find(r=>r.band===b&&r.position===p)??emptyRow(p,b));for(const b of [-3,-1]){const unknown=d.rows.find(r=>r.position===p&&r.band===b);if(unknown)result.push(unknown);}}
-  const natural=(a:Row,b:Row)=>(posOrder.indexOf(a.position)-posOrder.indexOf(b.position))||((a.band<0?99:a.band)-(b.band<0?99:b.band));
-  return result.filter(r=>mode!=="cross"||showEmpty||r.n>0).sort((a,b)=>{if(sort==='band'||sort==='position')return (asc?1:-1)*natural(a,b);const x=(a[sort as keyof Row]??a.facts[sort]) as number|undefined,y=(b[sort as keyof Row]??b.facts[sort]) as number|undefined;return (x==null?Number(y!=null):y==null?-1:(asc?1:-1)*(x-y))||natural(a,b);});
+  const position=(a:Row,b:Row)=>posOrder.indexOf(a.position)-posOrder.indexOf(b.position);
+  // Negative codes describe unknown/ambiguous stacks, not negative stack depths.
+  const band=(a:Row,b:Row,direction=1)=>a.band<0||b.band<0
+    ?a.band<0?(b.band<0?b.band-a.band:1):-1:direction*(a.band-b.band);
+  const tie=(a:Row,b:Row)=>position(a,b)||band(a,b);
+  const numeric=(r:Row)=>sort==="share"?r.n:(r[sort as keyof Row]??r.facts[sort]) as number|undefined;
+  const dir=asc?1:-1;
+  return result.filter(r=>mode!=="cross"||showEmpty||r.n>0).sort((a,b)=>{
+    if(sort==="band")return band(a,b,dir)||position(a,b);
+    if(sort==="position")return dir*position(a,b)||band(a,b);
+    const x=numeric(a),y=numeric(b);
+    return (x==null?Number(y!=null):y==null?-1:dir*(x-y))||tie(a,b);
+  });
  },[d,spec.edges,mode,sort,asc,showEmpty]);
  const makeCell=(r:Row):Cell=>mode==='cross'?{position:r.position,band:r.band}:{band:r.band};
  const chosenRows=selection.length?rows.filter(r=>selection.some(c=>cellKey(c)===cellKey(makeCell(r)))):d?.rows??[];

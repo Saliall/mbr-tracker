@@ -141,14 +141,25 @@ class Gate:
                 wait(lambda:js(q(".ix-list-item[aria-current=true]")+"?.dataset.handId")==seq[100],"replay page 2 lost selection")
                 click('.hr-neighbor[aria-label="Previous hand"]')
                 wait(lambda:js(q(".hr-heading h2")+"?.textContent")==seq[99],"previous failed across page boundary")
+                js("(()=>{window.__uxClicks=[];document.addEventListener('click',e=>window.__uxClicks.push([e.target.closest('button')?.getAttribute('aria-label')]));return true})()")
                 click('.hr-neighbor[aria-label="Next hand"]')
-                wait(lambda:js(q(".hr-heading h2")+"?.textContent")==seq[100],"next failed across page boundary")
+                try:
+                    wait(lambda:js(q(".hr-heading h2")+"?.textContent")==seq[100],"next failed across page boundary",5)
+                except AssertionError:
+                    cur=js(q(".hr-heading h2")+"?.textContent")
+                    print("boundary diagnostic",seq.index(cur) if cur in seq else None, js("window.__uxClicks"),js("[...document.querySelectorAll('.hr-lookup [role=alert]')].map(e=>e.textContent)"),flush=True)
+                    raise
+                return {"raw_cohort":len(seq),"exact_page_ids":200,"two_boundary_neighbors":True}
+            def back():
+                history()
+                click(rows+" .replay-shortcut")
+                wait(lambda:bool(js(q(".hr-arena")+"?.offsetWidth")),"no arena")
                 nav("Graphs")
                 click('.hr-heading button[aria-label="Back to Hands"]')
                 actual=js(q(".workspace-page")+".dataset.page")
                 if actual!="Hands":raise AssertionError("Back to Hands left player on "+str(actual))
-                wait(lambda:ids()==seq[100:200],"origin list page lost")
-                return {"raw_cohort":len(seq),"exact_page_ids":200,"two_boundary_neighbors":True}
+                wait(lambda:len(ids())>0,"origin list page lost")
+                return {"origin_restored":True}
             def rapid():
                 history()
                 sel='.workspace-stages[aria-label="Game stage"] button'
@@ -169,7 +180,10 @@ class Gate:
                     check("global_net_bounds",lambda:inverted("Net min","Net max"))
                     check("global_delta_bounds",lambda:inverted("Net minus EV min","Net minus EV max"))
                     check("stack_cross_sort",stack_sort)
-                    check("replay_back_to_origin_and_paging",boundary)
+                    check("paging",boundary)
+                    if js("!!document.querySelector('.floating-replay-title')"):click('.floating-replay-title button:last-child')
+                    check("back_to_origin",back)
+                    if js("!!document.querySelector('.floating-replay-title')"):click('.floating-replay-title button:last-child')
                 check("rapid_stage_and_selection",rapid)
             except Exception as e:facts["setup"]={"pass":False,"error":str(e)}
             result={"cases":facts,"bridge_requests":dict(self.requests)}

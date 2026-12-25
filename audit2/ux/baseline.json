@@ -1,0 +1,42 @@
+{
+  "cases": {
+    "global_net_bounds": {
+      "pass": false,
+      "error": "impossible interval applied as a valid empty cohort"
+    },
+    "global_delta_bounds": {
+      "pass": false,
+      "error": "impossible interval applied as a valid empty cohort"
+    },
+    "stack_cross_sort": {
+      "pass": false,
+      "error": "Stack band \u2193 grouped by position rather than global depth"
+    },
+    "paging": {
+      "pass": true,
+      "raw_cohort": 2319,
+      "exact_page_ids": 200,
+      "two_boundary_neighbors": true,
+      "seconds": 1.198
+    },
+    "back_to_origin": {
+      "pass": false,
+      "error": "Back to Hands left player on Graphs"
+    },
+    "rapid_stage_and_selection": {
+      "pass": true,
+      "bursts": 2,
+      "stage_switches": 8,
+      "exact_rank_comparisons": 200,
+      "elapsed_seconds": 1.55,
+      "seconds": 1.742
+    }
+  },
+  "bridge_requests": {
+    "status": 1,
+    "report": 1,
+    "explore": 26,
+    "leak": 1,
+    "replay": 4
+  }
+}
