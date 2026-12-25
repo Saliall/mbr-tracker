@@ -1,0 +1,52 @@
+{
+  "tie_secondary_direction": {
+    "stage1-filter-and-integrated": {
+      "control": "26 passed in 0.32s",
+      "mutant": "26 passed in 0.24s"
+    },
+    "legacy-sort": {
+      "control": "1 passed in 0.18s",
+      "mutant": "1 passed in 0.21s"
+    },
+    "new-literal-tied-pages": {
+      "control": "1 passed in 0.22s",
+      "mutant": "1 failed in 0.22s"
+    }
+  },
+  "partial_cohort_hourly_profit": {
+    "stage1-money-model": {
+      "control": "1 passed in 0.19s",
+      "mutant": "1 passed in 0.16s"
+    },
+    "legacy-sessions": {
+      "control": "2 passed in 0.16s",
+      "mutant": "2 passed in 0.18s"
+    },
+    "new-zero-vs-unknown": {
+      "control": "1 passed in 0.18s",
+      "mutant": "1 failed in 0.16s"
+    }
+  },
+  "sidepot_ignores_short_stack_cap": {
+    "stage1-ev-river": {
+      "control": "3 passed in 0.17s",
+      "mutant": "3 passed in 0.18s"
+    },
+    "legacy-mixed-pot": {
+      "control": "13 passed in 0.31s",
+      "mutant": "5 failed, 8 passed in 0.27s"
+    }
+  },
+  "split_winner_is_net_profit": {
+    "stage1-raw-five": {
+      "control": "5 passed in 0.25s",
+      "mutant": "2 failed, 3 passed in 0.22s"
+    }
+  },
+  "show_partial_as_exact_filter": {
+    "stage1-ev-filter": {
+      "control": "6 passed in 0.20s",
+      "mutant": "1 failed, 5 passed in 0.24s"
+    }
+  }
+}

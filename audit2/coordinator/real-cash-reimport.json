@@ -1,0 +1,17 @@
+{
+  "guard_rows_before": 0,
+  "guard_rows_after": 999,
+  "same_hand_count": true,
+  "summary_count": 4006,
+  "errors": 0,
+  "exact_symmetric_difference": {
+    "tournament_cash_guard": [
+      0,
+      0
+    ],
+    "tournament_finance": [
+      0,
+      0
+    ]
+  }
+}

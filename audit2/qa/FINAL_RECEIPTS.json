@@ -1,0 +1,237 @@
+{
+  "native-en": {
+    "holdings": {
+      "pass": true,
+      "proven_groups": 4,
+      "checked_frames": 63,
+      "matrix_known": 1
+    },
+    "ev_help": {
+      "pass": true,
+      "metric_title": true,
+      "legend_title": true,
+      "language": "en"
+    },
+    "cash_numbers": {
+      "pass": true,
+      "known": 1,
+      "confirmed": 0,
+      "missing_cells": 5,
+      "roi_tile_missing": true
+    },
+    "cash_advice": {
+      "pass": true,
+      "mentions_missing_or_conflicting_amounts": true
+    }
+  },
+  "native-ru": {
+    "holdings": {
+      "pass": true,
+      "proven_groups": 4,
+      "checked_frames": 63,
+      "matrix_known": 1
+    },
+    "ev_help": {
+      "pass": true,
+      "metric_title": true,
+      "legend_title": true,
+      "language": "ru"
+    },
+    "cash_numbers": {
+      "pass": true,
+      "known": 1,
+      "confirmed": 0,
+      "missing_cells": 5,
+      "roi_tile_missing": true
+    },
+    "cash_advice": {
+      "pass": true,
+      "mentions_missing_or_conflicting_amounts": true
+    }
+  },
+  "small-oracle": {
+    "direct": {
+      "rush": 2319,
+      "final": 1207
+    },
+    "inferred_omitted": 1,
+    "exact_source_universe": true,
+    "page_sets_checked": 30,
+    "ledger_sets_checked": 10,
+    "matrix_profile_checks": 10,
+    "results": {
+      "rush": {
+        "VPIP": [
+          866,
+          2269
+        ],
+        "PFR": [
+          651,
+          2269
+        ],
+        "WWSF": [
+          327,
+          646
+        ],
+        "WTSD": [
+          291,
+          646
+        ],
+        "W$SD": [
+          151,
+          291
+        ]
+      },
+      "final": {
+        "VPIP": [
+          507,
+          1145
+        ],
+        "PFR": [
+          369,
+          1145
+        ],
+        "WWSF": [
+          200,
+          402
+        ],
+        "WTSD": [
+          285,
+          402
+        ],
+        "W$SD": [
+          147,
+          285
+        ]
+      }
+    },
+    "mismatches": []
+  },
+  "real-oracle": {
+    "direct": {
+      "rush": 69366,
+      "final": 35488
+    },
+    "inferred_omitted": 83,
+    "exact_source_universe": true,
+    "page_sets_checked": 0,
+    "ledger_sets_checked": 10,
+    "matrix_profile_checks": 10,
+    "results": {
+      "rush": {
+        "VPIP": [
+          25307,
+          67801
+        ],
+        "PFR": [
+          19032,
+          67801
+        ],
+        "WWSF": [
+          9383,
+          19743
+        ],
+        "WTSD": [
+          9474,
+          19743
+        ],
+        "W$SD": [
+          4909,
+          9474
+        ]
+      },
+      "final": {
+        "VPIP": [
+          14104,
+          33923
+        ],
+        "PFR": [
+          10518,
+          33923
+        ],
+        "WWSF": [
+          5467,
+          11344
+        ],
+        "WTSD": [
+          8083,
+          11344
+        ],
+        "W$SD": [
+          4086,
+          8083
+        ]
+      }
+    },
+    "mismatches": []
+  },
+  "small-money": {
+    "source_hands_verified_individually": 3527,
+    "source_summaries_verified_individually": 136,
+    "cash_cost_cents": 13600,
+    "cash_received_cents": 15113,
+    "cash_net_cents": 1513,
+    "roi_pct": 11.125,
+    "cash_curve_points": 137,
+    "stage": {
+      "rush": {
+        "n": 2320,
+        "net_chips": 25854,
+        "bb_per_100": 22.362643678160918,
+        "graph_points": 775
+      },
+      "final": {
+        "n": 1207,
+        "net_chips": 72146,
+        "bb_per_100": 1.695691797845899,
+        "graph_points": 605
+      }
+    },
+    "coverage_statuses": {
+      "adjusted": 462,
+      "actual": 3034,
+      "river": 31
+    }
+  },
+  "real-money": {
+    "source_hands_verified_individually": 104937,
+    "source_summaries_verified_individually": 4006,
+    "cash_cost_cents": 400525,
+    "cash_received_cents": 449016,
+    "cash_net_cents": 48491,
+    "roi_pct": 12.10685974658261,
+    "cash_curve_points": 1337,
+    "stage": {
+      "final": {
+        "n": 35488,
+        "net_chips": 1191552,
+        "bb_per_100": 12.199969238428013,
+        "graph_points": 889
+      },
+      "rush": {
+        "n": 69449,
+        "net_chips": 489828,
+        "bb_per_100": 17.80191819416646,
+        "graph_points": 892
+      }
+    },
+    "coverage_statuses": {
+      "adjusted": 14079,
+      "river": 594,
+      "actual": 90264
+    }
+  },
+  "runtime": {
+    "commit": "b9670263822ecf1d49568abd3b28b2d6d18ac1cd",
+    "tree": "a85fae7ccac1aff52d8d7edb4b028761e8d24891",
+    "selected_pytest": "81 passed in 1.20s"
+  },
+  "small-migration": {
+    "stdout": "migration markers (1, 1, 1)\nreopen writes 0\nfresh money guards 36\n{\n  \"preserved_source_symmetric_difference\": {\n    \"hands\": [\n      0,\n      0\n    ],\n    \"players\": [\n      0,\n      0\n    ],\n    \"pokercraft_finishes\": [\n      0,\n      0\n    ],\n    \"tournament_finance\": [\n      0,\n      0\n    ],\n    \"summary_diagnostics\": [\n      0,\n      0\n    ]\n  },\n  \"migrated_vs_clean_symmetric_difference\": {\n    \"hands\": [\n      0,\n      0\n    ],\n    \"players\": [\n      0,\n      0\n    ],\n    \"stats\": [\n      0,\n      0\n    ],\n    \"final_context\": [\n      0,\n      0\n    ],\n    \"pokercraft_finishes\": [\n      0,\n      0\n    ],\n    \"tournament_finance\": [\n      0,\n      0\n    ],\n    \"partial_tournaments\": [\n      0,\n      0\n    ],\n    \"ev_diagnostics\": [\n      0,\n      0\n    ],\n    \"summary_diagnostics\": [\n      0,\n      0\n    ]\n  },\n  \"stage_changes\": [],\n  \"ev_changes\": [],\n  \"changed_stats\": [],\n  \"integrity\": \"ok\",\n  \"foreign_key_errors\": 0\n}\nverified guard equality after replay of original summaries\n"
+  },
+  "cash-legacy-gateways": {
+    "connect": true,
+    "desktop.prepare": true,
+    "import_paths": true
+  }
+}

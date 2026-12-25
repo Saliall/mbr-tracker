@@ -1,0 +1,67 @@
+{
+  "preserved_source_symmetric_difference": {
+    "hands": [
+      0,
+      0
+    ],
+    "players": [
+      0,
+      0
+    ],
+    "pokercraft_finishes": [
+      0,
+      0
+    ],
+    "tournament_finance": [
+      0,
+      0
+    ],
+    "summary_diagnostics": [
+      0,
+      0
+    ]
+  },
+  "migrated_vs_clean_symmetric_difference": {
+    "hands": [
+      0,
+      0
+    ],
+    "players": [
+      0,
+      0
+    ],
+    "stats": [
+      0,
+      0
+    ],
+    "final_context": [
+      0,
+      0
+    ],
+    "pokercraft_finishes": [
+      0,
+      0
+    ],
+    "tournament_finance": [
+      0,
+      0
+    ],
+    "partial_tournaments": [
+      0,
+      0
+    ],
+    "ev_diagnostics": [
+      0,
+      0
+    ],
+    "summary_diagnostics": [
+      0,
+      0
+    ]
+  },
+  "stage_changes": [],
+  "ev_changes": [],
+  "changed_stats": [],
+  "integrity": "ok",
+  "foreign_key_errors": 0
+}
