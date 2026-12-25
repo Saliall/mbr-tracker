@@ -1,0 +1,11 @@
+{
+  "archive": "evidence.tar.xz",
+  "files": {
+    "series.json": "76689e50a7b5a91838d1f7fc3710a9ad6f4df8743a968e619a7499b528ef7352"
+  },
+  "parts": {
+    "part000": "6cf001fe1a8f7292f596d2ad16e02cb8095303c37471cf63a568f73c722cad8a"
+  },
+  "sha256": "6cf001fe1a8f7292f596d2ad16e02cb8095303c37471cf63a568f73c722cad8a",
+  "size": 2240
+}
