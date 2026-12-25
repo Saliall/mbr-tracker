@@ -1,0 +1,63 @@
+{
+  "any_allin_marker_per_hand_by_street": {
+    "flop": 912,
+    "forced": 296,
+    "preflop": 1052,
+    "river": 816,
+    "turn": 838
+  },
+  "critical_global_gaps_seconds": {
+    "0": 96,
+    "1799": 102,
+    "1800": 102,
+    "1801": 102
+  },
+  "distinct_starthand_classes": 169,
+  "hands": 10000,
+  "hero_starting_stack_bb": {
+    "(1,5]": 418,
+    "(10,20]": 992,
+    "(20,50]": 4755,
+    "(5,10]": 616,
+    "<=1": 115,
+    ">50": 3104
+  },
+  "max_class_frequency": 132,
+  "min_class_frequency": 20,
+  "scope": "Raw body uniqueness includes concrete actors, cards, stacks and actions. Classes are 13 pairs + 78 suited + 78 offsuit; all-in presence counts overlap across streets.",
+  "seated_players": {
+    "2": 1278,
+    "3": 1113,
+    "4": 1332,
+    "5": 4492,
+    "6": 464,
+    "7": 344,
+    "8": 357,
+    "9": 620
+  },
+  "stages": {
+    "Final": 3622,
+    "Rush": 6378
+  },
+  "unique_bodies_without_header_or_table": 10000,
+  "unique_full_transcripts": 10000,
+  "unique_hand_ids": 10000,
+  "visible_by_blind_level": {
+    "1": 5333,
+    "2": 1022,
+    "3": 23,
+    "5": 2063,
+    "6": 914,
+    "7": 434,
+    "8": 169,
+    "9": 41,
+    "10": 1
+  },
+  "visible_hh_by_entry_usd": {
+    "0.25": 1895,
+    "1": 2120,
+    "10": 1959,
+    "25": 2168,
+    "3": 1858
+  }
+}
