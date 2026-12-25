@@ -39,6 +39,9 @@ ANALYSIS_VERSION=7
 
 
 def save_analysis(c, h):
+    # Unknown retains literal chips/raw, but no phase-specific opportunity ledger.
+    if h.stage not in ('rush','final'):
+        return
     if h.stage == 'final':
         first = next((d for d in h.decisions if d['street'] == 0), {})
         start = min(h.hero.stack, max(p.stack for p in h.players.values() if p is not h.hero)) / h.bb
@@ -162,7 +165,6 @@ def connect(path=None, *, migrate=True, progress=lambda n:None):
             rebuild_analysis(c,progress)
             migrate_audit24(c)
             migrate_real_integrity(c,progress)
-            migrate_stage_order(c)
         return c
     except Exception:
         c.close(); raise
@@ -467,6 +469,9 @@ def migrate_stage_order(c):
         c.execute('BEGIN IMMEDIATE')
         if not c.execute(marker).fetchone():
             _revoke_stale_stage(c)
+            # Some v4-v6 full reanalyses previously materialized Rush-like facts
+            # even on still-unknown hands. Preserve all original input.
+            c.execute("DELETE FROM stats WHERE hand_id IN (SELECT id FROM hands WHERE stage='unknown')")
             c.execute('INSERT INTO audit2_stage_order_state VALUES(1)')
 
 
@@ -481,6 +486,12 @@ def _finish_commercial_repair(c):
 
 
 def migrate_real_integrity(c,progress=lambda n:None):
+    """One gateway shared by store.connect, desktop.prepare and import_paths."""
+    _migrate_source_integrity(c,progress)
+    migrate_stage_order(c)
+
+
+def _migrate_source_integrity(c,progress):
     """Repair only source-supported gaps. The additive schema snapshot precedes this transaction."""
     if c.execute('SELECT 1 FROM audit_real_state').fetchone():
         if not c.execute('SELECT 1 FROM audit_stage_evidence_state').fetchone():

@@ -63,6 +63,14 @@ for(const street of ["Flop","Turn","River"] as const) {
   STATS[street+" raise"]={group:street,label:street+" Raise",help:`Рейзил на ${name} / ситуации, где был доступен рейз.`,en:"Raised / faced a wager with a legal raise."};
   STATS[street+" fold facing wager"]={group:street,label:street+" Fold vs bet",help:`Сбросил на ${name} / ситуации, где нужно было доставить фишки.`,en:"Folded / faced a wager on this street."};
 }
+// PokerCraft can record a nominal re-raise above every opponent’s matchable
+// amount. These frequencies track the formal choice, not creation of a side pot.
+for (const key of ["3bet","4bet","Push","Squeeze","Raise","PFR legal","3Bet vs Steal",
+                   "Check raise","Flop check-raise","Turn check-raise","River check-raise",
+                   "Flop raise","Turn raise","River raise"]) {
+  STATS[key].help += " Возможен и номинальный рейз: у соперника остались фишки, но он не может уравнять прибавку.";
+  STATS[key].en += " Includes nominal raises when an opponent has chips left but cannot match the increase.";
+}
 export function frequency(value:number|null|undefined, digits=1, empty="—") {
   if(value==null||!Number.isFinite(value))return empty;
   const format=(n:number)=>n.toLocaleString(locale(),{minimumFractionDigits:digits,maximumFractionDigits:digits});
