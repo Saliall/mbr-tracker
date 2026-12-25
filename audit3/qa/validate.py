@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 from rules import Dealer, Invalid, need
+from financial_checks import financial
 D='[0-9][0-9,]*'
 def num(s):return int(s.replace(',',''))
 def asdt(s):return datetime.strptime(s,'%Y/%m/%d %H:%M:%S')
@@ -34,7 +35,7 @@ def parse(block):
         sid,n,stack=match(rf"Seat (\d+): (.+) \(({D}) in chips\)",lines[i]);i+=1;sid=int(sid)
         need(sid not in seats and 1<=sid<=int(cap),"invalid seat");seats[sid]=(n,num(stack))
     cap=int(cap);need(cap in (5,9),"unsupported stage");d=Dealer(seats,int(btn),sb,bb)
-    acts=[];collect=Counter();summary=False;total=None;labels=Counter();summseat=set();reveal=False
+    acts=[]; allin_decisions=[]; collect=Counter();summary=False;total=None;labels=Counter();summseat=set();reveal=False
     for line in lines[i:]:
         if line.startswith('*** SUMMARY ***'):
             need(not summary,"duplicate SUMMARY");summary=True;continue
@@ -66,7 +67,9 @@ def parse(block):
         if line in ('*** SHOWDOWN ***','*** SHOW DOWN ***'):
             need(not d.wait,"premature showdown");reveal=True;continue
         if line.startswith('Dealt to '):
-            n,c=match(r'Dealt to (.+) \[([^\]]+)\]',line);need(d.street==1,'dealt after preflop');d.show(n,c.split());continue
+            n,c=match(r'Dealt to ([^\[]+?)(?: \[([^\]]+)\])?',line);need(d.street==1 and n in d.initial,'invalid dealt-to')
+            if c:d.show(n,c.split())
+            continue
         if line.startswith('Uncalled bet'):
             v,n=match(rf'Uncalled bet \(({D})\) returned to (.+)',line);d.returned(n,num(v));labels['refunds']+=1;continue
         if ': ' not in line:
@@ -85,13 +88,15 @@ def parse(block):
             inc,to=match(rf'raises ({D}) to ({D})',t);k='raise';v=num(to);delta=num(inc)
         else:
             k,v=match(rf'(calls|bets) ({D})',t);k=k[:-1];v=num(v);delta=None
-        d.action(n,k,v,allin,delta);acts.append((d.street,n,k,v));labels['actions']+=1
+        d.action(n,k,v,allin,delta)
+        if k not in ('fold','check') and not d.stack[n]:allin_decisions.append((d.street,n))
+        acts.append((d.street,n,k,v));labels['actions']+=1
     need(summary and total is not None, 'missing pot summary')
     if summseat: need(summseat==seats.keys(),"not all seat summaries supplied")
     final=d.finish(total,collect)
     return dict(hid=hid,tid=tid,dt=dt,cap=cap,btn=int(btn),seats=seats,initial=d.initial,final=final,
         sb=sb,bb=bb,ante=ante,board=d.board,holes=d.cards,nets={n:final[n]-v for n,v in d.initial.items()},
-        winners=dict(collect),put=dict(d.put),flags=sorted(d.flags),actions=acts,labels=labels,signature=(cap,len(seats),tuple((s,k) for s,_,k,_ in acts)))
+        winners=dict(collect),put=dict(d.put),flags=sorted(d.flags),actions=acts,folded=sorted(d.out),allin_decisions=allin_decisions,labels=labels,signature=(cap,len(seats),tuple((s,k) for s,_,k,_ in acts)))
 
 def read_summary(blob):
     m=re.search(r'^Tournament #(\d+),',blob,re.M);need(m,'missing tournament ID');tid=m[1]
@@ -99,10 +104,12 @@ def read_summary(blob):
     r=re.search(r'^You finished the tournament in (\d+)(?:st|nd|rd|th) place\.',blob,re.M);need(r,'missing finishing place')
     p=re.search(r'^\s*(\d+)(?:st|nd|rd|th)\s*:\s*Hero\b',blob,re.M)
     if p:need(int(p[1])==int(r[1]),'summary self-contradiction')
-    return tid,int(z[1]),int(r[1])
+    stake,ranks,prizes,paid=financial(blob)
+    need(ranks['Hero']==int(r[1]),'Hero place text/line differ')
+    return tid,(int(z[1]),int(r[1]),ranks,stake,prizes['Hero'],paid)
 
 def check_sequence(tid,rows,summary,complete):
-    seen={}; final=False; first_final=None; eliminated=set(); hero_place=None; seats_at_final={}; final_times=Counter()
+    seen={}; final=False; first_final=None; eliminated=set(); hero_place=None; seats_at_final={}; final_times=Counter(); possible={}; hero_kos=0; last_rush=None
     for r in sorted(rows,key=lambda h:(h['dt'],int(re.search(r'\d+',h['hid'])[0]))):
         for n,v in r['initial'].items():
             if complete or n=='Hero':
@@ -115,12 +122,19 @@ def check_sequence(tid,rows,summary,complete):
                 first_final=len(r['seats'])
                 if complete:need(first_final==9 and sum(r['initial'].values())==18000,'invalid final transition')
             final=True
-            if complete:need(set(r['initial'])=={n for n in seen if n not in eliminated},'missing or phantom final player')
+            if complete:need(set(r['initial'])=={n for n in seen if n not in eliminated}|(set(r['initial'])-seen.keys()),'missing or phantom final player')
             for pos,(n,_) in r['seats'].items():
                 if n in seats_at_final:need(seats_at_final[n]==pos,'Final table seat suddenly changed')
                 seats_at_final[n]=pos
             final_times[r['dt']]+=1
         gone={n for n,v in r['final'].items() if v==0}
+        if complete:
+            alive=18-len(eliminated)
+            for n in gone:
+                better=sum(r['initial'][k]>r['initial'][n] for k in gone);tied=sum(r['initial'][k]==r['initial'][n] for k in gone)
+                start=alive-len(gone)+better+1;possible[n]=set(range(start,start+tied))
+            if r['cap']==5: last_rush=r['dt']
+            if r['cap']==9 and r['winners'].get('Hero',0):hero_kos+=len(gone)
         if 'Hero' in gone and complete:
             alive=18-len(eliminated)
             better=sum(r['initial'][n]>r['initial']['Hero'] for n in gone)
@@ -132,7 +146,10 @@ def check_sequence(tid,rows,summary,complete):
         need(max(final_times.values(),default=1)<=1,"overlap at Final")
         if hero_place is None: hero_place={1}
         need(summary is not None,'missing summary')
-        players,place=summary;need(players==18 and place in hero_place,f"reported place {place} disagrees with possible {sorted(hero_place)}")
+        players,place,ranks,stake,prize,payout=summary;need(players==18 and place in hero_place,f"reported place {place} disagrees with possible {sorted(hero_place)}")
+        for n in seen:need(ranks.get(n) in possible.get(n,{1}),f'finishing order inconsistent: {n} #{ranks.get(n)}')
+        need((last_rush-min(r['dt'] for r in rows)).total_seconds()<=600,'natural Rush path exceeds ten minutes')
+        if not hero_kos:need(payout==prize,'cash bounty credited to Hero with no possible Final KO')
 
 def audit(args):
     groups=defaultdict(list);used=set(); counts=Counter(); covers=defaultdict(Counter); errs=[];sig=set(); hashes={}
@@ -158,8 +175,8 @@ def audit(args):
     summaries={}
     for filename,b in blobs(args.summaries or []):
         try:
-            t,n,r=read_summary(b);need(t not in summaries,'duplicate summary '+t);summaries[t]=(n,r)
-        except (ValueError,IndexError) as e:err(f"{filename}: {e}")
+            t,s=read_summary(b);need(t not in summaries,'duplicate summary '+t);summaries[t]=s
+        except (ValueError,IndexError,AssertionError,TypeError) as e:err(f"{filename}: {e}")
     if args.expected and counts['main']!=args.expected:err(f"expected {args.expected} main hands, verified {counts['main']}")
     if args.witness and groups.keys()!=summaries.keys():err('tournament summary ID set mismatch')
     for t,rows in groups.items():
