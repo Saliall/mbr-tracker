@@ -10,3 +10,6 @@ Status: AUTHORIZED for *baseline comparison only*, once compare agent materializ
 
 ## HOLD
 QA reported new independent all-in selection ambiguity involving two raw IDs immediately after authorization. Comparison agent confirmed **no product invocation on synthetic corpus or pilot**, no actual results exist. Gate paused pending independently documented resolution. Prior freeze commits remain immutable.
+
+## REAUTHORIZED — before any product invocation
+Raw proof: BR853002190074 and BR853002390067 exhausted Hero via forced BB; subsequent uncalled returns do not negate all-in occurrence. Independent sets oracle V1 miscoded this. V1 is preserved verbatim. Versioned correction `ea983c409c076b52f34140732b5b5a14c84f610c` changes four positive/negative membership sets only by these two IDs and 299 own_allin fields in 296 hands. Independent QA `56bbe91308e5e0f19e7f18137cc860f0bb627867` verified 1424 exact ID & order sets, all 47311 × 7 profile fields, 40000 × 5 graph points and both session definitions; zero disagreement. Gate **AUTHORIZED** with sets V2 and this QA commit; existing other pins unchanged. Capture V1 comparisons separately if useful as known oracle error; primary baseline V2. Maintain full frozen V1. No prior product invocation confirmed by compare agent.
