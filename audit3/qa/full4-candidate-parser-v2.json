@@ -1,0 +1,20 @@
+{
+  "checks": {
+    "accepted-core": 10000,
+    "accepted-decision-replay": 10000,
+    "empty-blind assignment": 43,
+    "hand:board": 10000,
+    "hand:pot": 10000,
+    "no fictitious zero post": 43,
+    "player:folded": 47311,
+    "player:holes": 47311,
+    "player:ledger": 47311
+  },
+  "errors": [],
+  "inputs": {
+    "core.py": "5863f32f6bb70c3b5fd0284df8211a1edb96f0a0fa89e726abe691b76ea88eb8",
+    "decision_state.py": "073c865cebcbac76f6492155da274aa9accef2f8a0cd64eebe2627aab0a610d2",
+    "raw": "873ad703bd795a6018fc8a2067a9180e072252336cacf96d332f7c51a58efa6b"
+  },
+  "total": 182019
+}
