@@ -6,7 +6,7 @@ import sys
 import zipfile
 
 
-def scan(raw):
+def scan(raw, hero_ledger=None):
     lines = raw.splitlines()
     size, button = map(int, re.search(r"(\d+)-max Seat #(\d+)", lines[1]).groups())
     bb = int(re.search(r"/([\d,]+)\(", lines[0])[1].replace(",", ""))
@@ -16,6 +16,8 @@ def scan(raw):
     price = step = bb
     street = -1
     raises = 0
+    aggressors = []
+    calls_since_raise = []
     events = []
     for line in lines[2:]:
         if line.startswith("*** SUMMARY"):
@@ -59,6 +61,26 @@ def scan(raw):
                 if expected != name:
                     events.append(("order", size, street, kind, name=="Hero"))
             due = max(0,price-street_put[name])
+            if hero_ledger is not None and name == "Hero" and street == 0 and name in active:
+                # Model legal formal choices, not whether a re-raise can earn
+                # an extra contested chip. Evaluate only the observable prefix.
+                call_now = due if others else max([0]+[street_put[q]-street_put[name] for q in stack if q!=name and q not in folder])
+                right = name not in seen or price-seen[name]>=step
+                may_raise = bool(others) and right and stack[name]-paid[name]>call_now
+                def mark(k, hit):
+                    pair = hero_ledger.setdefault(k, [0,0])
+                    pair[0] += int(hit)
+                    pair[1] += 1
+                if may_raise:
+                    mark("Push", kind=="raises" and int(words[3])-street_put[name]==stack[name]-paid[name])
+                    if len(aggressors) in (1,2):
+                        mark(("3bet","4bet")[len(aggressors)-1],kind=="raises")
+                    if len(aggressors)==1 and calls_since_raise:
+                        mark("Squeeze",kind=="raises")
+                if call_now>0 and len(aggressors) in (2,3) and aggressors[-2]==name:
+                    tag="3bet" if len(aggressors)==2 else "4bet"
+                    mark("Fold vs "+tag,kind=="folds")
+                    mark("Call vs "+tag,kind=="calls")
             if (others and name in active and stack[name]-paid[name] > due and
                     (name not in seen or price-seen[name]>=step) and
                     max(street_put[n]+stack[n]-paid[n] for n in others) <= price):
@@ -72,7 +94,12 @@ def scan(raw):
             if kind in {"bets","raises"}:
                 step=max(step,street_put[name]-price)
                 price=street_put[name]
-                if not street: raises+=1
+                if not street:
+                    raises+=1
+                    aggressors.append(name)
+                    calls_since_raise.clear()
+            if street==0 and kind=="calls":
+                calls_since_raise.append(name)
             seen[name]=price
     return events
 

@@ -25,9 +25,9 @@ def ledger(raw):
 
 
 def run(c,hands,stages):
-    result=Counter();edges=[7.5,10,19,23.75,41];spec=dict(basis='hero',edges=edges);group=defaultdict(list)
+    result=Counter();hand_band={};edges=[7.5,10,19,23.75,41];spec=dict(basis='hero',edges=edges);group=defaultdict(list)
     for i,(_,stamp,raw) in hands.items():
-        stack,bb,net=ledger(raw);k=sum(stack>=x*bb for x in edges);group[stages[i],k].append((stamp,i,net,bb))
+        stack,bb,net=ledger(raw);k=sum(stack>=x*bb for x in edges);group[stages[i],k].append((stamp,i,net,bb));hand_band[i]=k
     for st in ('rush','final'):
         q=dict(stage=st);report=explore(c,{**q,'stack_report':dict(spec=spec,mode='stacks')});rs={r['band']:r for r in report['rows']}
         for k,r in rs.items():
@@ -38,8 +38,15 @@ def run(c,hands,stages):
                 for chips in (False,True):
                     scope=picked[-(min(limit,len(picked)) if limit>0 else (len(picked)*-limit+99)//100):] if limit else picked
                     g=explore(c,{**sel,'graph_only':True,'graph_range':limit,'chips':chips,'breakdown':True,'stack_compare':spec});running=[Fraction(0)]
-                    for stamp,i,net,bb in scope:running.append(running[-1]+(net if chips else Fraction(net,bb)))
+                    band_running={k:Fraction(0) for k in g['lines']};band_n=Counter();timeline=[dict(band_running)]
+                    for stamp,i,net,bb in scope:
+                        value=net if chips else Fraction(net,bb);running.append(running[-1]+value);k=hand_band[i]
+                        band_n[k]+=1;band_running[k]+=value;timeline.append(dict(band_running))
                     assert g['n']==len(scope) and g['graph'][-1][0]==len(scope)
                     for x,net,_ in g['graph']:assert abs(net-float(running[x]))<1e-8;result['graph_points']+=1
+                    for k,series in g['lines'].items():
+                        assert g['line_counts'][k]==band_n[k]
+                        assert len(series)==len(g['graph'])
+                        for amt,(x,*_) in zip(series,g['graph']):assert abs(amt-float(timeline[x][k]))<1e-8;result['graph_band_points']+=1
                     result['graph_windows']+=1
     return result

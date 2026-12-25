@@ -3,11 +3,321 @@
   "summaries": 136,
   "session_windows": 87,
   "session_stage_exact_lists": 14,
+  "verified_final_places": 72,
+  "verified_first_final_chips_bb_rank_share_bins": 72,
+  "skipped_ambiguous_format": 1,
+  "full_placement_distribution_checks": 1,
+  "full_bin_distribution_checks": 1,
   "stack_exact_lists": 12,
   "stack_weighted_pairs": 514,
   "popup_pairs": 130,
   "popup_rate_families": 26,
   "stack_union_lists": 8,
   "graph_points": 16050,
-  "graph_windows": 48
+  "graph_band_points": 35178,
+  "graph_windows": 48,
+  "stat_cells": {
+    "VPIP": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "PFR": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Call vs open": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Fold vs open": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 2
+    },
+    "Call vs Steal": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Fold vs Steal": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Call push": {
+      "rush_nonempty_bands": 6,
+      "final_nonempty_bands": 6
+    },
+    "Call direct push": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Fold direct push": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Call direct push \u00b7 Covered": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 5,
+      "final_template_totals": 1
+    },
+    "WWSF": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "WTSD": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "W$SD": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Push": {
+      "rush_nonempty_bands": 6,
+      "final_nonempty_bands": 6
+    },
+    "RFI": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 2
+    },
+    "Open push": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 3,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 3
+    },
+    "Steal": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Limp": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 2
+    },
+    "Cold call": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 2
+    },
+    "3bet": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 3,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 3
+    },
+    "Rejam": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 4,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 5
+    },
+    "Iso": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Check raise": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "River check-raise": {
+      "rush_nonempty_bands": 4,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 4,
+      "final_template_totals": 1
+    },
+    "WTSD postflop": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "3Bet vs Steal": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Flop donk": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Fold vs flop cbet": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Flop check-raise": {
+      "rush_nonempty_bands": 6,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Flop cbet": {
+      "rush_nonempty_bands": 5,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 4,
+      "final_template_totals": 2
+    },
+    "Missed Flop cbet": {
+      "rush_nonempty_bands": 5,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 4,
+      "final_template_totals": 2
+    },
+    "Squeeze": {
+      "rush_nonempty_bands": 5,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 2
+    },
+    "Call direct push \u00b7 Cover": {
+      "rush_nonempty_bands": 5,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 6,
+      "final_template_totals": 1
+    },
+    "Fold vs 3bet": {
+      "rush_nonempty_bands": 4,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 4,
+      "final_template_totals": 2
+    },
+    "Call vs 3bet": {
+      "rush_nonempty_bands": 4,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 4,
+      "final_template_totals": 2
+    },
+    "4bet": {
+      "rush_nonempty_bands": 4,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 4,
+      "final_template_totals": 2
+    },
+    "Delayed Turn cbet": {
+      "rush_nonempty_bands": 4,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 1,
+      "final_template_totals": 1
+    },
+    "Turn cbet": {
+      "rush_nonempty_bands": 4,
+      "rush_template_totals": 2,
+      "final_nonempty_bands": 4,
+      "final_template_totals": 2
+    },
+    "River cbet": {
+      "rush_nonempty_bands": 4,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 1,
+      "final_template_totals": 1
+    },
+    "Turn check-raise": {
+      "rush_nonempty_bands": 4,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 5,
+      "final_template_totals": 1
+    },
+    "Fold vs Turn cbet": {
+      "rush_nonempty_bands": 3,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 3,
+      "final_template_totals": 1
+    },
+    "Turn probe": {
+      "rush_nonempty_bands": 4,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 3,
+      "final_template_totals": 1
+    },
+    "Fold vs River cbet": {
+      "rush_nonempty_bands": 2,
+      "rush_template_totals": 1,
+      "final_nonempty_bands": 1,
+      "final_template_totals": 1
+    },
+    "Fold vs 4bet": {
+      "rush_nonempty_bands": 1,
+      "rush_template_totals": 2,
+      "final_template_totals": 2
+    },
+    "Call vs 4bet": {
+      "rush_nonempty_bands": 1,
+      "rush_template_totals": 2,
+      "final_template_totals": 2
+    },
+    "Call direct push \u00b7 Equal": {
+      "rush_nonempty_bands": 1,
+      "rush_template_totals": 1,
+      "final_template_totals": 1
+    },
+    "Raise": {
+      "final_nonempty_bands": 6
+    },
+    "PFR legal": {
+      "final_nonempty_bands": 6
+    },
+    "Flop bet": {
+      "final_nonempty_bands": 6
+    },
+    "Flop fold facing wager": {
+      "final_nonempty_bands": 6
+    },
+    "Flop raise": {
+      "final_nonempty_bands": 6
+    },
+    "Turn bet": {
+      "final_nonempty_bands": 6
+    },
+    "River bet": {
+      "final_nonempty_bands": 6
+    },
+    "River fold facing wager": {
+      "final_nonempty_bands": 5
+    },
+    "Turn fold facing wager": {
+      "final_nonempty_bands": 5
+    },
+    "Turn raise": {
+      "final_nonempty_bands": 5
+    },
+    "River raise": {
+      "final_nonempty_bands": 4
+    }
+  }
 }

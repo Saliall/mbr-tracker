@@ -6,7 +6,8 @@ import store
 from tests.test_audit2_mathematics import split_history
 
 
-def test_audit2_ev_repair_runs_on_open_and_is_idempotent(tmp_path):
+@pytest.mark.parametrize("entrypoint", ["connect", "desktop_prepare", "import"] )
+def test_audit2_ev_repair_runs_on_open_and_is_idempotent(tmp_path, entrypoint):
     p=tmp_path/'old.sqlite3'; source=tmp_path/'fixture.txt'
     source.write_text(split_history(185),encoding='utf-8')
     with closing(store.connect(p)) as c:
@@ -16,7 +17,12 @@ def test_audit2_ev_repair_runs_on_open_and_is_idempotent(tmp_path):
             c.execute("INSERT OR REPLACE INTO ev_diagnostics VALUES('BR9','ambiguous_odd_chip')")
             c.execute('DROP TABLE IF EXISTS audit2_ev_state')
         facts=tuple(c.execute('SELECT id,raw,digest,net,actions FROM hands').fetchone())
-    with closing(store.connect(p)) as c:
+    with closing(store.connect(p, migrate=entrypoint=="connect")) as c:
+        if entrypoint=="desktop_prepare":
+            from desktop import prepare
+            prepare(c, lambda _:None)
+        elif entrypoint=="import":
+            store.import_paths(c,[])
         assert c.execute('SELECT ev FROM hands').fetchone()[0]==pytest.approx(73.35)
         assert not c.execute('SELECT 1 FROM ev_diagnostics').fetchone()
         assert tuple(c.execute('SELECT id,raw,digest,net,actions FROM hands').fetchone())==facts

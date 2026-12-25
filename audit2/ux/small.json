@@ -1,0 +1,70 @@
+{
+  "cases": {
+    "global_net_bounds": {
+      "pass": true,
+      "inverted_rejected": true,
+      "equal_allowed": true,
+      "seconds": 0.646
+    },
+    "global_delta_bounds": {
+      "pass": true,
+      "inverted_rejected": true,
+      "equal_allowed": true,
+      "seconds": 0.288
+    },
+    "stack_cross_sort": {
+      "pass": true,
+      "rows": 35,
+      "distinct_bands": 7,
+      "seconds": 0.509
+    },
+    "paging": {
+      "pass": true,
+      "raw_cohort": 2319,
+      "exact_page_ids": 200,
+      "two_boundary_neighbors": true,
+      "seconds": 1.329
+    },
+    "back_to_origin": {
+      "pass": true,
+      "origin_restored": true,
+      "seconds": 0.394
+    },
+    "late_success": {
+      "pass": true,
+      "held_real_reply": true,
+      "late_error": false,
+      "old_rows_clickable": false,
+      "seconds": 0.979
+    },
+    "late_failure": {
+      "pass": true,
+      "held_real_reply": true,
+      "late_error": true,
+      "old_rows_clickable": false,
+      "seconds": 0.819
+    },
+    "same_id_archives": {
+      "pass": true,
+      "same_id_two_distinct_raw_histories": true,
+      "A_B_A_exact_raw_restoration": true,
+      "seconds": 1.36
+    },
+    "rapid_stage_and_selection": {
+      "pass": true,
+      "bursts": 24,
+      "stage_switches": 96,
+      "exact_rank_comparisons": 2400,
+      "elapsed_seconds": 18.36,
+      "seconds": 18.419
+    }
+  },
+  "bridge_requests": {
+    "status": 3,
+    "report": 3,
+    "explore": 101,
+    "leak": 1,
+    "replay": 7,
+    "database": 6
+  }
+}

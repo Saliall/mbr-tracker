@@ -101,3 +101,31 @@ def test_migration_withdraws_only_uncertain_stages_and_is_atomic(tmp_path, monke
             assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
             assert not db.execute('PRAGMA foreign_key_check').fetchone()
             assert db.execute("SELECT count(*) FROM audit2_stage_order_state").fetchone()[0]==1
+
+
+def test_legacy_rebuild_never_assigns_a_ledger_to_an_unproven_stage(tmp_path):
+    import store
+    from tests.test_real_integrity import short
+    with closing(connect(':memory:')) as db:
+        source=write(tmp_path,"unknown.txt",short())
+        assert import_paths(db,[source])[0]=={"unknown":1}
+        before=tuple(db.execute("SELECT id,stage,raw,digest,net FROM hands").fetchone())
+        with db:
+            db.execute("PRAGMA user_version=6")
+        store.rebuild_analysis(db)
+        assert tuple(db.execute("SELECT id,stage,raw,digest,net FROM hands").fetchone())==before
+        assert list(db.execute("SELECT 1 FROM stats"))==[]
+
+
+def test_desktop_prepare_cleans_legacy_ghost_stats_without_reimport(tmp_path):
+    from desktop import prepare
+    from tests.test_real_integrity import short
+    with closing(connect(':memory:')) as db:
+        assert import_paths(db,[write(tmp_path,'unknown.txt',short())])[0]=={"unknown":1}
+        with db:
+            db.execute("INSERT INTO stats VALUES('BR31','Hero','PFR',0,1)")
+            db.execute("DELETE FROM audit2_stage_order_state")
+        prepare(db,lambda _:None)
+        assert list(db.execute("SELECT 1 FROM stats"))==[]
+        assert tuple(db.execute("SELECT stage,net FROM hands").fetchone())==("unknown",0)
+        assert list(db.execute("SELECT 1 FROM audit2_stage_order_state"))

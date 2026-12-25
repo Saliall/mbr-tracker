@@ -7,32 +7,39 @@ CARD = r"[2-9TJQKA][cdhs]"
 SPACE = r"[^\S\r\n]"
 DEAL = re.compile(r"^Dealt to Hero \[" + SPACE + "*(" + CARD + ")(?:" + SPACE +
                   "+(" + CARD + "))?" + SPACE + r"*\]" + SPACE + r"*\r?$", re.MULTILINE)
-# Only adjacent deal lines belong to the initial deal. A malformed tail, later
-# action, or summary cannot supply preflop knowledge, even in an accepted file.
-DEAL_PREAMBLE = re.compile(r"(?:[\r\n]|Dealt to [^\r\n]*\r?\n)*")
-
-
 def cards(raw):
-    if not isinstance(raw, str):
+    """Union of one/two named cards across the initial contiguous deal block."""
+    if not isinstance(raw, str) or PREFIX not in raw:
         return None
-    start = 0
+    if "\r" in raw and "\n" not in raw:
+        raw = raw.replace("\r", "\n")
+    pos = 0
     if raw.startswith("Poker Hand #"):
         marker = "\n*** HOLE CARDS ***"
         index = raw.find(marker)
         if index < 0:
             return None
-        start = index + len(marker)
-    # Restrict the search to the initial run of actual deal lines. Never
-    # search free-form metadata/summary text or trust a nickname substring.
-    pos = raw.find(PREFIX, start)
-    if pos < 0:
-        return None
-    m = DEAL.search(raw, pos)
-    if m and start and not DEAL_PREAMBLE.fullmatch(raw, start, m.start()):
-        return None
-    if m and m[1] != m[2]:
-        return (m[1], m[2]) if m[2] else (m[1],)
-    return None
+        pos = index + len(marker)
+    known = []
+    while pos < len(raw):
+        end = raw.find("\n", pos)
+        line = raw[pos:end if end >= 0 else len(raw)].rstrip()
+        pos = end + 1 if end >= 0 else len(raw)
+        if not line:
+            continue
+        if not line.startswith("Dealt to "):
+            break
+        if not line.startswith(PREFIX):
+            continue
+        m = DEAL.fullmatch(line)
+        if not m or m[1] == m[2]:
+            return None
+        for card in m.groups():
+            if card and card not in known:
+                known.append(card)
+        if len(known) > 2:
+            return None
+    return tuple(known) if known else None
 
 
 @lru_cache(maxsize=2652)

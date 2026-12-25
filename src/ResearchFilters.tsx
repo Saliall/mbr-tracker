@@ -52,18 +52,27 @@ export function validResearch(value:unknown):value is Research {
     if(k==="tree")return validTree(v as Rule);
     if(k==="holding")return Array.isArray(v)&&v.length<=169&&v.every(h=>typeof h==="string"&&handClasses.includes(h));
     if(Object.prototype.hasOwnProperty.call(allowed,k))return typeof v==="string"&&(v===""||allowed[k].some(([x])=>x===v));
-    if(numeric.some(([key])=>k===key))return typeof v==="string"&&(v===""||(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v)&&Number.isFinite(Number(v))));
+    if(numeric.some(([key])=>k===key))return typeof v==="string"&&(v===""||fieldNumber(v));
     return false;
   })&&(!value.relative||!!value.post_street)&&!reversedResearchBounds(value);
 }
+// Validate the text the control can actually display. Date.parse accepts
+// impossible days by rolling them forward; Number also accepts hexadecimal
+// and whitespace that a number input silently renders as blank.
+const fieldNumber=(v:string)=>/^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v)&&Number.isFinite(Number(v));
+const fieldDate=(v:string)=>{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||v.startsWith("0000"))return false;
+  const stamp=Date.parse(v+"T00:00:00Z");
+  return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===v;
+};
 function validBasics(obj:unknown,complete=false):obj is Partial<Basic>{
   if(!isRecord(obj)||Object.keys(obj).some(k=>!basicKeys.includes(k as typeof basicKeys[number])))return false;
   if(!basicKeys.every(k=>obj[k]===undefined&&(!complete||k==="bb_from"||k==="bb_to"||k==="level") || typeof obj[k]==="string"&&obj[k].length<40))return false;
   const x=obj as Partial<Basic>;
-  if(x.date_from&&(!/^\d{4}-\d{2}-\d{2}$/.test(x.date_from)||Number.isNaN(Date.parse(x.date_from))))return false;
-  if(x.date_to&&(!/^\d{4}-\d{2}-\d{2}$/.test(x.date_to)||Number.isNaN(Date.parse(x.date_to))))return false;
+  if((x.date_from&&!fieldDate(x.date_from))||(x.date_to&&!fieldDate(x.date_to)))return false;
   if(x.date_from&&x.date_to&&x.date_from>=x.date_to)return false;
-  for(const key of ["min_bb","max_bb","level"] as const)if(x[key]&&(!Number.isFinite(Number(x[key]))||Number(x[key])<0))return false;
+  for(const key of ["min_bb","max_bb"] as const)if(x[key]&&(!fieldNumber(x[key])||Number(x[key])<0))return false;
+  if(x.level&&!/^\d+$/.test(x.level))return false;
   return validPostedBlindRange(x)&&!(x.min_bb&&x.max_bb&&Number(x.min_bb)>=Number(x.max_bb));
 }
 

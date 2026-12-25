@@ -1,0 +1,40 @@
+{
+  "check": {
+    "hands_final": 35488,
+    "hands_rush": 69449
+  },
+  "totals": {
+    "final/3bet/hits": 1599,
+    "final/3bet/opps": 8443,
+    "final/4bet/hits": 330,
+    "final/4bet/opps": 1307,
+    "final/Call vs 3bet/hits": 424,
+    "final/Call vs 3bet/opps": 1163,
+    "final/Call vs 4bet/hits": 23,
+    "final/Call vs 4bet/opps": 28,
+    "final/Fold vs 3bet/hits": 589,
+    "final/Fold vs 3bet/opps": 1163,
+    "final/Fold vs 4bet/hits": 3,
+    "final/Fold vs 4bet/opps": 28,
+    "final/Push/hits": 6470,
+    "final/Push/opps": 29841,
+    "final/Squeeze/hits": 292,
+    "final/Squeeze/opps": 1614,
+    "rush/3bet/hits": 2648,
+    "rush/3bet/opps": 22256,
+    "rush/4bet/hits": 463,
+    "rush/4bet/opps": 3596,
+    "rush/Call vs 3bet/hits": 860,
+    "rush/Call vs 3bet/opps": 3119,
+    "rush/Call vs 4bet/hits": 61,
+    "rush/Call vs 4bet/opps": 107,
+    "rush/Fold vs 3bet/hits": 1928,
+    "rush/Fold vs 3bet/opps": 3119,
+    "rush/Fold vs 4bet/hits": 21,
+    "rush/Fold vs 4bet/opps": 107,
+    "rush/Push/hits": 5666,
+    "rush/Push/opps": 66375,
+    "rush/Squeeze/hits": 475,
+    "rush/Squeeze/opps": 3947
+  }
+}

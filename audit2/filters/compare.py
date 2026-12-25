@@ -5,6 +5,7 @@ import argparse
 import itertools
 import json
 import sqlite3
+from collections import Counter
 from pathlib import Path
 
 from audit2.filters.raw_oracle import EVENTS, hands, parse
@@ -26,11 +27,16 @@ def compare(archive, db, full=False):
     # Stage classification itself is separately owned by integrity: use the union
     # of the two product stages, assert that the universe equals the complete raw file.
     results={}
+    hinted=Counter(f.stage_hint or "inference_needed" for f in facts.values())
+    wrong_stage=0
     def query(req):
+        nonlocal wrong_stage
         ids=set()
         for stage in ("rush","final"):
             q,a=scope(dict(req,stage=stage))
-            ids.update(row[0] for row in c.execute("SELECT h.id"+q,a))
+            part={row[0] for row in c.execute("SELECT h.id"+q,a)}
+            wrong_stage+=sum(facts[k].stage_hint not in ("",stage) for k in part if k in facts)
+            ids.update(part)
         return ids
     def record(label,expected,actual):
         results[label]=dict(expected=len(expected),observed=len(actual),extra=len(actual-expected),missing=len(expected-actual))
@@ -65,9 +71,10 @@ def compare(archive, db, full=False):
                 preds.append(pred)
             expected={k for k,f in facts.items() if ev in f.event and all(p(f) for p in preds)}
             record(ev+":"+str(group),expected,query(req))
-    print(json.dumps({"hands":len(facts),"checks":len(results),"basic":{k:results[k] for k in EVENTS},
+    print(json.dumps({"hands":len(facts),"checks":len(results),"source_stages":hinted,"wrong_stage":wrong_stage,"basic":{k:results[k] for k in EVENTS},
                       "errors":{k:v for k,v in results.items() if v["extra"] or v["missing"]}},sort_keys=True))
     c.close()
+    assert not wrong_stage
     return results
 
 if __name__=="__main__":

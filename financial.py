@@ -43,8 +43,14 @@ def collect(records, ident, text):
     cost,payout,conflict=parse_money(text)
     from core import tournament_finish
     evidence=tournament_finish(text)
-    prize=re.search(r"^\d+(?:st|nd|rd|th)\s*:\s*Hero,\s*\$([0-9]+(?:[.,][0-9]{1,2})?)\s*$",text,re.MULTILINE)
-    if prize and payout is not None and payout<cents(prize[1]): payout=None
+    # tournament_finish accepts indentation, so use the same normalized rank
+    # row here. A contradictory total is evidence of a conflict, not a missing
+    # value: NULL alone could silently retain a bad non-NULL legacy payout.
+    rank = re.compile(r"(\d+)(?:st|nd|rd|th)\s*:\s*Hero,\s*\$([0-9]+(?:[.,][0-9]{1,2})?)")
+    prize = next((m for line in text.splitlines() if (m := rank.fullmatch(line.strip()))), None)
+    if prize and payout is not None and payout < cents(prize[2]):
+        records[ident] = merge(records.get(ident), (None, None, 1))
+        return "Conflicting payout below recorded Hero rank prize"
     if evidence is not None and cost is not None and Decimal(cost)/100 != evidence[1].buyin:
         cost=None
     records[ident] = merge(records.get(ident), (cost,payout,conflict))
