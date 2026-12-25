@@ -162,28 +162,35 @@ class Gate:
                 wait(lambda:len(ids())>0,"origin list page lost")
                 return {"origin_restored":True}
             def imported(patch,valid=False):
-                history();panel=".research-panel"
+                nav("Hands");panel=".research-panel"
                 click(".filter-actions button[type=button]")
+                field(".filter-buyin select","1")
+                click(".filter-actions button[type=submit]")
+                wait(lambda:js(q(".filter-buyin")+".dataset.applied")=="true" and bool(ids()),"sentinel $1 scope absent")
+                before=ids()
                 if not js(q(panel)+".open"):click(panel+" summary")
                 trans=".research-options details:has(textarea)"
                 if not js(q(trans)+".open"):click(trans+" > summary")
                 basic={"position":"","min_bb":"","max_bb":"","buyin":"","date_from":"","date_to":"","level":"","bb_from":"","bb_to":"",**patch}
                 field(trans+" textarea",json.dumps({"version":1,"stage":"rush","basic":basic,"research":{}}))
                 click(trans+" button:last-child")
+                flagged=js(q(".research-options [role=alert]")+"?.textContent")
                 if valid:
-                    assert js(q("#filter-date_from")+".value")==patch["date_from"],"valid leap date not applied"
-                    assert js(q("#filter-min_bb")+".value")==patch["min_bb"],"valid decimal bound not applied"
+                    assert not flagged,"valid complete preset rejected"
+                    for key,value in patch.items():
+                        ctl=".filter-"+key+" :is(select,input)"
+                        # Nonstandard positive limit, typed exactly; keep digits after the 16th.
+                        expected=value.replace(",",".") if key=="buyin" else value
+                        assert js(q(ctl)+".value")==expected,"valid "+key+" not visible"
                     assert js(q(".wb-scope")+"?.textContent.trim().startsWith('2')"),"scope not updated"
                     click(".filter-actions button[type=button]")
-                    return {"valid_leap_day_and_decimal_applied":True}
-                flagged=js(q(".research-options [role=alert]")+"?.textContent")
+                    return {"positive_controls_applied":len(patch)}
+                now=js(q(".filter-buyin select")+".value")
                 if not flagged:
-                    assert js("!!document.querySelector('.wb-scope')"),"control not applied and no rejection"
-                    click(".filter-actions button[type=button]")
-                    raise AssertionError("invalid imported bound silently applied despite missing representable control")
-                assert not js("!!document.querySelector('.wb-scope')"),"invalid preset changed applied scope"
+                    raise AssertionError("invalid preset accepted; sentinel $1 "+("preserved" if now=="1" else "lost"))
+                assert now=="1" and js(q(".filter-buyin")+".dataset.applied")=="true" and ids()==before,"invalid preset changed ranked scope"
                 click(panel+" summary")
-                return {"rejected_before_application":True}
+                return {"rejected_before_application":True,"active_limit_preserved":True,"ranked_page_preserved":True}
             def scaled(n):
                 assert n>521739
                 history()
@@ -284,9 +291,10 @@ class Gate:
             try:
                 ready()
                 if self.args.preset_only:
-                    for case,patch in [("nonexistent_date",{"date_from":"2026-02-31"}),("hex_stack",{"min_bb":"0x10"})]:
+                    for case,patch in [("nonexistent_date",{"date_from":"2026-02-31"}),("hex_stack",{"min_bb":"0x10"}),("dot_limit",{"buyin":"."}),("free_limit",{"buyin":"free"}),("zero_limit",{"buyin":"0"}),("unknown_position",{"position":"Moon"})]:
                         check(case,lambda p=patch:imported(p))
                     check("valid_leap_and_decimal",lambda:imported({"date_from":"2024-02-29","min_bb":"0.5"},True))
+                    check("nonstandard_limit_position",lambda:imported({"buyin":"12,345678901234567891","position":"HJ"},True))
                     self.args.output.write_text(json.dumps({"cases":facts},indent=2)+"\n")
                     app.exit(int(not all(x["pass"] for x in facts.values())));return
                 if self.args.scale_size:
