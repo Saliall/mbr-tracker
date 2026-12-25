@@ -1,0 +1,169 @@
+name: Windows independent analytics audit III
+on:
+  push:
+    branches: [dot/commercial-audit-3]
+    paths-ignore: ['audit/**', 'audit2/**', 'AUDIT2_PROGRESS.md', 'ANALYTICS_SPEC.md', 'AUDIT_TASK.md', 'AUDIT2_TASK.md', 'audit3/**', 'AUDIT3_PROGRESS.md', 'AUDIT3_TASK.md', 'AUDIT3_TASK_ADDENDUM.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ui:
+    if: github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/dot/commercial-audit-3'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Build actual application UI
+        run: |
+          npm ci
+          npm run typecheck
+          node --experimental-strip-types --test tests/ui/profile-interaction.test.mjs tests/ui/replay-list.test.mjs tests/ui/leak-dashboard.test.mjs
+          node audit2/gaps/test_popup_totals.mjs
+          node tools/check_localization.cjs
+          npm run build
+      - name: Compile native equity (unchanged engine)
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
+          call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /O2 /std:c++17 /LD equity.cpp /Fe:equity.dll
+      - name: Adapter and compatibility checks
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m unittest -v test_adapter
+          python -m pytest --benchmark-disable -q
+      - name: Package actual Windows application
+        run: |
+          python -m pip install PySide6==6.12.1 pyinstaller==6.11.1
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name MBRTrackerUI --add-binary "equity.dll;." --add-data "preflop_equity.bin;." --add-data "tools/OMPEval-LICENSE.txt;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" desktop.py
+          (Get-FileHash dist/MBRTrackerUI.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii dist/MBRTrackerUI.exe.sha256
+      - name: Smoke-test packaged resources and Qt WebChannel
+        timeout-minutes: 4
+        run: |
+          $version=(Get-Content 'package.json' -Raw | ConvertFrom-Json).version
+          $exe=(Resolve-Path 'dist/MBRTrackerUI.exe').Path
+          $package=Join-Path $env:RUNNER_TEMP 'mbr-package.json'
+          $proc=Start-Process -FilePath $exe -ArgumentList @('--package-smoke', ('"{0}"' -f $package)) -PassThru
+          if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw 'package smoke timed out' }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path $package)) { throw 'package smoke failed' }
+          $p=Get-Content $package -Raw | ConvertFrom-Json
+          if (-not $p.bundled -or $p.version -ne $version -or $p.native_equity -ne 0.5 -or $p.preflop_digest -ne 'fc0cd21dae824b3374e4aade78235ab02bd5b8d7653882542cd7ee287f451cc1') { throw 'packaged resources incorrect' }
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-uiux-hands.txt'
+          python -c "from tests.fixtures import walk; from pathlib import Path; import sys; Path(sys.argv[1]).write_text(walk(871), encoding='utf-8')" $fixture
+          $result=Join-Path $env:RUNNER_TEMP 'mbr-uiux-smoke.json'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          $proc=Start-Process -FilePath $exe -ArgumentList @('--qt-smoke', ('"{0}"' -f $result), ('"{0}"' -f $fixture)) -PassThru
+          if (-not $proc.WaitForExit(90000)) { $proc.Kill(); if (Test-Path "$result.trace") { Get-Content "$result.trace" }; throw 'Qt timeout' }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path $result)) { throw 'Qt smoke failed' }
+          $r=Get-Content $result -Raw | ConvertFrom-Json
+          Get-Content $result
+          if ($r.version -ne $version -or -not $r.window_loaded -or -not $r.webchannel -or $r.imported -ne 1 -or -not $r.replay -or -not $r.recovered -or -not $r.switched -or -not $r.analysis_cancelled -or -not $r.profile_popup_round_trip) { throw 'Qt acceptance failed' }
+      - name: Interactive profile acceptance through packaged Qt
+        timeout-minutes: 5
+        run: |
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-uiux-profile.txt'
+          python -m tools.ui_layout_fixture $fixture --alpha25
+          if ($LASTEXITCODE -ne 0) { throw 'profile fixture failed' }
+          $env:MBR_LAYOUT_ALPHA25='1'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          $out=Join-Path $env:GITHUB_WORKSPACE 'uiux-evidence'
+          $proc=Start-Process -FilePath ((Resolve-Path 'dist/MBRTrackerUI.exe').Path) -ArgumentList @('--qt-layout-smoke', ('"{0}"' -f $out), ('"{0}"' -f $fixture)) -PassThru
+          if (-not $proc.WaitForExit(240000)) { $proc.Kill(); throw 'profile timeout' }
+          if (Test-Path "$out/layout.json") { Get-Content "$out/layout.json" }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path "$out/layout.json")) { throw 'profile acceptance failed' }
+      - name: Native replay list acceptance (synthetic archive)
+        timeout-minutes: 5
+        run: |
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'MBR-ReplayList'
+          $env:QT_SCALE_FACTOR = '1'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS = '--disable-gpu'
+          $env:MBR_FIXTURE = Join-Path $env:RUNNER_TEMP 'mbr-replay-list.zip'
+          python -c "from tools.uiux_workstation_sample import build; from pathlib import Path; import os; print(build(Path(os.environ['MBR_FIXTURE']),tournaments=96))"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/replay_list_gate.py --output uiux-evidence/replay-list --fixture $env:MBR_FIXTURE --width 1366 --height 768
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Audit II synthetic native cross-check (EN and RU)
+        timeout-minutes: 5
+        run: |
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          python audit2/ux/cross_native.py --product . --language en --output uiux-evidence/audit2-cross-en.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python audit2/ux/cross_native.py --product . --language ru --output uiux-evidence/audit2-cross-ru.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content uiux-evidence/audit2-cross-en.json
+          Get-Content uiux-evidence/audit2-cross-ru.json
+      - name: Stage III frozen 10k native import and rendered history gate
+        timeout-minutes: 15
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          $frozen=Join-Path $env:RUNNER_TEMP 'a3-frozen'
+          $gate=Join-Path $env:RUNNER_TEMP 'a3-gate.json'
+          $actual=Join-Path $env:RUNNER_TEMP 'a3-actual'
+          $qt=Join-Path $env:GITHUB_WORKSPACE 'uiux-evidence/audit3-qt-ru.json'
+          New-Item -ItemType Directory -Force (Split-Path $qt) | Out-Null
+          python audit3/compare/materialize.py --repo . --pins audit3/compare/gate.json --out $frozen --manifest $gate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python audit3/compare/capture.py --root $frozen --gate $gate --product . --out $actual
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python audit3/compare/qt_capture.py --root $frozen --gate $gate --product . --actual $actual --language ru --out $qt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python audit3/coordinator/verify_release.py --root $frozen --actual $actual --qt $qt --pins $gate --archive dist/MBR-Stage-III-Synthetic-10000.zip --report uiux-evidence/audit3-native-check.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          (Get-FileHash dist/MBR-Stage-III-Synthetic-10000.zip -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii dist/MBR-Stage-III-Synthetic-10000.zip.sha256
+          Copy-Item (Join-Path $actual 'import.json') uiux-evidence/audit3-import.json
+          Get-Content uiux-evidence/audit3-native-check.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MBRTrackerUI-commercial-audit3-evidence
+          path: uiux-evidence/**
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MBRTrackerUI-commercial-audit3-windows
+          path: |
+            dist/MBRTrackerUI.exe
+            dist/MBRTrackerUI.exe.sha256
+            dist/MBR-Stage-III-Synthetic-10000.zip
+            dist/MBR-Stage-III-Synthetic-10000.zip.sha256
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/dot/commercial-audit-3'
+    needs: ui
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MBRTrackerUI-commercial-audit3-windows
+          path: release
+      - name: Publish isolated manual-update prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(tr -d '[:space:]' < release/MBRTrackerUI.exe.sha256)
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          echo "$expected  release/MBRTrackerUI.exe" | sha256sum --check
+          tag="mbr-ui-v0.3.0-beta.1-audit.3"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release exists; refusing to replace assets or move tag.'; exit 0
+          fi
+          zip_expected=$(tr -d '[:space:]' < release/MBR-Stage-III-Synthetic-10000.zip.sha256)
+          echo "$zip_expected  release/MBR-Stage-III-Synthetic-10000.zip" | sha256sum --check
+          gh release create "$tag" release/MBRTrackerUI.exe release/MBRTrackerUI.exe.sha256 release/MBR-Stage-III-Synthetic-10000.zip release/MBR-Stage-III-Synthetic-10000.zip.sha256 --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --title 'MBR Tracker 0.3.0-beta.1-audit.3 (independent synthetic verification)' --notes 'Experimental manual-install Stage III build; independently frozen synthetic corpus of 10,000 imported hands and 612 summaries. Synthetic dialect and ante-exhausted blind role fixes; semantic tooltips only. Back up databases before migration, reimport previously rejected source histories if needed. No commercial or poker-room approval. Stable updater unchanged. See ANALYTICS_SPEC.md and AUDIT3_PROGRESS.md; witness files and oracle results in repository.'
