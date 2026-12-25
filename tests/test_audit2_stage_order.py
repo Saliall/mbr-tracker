@@ -59,3 +59,45 @@ Total pot 28 | Rake 0"""
         _,errors=import_paths(db,[source])
         assert errors==[]
         assert db.execute("SELECT stage FROM hands WHERE id='BR32'").fetchone()[0]=="unknown"
+
+
+def test_migration_withdraws_only_uncertain_stages_and_is_atomic(tmp_path, monkeypatch):
+    import sqlite3
+    import store
+    path = tmp_path / "existing.sqlite"
+    chain=short_to_final()
+    p=write(tmp_path,"archive.txt",chain)
+    s=write(tmp_path,"summary.txt",finished_summary(place=8))
+    # Import the old, plausible proof. Introduce a tied predecessor afterwards.
+    with closing(connect(path)) as db:
+        assert import_paths(db,[p,s])[1]==[]
+        assert db.execute("SELECT COUNT(*) FROM hands WHERE stage='rush'").fetchone()[0]==3
+        assert import_paths(db,[write(tmp_path,"ambiguous.txt",walk(59))])[1]==[]
+        with db:
+            # Model pre-fix stage/derived rows as stored on disk, without
+            # altering raw hands, money, EV for explicit stages, or source facts.
+            db.execute("UPDATE hands SET stage='rush',ev=net,ev_status='actual' WHERE table_size IN(3,4)")
+            db.execute("INSERT OR REPLACE INTO stats VALUES('BR31','Hero','PFR',0,1)")
+            db.execute('DROP TABLE audit2_stage_order_state')
+        query="SELECT id,raw,digest,net FROM hands ORDER BY id"
+        immutable=db.execute(query).fetchall()
+        before=[tuple(r) for r in immutable]
+    old=store._revoke_stale_stage
+    def fail(c):
+        old(c)
+        raise RuntimeError("controlled fail")
+    with monkeypatch.context() as m:
+        m.setattr(store,'_revoke_stale_stage',fail)
+        with pytest.raises(RuntimeError,match="controlled fail"):
+            connect(path)
+    with closing(sqlite3.connect(path)) as direct:
+        assert direct.execute("SELECT stage FROM hands WHERE id='BR31'").fetchone()==('rush',)
+        assert not direct.execute("SELECT 1 FROM audit2_stage_order_state").fetchone()
+    for _ in range(2):
+        with closing(connect(path)) as db:
+            assert [tuple(x) for x in db.execute(query)]==before
+            assert db.execute("SELECT count(*) FROM hands WHERE stage='unknown' AND ev IS NULL AND ev_status='not analyzed'").fetchone()[0]==2
+            assert not db.execute("SELECT 1 FROM stats WHERE hand_id IN ('BR31','BR32')").fetchone()
+            assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+            assert not db.execute('PRAGMA foreign_key_check').fetchone()
+            assert db.execute("SELECT count(*) FROM audit2_stage_order_state").fetchone()[0]==1
