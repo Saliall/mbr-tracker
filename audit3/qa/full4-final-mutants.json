@@ -1,0 +1,60 @@
+{
+  "agreeing_controls_failed": [],
+  "killed": 12,
+  "kills": {
+    "EV +0.01": [
+      "math:ev_bb",
+      "math:ev_net"
+    ],
+    "chip +1": [
+      "math:net",
+      "math:net_bb"
+    ],
+    "cross-ID VPIP hit swap": [
+      "stat:VPIP"
+    ],
+    "denominator only": [
+      "stat-aggregate",
+      "stat:VPIP"
+    ],
+    "duplicate at equal length": [
+      "id-duplicates",
+      "id-membership",
+      "id-order"
+    ],
+    "duplicate native hand": [
+      "id-count",
+      "id-duplicates"
+    ],
+    "duplicate participant": [
+      "player:duplicate"
+    ],
+    "equal cardinality ID substitution": [
+      "id-membership",
+      "id-order"
+    ],
+    "known EV \u2192 null": [
+      "math:ev-known",
+      "math:ev_bb",
+      "math:ev_net"
+    ],
+    "lost native hand": [
+      "id-count",
+      "id-membership"
+    ],
+    "participant opening stack +1": [
+      "player:stack"
+    ],
+    "same set swapped order": [
+      "id-order"
+    ]
+  },
+  "native_capture": "0b2d85026c6f280855860c83775b07672d54b275b94e71159194a84eb764efd5",
+  "native_control_hands": [
+    "BR853000010001",
+    "BR853000010002",
+    "BR853000010003",
+    "BR853000010006"
+  ],
+  "survivors": []
+}
