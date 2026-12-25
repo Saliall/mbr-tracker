@@ -13,7 +13,8 @@ def counts(path):
         before,_,after=hand.partition("*** SUMMARY ***")
         explicit=[l[len("Dealt to Hero ["):-1].split() for l in before.splitlines()
                   if l.startswith("Dealt to Hero [") and l.rstrip().endswith("]")]
-        known=tuple(explicit[0]) if explicit else ()
+        known=tuple(dict.fromkeys(card for group in explicit for card in group))
+        out['multiple_explicit_deals']+=int(len(explicit)>1)
         out['initial_single']+=int(len(known)==1)
         out['initial_pair']+=int(len(known)==2)
         out['summary_deal_text']+=any(l.startswith("Dealt to Hero [") for l in after.splitlines())
