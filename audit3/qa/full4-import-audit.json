@@ -1,0 +1,222 @@
+{
+  "generator": {
+    "build.py": [
+      "argparse",
+      "collections",
+      "csv",
+      "datetime",
+      "game",
+      "gzip",
+      "hashlib",
+      "io",
+      "json",
+      "pathlib",
+      "random"
+    ],
+    "game.py": [
+      "collections",
+      "itertools",
+      "random"
+    ],
+    "test_game.py": [
+      "game",
+      "itertools",
+      "random",
+      "unittest"
+    ]
+  },
+  "math": {
+    "build.py": [
+      "argparse",
+      "collections",
+      "csv",
+      "fractions",
+      "gzip",
+      "hashlib",
+      "json",
+      "ledgers",
+      "os",
+      "pathlib",
+      "re",
+      "subprocess",
+      "sys",
+      "tempfile"
+    ],
+    "ledgers.py": [
+      "__future__",
+      "collections",
+      "decimal",
+      "fractions",
+      "functools",
+      "itertools",
+      "math",
+      "re",
+      "subprocess"
+    ],
+    "test_math.py": [
+      "build",
+      "fractions",
+      "ledgers",
+      "os",
+      "pathlib",
+      "subprocess",
+      "tempfile",
+      "unittest"
+    ]
+  },
+  "qa": {
+    "crosscheck.py": [
+      "argparse",
+      "collections",
+      "csv",
+      "decimal",
+      "fractions",
+      "gzip",
+      "hashlib",
+      "json",
+      "pathlib",
+      "re",
+      "validate"
+    ],
+    "financial_checks.py": [
+      "decimal",
+      "re"
+    ],
+    "rules.py": [
+      "collections",
+      "functools",
+      "itertools",
+      "random"
+    ],
+    "spot_math.py": [
+      "argparse",
+      "collections",
+      "fractions",
+      "itertools",
+      "json",
+      "pathlib",
+      "re",
+      "rules",
+      "validate"
+    ],
+    "test_rules.py": [
+      "rules",
+      "unittest",
+      "validate"
+    ],
+    "validate.py": [
+      "argparse",
+      "collections",
+      "csv",
+      "datetime",
+      "financial_checks",
+      "gzip",
+      "hashlib",
+      "json",
+      "pathlib",
+      "re",
+      "rules",
+      "sys",
+      "zipfile"
+    ]
+  },
+  "sets": {
+    "additional.py": [
+      "collections",
+      "fractions"
+    ],
+    "raw.py": [
+      "collections",
+      "fractions",
+      "re"
+    ],
+    "run.py": [
+      "additional",
+      "argparse",
+      "collections",
+      "contextlib",
+      "csv",
+      "datetime",
+      "fractions",
+      "gzip",
+      "hashlib",
+      "io",
+      "json",
+      "os",
+      "pathlib",
+      "raw",
+      "re",
+      "selections",
+      "sys",
+      "tempfile"
+    ],
+    "selections.py": [
+      "collections",
+      "datetime",
+      "fractions",
+      "itertools",
+      "raw"
+    ],
+    "test_sets.py": [
+      "fractions",
+      "raw",
+      "run",
+      "selections",
+      "unittest"
+    ]
+  },
+  "stats": {
+    "consistency.py": [
+      "collections",
+      "pokerstats",
+      "rawhh",
+      "sys"
+    ],
+    "metamorphic.py": [
+      "itertools",
+      "pokerstats",
+      "rawhh",
+      "re",
+      "sys"
+    ],
+    "pokerstats.py": [
+      "collections",
+      "rawhh"
+    ],
+    "rawhh.py": [
+      "__future__",
+      "collections",
+      "dataclasses",
+      "re"
+    ],
+    "test_short_blind.py": [
+      "pokerstats",
+      "rawhh",
+      "unittest"
+    ],
+    "test_stats.py": [
+      "csv",
+      "gzip",
+      "pathlib",
+      "pokerstats",
+      "rawhh",
+      "tempfile",
+      "unittest",
+      "verify_stats"
+    ],
+    "verify_stats.py": [
+      "argparse",
+      "collections",
+      "contextlib",
+      "csv",
+      "fractions",
+      "gzip",
+      "hashlib",
+      "io",
+      "json",
+      "pathlib",
+      "pokerstats",
+      "rawhh"
+    ]
+  }
+}
