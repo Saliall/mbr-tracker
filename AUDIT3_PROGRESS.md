@@ -23,3 +23,7 @@
 - dot/audit3-qa — независимая валидация и приёмка
 
 QA независимые правила 4126409ab74183459e758f45e4c4e055fc99a990; stats независимые определения b3b855501d0037e6547414c30753e29b0d6dcd89. Фактическое сравнение ещё не начато. Предварительный регресс audit.2 запускается без синтетического корпуса.
+
+## Контрольная точка B — контроль baseline и протоколы
+- Изолированная чистая копия audit.2: Python 3.12.16; native g++ -O3 -std=c++17 -shared -fPIC equity.cpp -o equity.so; requirements-dev.txt; `python -m pytest --benchmark-disable -q` — 590 passed, 16 subtests passed (60.34s); Node 24.24: 14/14; TypeScript, vite build, popup totals, локализация PASS; локальный native package-smoke (не Windows exe) version audit.2, equity=0.5, preflop digest fc0cd21d…fcc1.
+- math prereg cb64782dc2528e7d7594e1736a95711f66bd8b42; sets prereg b19a4f5ea4457d8983be2a02a2230b27f93596c0; compare names-only inventory 99dd1b386bfb8b4ff3c68a79e23307ad53f67d1f (273 surfaces, 57 stats). Генератор/валидатор формируют корпус независимым образом; математические оракулы не получают фактических результатов. Затвор сравнения закрыт.
