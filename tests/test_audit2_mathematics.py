@@ -210,3 +210,28 @@ def test_recorded_three_way_remainder_can_go_to_one_winner():
     result,state=adjusted(parse(remainder_history()),notes)
     assert result==pytest.approx(float(exp)+50-101)
     assert state=='adjusted' and notes==[]
+
+
+def test_conflicting_mixed_awards_preserve_recorded_result_without_claiming_computed_ev():
+    # Awards sum to the pot, but Hero cannot have 184: minimum on recorded board is 185.
+    notes=[]
+    result,state=adjusted(parse(split_history(184)),notes)
+    assert (result,state,notes)==(83.,'unresolved',['inconsistent_mixed_award'])
+
+
+def test_repaired_legacy_and_fresh_import_have_identical_values_and_diagnostics(tmp_path):
+    from ev import repair_dead_cap_awards
+    fixture=tmp_path/'cases.txt'
+    fixture.write_text('\n'.join(raw.replace('#BR9:',f'#BR{n}:') for n,raw in enumerate(
+                        [split_history(185),split_history(186),split_history(187),remainder_history(),split_history(184)],1)))
+    with closing(store.connect(tmp_path/'old.db')) as old,closing(store.connect(tmp_path/'new.db')) as fresh:
+        for c in (old,fresh):
+            assert not store.import_paths(c,[fixture])[1]
+        q="""SELECT id,raw,digest,net,actions,ev,ev_status,reason FROM hands LEFT JOIN ev_diagnostics
+        ON hand_id=id ORDER BY id"""
+        with old:
+            old.execute("UPDATE hands SET ev=CASE id WHEN 'BR1' THEN 72.85 WHEN 'BR3' THEN 74.85 WHEN 'BR4' THEN 90.57142857142858 WHEN 'BR5' THEN 71.85 ELSE ev END,ev_status='adjusted'")
+            old.execute("INSERT OR REPLACE INTO ev_diagnostics SELECT id,'ambiguous_odd_chip' FROM hands")
+        with old: assert repair_dead_cap_awards(old)==4
+        with old: assert repair_dead_cap_awards(old)==0
+        assert list(old.execute(q))==list(fresh.execute(q))

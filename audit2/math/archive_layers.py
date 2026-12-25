@@ -3,7 +3,7 @@ import ctypes
 from fractions import Fraction
 from collections import Counter
 import json
-from math import comb,ceil,floor
+from math import comb
 import re
 import sys
 import sqlite3
@@ -69,17 +69,17 @@ def check(db,archive,lib,preflop_cap=4):
             tiers=layers(paid,cards)
             ranks={n:rank((*p,*board)) for n,p in cards.items()}
             bounds={n:[0,0] for n in cards}
-            ties=0
+            ties=0; ordinary=Counter()
             for _,_,elig,amt in tiers:
                 best=max(ranks[n] for n in elig)
                 wins=[n for n in elig if ranks[n]==best]
                 for n in wins:
+                    ordinary[n]+=(amt+len(wins)-1)//len(wins)
                     bounds[n][0]+=amt//len(wins)
-                    bounds[n][1]+=ceil(Fraction(amt,len(wins)))
+                    bounds[n][1]+=amt//len(wins)+amt%len(wins)
                 ties+=len(wins)>1
-            if not all(lo<=won[n]<=hi for n,(lo,hi) in bounds.items()):
-                summary['recorded_award_outside_ordinary_split']+=1
-                continue
+            assert all(lo<=won[n]<=hi for n,(lo,hi) in bounds.items()),'actual award incompatible with physical pot'
+            summary['recorded_award_above_one_odd_chip_per_winner']+=any(won[n]>ordinary[n] for n in cards)
             summary['actual_award_checked']+=1;summary['actual_tied_any_pot']+=bool(ties)
             relevant=[(eligible,amt,lock(t,trace,stacks)) for t in tiers for _,_,eligible,amt in [t] if 'Hero' in eligible]
             key=','.join('-' if b is None else str(len(b)) for _,_,b in relevant)

@@ -1,6 +1,5 @@
 """Known-card all-in adjusted result with per-pot locks and coverage."""
 import ctypes, sys, os
-from math import floor, ceil
 from pathlib import Path
 from functools import lru_cache
 import preflop_table
@@ -44,7 +43,11 @@ def locked_plan(h,names):
         masks,amounts=groups.setdefault(board_lock,([],[])); masks.append(mask); amounts.append(amount)
     return groups,retained,guaranteed,complete,unresolved
 
-def mixed_award(h,players,corrected,retained,guaranteed):
+class InconsistentMixedAward(ValueError):
+    """The recorded total lies outside even the conservative physical-pot bounds."""
+
+
+def mixed_award(h,players,corrected,retained,guaranteed,*,validate=False):
     def bounds(layers):
         lo=hi=0
         # Dead chips fund a physical pot; a folded player's contribution cap
@@ -53,14 +56,22 @@ def mixed_award(h,players,corrected,retained,guaranteed):
         for mask,amount in layers:
             pots[mask]=pots.get(mask,0)+amount
         for mask,amount in pots.items():
-            share=payout(players,h.board,[mask],[amount])
-            if share<0: return None
-            lo+=floor(share+1e-9); hi+=ceil(share-1e-9)
+            unit=payout(players,h.board,[mask],[1])
+            if unit<0: return None
+            if unit:
+                # A recorded three-way split may give BOTH leftover chips
+                # to one winner. A ceil cap silently rules that source out.
+                tied=round(1/unit)
+                base,rem=divmod(amount,tied)
+                lo+=base
+                hi+=base+rem
         return lo,hi
     a,b=bounds(corrected),bounds(retained)
     if a is None or b is None: return None
     total=h.hero.won-guaranteed
     low,high=max(b[0],total-a[1]),min(b[1],total-a[0])
+    if low>high and validate:
+        raise InconsistentMixedAward()
     return low if low == high else None
 
 AMBIGUOUS_AWARD = 'ambiguous_odd_chip'
@@ -158,7 +169,11 @@ def adjusted(h,diagnostics=None):
         # PokerCraft records total awards, not the pot for each award. Infer
         # the retained integer award only when the observed totals constrain it
         # uniquely. Never assume a clockwise or seat-based odd-chip rule.
-        retained_award = mixed_award(h,players,corrected,retained,guaranteed)
+        try:
+            retained_award = mixed_award(h,players,corrected,retained,guaranteed,validate=True)
+        except InconsistentMixedAward:
+            if diagnostics is not None: diagnostics.append('inconsistent_mixed_award')
+            return float(actual),'unresolved'
         if retained_award is None:
             # Preserve expected minus fractional observed.
             # Uncertainty in integer allocation is separate from equity.
@@ -169,25 +184,39 @@ def adjusted(h,diagnostics=None):
 
 
 def repair_dead_cap_awards(c):
-    """Called under the audit II migration transaction. Previous ambiguity was diagnostic."""
+    """Called under the audit II migration transaction. Re-evaluate previously ambiguous AND seemingly unique tied mixed awards."""
     from core import parse
     repaired=0
-    rows=c.execute("""SELECT h.id,h.raw,h.net,h.ev_status FROM hands h JOIN ev_diagnostics d
-        ON d.hand_id=h.id WHERE d.reason=? AND h.ev_status IN ('partial','adjusted')""",(AMBIGUOUS_AWARD,)).fetchall()
-    for ident,raw,net,status in rows:
+    rows=c.execute("""SELECT h.id,h.raw,h.net,h.ev,h.ev_status,d.reason FROM hands h
+        LEFT JOIN ev_diagnostics d ON d.hand_id=h.id
+        WHERE h.ev_status IN ('partial','adjusted')
+          AND (SELECT count(*) FROM players p WHERE p.hand_id=h.id AND NOT p.folded)>=3
+          AND (SELECT min(paid)<max(paid) FROM players p WHERE p.hand_id=h.id AND NOT p.folded)""")
+    for ident,raw,net,old,status,reason in rows:
         h=parse(raw)
         if h.id!=ident or h.hero.won-h.hero.paid!=net:
             raise ValueError('Stored mixed EV evidence is inconsistent')
         plan=_mixed_plan(h)
         if plan is None:
             continue
-        _,corrected,retained,_=plan
-        if all(len(layers)==len({mask for mask,_ in layers}) for layers in (corrected,retained)):
-            continue
+        players,corrected,retained,_=plan
+        caps={mask for mask,_ in corrected+retained}
+        # Only pots tied on the actual board can be sensitive to odd-chip allocation.
+        # Even with no tie, conflicting collected totals need a visible unresolved status.
+        if not any(0<payout(players,h.board,[mask],[1])<1 for mask in caps):
+            try:
+                mixed_award(h,*plan,validate=True)
+            except InconsistentMixedAward:
+                pass
+            else:
+                continue
         notes=[]
         value,state=adjusted(h,notes)
-        if not notes and state==status:
-            c.execute('UPDATE hands SET ev=? WHERE id=?',(value,ident))
-            c.execute('DELETE FROM ev_diagnostics WHERE hand_id=?',(ident,))
-            repaired+=1
+        new_reason=notes[0] if notes else None
+        if (value,state,new_reason)==(old,status,reason):
+            continue
+        c.execute('UPDATE hands SET ev=?,ev_status=? WHERE id=?',(value,state,ident))
+        from store import save_ev_diagnostics
+        save_ev_diagnostics(c,ident,notes)
+        repaired+=1
     return repaired
