@@ -61,9 +61,17 @@ def run(corpus,out,exe,expected_n=10000,smoke=0):
             if smoke and len(data)>=smoke:break
     finally:engine.close()
     if not smoke:assert len(data)==expected_n,(len(data),expected_n)
-    data.sort(key=lambda r:r['id']);ts=[];sources={}
+    data.sort(key=lambda r:r['id']);ts=[];sources={};by_t=defaultdict(list)
+    for r in data:by_t[r['tournament']].append(r)
     for s in sorted((corpus/'summaries').glob('*.txt')):
-        raw=s.read_bytes();t=summary(raw.decode('utf-8-sig'));ts.append(t);sources[s.name]=sha(raw)
+        raw=s.read_bytes();t=summary(raw.decode('utf-8-sig'));rr=sorted(by_t[t['tournament']],key=lambda r:(r['dt'],r['id']))
+        first=next((r for r in rr if r['stage']=='Final'),None)
+        t['observed']=dict(hands=len(rr),rush=sum(r['stage']=='Rush' for r in rr),final=sum(r['stage']=='Final' for r in rr),
+            first_hand=rr[0]['id'] if rr else None,last_hand=rr[-1]['id'] if rr else None,first_final_id=first['id'] if first else None,
+            first_observed_final_stack=first['players']['Hero'][0] if first else None,
+            first_observed_final_stack_bb=str(F(first['players']['Hero'][0],first['bb'])) if first else None,
+            net=sum(r['net'] for r in rr),by_stage_net={stage:sum(r['net'] for r in rr if r['stage']==stage) for stage in ('Rush','Final')})
+        ts.append(t);sources[s.name]=sha(raw)
     ts.sort(key=lambda t:int(t['tournament']))
     assert len(ts)==len({t['tournament'] for t in ts})
     if not smoke:assert {r['tournament'] for r in data}=={t['tournament'] for t in ts}

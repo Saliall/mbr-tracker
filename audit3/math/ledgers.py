@@ -196,6 +196,27 @@ def score(g,engine,hero='Hero'):
         if exp is None:unknown.append(s)
         else:ev_total+=exp
         l['status']=s;l['expected_hero']=str(exp) if exp is not None else None
+    # Rival estimands, pre-comparison, not fallbacks for missing primary expectations.
+    last=max((st for st,q,a,t in events if a in ('post','check','bets','raises','calls','fold')),default=0)
+    alt={name:[] for name in ('fractional','eligible_only','terminal_lock')}
+    for l in L:
+        el=l['eligible'];n=len(el);amt=l['amount'];k=l['street'];s=l['status'];exp=l['expected_hero']
+        b=F(exp) if exp is not None else None
+        altd={name:b for name in alt}
+        if s=='exact_runout':
+            hist=l['winner_masks'];idx=el.index(hero);den=sum(hist.values())
+            altd['fractional']=sum((F(amt*cnt,mask.bit_count()) for mask,cnt in hist.items() if mask&(1<<idx)),F())/den
+            no_dead={q:holes[q] for q in el}
+            h2=engine.hist(*canon(el,no_dead,g['board'][:(0,3,4,5)[k]]))
+            altd['eligible_only']=F(sum(pays(mask,n,amt)[idx]*cnt for mask,cnt in h2.items()),sum(h2.values()))
+        if hero in el and l['capped_allin'] and n>1 and last>k:
+            if last==3:
+                altd['terminal_lock']=None if l['actual_hero'] is None else F(l['actual_hero'])
+            elif all(q in holes for q in el):
+                h3=engine.hist(*canon(el,holes,g['board'][:(0,3,4,5)[last]]));idx=el.index(hero)
+                altd['terminal_lock']=F(sum(pays(mask,n,amt)[idx]*cnt for mask,cnt in h3.items()),sum(h3.values()))
+        for name,val in altd.items():alt[name].append(val)
+    alternatives={name:(None if any(v is None for v in vv) else str(sum(vv,F())-p[hero])) for name,vv in alt.items()}
     net=g['wins'].get(hero,0)-p[hero];ev=None if unknown else ev_total-p[hero];bb=g['bb']
     strict_missing=any(st>earliest and a in ('fold','check','bets','calls','raises') for st,q,a,t in events)
     # Check-only lines also encode choices; this conservative policy excludes them.
@@ -204,4 +225,4 @@ def score(g,engine,hero='Hero'):
         paid=p[hero],gross=g['gross'].get(hero,0),refund=g['refunds'].get(hero,0),collected=g['wins'].get(hero,0),net=net,
         net_bb=str(F(net,bb)),ev_net=str(ev) if ev is not None else None,ev_bb=str(ev/bb) if ev is not None else None,ev_status=status,
         strict_ev_net=str(ev) if ev is not None and not strict_missing else None,strict_later_action=strict_missing,
-        layers=L,players={q:[g['stacks'][q],g['gross'].get(q,0),g['refunds'].get(q,0),p[q],g['wins'].get(q,0)] for q in g['seats']},showdown=g['showdown'])
+        alternative_ev_net=alternatives,layers=L,players={q:[g['stacks'][q],g['gross'].get(q,0),g['refunds'].get(q,0),p[q],g['wins'].get(q,0)] for q in g['seats']},showdown=g['showdown'])
