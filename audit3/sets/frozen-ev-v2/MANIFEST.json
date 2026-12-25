@@ -1,0 +1,17 @@
+{
+  "base_sha256": "937293cd53dca4f9a1d65988ac44b792196c6c45e02e414e6bd17fd70fc3cab5",
+  "math_sha256": "2eded307ebf5ccbf67b2c993db98b2971ff69f051b42048860067295f1c21736",
+  "math_status": {
+    "actual": 8360,
+    "adjusted_exact": 1348,
+    "later_fold": 237,
+    "later_fold+unknown_cards": 1,
+    "unknown_cards": 54
+  },
+  "output_sha256": {
+    "by-base-selection.jsonl.gz": "495522f5dda62e575f73d206c981cdbe0a0f3a60891d05de4860a54b6a93d531",
+    "graphs.jsonl.gz": "764e59f99063b855912e85807de6866c0c505d2ea617e21b3709e0b8d1335753",
+    "selections.jsonl.gz": "96bf56a493fb212affecff1c831a17e78c8c0a4b3eaed0ba72dd530bc1440fb3"
+  },
+  "program_sha256": "3a8dfcafd140be25689d33bf95dc1b693d964aef20cf144109528e731b25a1e6"
+}

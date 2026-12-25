@@ -1,0 +1,45 @@
+{
+  "cases": {
+    "forced ante missing BB positive": {
+      "core": "accepted",
+      "decision-replay": "accepted"
+    },
+    "forced ante missing SB positive": {
+      "core": "accepted",
+      "decision-replay": "accepted"
+    },
+    "forced suffix inconsistent with stack": {
+      "core": "forced all-in inconsistent with stack",
+      "decision-replay": "forced all-in inconsistent with stack"
+    },
+    "muck positive": {
+      "core": "accepted",
+      "decision-replay": "accepted"
+    },
+    "non-exhausted player marked as SB": {
+      "core": "inconsistent absent blind summary",
+      "decision-replay": "inconsistent absent blind summary"
+    },
+    "premature muck preflop": {
+      "core": "muck outside completed showdown",
+      "decision-replay": "muck outside completed showdown"
+    },
+    "premature river muck facing wager": {
+      "core": "muck outside completed showdown",
+      "decision-replay": "unclosed betting round"
+    },
+    "two ante-exhausted original": {
+      "core": "accepted",
+      "decision-replay": "accepted"
+    },
+    "two competing SB markers": {
+      "core": "inconsistent absent blind summary",
+      "decision-replay": "inconsistent absent blind summary"
+    },
+    "wrong exhausted player as SB": {
+      "core": "inconsistent absent blind geometry",
+      "decision-replay": "inconsistent absent blind geometry"
+    }
+  },
+  "failures": []
+}

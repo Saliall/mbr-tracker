@@ -1,0 +1,18 @@
+{
+  "bridge_graph_points": 613,
+  "bridge_limit_groups": 5,
+  "bridge_scalar_comparisons": 37,
+  "bridge_total_groups": 1,
+  "errors": [],
+  "native_count": 612,
+  "native_individual_checks": 2448,
+  "observed_finance_total": {
+    "average": 195.05555555555554,
+    "cost": 479175,
+    "count": 612,
+    "payout": 598549,
+    "profit": 119374,
+    "roi": 24.912401523451766
+  },
+  "summary_count": 612
+}

@@ -1,0 +1,14 @@
+{
+  "archive": "evidence.tar.xz",
+  "files": {
+    "actual-ids.jsonl.gz": "e4f7c6d94de481bba04f0f5eb33f3cb5ef2b5e9f306c3b26c12b8079bc5bdb45",
+    "differences.jsonl.gz": "2517d60a99f136a0f6782fd8569d7425c3107741137eb014d6439b234e348ffb",
+    "summary.json": "c7c04cea2d0602b980fde2f6d3856725c627ad0f45e4855eda09d6afe8f6a70c"
+  },
+  "parts": {
+    "part000": "d8a44aa899e00f2277c185ff2dee0709cd0db20155cc85cad61975333f009085",
+    "part001": "e07a77fe87c8e042de8d4a8e438330a578ccf0cf4b99e9dbdcb545ceaffa356e"
+  },
+  "sha256": "0fc8496f6503af6b885d000d34be654f73bea17aeb71d95d11344431e59d7673",
+  "size": 385532
+}

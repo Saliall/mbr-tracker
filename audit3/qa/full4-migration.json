@@ -1,0 +1,60 @@
+{
+  "after_positions": {
+    "BR853000600037": "SB",
+    "BR853001870029": "SB",
+    "BR853002090073": "SB",
+    "BR853002600062": "SB",
+    "BR853003790069": "SB",
+    "BR853004220053": "SB"
+  },
+  "before_positions": {
+    "BR853000600037": "CO",
+    "BR853001870029": "CO",
+    "BR853002090073": "CO",
+    "BR853002600062": "CO",
+    "BR853003790069": "CO",
+    "BR853004220053": "CO"
+  },
+  "failed_migration": {
+    "marker_rows": 0,
+    "reason": "Stored roster failed blind-role invariant: BR853004220053",
+    "unchanged": true
+  },
+  "foreign_key_errors": 0,
+  "integrity": "ok",
+  "legacy_hand_count": 9399,
+  "legacy_source_hands_added": 6,
+  "marker": [
+    1
+  ],
+  "second_open_writes": 0,
+  "snapshot_matches": true,
+  "snapshots": 1,
+  "table_evidence": {
+    "all_hands_columns": {
+      "rows": 9399,
+      "sha": "b3adb7bac5d91aff30b781ee49af38f6fd976a672db7bf21808d618a530bd131"
+    },
+    "all_player_nonposition": {
+      "rows": 44155,
+      "sha": "93d9c9292944a2a8a7231590ddcaae945d17ef47fa379af5a98b0247db124d4a"
+    },
+    "all_tournaments": {
+      "rows": 612,
+      "sha": "c511f1936ba8c3c587be16242fa271d27ef2623eb1bb7ee58da328c2050aa2f9"
+    },
+    "unaffected_final_context": {
+      "rows": 3318,
+      "sha": "121c1134ac0f7d1def9548cc7ac274c9c84fecf7b5c01c71c22f87d1a5d1232f"
+    },
+    "unaffected_positions": {
+      "rows": 44124,
+      "sha": "a1187682607c01d066cbfe85d8f463b4c853bc3dfe4e1f359517e68cd1ee2d7a"
+    },
+    "unaffected_stats": {
+      "rows": 474013,
+      "sha": "7bdcc0f59ce19448d59995fe066252467d6ed94488bd886a81716e1deb70a32f"
+    }
+  },
+  "unchanged": true
+}

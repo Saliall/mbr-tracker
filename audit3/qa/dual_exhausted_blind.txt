@@ -1,0 +1,39 @@
+Poker Hand #BR33771: Tournament #901, Mystery Battle Royale $1 Hold'em No Limit - Level1(10/20(4)) - 2026/01/01 00:00:00
+Table '901' 9-max Seat #1 is the button
+Seat 1: Hero (1000 in chips)
+Seat 2: B (4 in chips)
+Seat 3: C (1000 in chips)
+Seat 4: D (4 in chips)
+B: posts the ante 4 and is all-in
+C: posts the ante 4
+D: posts the ante 4 and is all-in
+Hero: posts the ante 4
+C: posts big blind 20
+*** HOLE CARDS ***
+Dealt to Hero [Ah Ad]
+Hero: calls 20
+C: checks
+*** FLOP *** [Tc Jc Qc]
+C: checks
+Hero: checks
+*** TURN *** [Tc Jc Qc] [Kc]
+C: checks
+Hero: checks
+*** RIVER *** [Tc Jc Qc Kc] [Ac]
+C: checks
+Hero: checks
+*** SHOWDOWN ***
+B: shows [3h 2s]
+C: shows [2d 3d]
+D: shows [4h 5h]
+Hero collected 24 from pot
+B collected 4 from pot
+C collected 24 from pot
+D collected 4 from pot
+*** SUMMARY ***
+Total pot 56 | Rake 0
+Board [Tc Jc Qc Kc Ac]
+Seat 1: Hero (button) showed [Ah Ad] and won (24)
+Seat 2: B (small blind) showed [3h 2s] and won (4)
+Seat 3: C (big blind) showed [2d 3d] and won (24)
+Seat 4: D showed [4h 5h] and won (4)

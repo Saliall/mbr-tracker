@@ -1,0 +1,56 @@
+{
+  "counts": {
+    "main": 250,
+    "witness": 947
+  },
+  "coverage": {
+    "board_cards": {
+      "0": 41,
+      "3": 18,
+      "4": 10,
+      "5": 181
+    },
+    "level": {
+      "(10, 20, 4)": 141,
+      "(20, 40, 8)": 32,
+      "(30, 60, 12)": 2,
+      "(50, 100, 20)": 65,
+      "(75, 150, 30)": 10
+    },
+    "seats": {
+      "2": 21,
+      "3": 11,
+      "4": 32,
+      "5": 132,
+      "6": 6,
+      "7": 11,
+      "8": 10,
+      "9": 27
+    },
+    "special": {
+      "allin": 84,
+      "hidden_feasible_witness": 9,
+      "hidden_showdown": 9,
+      "odd_chip": 1,
+      "refund": 118,
+      "short_raise": 10,
+      "side_pot": 61,
+      "tie": 19
+    },
+    "stage": {
+      "5": 175,
+      "9": 75
+    }
+  },
+  "distinct_action_shapes": 200,
+  "error_count": 0,
+  "errors": [],
+  "full_witnesses": true,
+  "input_normalized_sha256": {
+    "main:hands.txt": "1c12b00fc37cd863b9cddf255f2af3c43b6bfbf05bbcacecb814f4286636e97e",
+    "witness:off_camera.txt.gz": "8db8ab2d8fd2abfab2aef1b51525e24f4f2b8d7b929869fa19ff1bffe105db69"
+  },
+  "masked_rows_checked": 3,
+  "summaries": 17,
+  "tournaments": 17
+}

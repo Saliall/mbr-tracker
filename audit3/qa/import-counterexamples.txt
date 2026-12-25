@@ -1,0 +1,160 @@
+Poker Hand #BR853006030013: Tournament #75000603, Mystery Battle Royale $3 Hold'em No Limit - Level1(10/20(4)) - 2025/09/29 10:01:49
+Table '7' 5-max Seat #3 is the button
+Seat 3: Sim04 (3890 in chips)
+Seat 5: Hero (686 in chips)
+Hero: posts the ante 4
+Sim04: posts the ante 4
+Sim04: posts small blind 10
+Hero: posts big blind 20
+*** HOLE CARDS ***
+Dealt to Sim04
+Dealt to Hero [7c 5d]
+Sim04: calls 10
+Hero: checks
+*** FLOP *** [As 3h 9d]
+Hero: checks
+Sim04: checks
+*** TURN *** [As 3h 9d] [8c]
+Hero: checks
+Sim04: checks
+*** RIVER *** [As 3h 9d 8c] [4d]
+Hero: bets 20
+Sim04: calls 20
+Sim04: mucks hand
+Hero: shows [7c 5d]
+*** SHOWDOWN ***
+Hero collected 88 from pot
+*** SUMMARY ***
+Total pot 88 | Rake 0
+Board [As 3h 9d 8c 4d]
+Seat 3: Sim04 (button) (small blind) mucked
+Seat 5: Hero (big blind) showed [7c 5d] and won (88)
+
+Poker Hand #BR853001880039: Tournament #75000188, Mystery Battle Royale $3 Hold'em No Limit - Level5(50/100(20)) - 2025/09/24 06:59:48
+Table '1' 9-max Seat #5 is the button
+Seat 1: Sim17 (6 in chips)
+Seat 4: Hero (8070 in chips)
+Seat 5: Sim02 (8330 in chips)
+Seat 9: Sim06 (1594 in chips)
+Sim06: posts the ante 20
+Sim17: posts the ante 6 and is all-in
+Hero: posts the ante 20
+Sim02: posts the ante 20
+Sim06: posts small blind 50
+*** HOLE CARDS ***
+Dealt to Sim17
+Dealt to Hero [Qd 9c]
+Dealt to Sim02
+Dealt to Sim06
+Hero: calls 100
+Sim02: calls 100
+Sim06: calls 50
+*** FLOP *** [Ts 4d 4h]
+Sim06: bets 100
+Hero: folds
+Sim02: folds
+Uncalled bet (100) returned to Sim06
+Sim06: shows [9d 4c]
+Sim17: shows [Ks 6c]
+*** TURN *** [Ts 4d 4h] [3h]
+*** RIVER *** [Ts 4d 4h 3h] [Kd]
+*** SHOWDOWN ***
+Sim06 collected 366 from pot
+*** SUMMARY ***
+Total pot 366 | Rake 0
+Board [Ts 4d 4h 3h Kd]
+Seat 1: Sim17 (big blind) showed [Ks 6c] and lost
+Seat 4: Hero folded on the Flop
+Seat 5: Sim02 (button) folded on the Flop
+Seat 9: Sim06 (small blind) showed [9d 4c] and won (366)
+
+Poker Hand #BR853002090073: Tournament #75000209, Mystery Battle Royale $10 Hold'em No Limit - Level7(100/200(40)) - 2025/09/24 13:47:12
+Table '1' 9-max Seat #3 is the button
+Seat 1: Sim09 (5177 in chips)
+Seat 2: Hero (6022 in chips)
+Seat 3: Sim17 (6787 in chips)
+Seat 5: Sim15 (14 in chips)
+Sim15: posts the ante 14 and is all-in
+Sim09: posts the ante 40
+Hero: posts the ante 40
+Sim17: posts the ante 40
+Sim09: posts big blind 200
+*** HOLE CARDS ***
+Dealt to Sim09
+Dealt to Hero [9h 6s]
+Dealt to Sim17
+Dealt to Sim15
+Hero: folds
+Sim17: calls 200
+Sim09: checks
+*** FLOP *** [Qh 3d 5d]
+Sim09: checks
+Sim17: bets 201
+Sim09: calls 201
+*** TURN *** [Qh 3d 5d] [2d]
+Sim09: checks
+Sim17: checks
+*** RIVER *** [Qh 3d 5d 2d] [8d]
+Sim09: checks
+Sim17: checks
+Sim15: shows [7s 5s]
+Sim09: shows [2s 4c]
+Sim17: shows [2h 9d]
+*** SHOWDOWN ***
+Sim17 collected 936 from pot
+*** SUMMARY ***
+Total pot 936 | Rake 0
+Board [Qh 3d 5d 2d 8d]
+Seat 1: Sim09 (big blind) showed [2s 4c] and lost
+Seat 2: Hero folded before Flop
+Seat 3: Sim17 (button) showed [2h 9d] and won (936)
+Seat 5: Sim15 (small blind) showed [7s 5s] and lost
+
+Poker Hand #BR853000640031: Tournament #75000064, Mystery Battle Royale $10 Hold'em No Limit - Level1(10/20(4)) - 2025/09/22 19:03:51
+Table '24' 5-max Seat #5 is the button
+Seat 4: Hero (4 in chips)
+Seat 5: Sim05 (814 in chips)
+Hero: posts the ante 4 and is all-in
+Sim05: posts the ante 4
+Sim05: posts small blind 10
+*** HOLE CARDS ***
+Dealt to Hero [9s Ks]
+Dealt to Sim05
+Uncalled bet (10) returned to Sim05
+Hero: shows [9s Ks]
+Sim05: shows [7d Qs]
+*** FLOP *** [2c 3d 7h]
+*** TURN *** [2c 3d 7h] [Ac]
+*** RIVER *** [2c 3d 7h Ac] [6h]
+*** SHOWDOWN ***
+Sim05 collected 8 from pot
+*** SUMMARY ***
+Total pot 8 | Rake 0
+Board [2c 3d 7h Ac 6h]
+Seat 4: Hero (big blind) showed [9s Ks] and lost
+Seat 5: Sim05 (button) (small blind) showed [7d Qs] and won (8)
+
+Poker Hand #BR853005400065: Tournament #75000540, Mystery Battle Royale $25 Hold'em No Limit - Level2(20/40(8)) - 2025/09/28 15:36:36
+Table '50' 5-max Seat #1 is the button
+Seat 1: Sim05 (4 in chips)
+Seat 2: Hero (684 in chips)
+Hero: posts the ante 8
+Sim05: posts the ante 4 and is all-in
+Hero: posts big blind 40
+*** HOLE CARDS ***
+Dealt to Sim05
+Dealt to Hero [Kc Jc]
+Uncalled bet (40) returned to Hero
+Uncalled bet (4) returned to Hero
+Hero: shows [Kc Jc]
+Sim05: shows [Qc Qh]
+*** FLOP *** [5c 4c 3d]
+*** TURN *** [5c 4c 3d] [7d]
+*** RIVER *** [5c 4c 3d 7d] [Ks]
+*** SHOWDOWN ***
+Hero collected 8 from pot
+*** SUMMARY ***
+Total pot 8 | Rake 0
+Board [5c 4c 3d 7d Ks]
+Seat 1: Sim05 (button) (small blind) showed [Qc Qh] and lost
+Seat 2: Hero (big blind) showed [Kc Jc] and won (8)

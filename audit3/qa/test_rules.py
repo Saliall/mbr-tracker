@@ -88,6 +88,23 @@ class Tests(unittest.TestCase):
         self.assertEqual(rank('Ah Ad Kh Kd Ts Td 3c'),(2,14,13,10))
         self.assertEqual(rank('5c 6c 7c 8c 9c Ah Ad'),(8,9))
         self.assertGreater(rank('Kh Kc Kd Ks Qh 4h 2s'),rank('Ah Ac Ad Qc Qd 5h 9s'))
+    def test_uncontestable_raise_over_short_caller(self):
+        # C opens/jams to 50. A covers it; the only other live player B began with 40.
+        # A may call 50, but cannot legally raise: B can contest at most 40 total.
+        d=Dealer({1:('A',100),2:('B',40),3:('C',50)},1,5,10)
+        d.forced('B','small blind',5);d.forced('C','big blind',10);d.open()
+        d.action('A','call',10);d.action('B','call',5);d.action('C','raise',50,True,40)
+        with self.assertRaisesRegex(Invalid,'cannot be contested'):d.action('A','raise',90,delta=40)
+    def test_blind_exhaustion_persists_through_refund(self):
+        from pathlib import Path
+        import re
+        chunks=re.split(r'(?m)(?=^Poker Hand #)',Path(__file__).with_name('sets_counterexample_blind_refund.txt').read_text())
+        for chunk in filter(str.strip,chunks):
+            r=parse(chunk);self.assertIn((1,'Hero'),r['allin_decisions']);self.assertGreater(r['final']['Hero'],0)
+    def test_three_pairs_do_not_force_the_kicker(self):
+        b=['Ac','9c','Qc','Qd','Ad']
+        t=score(tuple(b+['Td','9d']));n=score(tuple(b+['6c','8s']))
+        self.assertEqual(t,(2,14,12,10));self.assertEqual(n,(2,14,12,9));self.assertGreater(t,n)
     def test_short_allin_does_not_reopen(self):
         d=Dealer({1:('A',100),2:('B',100),3:('C',23)},1,5,10)
         d.forced('B','small blind',5);d.forced('C','big blind',10);d.open()
