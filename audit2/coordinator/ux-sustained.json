@@ -1,0 +1,39 @@
+{
+  "cases": {
+    "late_success": {
+      "pass": true,
+      "held_real_reply": true,
+      "late_error": false,
+      "old_rows_clickable": false,
+      "seconds": 1.09
+    },
+    "late_failure": {
+      "pass": true,
+      "held_real_reply": true,
+      "late_error": true,
+      "old_rows_clickable": false,
+      "seconds": 0.901
+    },
+    "rapid_stage_and_selection": {
+      "pass": true,
+      "median_burst_s": 0.717,
+      "p95_burst_s": 0.787,
+      "python_qt_host_rss_kib_first_last_peak": [
+        217068,
+        158340,
+        220352
+      ],
+      "bursts": 1200,
+      "stage_switches": 4800,
+      "exact_rank_comparisons": 120000,
+      "elapsed_seconds": 869.42,
+      "seconds": 869.479
+    }
+  },
+  "bridge_requests": {
+    "status": 1,
+    "report": 1,
+    "explore": 3612,
+    "leak": 1
+  }
+}
