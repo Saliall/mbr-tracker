@@ -1,0 +1,16 @@
+{
+  "archive": "evidence.tar.xz",
+  "files": {
+    "checks/build.json": "343023cccd300a5d5e546eedf3f6f70540b993d13e4e16fa13dfa59f5a20da8d",
+    "checks/qt-ru.json": "4c46026b6b877a581d0ef50e894b3933b67c353990a3eaf1ecf9e52e70856ce2",
+    "checks/semantic-help-en.json": "f7b61f792d8a6d7a39632221da3247d61a4fa5fd67860441f01ebe3598845285",
+    "checks/semantic-help-ru.json": "4dd509958d93b62099e06ba050b93c04384fcb97cbab5207c0ddde2dca0fc0fe",
+    "checks/supplemental-digests.json": "d17de712e769cb0c17df5cc74e779107e16752cd5ab734d3a74fc8ea3698ab8f",
+    "series.json": "83956fb92445828ef4f17f81decfc5f4e998bd5aa4da885b6729c87ada0dcf0f"
+  },
+  "parts": {
+    "part000": "e8eb3363fc9b9e158380c1ac6f71e99f29784d8a14b7ce4aceab794d32afb208"
+  },
+  "sha256": "e8eb3363fc9b9e158380c1ac6f71e99f29784d8a14b7ce4aceab794d32afb208",
+  "size": 21568
+}
