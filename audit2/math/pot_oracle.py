@@ -60,7 +60,7 @@ def value(cards,board,pools,hero='Hero'):
     return paid/samples,samples
 
 
-def read(raw):
+def read(raw, *, all_layers=False):
     before=raw.split('*** SUMMARY ***')[0]
     lines=before.splitlines()
     stacks={};paid=Counter();street=Counter();cards={};fold=set();board=();snap=[];refund=0;won=Counter()
@@ -91,6 +91,8 @@ def read(raw):
     if 'Hero' not in live or len(live)<3 or len(board)!=5 or not any(stacks[n]==paid[n] for n in live):return
     if any(len(cards.get(n,()))!=2 for n in live):return
     hand_cards={n:cards[n] for n in live}
+    if all_layers:
+        return board,hand_cards,paid,refund,won,stacks,fold,[*snap,(board,dict(paid),set(fold))]
     prior_allin=False
     for b,p,f in snap:
         # Everything actually bet and every fold settled; at most one live player has chips left.
