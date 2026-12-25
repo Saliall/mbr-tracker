@@ -40,7 +40,7 @@ def tournament(seed,no):
             family=rng.choice(FAMILIES)
             if n>9 and k>90:family=rng.choice(['jam','flopjam','turnjam','riverjam'])
             if n<=9 and fj>100:family=rng.choice(['jam','flopjam'])
-            out,tags,kos=deal(rng,occ,stacks,btn,sb,bb,ante,family)
+            out,tags,kos,hidden=deal(rng,occ,stacks,btn,sb,bb,ante,family,mask=(no*1871+k)%23==0 and 'Hero' in occ.values())
             # Avoid tied finishing places requiring prize-splitting house policy.
             if len({before[v] for v in kos})==len(kos):break
         else:raise ValueError(('no deal',no,k))
@@ -57,7 +57,7 @@ def tournament(seed,no):
         hnum=f'BR{hid+k}'
         head=f"Poker Hand #{hnum}: Tournament #{tid}, Mystery Battle Royale {money(limit)} Hold'em No Limit - Level{level}({sb}/{bb}({ante})) - "
         rest=[f"Table '{table}' {mx}-max Seat #{btn} is the button"]+[f'Seat {s}: {occ[s]} ({before[occ[s]]} in chips)' for s in ss]+out
-        records.append((sec, hnum, 'Hero' in occ.values(),head,'\n'.join(rest),mx,family,tags))
+        records.append((sec, hnum, 'Hero' in occ.values(),head,'\n'.join(rest),mx,family,tags,hidden))
         sec+=rng.randint(2,4) if n>9 else rng.randint(8,19)
     champ=next(p for p,ch in stacks.items() if ch);ranks[champ]=1
     assert set(ranks.values())==set(range(1,19))
@@ -88,7 +88,7 @@ def run(dest,seed,count):
         elif j%6==4:start=lastvis+15-min(vs)
         else:start=max(starts[-1]+1,lastvis-40-min(vs))
         starts.append(start);lastvis=max(lastvis,start+max(vs));ends=max(ends,start+max(allsec))
-    counts=Counter(); families=Counter();levels=Counter();hands=[];others=[];provs=[]; manifests=[]
+    counts=Counter(); families=Counter();levels=Counter();hands=[];others=[];provs=[]; manifests=[];hidden_rows=[]
     for j,(t,start) in enumerate(zip(retained,starts)):
         tid=t['tid'];lim=t['limit'];ranks=t['ranks'];bounty=t['bounty'];fee=lim*8//100
         # Nominal components may contain fractions of cents (e.g. 0.125+0.02+0.105).
@@ -100,8 +100,9 @@ def run(dest,seed,count):
             text.append(f'{ordn(ranks[p])} : {p}, {money(amounts[p])}')
         text+=[f"You finished the tournament in {ordn(ranks['Hero'])} place.",f"You received a total of {money(amounts['Hero']+bounty['Hero'])}."]
         (summary/f'{tid}.txt').write_text('\n'.join(text)+'\n',encoding='utf8')
-        for s,h,seen,head,tail,mx,family,tags in t['records']:
+        for s,h,seen,head,tail,mx,family,tags,hidden in t['records']:
             full=head+time(start+s)+'\n'+tail
+            for player,cards in hidden.items():hidden_rows.append([h,player,cards])
             if seen:
                 hands.append((start+s,h,full));counts.update(tags);families[family]+=1;levels[mx]+=1
                 provs.append((h,tid,'Rush' if mx==5 else 'Final',family,','.join(tags)))
@@ -112,6 +113,8 @@ def run(dest,seed,count):
         path.write_bytes(gzip.compress(blob,mtime=0) if path.suffix=='.gz' else blob)
     with (witness/'provenance.tsv').open('w',newline='') as f:
         writer=csv.writer(f,delimiter='\t',lineterminator='\n');writer.writerow(('hand_id','tourney_id','stage','planned_family','observed_construction_tags'));writer.writerows(provs)
+    with (witness/'masked_export_witness.tsv').open('w',newline='') as f:
+        writer=csv.writer(f,delimiter='\t',lineterminator='\n');writer.writerow(('hand_id','player','hidden_physical_holding'));writer.writerows(hidden_rows)
     stats=dict(seed=seed,visible=len(hands),off_camera=len(others),tournaments=len(retained),discarded_for_exact_count=tries,stage=levels,construction_families=families,observed_tags=counts,tournament_counts=manifests)
     (witness/'manifest.json').write_text(json.dumps(stats,indent=1,sort_keys=True)+'\n')
     files=[*dest.rglob('*.txt'),*witness.glob('*')];checks=[sha(f.read_bytes())+'  '+str(f.relative_to(dest.parent)) for f in sorted(files) if f.name!='SHA256SUMS']
@@ -119,3 +122,4 @@ def run(dest,seed,count):
     print(json.dumps({k:v for k,v in stats.items() if k!='tournament_counts'},sort_keys=True))
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--seed',type=int,default=8675309);p.add_argument('--count',type=int,default=10000);p.add_argument('--out',type=Path,required=True);a=p.parse_args();run(a.out,a.seed,a.count)
+
