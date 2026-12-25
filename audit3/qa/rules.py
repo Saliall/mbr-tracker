@@ -2,6 +2,7 @@
 from collections import Counter
 from itertools import combinations
 from functools import lru_cache
+from random import Random
 
 class Invalid(ValueError): pass
 
@@ -63,12 +64,13 @@ class Dealer:
         else: need(self.big is None,"multiple big blinds"); self.big=n
         self.debit(n,v)
     def open(self):
-        need(self.street==0 and self.big is not None,"missing/duplicate start")
+        need(self.street==0,"duplicate start")
         btn=self.names[self.button]; seq=self.ring(btn)
         expected_sb=btn if len(self.seats)==2 else seq[0]
         expected_bb=seq[0] if len(self.seats)==2 else seq[1]
         need(self.small==expected_sb or (not self.stack[expected_sb] and self.small is None),"incorrect SB seat")
-        need(self.big==expected_bb,"incorrect BB seat")
+        need(self.big==expected_bb or (not self.stack[expected_bb] and self.big is None),"incorrect BB seat")
+        self.big=expected_bb
         self.street=1; self.bet=self.bb; self.pos=self.big; self.wait=self.awake()
         self.settle()
     def awake(self): return {n for n in self.initial if n not in self.out and self.stack[n]>0}
@@ -83,6 +85,7 @@ class Dealer:
         want=next(k for k in self.ring(self.pos) if k in self.wait)
         need(not self.enforce_turn or n==want,f"actor {n}, expected {want}")
         self.pos=n; self.wait.discard(n); owes=max(0,self.bet-self.live[n])
+        if len(self.awake())==1:owes=max(0,max((self.live[k] for k in self.initial if k!=n and k not in self.out),default=0)-self.live[n])
         if kind=="fold": self.out.add(n)
         elif kind=="check": need(not owes,"check facing a live wager")
         elif kind=="call":
@@ -93,7 +96,7 @@ class Dealer:
             need((kind=="bet")==(self.bet==0),f"{kind} vs {self.bet}")
             target=v; inc=target-self.bet; cost=target-self.live[n]
             need(inc>0 and (delta is None or delta==inc),"invalid raise increment/target")
-            need(len(self.awake())>=2,"wager with no live respondent")
+            need(any(k!=n and self.live[k]+self.stack[k]>self.bet for k in self.awake()),"increase cannot be contested above current price")
             need(inc>=self.step or cost==self.stack[n],"subminimum non-all-in")
             if n in self.acted:
                 prev,step,had_live_bet=self.acted[n]
@@ -110,8 +113,12 @@ class Dealer:
         need(not self.wait,"refund before betting closed")
         need(n not in self.out and n in self.initial and 0<v<=self.put[n],"invalid refund owner/size")
         extra=self.live[n]-max(self.live[k] for k in self.initial if k!=n)
-        need(v==extra,f"refund {v} != unmatched wager {extra}")
-        self.stack[n]+=v;self.put[n]-=v;self.live[n]-=v
+        if v==extra:self.live[n]-=v
+        else:
+            dead=self.fee[n]-max(self.fee[k] for k in self.initial if k!=n)
+            need(extra==0 and v==dead==self.put[n]-max(self.put[k] for k in self.initial if k!=n),"incorrect refund")
+            self.fee[n]-=v;self.flags.add("dead_ante_return")
+        self.stack[n]+=v;self.put[n]-=v
         self.flags.add("refund")
     def closed_money(self):
         live=sorted((self.live[n] for n in self.initial),reverse=True)
@@ -163,4 +170,30 @@ class Dealer:
         else:
             need(all(gross[n]<=collect.get(n,0)<=gross[n]+maxima[n] for n in self.initial),"impossible gross award even with hidden cards")
             self.flags.add("hidden_showdown")
+            # Establish existence, never identity. Do not retain hypothetical cards
+            # or use these witnesses as revealed information for EV.
+            missing=sorted(players-self.cards.keys())
+            visible=set(self.board).union(*(set(c) for c in self.cards.values()))
+            stock=sorted({v+c for v in RANK for c in SUITS}-visible)
+            known={n:score(tuple(sorted(self.board+self.cards[n]))) for n in players & self.cards.keys()}
+            order=self.ring(self.names[self.button]);rng=Random(170903)
+            def feasible(hyp):
+                ranks=dict(known)
+                for n,h in zip(missing,hyp):ranks[n]=score(tuple(sorted(self.board+list(h))))
+                check=Counter()
+                for elig,chips in pools:
+                    maximum=max(ranks[k] for k in elig)
+                    w=[k for k in order if k in elig and ranks[k]==maximum]
+                    base,odd=divmod(chips,len(w))
+                    for i,k in enumerate(w):check[k]+=base+(i<odd)
+                return all(check[k]==collect.get(k,0) for k in self.initial)
+            if len(missing)==1:
+                found=any(feasible([c]) for c in combinations(stock,2))
+                need(found,"no physical completion of one hidden holding yields awards")
+            else:
+                found=False
+                for _ in range(600):
+                    trial=rng.sample(stock,2*len(missing))
+                    if feasible([trial[i:i+2] for i in range(0,len(trial),2)]):found=True;break
+            self.flags.add("hidden_feasible_witness" if found else "hidden_feasibility_unresolved")
         return {n:self.stack[n]+collect.get(n,0) for n in self.initial}
