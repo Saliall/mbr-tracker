@@ -137,5 +137,18 @@ Linux: исходный audit.2 — 590 passed +16 subtests, финальные 
 6. [Критический аудит](https://github.com/Saliall/mbr-tracker/blob/dot/commercial-audit-3/audit3/qa/TECHNICAL_REPORT_RU.md)
 
 
-## Windows сборка
-Проверка CI 51822784324 запущена; ещё не заявлена завершённой.
+## 9. Windows сборка и коммерческая приёмка
+
+Первый Windows CI [51822784324](https://github.com/Saliall/mbr-tracker/actions/runs/51822784324) на точной выпускной логике: 602 passed, один платформенный skip, 16 subtests (130.89 s); packaged EXE smoke и Qt WebChannel, profile/replay, prior native gates прошли. На Stage III gate 738 хешей сверены, штатный импорт 10000/10000 (20.50 s), фактическая Qt отрисовка завершилась; **ошибка самого проверяющего скрипта** в последнем read_text() русского UTF-8 отчёта на Windows cp1252 (`UnicodeDecodeError`), не дефект вычислений продукта. Этот CI был красным, релиз не опубликован. [Первоначальные доказательства](https://github.com/Saliall/mbr-tracker/actions/runs/51822784324/artifacts/17862628158) сохранены. Исправлено явное чтение UTF-8 и повторена проверка без изменения runtime аналитики.
+
+Повтор [51823916495](https://github.com/Saliall/mbr-tracker/actions/runs/51823916495), commit 3f48daffbcdcbb48a88e14d84fe805fa5ddb7e47: 602 passed, 1 platform skip, 16 subtests (179.52 s); packaged EXE smoke, Qt WebChannel, интерактивный профиль, реплеер, Audit II EN/RU crosscheck и полный Stage III native gate успешно. Повторный штатный импорт свежей БД 10000/10000 (19.64 s на CI runner), 504316 stat rows, FK0, integrity OK. Проверочный скрипт независимо сверил 47 311 player rows, 612 финансовых сводок, +90000 chips, +119374 cents и все ID в точном реализованном порядке Rush 6378 / Final 3622. Проверены не только API, но и фактический отрисованный Windows Qt-интерфейс. [Доказательства Windows](https://github.com/Saliall/mbr-tracker/actions/runs/51823916495/artifacts/17864036970), [Артефакт Windows](https://github.com/Saliall/mbr-tracker/actions/runs/51823916495/artifacts/17864151669). Это работа CI Windows, не физический компьютер пользователя.
+
+
+**Опубликован отдельный экспериментальный релиз:** [MBR Tracker 0.3.0-beta.1-audit.3](https://github.com/Saliall/mbr-tracker/releases/tag/mbr-ui-v0.3.0-beta.1-audit.3). Обе задачи CI ui/release завершены success. Tag `3f48daffbcdcbb48a88e14d84fe805fa5ddb7e47`. После публикации оба файла полностью скачаны обратно по данным публичным GitHub ссылкам, проверены declared SHA-256 и содержимое: EXE имеет MZ header, ZIP не содержит CRC ошибок, ровно 613 файлов (hands.txt + 612 summaries), 10 000 заголовков HH и совпадающий с исходной заморозкой hash hands.txt. Свидетельства, отдельные отчёты и эталоны остаются в рабочей ветке, stable updater не менялся.
+
+| Файл | Размер в байтах | SHA-256 |
+|---|---:|---|
+| [MBRTrackerUI.exe](https://github.com/Saliall/mbr-tracker/releases/download/mbr-ui-v0.3.0-beta.1-audit.3/MBRTrackerUI.exe) | 226 403 335 | `983dd0a47b843978902d532b38a466d03291ba738f3f51e818f66206432a0be3` |
+| [MBR-Stage-III-Synthetic-10000.zip](https://github.com/Saliall/mbr-tracker/releases/download/mbr-ui-v0.3.0-beta.1-audit.3/MBR-Stage-III-Synthetic-10000.zip) | 1 853 836 | `199b5c3f8cb19fde970e335812f1ae0619961d3628adb0f69061c0138c5fc66f` |
+
+**Итоговая квалификация:** исправленный продукт пригоден для дальнейшего ограниченного экспериментального технического тестирования. Нельзя объявить каждый аналитический показатель абсолютно верным или продукт коммерчески допущенным. Независимые формулировки и реальные альтернативы должны быть проверяемы человеком. Предыдущие версии и стабильные ветки сохранены. Перед открытием существующей базы рекомендуется сделать резервную копию; исходники ранее отклонённых раздач при необходимости импортировать повторно.
