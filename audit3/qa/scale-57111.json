@@ -1,0 +1,62 @@
+{
+  "counts": {
+    "main": 11000,
+    "witness": 37690
+  },
+  "coverage": {
+    "board_cards": {
+      "0": 1506,
+      "3": 768,
+      "4": 633,
+      "5": 8093
+    },
+    "level": {
+      "(10, 20, 4)": 5825,
+      "(100, 200, 40)": 398,
+      "(150, 300, 60)": 175,
+      "(20, 40, 8)": 997,
+      "(200, 400, 80)": 61,
+      "(30, 60, 12)": 16,
+      "(300, 600, 120)": 12,
+      "(400, 800, 160)": 10,
+      "(50, 100, 20)": 2480,
+      "(75, 150, 30)": 1026
+    },
+    "seats": {
+      "2": 1301,
+      "3": 1300,
+      "4": 1405,
+      "5": 4891,
+      "6": 447,
+      "7": 410,
+      "8": 479,
+      "9": 767
+    },
+    "special": {
+      "allin": 3478,
+      "dead_ante_return": 5,
+      "hidden_feasible_witness": 478,
+      "hidden_showdown": 478,
+      "odd_chip": 50,
+      "refund": 4748,
+      "short_raise": 413,
+      "side_pot": 2195,
+      "tie": 672
+    },
+    "stage": {
+      "5": 6838,
+      "9": 4162
+    }
+  },
+  "distinct_action_shapes": 5139,
+  "error_count": 0,
+  "errors": [],
+  "full_witnesses": true,
+  "input_normalized_sha256": {
+    "main:hands.txt": "7ad0e44dc089ab9f2ddf979805da675928150ed679d50c458af9e8e9f922e9b3",
+    "witness:off_camera.txt.gz": "24a49b974ccf137c17ecd1baf1d99547d1cf826b6f1b5198612ea7d6c7111b63"
+  },
+  "masked_rows_checked": 163,
+  "summaries": 698,
+  "tournaments": 698
+}
