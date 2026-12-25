@@ -96,6 +96,6 @@ def test_short_roster_conflict_with_verified_finish(tmp_path):
         load(c,tmp_path/"synthetic.txt",6)
         store.retain_finishes(c,{"1":TournamentFinish(Decimal("1"),"2026/01/01 00:00:00",18,7)})
         d=report(c)
-        assert d["items"][0]["place"]==7
+        assert d["items"][0]["reported_place"]==7 and "place" not in d["items"][0]
         assert d["items"][0]["reason"]=="Final roster conflicts with finish"
         assert d["metrics"]["carry"] is None

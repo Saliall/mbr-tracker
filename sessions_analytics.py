@@ -77,15 +77,16 @@ def detail(c, group):
     # Reuse the original observed-prefix and denominator definitions.
     from explorer import observation, metrics
     picked=ids(group)
-    rows=c.execute("""SELECT h.tournament,h.id,h.stage,h.played,h.buyin,h.bb,h.net,p.stack,h.level
+    rows=c.execute("""SELECT h.tournament,h.id,h.stage,h.played,h.buyin,h.bb,h.net,p.stack,h.level,h.table_size,fc.participants AS final_roster
         FROM hands h LEFT JOIN players p ON p.hand_id=h.id AND p.name='Hero'
+        LEFT JOIN final_context fc ON fc.hand_id=h.id
         WHERE h.tournament IN (SELECT value FROM json_each(?))
         ORDER BY h.tournament,h.played,h.id""",(json.dumps(picked),))
     items={key:observation(c,list(group_rows)) for key,group_rows in groupby(rows,lambda r:r['tournament'])}
     for _,ident,row,_,_,_ in group:
         item=items.setdefault(ident,dict(outcome=None,status='Incomplete',rush=0))
         meta=financial.metadata(row)
-        if financial.consistent_metadata(row,meta):
+        if financial.consistent_metadata(row,meta) and not item.get('place_conflict'):
             # All verified tournament places, including Rush busts. Do not
             # infer a Final start from place alone.
             item['place']=meta[3]
