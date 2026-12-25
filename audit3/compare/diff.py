@@ -31,6 +31,7 @@ def stat_diff(expected,actual,ledger,workdir):
             conn.execute('CREATE TABLE '+table+'(h text,p text,m text,hit integer,opp integer, primary key(h,p,m)) WITHOUT ROWID')
             def rows():
                 for r in readcsv(path):
+                    if table=='e' and r['metric'].startswith('alt:'):continue  # alternative models have no identically defined product key
                     hit,opp=int(r['hits']),int(r['opportunities'])
                     if not (0<=hit<=opp):raise ValueError(f'Impossible {table} pair: {r}')
                     if hit or opp:yield r['hand_id'],r['player'],r['metric'],hit,opp

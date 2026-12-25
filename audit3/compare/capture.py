@@ -32,7 +32,15 @@ def capture(db, run, out):
     ui['finance']=run('explore',dict(financial=True))
     ui['sessions']=run('explore',dict(sessions=True,session_gap=30))
     ui['session_rows']=[run('explore',dict(session_detail=True,session_id=s['id'],session_gap=30)) for s in ui['sessions']['sessions']]
-    ui['transitions']=run('explore',dict(transitions=True,transitions_summary=True))
+    ui['transitions']=run('explore',dict(transitions=True))
+    from decision_state import pots
+    def layers():
+        rows=q('select hand_id,name,stack,paid,folded from players order by hand_id,name')
+        from itertools import groupby
+        for h,prs in groupby(rows,lambda r:r['hand_id']):
+            ps={r['name']:dict(stack=r['stack']-r['paid'],paid=r['paid'],folded=r['folded']) for r in prs}
+            yield dict(id=h,**pots(ps))
+    jsonl(out/'settled_layers.jsonl.gz',layers())
     jsonl(out/'ui_bridge.jsonl.gz',({'surface':k,'payload':v} for k,v in ui.items()))
     return dict(hand_count=q('select count(*) from hands').fetchone()[0],stat_rows=q('select count(*) from stats').fetchone()[0],integrity=q('pragma integrity_check').fetchone()[0],foreign_key_errors=len(q('pragma foreign_key_check').fetchall()))
 
