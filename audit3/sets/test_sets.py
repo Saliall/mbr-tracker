@@ -63,3 +63,21 @@ Total pot 1,000 | Rake 0''',9))
         self.assertEqual(holding(['2h','2d']),'22')
 
 if __name__=='__main__': unittest.main()
+
+class MembershipTests(unittest.TestCase):
+    def test_numeric_unknown_not_zero(self):
+        from selections import test
+        self.assertFalse(test({'ev':None},['ev','ge',0]));self.assertTrue(test({'ev':0},['ev','ge',0]))
+    def test_gap_boundary(self):
+        from run import sessions
+        hh=[{'played':'2025-01-01 '+s} for s in ('00:00:00','00:29:59','00:59:59','01:30:00')]
+        self.assertEqual(list(map(len,sessions(hh,'gt'))),[3,1])
+        self.assertEqual(list(map(len,sessions(hh,'ge'))),[2,1,1])
+    def test_ties_and_nulls(self):
+        from selections import sorted_rows
+        x=[{'id':i,'played':'t','ev':v} for i,v in [('B',4),('D',None),('C',-1),('A',4)]]
+        self.assertEqual([r['id'] for r in sorted_rows(x,'ev:desc')],['A','B','C','D'])
+    def test_sequence_repeats(self):
+        from selections import test
+        self.assertFalse(test({'line':['raises','calls']},['line','sequence',['raises','raises']]))
+        self.assertTrue(test({'line':['raises','calls','raises']},['line','sequence',['raises','raises']]))

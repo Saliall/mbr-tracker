@@ -91,6 +91,7 @@ def parse(raw,hero='Hero'):
     pre=[a for a in acts if a[0]=='preflop']
     rz=[];calls=[];decisions=Counter();role=defaultdict(set)
     if pre:role['first'].add(pre[0][1]);role['last'].add(pre[-1][1])
+    role['any']=set(ordered)-{hero}
     for s,n,k,d,to,tc,ai,potsz in pre:
         p=players[n];tags=p['pre'];p['acted'].add(s)
         if len(ordered)==2:p['vs_positions'].add(pos[next(o for o in ordered if o!=n)])
@@ -153,6 +154,15 @@ def parse(raw,hero='Hero'):
             if k!='checks':checked.discard(n)
             p['own_allin']|=ai and k in ('calls','bets','raises')
         cbet_candidate=origin if origin and origin==last_bet else None
+    # Role-bound stack: only if identity of an OTHER player is unique.
+    role['sole']=set(ordered)-{hero}
+    roleinfo={}; rolekeys=[]
+    for k in ('any','sole','first','open','limp','call','3bet','4bet','last','push','reply','aggressor'):
+        ns=sorted(role[k]-{hero});n=ns[0] if len(ns)==1 else None
+        roleinfo[k]=dict(actors=ns,state='unique' if n else 'ambiguous' if ns else 'absent',
+            position=pos[n] if n else None,effective_bb=Q(min(start[hero],start[n]),bb) if n else None)
+        rolekeys.append(k+':'+roleinfo[k]['state'])
+        if n:rolekeys.append(k+':'+pos[n])
     h=players[hero]; tags=sorted(h['pre']); nt=h['net']
     showdown=len(live)>1 and (showdown_mark or 'river' in seen)
     row=dict(id=hand,tournament=tid,played=stamp,day=stamp[:10],stage=stage,buyin=buy,level=level,bb=bb,
@@ -167,7 +177,10 @@ def parse(raw,hero='Hero'):
         split=(False if sum(v>0 for v in won.values())<2 else True if len({paid[n]-ret[n] for n in live})==1 else None),table_seen=seen,seen=sorted(h['sees']),acted=sorted(h['acted']),
         pot_type=['unraised','single','threebet','fourbet'][min(3,len(rz))],raises=len(rz),
         limped=any(i==0 for i,n in calls),pot=sum(won.values()),roles=sorted(k for k,ns in role.items() if hero in ns),
-        actions=acts,players=ordered)
+        actions=acts,players=ordered,role_context=roleinfo,role_keys=rolekeys,
+        pre_line=[a[2] for a in pre],hero_pre_line=[a[2] for a in pre if a[1]==hero],
+        street_sequence=[a[0]+':'+('hero' if a[1]==hero else 'other')+':'+a[2] for a in acts],
+        hero_exit=next((a[0] for a in acts if a[1]==hero and a[2]=='folds'),'showdown' if showdown and hero in live else 'uncontested'))
     for p in players.values():
         for k,v in p.items():
             if isinstance(v,set):p[k]=sorted(v)
