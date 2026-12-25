@@ -6,6 +6,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  PYTHONUTF8: '1'
 jobs:
   ui:
     if: github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/dot/commercial-audit-3'
@@ -120,10 +122,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python audit3/compare/qt_capture.py --root $frozen --gate $gate --product . --actual $actual --language ru --out $qt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item (Join-Path $actual 'import.json') uiux-evidence/audit3-import.json
           python audit3/coordinator/verify_release.py --root $frozen --actual $actual --qt $qt --pins $gate --archive dist/MBR-Stage-III-Synthetic-10000.zip --report uiux-evidence/audit3-native-check.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           (Get-FileHash dist/MBR-Stage-III-Synthetic-10000.zip -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii dist/MBR-Stage-III-Synthetic-10000.zip.sha256
-          Copy-Item (Join-Path $actual 'import.json') uiux-evidence/audit3-import.json
           Get-Content uiux-evidence/audit3-native-check.json
       - uses: actions/upload-artifact@v4
         if: always()
@@ -132,6 +134,7 @@ jobs:
           path: uiux-evidence/**
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: MBRTrackerUI-commercial-audit3-windows
           path: |
@@ -139,7 +142,7 @@ jobs:
             dist/MBRTrackerUI.exe.sha256
             dist/MBR-Stage-III-Synthetic-10000.zip
             dist/MBR-Stage-III-Synthetic-10000.zip.sha256
-          if-no-files-found: error
+          if-no-files-found: warn
   release:
     if: github.event_name == 'push' && github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/dot/commercial-audit-3'
     needs: ui
