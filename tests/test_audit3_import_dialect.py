@@ -54,3 +54,33 @@ def test_ante_exhausted_summary_bb_recovers_position_and_archive():
     assert d[0]['players']['Sim06']['position'] == 'BB'
     with pytest.raises(ValueError):
         core.parse(H853000470066.replace('Sim06 (big blind) showed','Sim06 showed'))
+
+def test_older_stored_missing_SB_position_repaired_without_source_or_net_change(tmp_path):
+    from contextlib import closing
+    import store
+    src=tmp_path/'old.txt'; archive=tmp_path/'old.sqlite3'
+    old=H853003790069.replace(' and is all-in','')
+    src.write_text(old)
+    with closing(store.connect(archive)) as c:
+        _,errors=store.import_paths(c,[src]); assert not errors
+        before=tuple(c.execute('SELECT raw,digest,net,ev,ev_status,actions FROM hands').fetchone())
+        c.execute("UPDATE players SET position='CO' WHERE name='Hero'")
+        c.execute('DROP TABLE IF EXISTS audit3_blind_roles_state'); c.commit()
+    with closing(store.connect(archive)) as c:
+        assert c.execute("SELECT position FROM players WHERE name='Hero'").fetchone()[0]=='SB'
+        assert tuple(c.execute('SELECT raw,digest,net,ev,ev_status,actions FROM hands').fetchone())==before
+        assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+        assert not c.execute('PRAGMA foreign_key_check').fetchall()
+        assert c.execute('SELECT done FROM audit3_blind_roles_state').fetchone()[0]==1
+        assert list(tmp_path.glob('old.sqlite3.pre-alpha24.2-schema-v7-*.sqlite3'))
+    with closing(store.connect(archive)) as c:
+        assert c.total_changes == 0
+
+DUAL_EXHAUSTED = "Poker Hand #BR33771: Tournament #901, Mystery Battle Royale $1 Hold'em No Limit - Level1(10/20(4)) - 2026/01/01 00:00:00\nTable '901' 9-max Seat #1 is the button\nSeat 1: Hero (1000 in chips)\nSeat 2: B (4 in chips)\nSeat 3: C (1000 in chips)\nSeat 4: D (4 in chips)\nB: posts the ante 4 and is all-in\nC: posts the ante 4\nD: posts the ante 4 and is all-in\nHero: posts the ante 4\nC: posts big blind 20\n*** HOLE CARDS ***\nDealt to Hero [Ah Ad]\nHero: calls 20\nC: checks\n*** FLOP *** [Tc Jc Qc]\nC: checks\nHero: checks\n*** TURN *** [Tc Jc Qc] [Kc]\nC: checks\nHero: checks\n*** RIVER *** [Tc Jc Qc Kc] [Ac]\nC: checks\nHero: checks\n*** SHOWDOWN ***\nB: shows [3h 2s]\nC: shows [2d 3d]\nD: shows [4h 5h]\nHero collected 24 from pot\nB collected 4 from pot\nC collected 24 from pot\nD collected 4 from pot\n*** SUMMARY ***\nTotal pot 56 | Rake 0\nBoard [Tc Jc Qc Kc Ac]\nSeat 1: Hero (button) showed [Ah Ad] and won (24)\nSeat 2: B (small blind) showed [3h 2s] and won (4)\nSeat 3: C (big blind) showed [2d 3d] and won (24)\nSeat 4: D showed [4h 5h] and won (4)"
+
+def test_two_ante_exhausted_players_do_not_authorize_arbitrary_blind_marker():
+    h=core.parse(DUAL_EXHAUSTED)
+    assert h.players['B'].position=='SB' and h.hero.position=='BTN'
+    wrong=DUAL_EXHAUSTED.replace('B (small blind) showed','B showed').replace('D showed','D (small blind) showed')
+    with pytest.raises(ValueError): core.parse(wrong)
+    with pytest.raises(ValueError): decision_state.decisions(wrong)

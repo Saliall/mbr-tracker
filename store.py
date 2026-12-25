@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS audit_real_state(done INTEGER PRIMARY KEY CHECK(done=
 CREATE TABLE IF NOT EXISTS audit_stage_evidence_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS audit2_stage_order_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS audit2_ev_state(done INTEGER PRIMARY KEY CHECK(done=1));
+CREATE TABLE IF NOT EXISTS audit3_blind_roles_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS ev_diagnostics(hand_id TEXT PRIMARY KEY REFERENCES hands(id) ON DELETE CASCADE,reason TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS summary_diagnostics(digest TEXT PRIMARY KEY,raw TEXT NOT NULL,reason TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS hands_buyin ON hands(buyin);
@@ -501,11 +502,41 @@ def _finish_commercial_repair(c):
     c.execute('INSERT OR IGNORE INTO audit_stage_evidence_state VALUES(1)')
 
 
+def migrate_audit3_blind_roles(c):
+    """Repair source-supported ante-only blind assignments, not dead buttons."""
+    marker='SELECT 1 FROM audit3_blind_roles_state'
+    if c.execute(marker).fetchone(): return
+    with c:
+        c.execute('BEGIN IMMEDIATE')
+        if c.execute(marker).fetchone(): return
+        # Missing BB could not be stored by earlier parsers. Missing SB could
+        # be accepted in Final, with explicit ante-only SB promoted to CO.
+        rows=c.execute("""SELECT id,raw,net FROM hands WHERE stage='final'
+          AND instr(raw,'posts small blind ')=0 AND instr(raw,' (small blind)')>0""").fetchall()
+        for ident,raw,net in rows:
+            try: h=parse(raw)
+            except (ValueError,KeyError):
+                # Ambiguous legacy data is not a verified correction; retain
+                # its original source and existing ledger, never fabricate.
+                continue
+            if h.id!=ident or h.stage!='final' or h.hero.won-h.hero.paid!=net:
+                raise ValueError('Stored hand failed blind-role invariant: '+ident)
+            prior={r['name']:tuple(r)[1:] for r in c.execute('SELECT name,seat,position,stack,paid,won,folded FROM players WHERE hand_id=?',(ident,))}
+            if set(prior)!=set(h.players) or any((p.seat,p.stack,p.paid,p.won,int(p.folded))!=(prior[n][0],*prior[n][2:]) for n,p in h.players.items()):
+                raise ValueError('Stored roster failed blind-role invariant: '+ident)
+            if all(p.position==prior[n][1] for n,p in h.players.items()): continue
+            c.executemany('UPDATE players SET position=? WHERE hand_id=? AND name=?',[(p.position,h.id,n) for n,p in h.players.items()])
+            c.execute('DELETE FROM stats WHERE hand_id=?',(h.id,))
+            save_analysis(c,h)
+        c.execute('INSERT INTO audit3_blind_roles_state VALUES(1)')
+
+
 def migrate_real_integrity(c,progress=lambda n:None):
     """One gateway shared by store.connect, desktop.prepare and import_paths."""
     _migrate_source_integrity(c,progress)
     migrate_stage_order(c)
     migrate_audit2_ev(c)
+    migrate_audit3_blind_roles(c)
 
 
 def _migrate_source_integrity(c,progress):

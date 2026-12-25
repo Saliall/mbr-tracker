@@ -90,6 +90,21 @@ def exhausted_blind_seat(summary, seats, exhausted, role):
     return names[0]
 
 
+def validate_inferred_blinds(seats,button,size,sb,bb,inferred):
+    """An assigned, unposted blind must also agree with seat geometry."""
+    if not inferred: return
+    def clockwise(after):
+        return sorted(seats,key=lambda n:(seats[n]-after-1)%size)
+    if len(seats)==2:
+        expected_sb=next((n for n,seat in seats.items() if seat==button),None)
+        if sb!=expected_sb or bb not in seats or bb==sb:
+            raise ValueError('inconsistent heads-up blind geometry')
+    elif (("small blind" in inferred and sb!=clockwise(button)[0]) or
+          (bb is not None and sb is not None and bb!=clockwise(seats[sb])[0]) or
+          ("big blind" in inferred and sb is None and bb!=clockwise(button)[0])):
+        raise ValueError('inconsistent absent blind geometry')
+
+
 def parse(raw):
     lines=raw.strip().splitlines(); m=HEADER.fullmatch(lines[0]); t=TABLE.fullmatch(lines[1]) if len(lines)>1 else None
     if not m or not t: raise ValueError('unsupported header/table')
@@ -141,8 +156,14 @@ def parse(raw):
             summary_text=raw.partition('*** SUMMARY ***')[2]
             seat_ids={n:p.seat for n,p in h.players.items()}
             exhausted={n for n,p in h.players.items() if p.stack>0 and p.paid==p.stack==antes[n]}
-            if sb_name is None: sb_name=exhausted_blind_seat(summary_text,seat_ids,exhausted,'small blind')
-            if bb_name is None: bb_name=exhausted_blind_seat(summary_text,seat_ids,exhausted,'big blind')
+            inferred=set()
+            if sb_name is None:
+                sb_name=exhausted_blind_seat(summary_text,seat_ids,exhausted,'small blind')
+                if sb_name: inferred.add('small blind')
+            if bb_name is None:
+                bb_name=exhausted_blind_seat(summary_text,seat_ids,exhausted,'big blind')
+                if bb_name: inferred.add('big blind')
+            validate_inferred_blinds(seat_ids,h.button,h.table_size,sb_name,bb_name,inferred)
             continue
         if line.startswith('*** ') and any(line.startswith('*** '+s) for s in ('FLOP','TURN','RIVER')):
             new = cards(line)

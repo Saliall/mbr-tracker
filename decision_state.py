@@ -299,10 +299,14 @@ def _replay(raw):
             # blind assignment only when forced ante left no stack to post.
             seat_ids={n:p["seat"] for n,p in ps.items()}
             exhausted={n for n,p in ps.items() if p["start"]>0 and p["start"]==antes.get(n) and not p["stack"]}
+            inferred=set()
             for role in ("small blind", "big blind"):
                 if role not in posts:
                     owner=core.exhausted_blind_seat(summary,seat_ids,exhausted,role)
-                    if owner: posts[role]=owner
+                    if owner:
+                        posts[role]=owner
+                        inferred.add(role)
+            core.validate_inferred_blinds(seat_ids,button,size,posts.get("small blind"),posts.get("big blind"),inferred)
             require(size == 9 or "small blind" in posts, "missing SB")
             _positions(ps, posts, button, size)
             meta.update(participants=len(ps), field_size=len(ps) if size == 9 else None)
