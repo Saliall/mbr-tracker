@@ -39,3 +39,20 @@ def test_replay_does_not_disclose_fake_summary_deal(tmp_path):
     with closing(connect(":memory:")) as c:
         assert not import_paths(c,[p])[1]
         assert all(not f["hero_cards"] for f in load_replay(c,"BR302")["frames"])
+
+
+def test_adjacent_partial_deals_are_combined_within_initial_block(tmp_path):
+    examples=[
+        walk(311).replace("Dealt to Hero [As Ad]","Dealt to Hero [As]\n \t\nDealt to Hero [Ad]"),
+        walk(312).replace("Dealt to Hero [As Ad]","Dealt to Hero [As]\nDealt to Hero [As Ad]"),
+    ]
+    p=tmp_path/"enriched.txt"
+    p.write_text("\n\n".join(examples),encoding="utf-8")
+    with closing(connect(":memory:")) as c:
+        assert not import_paths(c,[p])[1]
+        for filt in ({"hero_card":"Ad"},{"research":{"holding":["AA"]}}):
+            rows=explore(c,dict(filt,stage="rush",page=True))["rows"]
+            assert {r["id"] for r in rows}=={"BR311","BR312"}
+        assert detail(c,dict(stage="rush",stat="@sample"))["known_hands"]==2
+        for key in ("BR311","BR312"):
+            assert ["As","Ad"] in [f["hero_cards"] for f in load_replay(c,key)["frames"]]
