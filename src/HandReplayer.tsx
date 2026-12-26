@@ -1,7 +1,7 @@
 import {createPortal} from "react-dom";
 import {RangeLab} from "./RangeLab";
 import {labSnapshot,type LabSnapshot} from "./rangeLabSnapshot";
-import {practiceFrame, prefix, question, recorded} from "./practice";
+import {reviewFrame,practiceFrame, prefix, question, recorded} from "./practice";
 import {t,formatMessage,locale,getLanguage} from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, SkipBack, SkipForward } from "lucide-react";
@@ -73,7 +73,8 @@ function ChipPile({kind,value,amount,label}:{kind:"bank"|"bet"|"ante"|"return"|"
 }
 
 /** Presentation only: render snapshots without access to the DB or global navigation. */
-export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
+export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,reportStat,revealReport }: {
+  reportStat?:string;revealReport?:()=>void;
   data:ReplayData; onAnalyze?: (action:number, street:string)=>void;initialMoment?:{action:number;street:string};
   practice?:{stat:string;mark:(different:boolean)=>void};
 }) {
@@ -85,8 +86,9 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
   const [answer,setAnswer]=useState<boolean|"skip">();
   const at=useMemo(()=>practice?practiceFrame(full.frames,practice.stat):undefined,[full,practice?.stat]);
   const concealed=!!practice&&answer===undefined;
-  const data=concealed?prefix(full,at??0):full;
-  const [step, setStep] = useState(()=>concealed?at??0:Math.max(0,initialMoment?full.frames.findIndex(
+  const stop=useMemo(()=>reportStat?reviewFrame(full.frames,reportStat):undefined,[full,reportStat]);
+  const data=concealed?prefix(full,at??0):reportStat?prefix(full,stop??0):full;
+  const [step, setStep] = useState(()=>concealed?at??0:reportStat?stop??0:Math.max(0,initialMoment?full.frames.findIndex(
     f=>f.action_count===initialMoment.action&&f.street===initialMoment.street):0));
   const answerText=(v:boolean)=>ru?(v?"да":"нет"):(v?"yes":"no");
   const actual=practice&&at!=null?recorded(full.frames[at+1],practice.stat):undefined;
@@ -167,14 +169,16 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
           <button type="button" className="link" onClick={()=>reveal("skip")}>{at==null?(ru?"Открыть с начала":"Start at beginning"):(ru?"Показать ход":"Reveal action")}</button></>:
           typeof answer==="boolean"&&actual!==undefined&&<span>{ru?"Сейчас":"Now"} · {answerText(answer)} / {ru?"В игре":"Played"} · {answerText(actual)}</span>}
         </div>}
-        {!practice&&<div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>}
+        {reportStat&&<><b className="hr-report">{reportStat} · {stop==null?(ru?"Момент неоднозначен":"Ambiguous decision"):(ru?"До решения":"Before action")}</b>
+         <button className="btn hr-reveal" onClick={revealReport}>{ru?"Показать продолжение":"Reveal continuation"}</button></>}
+        {!practice&&!reportStat&&<div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>}
         {data.blinds && <div className="hr-blinds" data-level={data.level}>{t("Level")} <b>{data.level??"—"}</b> · SB <b>{chips.format(data.blinds.sb)}</b> / BB <b>{chips.format(data.blinds.bb)}</b> · {t("Ante")} <b>{chips.format(data.blinds.ante)}</b> {t("chips")}</div>}
-        {onAnalyze && !concealed && <div className="hr-analyze">
+        {onAnalyze && !concealed && !reportStat && <div className="hr-analyze">
           <button className="btn" disabled={reason!==null} title={reason||decision?.money_reason?t(reason??decision!.money_reason!):undefined} onClick={()=>onAnalyze(frame.action_count,frame.street)}>{t("Analyze Final decision")}</button>
           {(reason||decision?.money_reason) && <small>{t(reason??decision!.money_reason!)}</small>}
           {reason && latestDecision>=0 && <button className="link" onClick={()=>seek(latestDecision)}>{t("Jump to supported decision")}</button>}
         </div>}
-        {!concealed&&<button className="btn" onClick={()=>{setPlaying(false);setRangeContext(labSnapshot(data,index))}}>Range Lab</button>}
+        {!concealed&&<button className="btn hr-lab" onClick={()=>{setPlaying(false);setRangeContext(labSnapshot(data,index))}}>Range Lab</button>}
         {rangeContext&&createPortal(<div className="rl-overlay" role="dialog" aria-modal="true" aria-label="Range Lab"><div className="rl-overlay-inner"><RangeLab context={rangeContext} initialRanges={savedRanges.current.get(JSON.stringify(rangeContext))} onRangesChanged={r=>savedRanges.current.set(JSON.stringify(rangeContext),r)} close={()=>setRangeContext(undefined)}/></div></div>,document.body)}
         <div className="hr-units" role="group" aria-label={t("Amount units")}>
           <button aria-pressed={!useBB || !canUseBB} onClick={() => setBB(false)}>{t("Chips")}</button>
@@ -273,7 +277,7 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
             {frame.event.amount !== null && " · " + amount(frame.event.amount)}
           </div>
           <div className="hr-events" ref={list} aria-label={t("Replay steps")}>
-            {data.frames.map((f, i) => {
+            {(reportStat?data.frames.slice(0,index+1):data.frames).map((f, i) => {
               const {kind, player, amount: delta} = f.event;
               const selected = i === index;
               return (

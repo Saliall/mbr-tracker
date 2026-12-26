@@ -27,3 +27,11 @@ export function selectionIdentity(s:ReplaySelection){
  const {index:_index,...source}=s;
  return JSON.stringify(source);
 }
+
+// A statistical drill-down should stop before the decision. Generic history,
+// explicit bookmarks and the independent binary quiz have their own start rules.
+export function reviewStat(s?:ReplaySelection){
+ if(!s||s.practiceStat||!("query" in s))return;
+ const stat=(s.query as {stat?:unknown}).stat;
+ return typeof stat==="string"&&stat&&stat!=="@sample"?stat:undefined;
+}

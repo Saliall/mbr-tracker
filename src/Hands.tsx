@@ -1,6 +1,6 @@
 import type {OpenReplay, ReplaySelection} from "./Explorer";
 import {ReplayHandList,fetchSelectionPage} from "./ReplayHandList";
-import {replayPageSize,type ReplaySummary} from "./replaySelection";
+import {reviewStat,replayPageSize,type ReplaySummary} from "./replaySelection";
 import {t,formatMessage,localError,locale,getLanguage} from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -216,6 +216,10 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
 
   const current = result?.id === id ? result : undefined;
   const practice=selection?.practiceStat;
+  const reportStat=reviewStat(selection);
+  const [disclosed,disclose]=useState("");
+  useEffect(()=>{disclose("")},[id,reportStat]);
+  const guarded=!!reportStat&&disclosed!==id;
   const [differences,remember]=useState<number[]>([]);
   function mark(different:boolean){
     if(!selection)return;
@@ -267,7 +271,7 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
           onClick={()=>void adjacent(nextDifference-selection.index)}>
           {getLanguage()==="ru"?"Расхождения":"Different choices"} · {differences.length}
         </button>}
-        {current?.data && !practice && (
+        {current?.data && !practice && !guarded && (
           <button className="btn ml-auto" aria-pressed={raw} onClick={() => toggle(!raw)}>
             {raw?<LayoutGrid size={15}/>:<FileText size={15} /> } {t(raw ? "Table" : "Source")}
           </button>
@@ -298,8 +302,8 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
       <div className="ix-replay-main">
       {current?.data ? (
         <>
-          <div className="hr-content" hidden={raw&&!practice}><HandReplayer key={id+":"+String(moment?.action??"")+":"+String(moment?.street??"")} data={current.data} practice={practice?{stat:practice,mark}:undefined} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
-          {raw && !practice && <pre>{current.data.raw}</pre>}
+          <div className="hr-content" hidden={raw&&!practice&&!guarded}><HandReplayer reportStat={guarded?reportStat:undefined} revealReport={()=>disclose(id)} key={String(reportStat)+":"+id+":"+String(moment?.action??"")+":"+String(moment?.street??"")} data={current.data} practice={practice?{stat:practice,mark}:undefined} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
+          {raw && !guarded && !practice && <pre>{current.data.raw}</pre>}
         </>
       ) : (
         <div className="empty" role={current?.error ? "alert" : "status"}>

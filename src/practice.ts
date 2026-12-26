@@ -62,3 +62,18 @@ export function recorded(frame:ReplayData["frames"][number],stat:string) {
     default:return undefined;
   }
 }
+
+export function reviewFrame(frames:ReplayData["frames"],stat:string){
+ const aliases:Record<string,string>={"Steal":"RFI","Limp":"RFI","Call vs 3bet":"Fold vs 3bet",
+  "Call vs open":"3bet","Fold vs open":"3bet","Cold call":"3bet","Squeeze":"3bet",
+  "Call vs Steal":"3bet","Fold vs Steal":"3bet","3Bet vs Steal":"3bet","Fold direct push":"Call direct push"};
+ const canonical=aliases[stat]??stat;
+ if(question(canonical,false))return practiceFrame(frames,canonical);
+ // For other single-street reports only use a unique Hero choice. In particular
+ // never guess which of two decisions on the same street is the one wanted.
+ const street=stat.match(/\b(flop|turn|river)\b/i)?.[1]?.toLowerCase();
+ if(!street)return;
+ const candidates=frames.flatMap((f,i)=>i>0&&f.street===street&&frames[i-1].street===street&&
+   f.event.player==="Hero"&&["folds","calls","raises","checks","bets"].includes(f.event.kind)?[i-1]:[]);
+ return candidates.length===1?candidates[0]:undefined;
+}

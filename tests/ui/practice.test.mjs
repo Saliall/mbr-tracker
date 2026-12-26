@@ -55,3 +55,16 @@ test("the observed binary decision distinguishes raises and all-in raises",async
   assert.equal(recorded(raise,"Fold vs 3bet"),false);
   assert.equal(recorded({event:{kind:"calls"}},"Call direct push"),true);
 });
+
+test("stat replay: pre-action cursor and ambiguity fallback",async()=>{
+ const {reviewFrame}=await import("../../src/practice.ts");
+ const {reviewStat}=await import("../../src/replaySelection.ts");
+ const f=frames([["folds","S"],["raises","Hero"],["calls","V"],["street",null,"flop"],["bets","Hero","flop"],["raises","V","flop"],["calls","Hero","flop"]]);
+ assert.equal(reviewFrame(f,"RFI"),1);
+ assert.equal(reviewFrame(f,"Flop cbet"),4);
+ assert.equal(reviewFrame(f,"Flop raise"),undefined);
+ assert.equal(reviewStat({query:{stat:"RFI"}}),"RFI");
+ assert.equal(reviewStat({query:{stat:"@sample"}}),undefined);
+ assert.equal(reviewStat({practiceStat:"RFI",query:{stat:"RFI"}}),undefined);
+ assert.equal(reviewStat({kind:"ordered",rows:[]}),undefined);
+});
