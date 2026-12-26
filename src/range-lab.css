@@ -44,3 +44,13 @@
 @media(min-width:1250px){.rl-workspace:has(.rl-lib-box) .rl-columns{grid-template-columns:minmax(330px,1.3fr) minmax(255px,.95fr) minmax(175px,.63fr);padding-right:330px}.rl-library .rl-lib-box{position:fixed;top:134px;right:10px;bottom:10px;width:312px;height:auto;max-height:none}.rl-workspace:has(.rl-lib-box) .rl-eq-row strong{font-size:21px}.rl-workspace:has(.rl-lib-box) .rl-matrix button{font-size:11px}}
 @media(min-width:1500px){.rl-workspace .rl-matrix button{font-size:clamp(13px,2.1cqw,18px)}.rl-workspace .rl-matrix button small{font-size:12px}.rl-workspace:has(.rl-lib-box) .rl-columns{padding-right:370px}.rl-library .rl-lib-box{width:352px}}
 @media(max-width:1150px){.rl-workspace .rl-matrix button{font-size:11px}.rl-workspace .rl-panel-heading h3{font-size:12px}.rl-workspace .rl-tools input[type=number]{width:50px}.rl-workspace .rl-top input[type=number]{width:49px}.rl-workspace .rl-top select{max-width:83px}}
+
+.rl-editor{container-type:inline-size}
+.rl-player-mark{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px}
+.rl-history,.rl-presets{display:flex;gap:2px}
+.rl-history{margin-left:auto;margin-right:8px}
+.rl-history button{display:grid;place-items:center;width:30px;height:22px;border:0;background:transparent;color:#c1d5f2;border-radius:3px}
+.rl-history button:enabled:hover{background:#374760}
+.rl-tools .rl-presets .btn{padding:3px 5px}
+.rl-matrix{user-select:none;touch-action:none}
+@container(max-width:565px){.rl-presets{display:none}}

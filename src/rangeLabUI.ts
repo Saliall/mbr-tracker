@@ -11,3 +11,21 @@ export function toggleCard(current:string[],c:string,blocked:string[],limit:numb
 export function validSelection(kind:CardPickerKind,cs:string[]){
  return new Set(cs).size===cs.length&&cs.every(c=>card.test(c))&&(kind==="board"?[0,3,4,5].includes(cs.length):kind==="hero"?[0,2].includes(cs.length):cs.length<=52);
 }
+
+// Keep the exact source notation, including overrides. A drag or text session
+// replaces the current entry until the next independent user action.
+export type EditHistory={past:string[];text:string;future:string[]};
+export function historyFor(text:string):EditHistory{return {past:[],text,future:[]}}
+export function editRange(h:EditHistory,text:string,continuation=false):EditHistory{
+ if(text===h.text)return h;
+ return {past:continuation?h.past:[...h.past.slice(-39),h.text],text,future:[]};
+}
+export function stepRange(h:EditHistory,redo:boolean):EditHistory{
+ const {past,text,future}=h;
+ if(redo)return future.length?{past:[...past,text],text:future[0],future:future.slice(1)}:h;
+ return past.length?{past:past.slice(0,-1),text:past[past.length-1],future:[text,...future]}:h;
+}
+export function strokeWeight(rows:{cls:string;weight:number}[],cls:string,value:number){
+ const group=rows.filter(c=>c.cls===cls);
+ return group.length&&group.every(c=>Math.abs(c.weight-value)<1e-10)?0:value;
+}

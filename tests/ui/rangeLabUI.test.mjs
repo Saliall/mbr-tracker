@@ -17,3 +17,22 @@ test('card picker enforces boundaries and blockers, allows removal',()=>{
  assert.equal(validSelection('hero',[]),true);
  assert.equal(validSelection('dead',['2c','2c']),false);
 });
+
+import {historyFor,editRange,stepRange,strokeWeight} from '../../src/rangeLabUI.ts';
+test('one undo per stroke, exact notation round trip, new edit drops redo',()=>{
+ const h=historyFor('AKs:50,AhKh:0');
+ const moved=editRange(editRange(h,'AA'),'AA,KK',true);
+ const back=stepRange(moved,false);
+ assert.equal(back.text,h.text);
+ assert.deepEqual(stepRange(back,true),moved);
+ assert.deepEqual(editRange(back,'QQ').future,[]);
+ assert.equal(stepRange(h,false),h);
+ assert.equal(editRange(h,h.text),h);
+});
+test('only uniform classes at the brush weight toggle off',()=>{
+ const rows=[{cls:'AKs',weight:0.5},{cls:'AKs',weight:0.5},{cls:'AA',weight:0}];
+ assert.equal(strokeWeight(rows,'AKs',0.5),0);
+ assert.equal(strokeWeight(rows,'AKs',1),1);
+ rows[0].weight=0;
+ assert.equal(strokeWeight(rows,'AKs',0.5),0.5);
+});
