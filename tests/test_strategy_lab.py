@@ -30,6 +30,7 @@ class Backend(unittest.TestCase):
    act('range_save',folder=b,id=clone,name='Copy',text=json.dumps(d2))
    self.assertEqual(json.loads(act('get',id=row)['text']),d)
    foldclone=act('copy',kind='folder',id=a)['created']
+   self.assertNotEqual(foldclone,a)
    with self.assertRaises(ValueError):act('move',kind='folder',id=a,parent=b)
    act('export_file',path=str(archive));restored=command(db2,{'action':'import_file','path':str(archive),'parent':'root'})
    self.assertEqual(len(restored['ranges']),4);self.assertTrue(any(f['name']=='Rush' for f in restored['folders']));self.assertFalse(any(f['name']=='Imported library' for f in restored['folders']))

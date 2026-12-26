@@ -3,7 +3,7 @@ One unit is 0.000001 percentage point; no implicit normalization."""
 from decimal import Decimal, InvalidOperation
 import json,re
 from functools import lru_cache
-from night_ranges import DEALS,DECK,IDS,BY_CLASS,label
+from night_ranges import DEALS,IDS,BY_CLASS,label
 from range_lab import expand,combo_name
 import range_library
 

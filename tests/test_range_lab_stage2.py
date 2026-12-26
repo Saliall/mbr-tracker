@@ -6,8 +6,8 @@ from fractions import Fraction
 from collections import defaultdict
 import unittest
 from test_core import five
-from range_lab import calculate, distribution, parse, top
-from night_ranges import IDS, DECK, label
+from range_lab import calculate, distribution, top
+from night_ranges import IDS, DECK
 
 def oracle(groups,board,dead=()):
     board=tuple(IDS[c] for c in board); dead=set(IDS[c] for c in dead)
