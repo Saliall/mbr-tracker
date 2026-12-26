@@ -39,7 +39,7 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
  const controller=useRef<AbortController|null>(null);
  const seq=useRef(0),cache=useRef(new Map<string,Eq>()),optimistic=useRef<{key:string;combos:Combo[]}|undefined>(undefined);
  const currentKey=useRef("");
- const drag=useRef<{combos:Combo[];classes:Set<string>;value:number}|null>(null);
+ const drag=useRef<{combos:Combo[];classes:Set<string>;value:number;changed:boolean}|null>(null);
  const payloadKey=(text:string)=>JSON.stringify({range:text,ranges:ranges.map((r,i)=>i===active?text:r),active,board:cards(board),dead:cards(dead)});
  const key=payloadKey(ranges[active]),baseKey=JSON.stringify({ranges,board:cards(board),dead:cards(dead)}),equityKey=baseKey+":"+samples;
  currentKey.current=key;
@@ -104,14 +104,15 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
  function startStroke(c:string){
    if(!source||displayView!=="weights")return;
    const value=mode==="paint"?strokeWeight(source,c,brush/100):0;
-   drag.current={combos:source,classes:new Set([c]),value};
-   setSelected(c);paint([c],value);
+   drag.current={combos:source,classes:new Set([c]),value,changed:false};
+   setSelected(c);drag.current.changed=paint([c],value);
  }
- function paint(cs:string[],value:number,rows=source,continuation=false){if(!rows)return;const groups=new Set(cs);
+ function paint(cs:string[],value:number,rows=source,continuation=false){if(!rows)return false;const groups=new Set(cs);
   const next=rows.map(c=>({...c,weight:groups.has(c.cls)||groups.has(c.combo)?value:c.weight})),
   text=next.filter(c=>c.weight>0).map(c=>c.combo+(c.weight===1?"":":"+String(c.weight*100))).join(",");
+  if(!rows.some((c,i)=>c.weight!==next[i].weight))return false;
   optimistic.current={key:payloadKey(text),combos:next};
-  change(text,active,continuation);
+  change(text,active,continuation);return true;
  }
  async function run(){stop();const id=++seq.current;void request(samples,id)}
  async function setTop(){setRankBusy(true);try{const opposing=rankOpponent===active?ranges.find((_,i)=>i!==active)??"":ranges[rankOpponent]??"";const value=await call<string>("range_lab_rank",{criterion,percent,opponent:opposing,token:"rank-"+Date.now()});if(currentKey.current===key)assign(value);}catch(e){setD({key,error:String(e)})}finally{setRankBusy(false)}}
@@ -132,7 +133,7 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
  function applyCards(cs:string[]){
    if(!picker||!validSelection(picker,cs)||cs.some(c=>pickerBlocked.includes(c)))return;
    if(picker==="hero"){
-     if(cs.join("")!==hero.join(""))change(cs.join(""),0);
+     if(cs.join("")!==hero.join(""))change(cs.join("")+(cs.length&&hero.length?ranges[0].trim().match(/:[^:]+$/)?.[0]??"":"").toString(),0);
      if(!cs.length)setActive(0);
      else if(active===0&&!ranges[1].trim())setActive(1);
    }else if(picker==="board"){
@@ -197,7 +198,7 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
    <div className="rl-cardgroup"><div className="rl-cardgroup-label">Hero <small>{hero.length?tr("Hand","Рука"):ranges[0].trim()?tr("Range","Диапазон"):tr("Optional","Не задана")}</small></div><button className="rl-cardstrip" aria-label={tr("Hero cards","Карты Hero")} title={tr("Click a card to replace it","Нажмите карту для быстрой замены")} onClick={e=>openPicker("hero",e.target)}>{[0,1].map(i=>hero[i]?<Card key={i} card={hero[i]}/>:<span className="rl-slot" key={i}>+</span>)}</button></div>
    <div className="rl-cardgroup rl-boardgroup"><div className="rl-cardgroup-label">{tr("Board","Борд")} <small>{currentStreet}</small></div><button className="rl-cardstrip" aria-label={tr("Board cards","Карты борда")} title={tr("Click a card to replace it","Нажмите карту для быстрой замены")} onClick={e=>openPicker("board",e.target)}>{Array.from({length:5},(_,i)=>cards(board)[i]?<Card key={i} card={cards(board)[i]}/>:<span className={"rl-slot "+(i===3?"rl-turn":i===4?"rl-river":"")} key={i}>{i===3?"T":i===4?"R":"+"}</span>)}</button></div>
    <div className="rl-cardgroup rl-deadgroup"><div className="rl-cardgroup-label">{tr("Dead cards","Мёртвые карты")} <small>{cards(dead).length}</small></div><button className="rl-cardstrip" aria-label={tr("Dead cards","Мёртвые карты")} onClick={()=>openPicker("dead")}>{cards(dead).slice(0,4).map(c=><Card key={c} card={c}/>)}{cards(dead).length>4&&<span>+{cards(dead).length-4}</span>}<span className="rl-slot">+</span></button></div>
-   <div className="rl-playerbar" aria-label={tr("Participants","Участники")}>{ranges.map((_,i)=><span key={i} className="rl-player"><button className="btn" aria-pressed={i===active} onClick={()=>{setActive(i);setSelected("");setHover("");drag.current=null}} title={title(i)}><i style={{background:palette[i]}}/>{cn(i)}{result&&<b>{fmt(result.players[i]?.equity*100,1)}%</b>}</button>{i>=2&&<button className="rl-remove" title={tr("Remove player","Убрать игрока")} onClick={()=>{setEdits(v=>v.filter((_,j)=>i!==j));setLabels(v=>v.filter((_,j)=>i!==j));setActive(a=>a===i?0:a>i?a-1:a);setRankOpponent(a=>a===i?0:a>i?a-1:a)}}>×</button>}</span>)}{ranges.length<9&&<button className="btn" aria-label={tr("Add player","Добавить игрока")} onClick={()=>{setEdits(v=>[...v,historyFor("")]);setLabels(v=>Array.from({length:ranges.length+1},(_,i)=>v[i]??playerName(i)));setActive(ranges.length)}}>+</button>}</div>
+   <div className="rl-playerbar" aria-label={tr("Participants","Участники")}>{ranges.map((_,i)=><span key={i} className="rl-player"><button className="btn" aria-pressed={i===active} onClick={()=>{setActive(i);setSelected("");setHover("");setHighlight("");if(view==="category")setView("weights");drag.current=null}} title={title(i)}><i style={{background:palette[i]}}/>{cn(i)}{result&&<b>{fmt(result.players[i]?.equity*100,1)}%</b>}</button>{i>=2&&<button className="rl-remove" title={tr("Remove player","Убрать игрока")} onClick={()=>{setEdits(v=>v.filter((_,j)=>i!==j));setLabels(v=>v.filter((_,j)=>i!==j));setActive(a=>a===i?0:a>i?a-1:a);setRankOpponent(a=>a===i?0:a>i?a-1:a)}}>×</button>}</span>)}{ranges.length<9&&<button className="btn" aria-label={tr("Add player","Добавить игрока")} onClick={()=>{setEdits(v=>[...v,historyFor("")]);setLabels(v=>Array.from({length:ranges.length+1},(_,i)=>v[i]??playerName(i)));setActive(ranges.length)}}>+</button>}</div>
   </div>
   <div className="rl-columns">
    <section className="rl-editor">
@@ -216,12 +217,12 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
       return <button key={c} aria-label={c} aria-pressed={!!cell?.original} data-highlight={hit?"yes":undefined} data-selected={preview===c} data-value-state={state} style={{"--weight":(cell?.original??0)/total,"--available":(cell?.available??0)/total,"--heat":v==null?undefined:displayView==="category"?(v===0?"#283241":`hsl(42,65%,${25+v*24}%)`):`hsl(${v*120},60%,${27+v*11}%)`} as React.CSSProperties} title={displayView==="equity"?c+" · "+detail(ce):cell?c+" · "+fmt(cell.available)+"/"+fmt(cell.original)+" "+tr("available/source","доступно/исходный"):c}
       onPointerDown={e=>{if(e.button===0)startStroke(c)}}
       onPointerEnter={e=>{setPeek(c);const b=drag.current;if(!b||!(e.buttons&1)||b.classes.has(c))return;
-        b.classes.add(c);setSelected(c);paint([...b.classes],b.value,b.combos,true)}}
+        b.classes.add(c);setSelected(c);b.changed=paint([...b.classes],b.value,b.combos,b.changed)||b.changed}}
       onClick={e=>{if(displayView!=="weights"){setSelected(c);setInspector(true)}
         else if(e.detail===0){startStroke(c);drag.current=null}}} onContextMenu={e=>{e.preventDefault();setSelected(c);setInspector(true)}}>{c}<small>{displayView==="weights"?cell?.original?fmt(cell.available,1):"":state==="none"?"":state==="blocked"||state==="incompatible"?"×":state==="pending"?"—":fmt((v??0)*100,0)+"%"}</small></button>})}</div></div>
     <div className="rl-totals" title={dist?tr("Unweighted source / available combos","Число конкретных комбинаций: исходное / доступное")+": "+dist.original_count+" / "+dist.available_count:""}>{dist?<><span>{tr("Source","Исходный")} <b>{fmt(dist.original_weight,1)}</b></span><span>{tr("Available","Доступно")} <b>{fmt(dist.available_weight,1)}</b> / {dist.legal}</span><b>{fmt(dist.legal?dist.available_weight/dist.legal*100:null,1)}%</b></>:tr("Checking…","Проверка…")}</div>
     {d?.key===key&&d.error&&<small role="alert">{local(d.error,ru)}</small>}
-    <div className="rl-controls rl-top"><label>{tr("Top","Топ")} <input type="range" min={0} max={100} step={.5} value={percent} onChange={e=>setPercent(+e.target.value)} aria-label={tr("Top percentage slider","Слайдер топ %")}/></label><input aria-label={tr("Top percentage","Топ %")} type="number" min={0} max={100} value={percent} onChange={e=>setPercent(Math.max(0,Math.min(100,+e.target.value)))}/>%<select aria-label={tr("Ranking criterion","Критерий ранжирования")} value={criterion} onChange={e=>setCriterion(e.target.value)}><option value="chen">Chen</option><option value="random">{tr("vs random","vs случайной")}</option><option value="opponent">{tr("vs player","vs диапазона")}</option></select>{criterion==="opponent"&&<select value={rankOpponent===active?ranges.findIndex((_,i)=>i!==active):rankOpponent} onChange={e=>setRankOpponent(+e.target.value)}>{ranges.map((_,i)=>i===active?null:<option key={i} value={i}>{cn(i)}</option>)}</select>}<button className="btn" disabled={rankBusy} title={tr("Ranking, not strategy","Ранжирование, не стратегия")} onClick={()=>void setTop()}>{tr("Apply","Применить")}</button><button className="btn" onClick={()=>setTextOpen(true)}>{tr("Range text","Текст")}</button></div>
+    <div className="rl-controls rl-top"><label>{tr("Top","Топ")} <input type="range" min={0} max={100} step={.5} value={percent} onChange={e=>setPercent(+e.target.value)} aria-label={tr("Top percentage slider","Слайдер топ %")}/></label><input aria-label={tr("Top percentage","Топ %")} type="number" min={0} max={100} value={percent} onChange={e=>setPercent(Math.max(0,Math.min(100,+e.target.value)))}/>%<select aria-label={tr("Ranking criterion","Критерий ранжирования")} value={criterion} onChange={e=>setCriterion(e.target.value)}><option value="chen">Chen</option><option value="random">{tr("vs random","vs случайной")}</option><option value="opponent">{tr("vs player","vs диапазона")}</option></select>{criterion==="opponent"&&<select value={rankOpponent===active?ranges.findIndex((_,i)=>i!==active):rankOpponent} onChange={e=>setRankOpponent(+e.target.value)}>{ranges.map((_,i)=>i===active?null:<option key={i} value={i}>{cn(i)}</option>)}</select>}<button className="btn" disabled={rankBusy} title={tr("Ranking, not strategy","Ранжирование, не стратегия")} onClick={()=>void setTop()}>{tr("Apply","Применить")}</button><button className="btn" onClick={()=>{textEditing.current=false;setTextOpen(true)}}>{tr("Range text","Текст")}</button></div>
     <div className="rl-caption">{displayView==="category"?tr("Cell % = share of this class matching the category · Click for suits","% в ячейке — доля класса в категории · Клик — масти"):displayView==="equity"?tr("Conditional equity · × blocked or incompatible · — no sample","Equity класса · × блок или несовместимость · — нет выборки"):tr("Weighted combos · Click again to remove · Drag to paint · Right-click for suits","Взвеш. комбинации · Повторный клик снимает вес · ПКМ — масти")}</div>
    </section>
    <section className="rl-detail">
