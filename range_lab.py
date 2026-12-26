@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from ctypes import POINTER, c_int
 from functools import lru_cache
 from itertools import accumulate, combinations, product
-from math import comb, isfinite, prod, sqrt, log
+from math import comb, isfinite, prod, sqrt, log, exp
 from random import Random
 import re
 
@@ -72,7 +72,7 @@ def parse(text):
 def export(weights):
     parts=[]
     def item(key,w):
-        return key if w==1 else f'{key}:{w*100:.12g}'
+        return key if w==1 else f'{key}:{w*100:.17g}'
     for cls,pairs in BY_CLASS.items():
         vals=[weights[p] for p in pairs]
         # Uniform classes compact; nonuniform classes explicit, no zero overrides necessary.
@@ -114,7 +114,7 @@ def classify(pair,board,blocked=()):
     cards=(*pair,*board); score=partial_rank()(len(cards),(c_int*len(cards))(*cards))
     made=MADE[score>>20]; h=[c//4 for c in pair]; b=[c//4 for c in board]
     counts=Counter(c//4 for c in cards); bc=Counter(b)
-    structure=made; tags=[]; kicker=None; kicker_type=None
+    structure=made; tags=[]; kicker=None; kicker_type=None; straight_outs=[]; flush_outs=[]
     if made=='pair':
         p=max(r for r,n in counts.items() if n==2)
         if h[0]==h[1]:
@@ -139,25 +139,30 @@ def classify(pair,board,blocked=()):
         suits=Counter(c%4 for c in cards)
         for u,n in suits.items():
             if any(c%4==u for c in pair):
-                if n==4 and any(c%4==u for c in unseen): tags.append('flush_draw')
+                if n==4 and any(c%4==u for c in unseen):
+                    tags.append('flush_draw');flush_outs.extend(DECK[c] for c in sorted(unseen) if c%4==u)
                 elif len(board)==3 and n==3 and sum(c%4==u for c in unseen)>=2: tags.append('backdoor_flush')
         ranks=set(h+b); hole=set(h)-set(b)
-        missing=set()
+        missing=set(); structural=set()
         backdoor=False
         if not any(run<=ranks for run in RUNS):
             for run in RUNS:
                 if not hole.intersection(run): continue
                 miss=run-ranks
-                if len(miss)==1 and miss<=live_ranks: missing.update(miss)
+                if len(miss)==1:
+                    structural.update(miss)
+                    if miss<=live_ranks:missing.update(miss)
                 elif len(board)==3 and len(miss)==2 and miss<=live_ranks: backdoor=True
-            if len(missing)==1: tags.append('gutshot')
-            elif len(missing)>=2:
-                # Eight-out property; distinguish contiguous open-end from double gutters.
-                open_end=any(set(range(i,i+4))<=ranks and {i-1,i+4}<=missing for i in range(1,9)) or ({0,1,2,3}<=ranks and {12,4}<=missing)
-                tags.append('multi_rank_draw' if len(missing)>2 else 'open_ended' if open_end else 'double_gutshot')
+            if missing:
+                straight_outs=[DECK[c] for c in sorted(unseen) if c//4 in missing]
+                if len(structural)==1: tags.append('gutshot')
+                else:
+                    # Structural type stays stable when an entire completion rank is dead.
+                    open_end=any(set(range(i,i+4))<=ranks and {i-1,i+4}<=structural for i in range(1,9)) or ({0,1,2,3}<=ranks and {12,4}<=structural)
+                    tags.append('multi_rank_draw' if len(structural)>2 else 'open_ended' if open_end else 'double_gutshot')
             elif backdoor: tags.append('backdoor_straight')
         if 'flush_draw' in tags and any(t in tags for t in ('gutshot','open_ended','double_gutshot','multi_rank_draw')):tags.append('combo_draw')
-    return made,structure,tags,kicker,kicker_type
+    return made,structure,tags,kicker,kicker_type,straight_outs,flush_outs
 
 def distribution(text,board=(),dead=()):
     board,blocked=known(board,dead); weights=parse(text)
@@ -165,13 +170,13 @@ def distribution(text,board=(),dead=()):
     for cls,pairs in BY_CLASS.items():
         entries=[]
         for pair in pairs:
-            w=weights[pair]; live=not blocked.intersection(pair); m=st=None; tags=[]; kicker=None; kicker_type=None
+            w=weights[pair]; live=not blocked.intersection(pair); m=st=None; tags=[]; kicker=None; kicker_type=None; straight_outs=[]; flush_outs=[]
             if live and w and board:
-                m,st,tags,kicker,kicker_type=classify(pair,board,blocked)
+                m,st,tags,kicker,kicker_type,straight_outs,flush_outs=classify(pair,board,blocked)
                 if kicker_type:kickers[kicker_type]+=w
                 made[m]+=w;structures[st]+=w
                 for tag in tags:draws[tag]+=w
-            row=dict(combo=combo_name(pair),cls=cls,weight=w,available=live,made=m,structure=st,tags=tags,kicker=kicker,kicker_type=kicker_type)
+            row=dict(combo=combo_name(pair),cls=cls,weight=w,available=live,made=m,structure=st,tags=tags,kicker=kicker,kicker_type=kicker_type,straight_outs=straight_outs,flush_outs=flush_outs)
             entries.append(row);rows.append(row)
         classes[cls]=dict(original=sum(x['weight'] for x in entries),available=sum(x['weight'] for x in entries if x['available']),legal=sum(x['available'] for x in entries))
     original=sum(weights.values()); available=sum(r['weight'] for r in rows if r['available'])
@@ -180,7 +185,7 @@ def distribution(text,board=(),dead=()):
                 original_count=sum(v>0 for v in weights.values()),available_count=sum(r['weight']>0 and r['available'] for r in rows),
                 legal=comb(52-len(blocked),2) if len(blocked)<=50 else 0,made=stats(made),draws=stats(draws),structures=stats(structures),kickers=stats(kickers))
 
-def calculate(ranges,board=(),dead=(),samples=20000,seed=1,cancelled=lambda:False):
+def calculate(ranges,board=(),dead=(),samples=20000,seed=1,cancelled=lambda:False,*,force_mc=False):
     if not 2<=len(ranges)<=9:raise ValueError('Need 2–9 ranges')
     if type(samples) is not int or not 1000<=samples<=200000:raise ValueError('Samples 1000–200000')
     board,blocked=known(board,dead); future=5-len(board)
@@ -203,7 +208,8 @@ def calculate(ranges,board=(),dead=(),samples=20000,seed=1,cancelled=lambda:Fals
     if remaining<future:raise ValueError('Not enough cards for a board')
     upper=prod(map(len,groups))*comb(remaining,future)
     table_mode=len(groups)==2 and not board and not dead and prod(map(len,groups))<=10000 and table() is not None
-    exact=table_mode or upper<=150000
+    exact=not force_mc and (table_mode or upper<=150000)
+    if force_mc:table_mode=False
     n=len(groups); rng=Random(seed); rank=evaluator(); arr=c_int*7; deck=[i for i in range(52) if i not in blocked]
     mass=0.; outcomes=0; acc=[[0.,0.,0.,0.] for _ in groups]; per=[defaultdict(lambda:[0.,0.,0.,0]) for _ in groups]
     def disjoint(pairs):
@@ -218,12 +224,24 @@ def calculate(ranges,board=(),dead=(),samples=20000,seed=1,cancelled=lambda:Fals
     def visit(pairs,reveal,w):
         scores=[rank(arr(*p,*board,*reveal)) for p in pairs]; best=max(scores); k=scores.count(best)
         add(pairs,[1/k if s==best else 0. for s in scores],w,k)
-    if exact:
+    # Small joint spaces are enumerated independent of board cost. Log scale
+    # preserves feasible deals whose raw products would underflow.
+    def assignments():
+        found=[]
         for i,entries in enumerate(product(*groups)):
-            if i%64==0 and cancelled():raise ValueError('Cancelled')
+            if i%128==0 and cancelled():raise ValueError('Cancelled')
             pairs,weights=zip(*entries);used=disjoint(pairs)
-            if used is None:continue
-            w=prod(weights)
+            if used is not None:found.append((pairs,used,sum(log(w) for w in weights)))
+        if not found:raise ValueError('No disjoint deals support these ranges')
+        maximum=max(x[2] for x in found)
+        return [(p,u,exp(w-maximum)) for p,u,w in found]
+    def pick(values,cdf):
+        return values[min(len(values)-1,bisect_right(cdf,rng.random()*cdf[-1]))]
+    if exact:
+        feasible=assignments()
+        for pairs,used,w in feasible:
+            if not w:continue
+            if cancelled():raise ValueError('Cancelled')
             if table_mode:
                 counts=lookup((*pairs[0],*pairs[1]))
                 if counts is None:raise ValueError('Exact preflop table unavailable')
@@ -235,21 +253,56 @@ def calculate(ranges,board=(),dead=(),samples=20000,seed=1,cancelled=lambda:Fals
                 if outcomes%128==0 and cancelled():raise ValueError('Cancelled')
                 visit(pairs,reveal,w)
     else:
-        cumulative=[tuple(accumulate(w for _,w in g)) for g in groups]
-        for i in range(max(50000,samples*50)):
-            if i%128==0 and cancelled():raise ValueError('Cancelled')
-            pairs=tuple(g[bisect_right(cs,rng.random()*cs[-1])][0] for g,cs in zip(groups,cumulative))
-            used=disjoint(pairs)
-            if used is None:continue
-            visit(pairs,rng.sample([c for c in deck if c not in used],future),1.)
-            if outcomes==samples:break
-        if outcomes<samples:raise ValueError('Too few compatible deals')
+        def sample_joint(pairs,used):visit(pairs,rng.sample([c for c in deck if c not in used],future),1.)
+        # For sparse ranges sample the exact conditioned joint distribution,
+        # not a sequential renormalization (which is biased).
+        if prod(map(len,groups))<=50000:
+            feasible=assignments(); cdf=tuple(accumulate(w for _,_,w in feasible))
+            for i in range(samples):
+                if i%128==0 and cancelled():raise ValueError('Cancelled')
+                pairs,used,_=pick(feasible,cdf);sample_joint(pairs,used)
+        else:
+            scales=[max(w for _,w in g) for g in groups]
+            cumulative=[tuple(accumulate(w/scale for _,w in g)) for g,scale in zip(groups,scales)]
+            for i in range(max(50000,samples*50)):
+                if i%128==0 and cancelled():raise ValueError('Cancelled')
+                pairs=tuple(pick(g,cs)[0] for g,cs in zip(groups,cumulative))
+                used=disjoint(pairs)
+                if used is not None:sample_joint(pairs,used)
+                if outcomes==samples:break
+                # Large HU with very rare compatibility: direct conditioned draw.
+                if i==2047 and outcomes<16 and n==2:
+                    left=[]; right_by={}
+                    for j,(p,w) in enumerate(groups[0]):
+                        if j%16==0 and cancelled():raise ValueError('Cancelled')
+                        compatible=[(q,v) for q,v in groups[1] if not set(p).intersection(q)]
+                        if compatible:
+                            scale=max(v for _,v in compatible); cdf=tuple(accumulate(v/scale for _,v in compatible))
+                            right_by[p]=(compatible,cdf)
+                            left.append((p,log(w)+log(scale)+log(cdf[-1])))
+                    if not left:raise ValueError('No disjoint deals support these ranges')
+                    peak=max(w for _,w in left);lcdf=tuple(accumulate(exp(w-peak) for _,w in left))
+                    while outcomes<samples:
+                        if outcomes%128==0 and cancelled():raise ValueError('Cancelled')
+                        p,_=pick(left,lcdf); g,cdf=right_by[p]; q,_=pick(g,cdf)
+                        sample_joint((p,q),set(p+q))
+                    break
+            if outcomes<samples:raise ValueError('Too few compatible deals')
     if not mass:raise ValueError('No disjoint deals support these ranges')
     def se(a,m,k): return None if exact or k<2 else sqrt(max(0,(a[2]/m-(a[0]/m)**2)/(k-1)))
     players=[]
     for a,by,group in zip(acc,per,groups):
         eq=a[0]/mass
+        def row(b):
+            if not b or not b[1]:return dict(equity=None,probability=0.,samples=0,stderr=None,bound95=None)
+            return dict(equity=b[0]/b[1],probability=b[1]/mass,samples=b[3],stderr=se(b,b[1],b[3]),
+                        bound95=None if exact else sqrt(log(40)/(2*b[3])))
+        classes=defaultdict(lambda:[0.,0.,0.,0])
+        for p,b in by.items():
+            target=classes[label(p)]
+            for j,v in enumerate(b):target[j]+=v
         players.append(dict(equity=eq,win=a[1]/mass,tie=a[2]/mass,loss=max(0.,1-(a[1]+a[2])/mass),
                             stderr=None if exact else sqrt(max(0,(a[3]/mass-eq**2)/(outcomes-1))),
-                            combos=[dict(combo=combo_name(p),equity=by[p][0]/by[p][1],samples=by[p][3],stderr=se(by[p],by[p][1],by[p][3])) if p in by else dict(combo=combo_name(p),equity=None,samples=0,stderr=None) for p,_ in group]))
+                            classes={c:row(classes.get(c)) for c in {label(p) for p,_ in group}},
+                            combos=[dict(combo=combo_name(p),**row(by.get(p))) for p,_ in group]))
     return dict(method='exact' if exact else 'Monte Carlo',iterations=outcomes,seed=None if exact else seed,players=players,table=table_mode,bound95=None if exact else sqrt(log(40)/(2*outcomes)))
