@@ -42,3 +42,16 @@ export function categoryRank(name:string){
  const index=categoryOrder.indexOf(name);
  return index<0?categoryOrder.length:index;
 }
+
+export function cardInput(text:string):string[]{
+ const compact=text.replace(/[,\s]+/g,"");
+ if(!compact)return [];
+ if(!/^(?:[2-9TJQKA][cdhs])+$/i.test(compact))return [compact];
+ return compact.match(/../g)!.map(c=>c[0].toUpperCase()+c[1].toLowerCase());
+}
+export function changeSlot(current:string[],index:number,next:string,blocked:string[]){
+ if(index<0||index>current.length||!card.test(next)||blocked.includes(next)||current.includes(next))return current;
+ const updated=[...current];
+ updated[index]=next;
+ return updated;
+}

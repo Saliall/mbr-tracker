@@ -43,3 +43,13 @@ test('consistent poker order with backdoors and unknown labels last',()=>{
   assert.deepEqual([...expected].reverse().sort((a,b)=>categoryRank(a)-categoryRank(b)),expected);
  }
 });
+
+import {cardInput,changeSlot} from '../../src/rangeLabUI.ts';
+test('slot replacement preserves street order, refuses duplicates and dead cards',()=>{
+ const board=cardInput('jh9H, 4c 2D QS');
+ assert.deepEqual(board,['Jh','9h','4c','2d','Qs']);
+ assert.deepEqual(changeSlot(board,3,'7h',[]),['Jh','9h','4c','7h','Qs']);
+ assert.deepEqual(changeSlot(board.slice(0,4),4,'7s',[]),['Jh','9h','4c','2d','7s']);
+ for(const c of ['2d','9h','Ks'])assert.equal(changeSlot(board,3,c,['Ks']),board);
+ assert.equal(validSelection('board',cardInput('Jh9h4c!')),false);
+});

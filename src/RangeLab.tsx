@@ -1,5 +1,5 @@
 import {Undo2,Redo2} from "lucide-react";
-import {categoryRank,historyFor,editRange,stepRange,strokeWeight,exactHand,toggleCard,validSelection,type CardPickerKind} from "./rangeLabUI";
+import {cardInput,changeSlot,categoryRank,historyFor,editRange,stepRange,strokeWeight,exactHand,toggleCard,validSelection,type CardPickerKind} from "./rangeLabUI";
 import {RangeLibrary} from "./RangeLibrary";
 import {useEffect,useRef,useState} from "react";
 import {call,desktop} from "./data";
@@ -118,13 +118,36 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
  async function compact(){try{const value=await call<string>("range_lab",{action:"normalize",range:ranges[active]});if(currentKey.current===key)assign(value)}catch(e){setD({key,error:String(e)})}}
  const hero=exactHand(ranges[0]??"");
  const pickerBlocked=picker==="hero"?[...cards(board),...cards(dead),...ranges.slice(1).flatMap(exactHand)]:picker==="board"?[...cards(dead),...ranges.flatMap(exactHand)]:[...cards(board),...ranges.flatMap(exactHand)];
- function openPicker(kind:CardPickerKind){const cs=kind==="hero"?hero:cards(kind==="board"?board:dead);setDraft(cs);setCardText(cs.join(" "));setPicker(kind)}
- function applyCards(){if(!picker||!validSelection(picker,draft)||draft.some(c=>pickerBlocked.includes(c)))return;
-  if(picker==="hero"){if(draft.join("")!==hero.join(""))change(draft.join(""),0);
-    if(!draft.length)setActive(0);
-    else if(active===0&&!ranges[1].trim())setActive(1)}
-  else if(picker==="board"){setBoard(draft.join(" "));setHighlight("");setHover("");if(view==="category")setView("weights")}else setDead(draft.join(" "));
-  setPicker(null);
+ const [slot,setSlot]=useState<number|null>(null);
+ function openPicker(kind:CardPickerKind,element?:EventTarget){
+   const cs=kind==="hero"?hero:cards(kind==="board"?board:dead);
+   const index=element instanceof HTMLElement&&element.parentElement?.classList.contains("rl-cardstrip")
+     ?Array.from(element.parentElement.children).indexOf(element):-1;
+   const quick=index>=0&&(index<cs.length||(kind==="board"&&cs.length>=3&&index===cs.length));
+   setSlot(quick?index:null);setDraft(cs);setCardText(cs.join(" "));setPicker(kind);
+ }
+ function stage(cs:string[]){
+   setSlot(null);setDraft(cs);setCardText(cs.join(" "));
+ }
+ function applyCards(cs:string[]){
+   if(!picker||!validSelection(picker,cs)||cs.some(c=>pickerBlocked.includes(c)))return;
+   if(picker==="hero"){
+     if(cs.join("")!==hero.join(""))change(cs.join(""),0);
+     if(!cs.length)setActive(0);
+     else if(active===0&&!ranges[1].trim())setActive(1);
+   }else if(picker==="board"){
+     if(cs.join(" ")!==board){
+       setBoard(cs.join(" "));setHighlight("");setHover("");
+       if(view==="category")setView("weights");
+     }
+   }else setDead(cs.join(" "));
+   setPicker(null);
+ }
+ function pickCard(c:string){
+   if(slot!==null&&!draft.includes(c)){
+     const updated=changeSlot(draft,slot,c,pickerBlocked);
+     if(updated!==draft)applyCards(updated);
+   }else stage(toggleCard(draft,c,pickerBlocked,picker==="hero"?2:picker==="board"?5:52));
  }
  const effectiveHighlight=hover||highlight,displayView=hover?"category":view;
  const workspace=useRef<HTMLElement|null>(null);
@@ -167,8 +190,8 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
   </header>
   {context&&snapshotOpen&&<div className="rl-popover rl-snapshot"><div className="rl-pop-head"><strong>{tr("Decision snapshot","Состояние решения")}</strong><button className="btn" onClick={()=>setSnapshotOpen(false)}>×</button></div><div className="rl-seats">{context.seats.map(s=><span key={s.name}>{s.name} {s.position??"—"} · {s.stack??"—"} {s.folded?tr("folded","фолд"):""}</span>)}</div><h4>{tr("Previous actions","Предыдущие действия")}</h4>{context.actions.map((a,i)=><div key={i}>{ru?actionRu[a.street]??a.street:a.street} · {a.player??""} {ru?actionRu[a.kind]??a.kind:a.kind} {a.amount??""}</div>)}</div>}
   <div className="rl-board">
-   <div className="rl-cardgroup"><div className="rl-cardgroup-label">Hero <small>{hero.length?tr("Hand","Рука"):ranges[0].trim()?tr("Range","Диапазон"):tr("Optional","Не задана")}</small></div><button className="rl-cardstrip" aria-label={tr("Hero cards","Карты Hero")} onClick={()=>openPicker("hero")}>{[0,1].map(i=>hero[i]?<Card key={i} card={hero[i]}/>:<span className="rl-slot" key={i}>+</span>)}</button></div>
-   <div className="rl-cardgroup rl-boardgroup"><div className="rl-cardgroup-label">{tr("Board","Борд")} <small>{currentStreet}</small></div><button className="rl-cardstrip" aria-label={tr("Board cards","Карты борда")} onClick={()=>openPicker("board")}>{Array.from({length:5},(_,i)=>cards(board)[i]?<Card key={i} card={cards(board)[i]}/>:<span className={"rl-slot "+(i===3?"rl-turn":i===4?"rl-river":"")} key={i}>{i===3?"T":i===4?"R":"+"}</span>)}</button></div>
+   <div className="rl-cardgroup"><div className="rl-cardgroup-label">Hero <small>{hero.length?tr("Hand","Рука"):ranges[0].trim()?tr("Range","Диапазон"):tr("Optional","Не задана")}</small></div><button className="rl-cardstrip" aria-label={tr("Hero cards","Карты Hero")} title={tr("Click a card to replace it","Нажмите карту для быстрой замены")} onClick={e=>openPicker("hero",e.target)}>{[0,1].map(i=>hero[i]?<Card key={i} card={hero[i]}/>:<span className="rl-slot" key={i}>+</span>)}</button></div>
+   <div className="rl-cardgroup rl-boardgroup"><div className="rl-cardgroup-label">{tr("Board","Борд")} <small>{currentStreet}</small></div><button className="rl-cardstrip" aria-label={tr("Board cards","Карты борда")} title={tr("Click a card to replace it","Нажмите карту для быстрой замены")} onClick={e=>openPicker("board",e.target)}>{Array.from({length:5},(_,i)=>cards(board)[i]?<Card key={i} card={cards(board)[i]}/>:<span className={"rl-slot "+(i===3?"rl-turn":i===4?"rl-river":"")} key={i}>{i===3?"T":i===4?"R":"+"}</span>)}</button></div>
    <div className="rl-cardgroup rl-deadgroup"><div className="rl-cardgroup-label">{tr("Dead cards","Мёртвые карты")} <small>{cards(dead).length}</small></div><button className="rl-cardstrip" aria-label={tr("Dead cards","Мёртвые карты")} onClick={()=>openPicker("dead")}>{cards(dead).slice(0,4).map(c=><Card key={c} card={c}/>)}{cards(dead).length>4&&<span>+{cards(dead).length-4}</span>}<span className="rl-slot">+</span></button></div>
    <div className="rl-playerbar" aria-label={tr("Participants","Участники")}>{ranges.map((_,i)=><span key={i} className="rl-player"><button className="btn" aria-pressed={i===active} onClick={()=>{setActive(i);setSelected("");setHover("");drag.current=null}} title={title(i)}><i style={{background:palette[i]}}/>{cn(i)}{result&&<b>{fmt(result.players[i]?.equity*100,1)}%</b>}</button>{i>=2&&<button className="rl-remove" title={tr("Remove player","Убрать игрока")} onClick={()=>{setEdits(v=>v.filter((_,j)=>i!==j));setLabels(v=>v.filter((_,j)=>i!==j));setActive(a=>a===i?0:a>i?a-1:a);setRankOpponent(a=>a===i?0:a>i?a-1:a)}}>×</button>}</span>)}{ranges.length<9&&<button className="btn" aria-label={tr("Add player","Добавить игрока")} onClick={()=>{setEdits(v=>[...v,historyFor("")]);setLabels(v=>Array.from({length:ranges.length+1},(_,i)=>v[i]??playerName(i)));setActive(ranges.length)}}>+</button>}</div>
   </div>
@@ -226,9 +249,26 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
    </section>
   </div>
   {picker&&<div className="rl-tool-shade" onMouseDown={e=>{if(e.target===e.currentTarget)setPicker(null)}}><div role="dialog" className="rl-popover rl-picker" aria-label={tr("Choose cards","Выбор карт")}>
-   <div className="rl-pop-head"><strong>{picker==="board"?tr("Board","Борд"):picker==="hero"?"Hero":tr("Dead cards","Мёртвые карты")}</strong><button className="btn" onClick={()=>setPicker(null)}>×</button></div><div className="rl-picker-current">{draft.map(c=><button key={c} onClick={()=>{const v=draft.filter(x=>x!==c);setDraft(v);setCardText(v.join(" "))}}><Card card={c}/></button>)}{!draft.length&&<small>{tr("No cards selected","Карты не выбраны")}</small>}</div>
-   <div className="rl-deck">{deck.map(c=><button type="button" key={c} aria-label={c} aria-pressed={draft.includes(c)} disabled={!draft.includes(c)&&(pickerBlocked.includes(c)||draft.length>=(picker==="hero"?2:picker==="board"?5:52))} onClick={()=>{const v=toggleCard(draft,c,pickerBlocked,picker==="hero"?2:picker==="board"?5:52);setDraft(v);setCardText(v.join(" "))}}><Card card={c}/></button>)}</div>
-   <div className="rl-controls"><label>{tr("Card text","Карты")} <input aria-label={tr("Card text","Текст карт")} value={cardText} onChange={e=>{setCardText(e.target.value);setDraft(cards(e.target.value))}}/></label><button className="btn" onClick={()=>{setDraft([]);setCardText("")}}>{tr("Clear","Очистить")}</button><button className="btn primary" disabled={!validSelection(picker,draft)||draft.some(c=>pickerBlocked.includes(c))} onClick={applyCards}>{tr("Apply","Применить")}</button></div>
+   <div className="rl-pop-head"><strong>{picker==="board"?tr("Board","Борд"):picker==="hero"?"Hero":tr("Dead cards","Мёртвые карты")}</strong><button className="btn" onClick={()=>setPicker(null)}>×</button></div>
+   <div className="rl-picker-current">
+    {draft.map((c,i)=><button key={i} title={tr("Remove card","Убрать карту")} data-target={slot===i}
+     onClick={()=>stage(draft.filter((_,j)=>i!==j))}>{deck.includes(c)?<Card card={c}/>:<span>?</span>}</button>)}
+    {slot===draft.length&&<span className="rl-slot">{slot===3?"T":"R"}</span>}
+    {!draft.length&&<small>{picker==="hero"&&ranges[0].trim()?tr("A hand replaces Player 1’s range","Рука заменит диапазон игрока 1"):tr("No cards selected","Карты не выбраны")}</small>}
+    {slot!==null&&<button className="btn" onClick={()=>setSlot(null)}>{tr("Edit all","Изменить все")}</button>}
+   </div>
+   {slot!==null&&<small className="rl-quick-note">{slot===draft.length?tr("Pick the next card to apply immediately","Выберите следующую карту — она сразу появится на борде"):tr("A new card immediately replaces the outlined card","Новая карта сразу заменит выделенную")}</small>}
+   <div className="rl-deck">{deck.map(c=><button type="button" key={c} aria-label={c} aria-pressed={draft.includes(c)}
+    disabled={!draft.includes(c)&&(pickerBlocked.includes(c)||(slot===null&&draft.length>=(picker==="hero"?2:picker==="board"?5:52)))}
+    onClick={()=>pickCard(c)}><Card card={c}/></button>)}</div>
+   <div className="rl-controls"><label>{tr("Card text","Карты")} <input aria-label={tr("Card text","Текст карт")} value={cardText}
+    onChange={e=>{setSlot(null);setCardText(e.target.value);setDraft(cardInput(e.target.value))}}
+    onKeyDown={e=>{if(e.key==="Enter")applyCards(draft)}}/></label>
+    <button className="btn" onClick={()=>stage([])}>{tr("Clear","Очистить")}</button>
+    <button className="btn primary" disabled={!validSelection(picker,draft)||draft.some(c=>pickerBlocked.includes(c))} onClick={()=>applyCards(draft)}>{tr("Apply","Применить")}</button>
+    {draft.some(c=>pickerBlocked.includes(c))?<small role="alert">{tr("Card already in use","Карта уже занята")}</small>:
+     !validSelection(picker,draft)&&<small role="alert">{picker==="board"?tr("Use 0, 3, 4 or 5 distinct cards","Нужно 0, 3, 4 или 5 разных карт"):picker==="hero"?tr("Use two distinct cards","Выберите две разные карты"):tr("Check cards","Проверьте карты")}</small>}
+   </div>
   </div></div>}
   {inspector&&<div className="rl-tool-shade" onMouseDown={e=>{if(e.target===e.currentTarget)setInspector(false)}}><div className="rl-popover rl-inspector" role="dialog" aria-label={tr("Suit combinations","Мастевые комбинации")}><div className="rl-pop-head"><strong>{selected} · {tr("Suits & weights","Масти и веса")}</strong><button className="btn" onClick={()=>setInspector(false)}>×</button></div><div className="rl-controls rl-class-weights"><span>{tr("Whole class","Весь класс")}</span>
     {[0,25,50,75,100].map(w=><button className="btn" key={w} aria-pressed={!!current.length&&current.every(c=>c.weight===w/100)} onClick={()=>paint([selected],w/100)}>{w}%</button>)}</div>
