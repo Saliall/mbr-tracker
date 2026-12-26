@@ -180,6 +180,14 @@ class Gate:
                 click('.profile-hand-pane .profile-replay-start')
                 wait(q('.hr-report'))
                 assert js(q('.hr-report')+".textContent.includes('До решения')")
+                wait(q('.ix-list-item[aria-current="true"]'))
+                for row in (1, 0):
+                    selector=f'.ix-list-item[data-hand-index="{row}"]'
+                    click(selector)
+                    wait(q(selector+'[aria-current="true"]')+'&&'+q('.hr-report'))
+                    assert not js(q('.ix-list-primary strong')+"||"+q('.ix-list-secondary .cards'))
+                wait(q('.hr-decision-center'))
+                assert js(q('.hr-decision-center')+'.getBoundingClientRect().top>='+q('.hr-arena')+'.getBoundingClientRect().bottom')
                 assert not js(q('.hr-events [data-event-kind="raises"]')+"||"+q('.ix-list-secondary .cards'))
                 snap('10-decision')
                 before=js(q('.hr-controls input')+'.value')

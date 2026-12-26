@@ -200,9 +200,6 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
             <div className="hr-street">{t(streetNames[frame.street])}</div>
             <div className="hr-board" role="group" aria-label={t("Board")}><Cards list={frame.board} /></div>
             <div className="hr-pot" data-pot={frame.pot} title={t("Street bets are included in the total pot.")}><span>{t("Pot")}</span> <strong aria-label={t("Current pot")}>{amount(frame.pot)}</strong></div>
-            {decision&&<div className="hr-decision-center" data-call={decision.call} data-odds={decision.odds??undefined} data-eligible-pot={decision.eligible_pot??undefined}>
-              <span>{t("To call")} <b>{amount(decision.call)}</b></span><span title={decision.eligible_pot==null?t("Not available"):t("Eligible pot after call")+": "+amount(decision.eligible_pot)}>{t("Pot odds · required equity")} <b>{decision.odds==null?"—":percent(decision.odds)}</b></span>
-            </div>}
             <div className="hr-bank" aria-label={t("Collected pot")} data-bank={display.bank}>
               {bankLayers?bankLayers.map((value,i)=><ChipPile key={i} kind="bank" value={value} amount={amount} label={i===0?t("Main pot"):t("Side pot")+" "+i}/>):<ChipPile kind="bank" value={display.bank} amount={amount}/>}
               {!bankLayers&&<small>{t("Collected pot")}{display.bank===0?" · "+amount(0):""}</small>}
@@ -227,7 +224,7 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
                       : frame.shown_cards?.[name]?.length ? <Cards list={frame.shown_cards[name]} backCount={p.folded?0:Math.max(0,2-frame.shown_cards[name].length)} /> : !p.folded ? <Cards list={[]} backCount={2} /> : null}
                   </div>
                 ) : null}
-                <div className="hr-seat-name" title={name}><span>{position || "—"}</span><strong>{name}</strong></div>
+                <div className="hr-seat-name" title={name}>{position!==name&&<span>{position || "—"}</span>}<strong>{name}</strong></div>
                 <div className="hr-stack" title={amount(p.stack)}>{amount(p.stack)}</div>
                 <div className="hr-seat-note">
                   {p.folded ? <span>{t("Fold")}</span>
@@ -248,8 +245,13 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
         </div></div>
 
         <div className="hr-playback">
-          <div className="hr-streets" role="group" aria-label={t("Go to street")}>
-            {jumps.map(({i,street})=><button key={street} className="btn" aria-pressed={frame.street===street} onClick={()=>seek(i)}>{t(streetNames[street])}</button>)}
+          <div className="hr-street-row">
+            <div className="hr-streets" role="group" aria-label={t("Go to street")}>
+              {jumps.map(({i,street})=><button key={street} className="btn" aria-pressed={frame.street===street} onClick={()=>seek(i)}>{t(streetNames[street])}</button>)}
+            </div>
+            {decision&&<div className="hr-decision-center" data-call={decision.call} data-odds={decision.odds??undefined} data-eligible-pot={decision.eligible_pot??undefined}>
+              <span>{t("To call")} <b>{amount(decision.call)}</b></span><span title={decision.eligible_pot==null?t("Not available"):t("Eligible pot after call")+": "+amount(decision.eligible_pot)}>{t("Pot odds · required equity")} <b>{decision.odds==null?"—":percent(decision.odds)}</b></span>
+            </div>}
           </div>
           <div className="hr-controls ix-transport" role="group" aria-label={t("Playback controls")}>
             <button className="icon" aria-label={t("First step")} title={t("First step")} disabled={index === 0} onClick={() => seek(0)}><SkipBack /></button>

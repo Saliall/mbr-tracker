@@ -394,7 +394,7 @@ export default function App() {
 
         {selected&&!analysisFromReplay&&<FloatingReplay practice={!!selected.selection?.practiceStat||!!reviewStat(selected.selection)} close={()=>choose(undefined)}>
           <Replay key={JSON.stringify([refresh,data.database,selected.selection?.practiceStat&&selectionIdentity(selected.selection)])} hand={selected} moment={selected.moment}
-            backLabel={selected.from} back={()=>{go(selected.from);choose(undefined);}} selection={selected.selection}
+            backLabel={selected.from==="Player Profile"?"Statistics":selected.from} back={()=>{go(selected.from);choose(undefined);}} selection={selected.selection}
             onNeighbor={(id,_handStage,selection,moment)=>choose({id,from:selected.from,selection,moment})}
             onLookup={id=>choose({id,from:selected.from})}
             onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,selection:replaySelectionAt(selected,id),moment:{action,street},scroll:window.scrollY});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />

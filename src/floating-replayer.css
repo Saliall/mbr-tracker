@@ -25,7 +25,9 @@
 .floating-replayer .hr-hole .card{width:25px;height:33px;font-size:14px;}
 .floating-replayer .hr-board .card{width:29px;height:37px;font-size:15px;}
 .floating-replayer .hr-center{gap:3px;}
-.floating-replayer .hr-decision-center{display:flex;gap:4px;white-space:nowrap;align-items:center;justify-content:center;}
+.hr-street-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 12px;}
+.floating-replayer .hr-log-head{flex:0 0 34px;min-height:0;height:34px;max-height:34px;}
+.floating-replayer .hr-decision-center{display:flex;flex-wrap:wrap;gap:4px;white-space:nowrap;align-items:center;justify-content:center;}
 .floating-replayer .hr-decision-center span{border:1px solid #587b70;background:#0d2928;border-radius:4px;padding:2px 4px;font-size:10px;color:#c6e7dc;}
 .floating-replayer .hr-decision-center b{color:#e8fbf4;font-size:12px;}
 .floating-replayer .hr-playback{display:flex;flex-direction:column;gap:3px;}
