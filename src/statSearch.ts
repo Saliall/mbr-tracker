@@ -42,14 +42,14 @@ const words:Record<string,string>={
   префлоп:"preflop",постфлоп:"postflop",шоудаун:"showdown",вскрытие:"showdown",
   бет:"bet",ставка:"bet",рейз:"raise",фолд:"fold",колл:"call",кол:"call",чек:"check",лимп:"limp",донк:"donk",
   пуш:"push",shove:"push",jam:"push",оллин:"push",allin:"push",стил:"steal",
-  контбет:"cbet",кбет:"cbet",сбет:"cbet",cb:"cbet",xr:"checkraise",cr:"checkraise",чекрейз:"checkraise",
+  контбет:"cbet",кбет:"cbet",сбет:"cbet",цбет:"cbet",cb:"cbet",xr:"checkraise",cr:"checkraise",чекрейз:"checkraise",
   "3б":"3bet","4б":"4bet","3b":"3bet","4b":"4bet",трибет:"3bet",форбет:"4bet",
 };
 function tokens(input:string) {
   return input.normalize("NFKC").toLowerCase().replace(/ё/g,"е")
     .replace(/[$%]/g,"").replace(/[-‐‑–—_/]/g," ")
     .replace(/\b([34])\s*(?:бет|bet|б|b)(?![a-zа-я])/gu,"$1bet")
-    .replace(/(?:^|\s)(?:c\s*bet|continuation bet|[ск]\s*бет|конт\s*бет)(?=\s|$)/gu," cbet")
+    .replace(/(?:^|\s)(?:c\s*bet|continuation bet|[cскц]\s*бет|конт\s*бет)(?=\s|$)/gu," cbet")
     .replace(/\b(?:x|c) r\b|\bcheck raise\b|чек рейз/g,"checkraise")
     .replace(/\ball in\b|олл? ин/g,"push")
     .split(/[^a-zа-я0-9]+/u).filter(w=>w&&!["vs","to","на","против"].includes(w))
