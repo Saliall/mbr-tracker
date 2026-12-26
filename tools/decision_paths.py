@@ -63,6 +63,12 @@ class Paths:
                              Qt.KeyboardModifier.NoModifier,QPoint(*point))
             QTest.qWait(90)
 
+        def capture(suffix):
+            dest = self.opts.capture
+            if dest:
+                QTest.qWait(260)
+                assert window.grab().save(str(dest.with_name(dest.stem+suffix+dest.suffix)))
+
         def check():
             try:
                 wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
@@ -78,9 +84,7 @@ class Paths:
                         return
                     print("Overview", run(get(".trend-line")+".innerText"), flush=True)
                     assert run("document.documentElement.scrollWidth<=innerWidth")
-                    if self.opts.capture:
-                        QTest.qWait(300)
-                        window.grab().save(str(self.opts.capture))
+                    capture("")
                     click(".trend-practice")
                     hidden = '.hr-practice[data-concealed=true]'
                     wait(get(hidden)+"?.isConnected")
@@ -101,6 +105,7 @@ class Paths:
                     click(".floating-replay-title button:last-child")
                     click(".trend-controls button[aria-expanded]")
                     assert run(get(".trend-table")+"?.querySelectorAll('tbody tr').length") == 2
+                    capture("-contexts")
                     click('.trend-table tbody tr:first-child [data-period="1"]')
                     wait(get(".opportunity-hands .profile-hand-list header")+"?.innerText.includes('60')")
                     click(".opportunity-hands .profile-replay-start")
@@ -110,6 +115,9 @@ class Paths:
                     click(".floating-replay-title button:last-child")
                     wait("!"+get(".floating-replayer"))
                     assert run(get(".trend-table")+"?.isConnected")
+                    run("(()=>{const e=document.querySelector('#trend-stat');e.value='Open push';"
+                        "e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
+                    wait(get('.trend-panel')+"?.dataset.trend==='Open push'")
                 click('[data-workspace="Sessions"]')
                 wait(get('.session-detail .stats')+"?.isConnected")
                 stat = '.session-detail [data-open-stat="RFI"]'
@@ -129,6 +137,28 @@ class Paths:
                     wait(get('.session-detail .profile-hand-list header')+"?.innerText.includes('80')")
                     click('.wb-heading-context .workspace-stages button:last-child')
                     wait("!"+get(".opportunity-hands"))
+                    click('[data-workspace="Overview"]')
+                    wait(get(".trend-panel")+"?.dataset.trend==='Call direct push'")
+                    assert not run(get('.trend-adjusted[data-matched=true]'))
+                    click(".trend-controls button[aria-expanded]")
+                    wait(get(".trend-table tbody td")+"?.textContent.includes('<10 BB')")
+                    click(".trend-table tbody .link")
+                    wait(get(hidden)+"?.isConnected")
+                    wait(get('.ix-list-item[aria-current=true]')+"?.dataset.handId==='BR2000'")
+                    assert not run(get('.ix-list-primary strong,.ix-list-secondary .cards,.hr-events [data-replay-street=flop]'))
+                    assert not run(get('.hr-board .card,.hr-analyze'))
+                    assert run(get('.hr-events [aria-current=step]')+"?.dataset.eventKind==='raises'")
+                    capture("-final")
+                    click('[data-answer=yes]')
+                    wait(get('.hr-events [aria-current=step]')+"?.dataset.eventKind==='calls'")
+                    assert not run(get('.hr-differences'))
+                    click(".floating-replay-title button:last-child")
+                    click(".trend-detail .trend-filter .link")
+                    wait(get(".decision-review")+"?.isConnected")
+                    click('[data-workspace="Overview"]')
+                    click('.wb-heading-context .workspace-stages button:first-child')
+                    wait(get(".trend-panel")+"?.dataset.trend==='Open push'")
+                    assert run(get("#trend-stat")+".value==='Open push'")
                 print("PASS", self.opts.language, self.opts.width,flush=True)
                 app.exit(0)
             except Exception:
@@ -155,6 +185,13 @@ if __name__ == "__main__":
         path = Path(work)/"mix.txt"
         composition_fixture(path)
         assert desktop.run("import",[path])[0] == {"rush":160}
+        if not options.timing_only:
+            from tests.test_decision_state import archive, RUN
+            final = archive({"D":500,"S":100,"Hero":300},
+                            "D: folds\nS: raises 80 to 100 and is all-in\nHero: calls 80\n"+RUN,200)
+            path = Path(work)/"push.txt"
+            path.write_text(final.replace("BR9:", "BR2000:"), encoding="utf-8")
+            assert desktop.run("import",[path])[0] == {"final":1}
         gate = Paths(options)
         gate.started = time.monotonic()
         raise SystemExit(desktop.main(soak=gate))
