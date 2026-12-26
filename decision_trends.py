@@ -144,9 +144,20 @@ def summarize(stat, cells, blocked=None):
         adjusted = dict(rates=rates, delta=delta,
                         sensitivity=[delta+100*f(changes.values())/weight for f in (min,max)])
     contexts.sort(key=lambda c:(-c["weight"], -c["counts"][1][1], -c["counts"][0][1], c["cell"]))
+    mix = None
+    if adjusted:
+        # Distinguish exposure to a spot from action frequency within it.
+        # Compare integer numerators so tied shares stay deterministic.
+        def shift(context):
+            a, b = context["counts"]
+            return b[1]*totals[0].opps - a[1]*totals[1].opps
+        lead = max((x for x in contexts if x["weight"]), key=lambda x: (abs(shift(x)), shift(x)))
+        if shift(lead):
+            mix = dict(cell=lead["cell"], counts=lead["counts"],
+                       shares=[100*pair[1]/s.opps for pair,s in zip(lead["counts"],totals)])
     return dict(stat=stat, counts=[s.counts for s in totals], tournaments=[len(s.by_tournament) for s in totals],
                 covered=covered, matched_tournaments=list(map(len, unique)), weight=weight,
-                adjusted=adjusted, reason=reason, contexts=contexts)
+                adjusted=adjusted, reason=reason, mix=mix, contexts=contexts)
 
 
 def compare(c, q, args, f):

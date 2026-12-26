@@ -106,6 +106,7 @@ class Paths:
                     click(".floating-replay-title button:last-child")
                     click(".trend-controls button[aria-expanded]")
                     assert run(get(".trend-table")+"?.querySelectorAll('tbody tr').length") == 2
+                    assert run(get(".trend-mix")+".innerText.includes('BTN')")
                     capture("-contexts")
                     click('.trend-table tbody tr:first-child [data-period="1"]')
                     wait(get(".opportunity-hands .profile-hand-list header")+"?.innerText.includes('60')")

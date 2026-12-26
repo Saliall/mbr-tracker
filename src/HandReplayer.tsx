@@ -89,7 +89,7 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
     setStep(at==null?0:at+1);
     if(choice!=="skip"&&actual!==undefined)practice?.mark(choice!==actual);
   }
-  const [useBB, setBB] = useState(false);
+  const [useBB, setBB] = useState(!!practice);
   const list = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLButtonElement>(null);
   const last = data.frames.length - 1;

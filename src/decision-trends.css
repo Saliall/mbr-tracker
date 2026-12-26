@@ -41,3 +41,5 @@
 @media(min-width:1081px) and (max-width:1220px), (max-width:820px) {
   .trend-controls {display:grid; gap:3px}
 }
+.trend-mix {display:flex; flex-wrap:wrap; gap:4px 18px; padding:7px 10px; background:var(--wb-raised); color:var(--wb-secondary); border-left:2px solid var(--wb-accent)}
+.trend-mix b {font-weight:600; color:var(--wb-text)}

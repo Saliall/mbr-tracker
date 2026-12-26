@@ -55,6 +55,9 @@ def test_equal_mix_and_independent_leave_one_tournament_out(tmp_path, change):
         assert row["counts"] == [[28,80], [68 if change else 52,80]]
         assert row["covered"] == [80,80] and row["weight"] == 40
         assert row["matched_tournaments"] == [20,20]
+        assert row["mix"]["cell"][0] == "BTN"
+        assert row["mix"]["shares"] == [25,75]
+        assert row["mix"]["counts"] == [[16,20],[60 if change else 48,60]]
         assert row["adjusted"]["rates"] == pytest.approx([50,70 if change else 50])
         # Brute force from independent SQL sums; each tour changes both position rates.
         def rate(ids, drop):
@@ -140,6 +143,7 @@ def test_support_and_coverage_prevent_spurious_contrasts():
     enough[("UTG","mid10",5,"1","")] = (Sample(),samples(31)[1])
     limited = summarize("RFI",enough)
     assert limited["reason"] == "coverage" and limited["adjusted"] is None
+    assert limited["mix"] is None
 
 
 def test_direct_push_uses_shover_stack_and_coverage_not_table_depth(tmp_path):

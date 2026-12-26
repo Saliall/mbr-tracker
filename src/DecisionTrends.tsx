@@ -15,6 +15,7 @@ type Context = {cell:Cell; counts:Pair<Counts>; tournaments:Pair<number>; weight
 type Metric = Omit<Context,"cell"> & {
   stat:string; contexts:Context[]; covered:Pair<number>; matched_tournaments:Pair<number>;
   adjusted:null|{rates:Pair<number>; delta:number; sensitivity:Pair<number>};
+  mix:null|{cell:Cell; counts:Pair<Counts>; shares:Pair<number>};
   reason:null|"conditional"|"tied"|"small"|"coverage"|"no_overlap";
 };
 type Group = {ids:string[]; first:string|null; last:string|null};
@@ -89,7 +90,7 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
   }
   const [picked,pick]=useState<Pick>();
   const row=data.rows.find(r=>r.stat===selected)??data.rows[0];
-  const {adjusted:a,reason,stat}=row;
+  const {adjusted:a,reason,stat,mix}=row;
   const {groups,limits}=data;
   const period=ru?["Раньше","Недавно"]:["Earlier","Recent"];
   const reasonLabel={
@@ -169,6 +170,11 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
           {[25,100,500].map(n=><option key={n}>{n}</option>)}</select></label>
         {sides.map(i=><span key={i}>{period[i]} · {span(groups[i])}</span>)}
       </div>
+      {mix&&frequency(mix.shares[0])!==frequency(mix.shares[1])&&<p className="trend-mix">
+        <b>{description(mix.cell,ru)}</b>
+        <span>{ru?"Доля всех возможностей":"Share of all opportunities"} <b>{mix.shares.map(v=>frequency(v)).join(" → ")}</b></span>
+        <span>{ru?"Частота действия здесь":"Action rate here"} <b>{mix.counts.map(ratio).join(" → ")}</b></span>
+      </p>}
       {row.weight>0&&<p>{ru?"В общих ситуациях":"In shared contexts"} · {sides.map(i=>fmt(row.covered[i])+"/"+fmt(row.counts[i][1])).join(" → ")} {ru?"возможностей":"opportunities"}
         {" · "}{dual(row.matched_tournaments)} {ru?"турниров":"tournaments"} · {ru?"сумма весов":"total weight"} {fmt(row.weight)}.
         {a&&<> {ru?"Если убрать один турнир":"Omitting any one tournament"} {delta(a.sensitivity[0])} … {delta(a.sensitivity[1])} {pp}.
@@ -193,6 +199,9 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
         {openReview&&<button className="link" onClick={openReview}>{ru?"Разбор Final по всем глобальным фильтрам":"Review Final with global filters"}</button>}
       </div>
       <details className="trend-method"><summary>{ru?"Как читать сравнение":"Reading this comparison"}</summary>
+        {mix&&<p>{ru?
+          "Выделена одна из общих ситуаций с наибольшим изменением доли среди всех возможностей. Рядом показана частота самого действия в этой ситуации.":
+          "The highlighted shared context has one of the largest changes in share of all opportunities. The adjacent rate measures the action within that context."}</p>}
         {allowPractice&&<p>{ru?
           "Практика открывает все недавние возможности выбранного действия. Сначала решите сами. Отличия от сыгранной линии отмечаются до закрытия реплеера. Их можно пересмотреть без оценки правильности.":
           "Practice opens all recent opportunities for this action. Choose first. Differences from your recorded decisions can be revisited until the replayer closes. They do not measure correctness."}</p>}
