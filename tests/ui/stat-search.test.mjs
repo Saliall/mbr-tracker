@@ -26,3 +26,14 @@ test("Enter favors the exact stat over a blind-defense variant",async()=>{
  assert.ok(exactStat("3-бет","3bet"));
  assert.ok(!exactStat("3-бет","3Bet vs Steal"));
 });
+test("Report search routes are unique and cover the three continuation scopes",async()=>{
+ const {reportsFor}=await import("../../src/statReports.ts");
+ const ids=q=>reportsFor(q).map(row=>row[0]);
+ assert.deepEqual(ids("сайзинг кбет"),["hero","vs","missed"]);
+ assert.deepEqual(ids("ROI"),["finance"]);
+ assert.deepEqual(ids("позиции стеки"),["cross"]);
+ assert.deepEqual(ids("матрица"),["matrix"]);
+ assert.deepEqual(ids("пронос"),["Rush → Final"]);
+ assert.deepEqual(ids("топ 3"),["places"]);
+ assert.equal(new Set(ids("")).size,ids("").length);
+});

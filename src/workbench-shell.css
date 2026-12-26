@@ -152,3 +152,9 @@
 .profile-table tr:has(.stat-name-link):hover {background:var(--wb-raised)}
 @media(max-width:1150px){.find-stat kbd{display:none}}
 @media(max-width:920px){.find-stat span{display:none}}
+.catalog-back {justify-self:start;align-self:start;width:fit-content}
+.study-profile .report-links .stat-name-link {display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:normal;padding:6px 8px;font-size:13px}
+.study-profile .report-links .stat-name-link:hover {background:var(--wb-raised)}
+.desktop-workspace .study-profile .study-index-links .catalog-reports {color:var(--wb-accent)}
+.study-profile .cbet-block {padding-inline:0;min-width:0}
+.study-profile .cbet-table {max-width:100%;overflow:auto}

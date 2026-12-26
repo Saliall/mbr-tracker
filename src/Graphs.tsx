@@ -56,15 +56,15 @@ function FinalRoster({filters}:{filters:Filters}) {
   </details>;
 }
 
-export function StageOverview({stage,filters,openPositions,openArchive,openLeak,showTournaments,openSession}: {
+export function StageOverview({stage,filters,openPositions,openArchive,openLeak,showTournaments,openSession,initialFinance=false}: {
   stage:Stage;filters:Filters;openPositions:(stat?:string)=>void;openArchive:()=>void;
-  openLeak:(id:string)=>void;showTournaments:boolean;openSession:()=>void;
+  openLeak:(id:string)=>void;showTournaments:boolean;openSession:()=>void;initialFinance?:boolean;
 }) {
   const ru=useLanguage()==="ru";
-  const [expanded,expand]=useState(false);
+  const [expanded,expand]=useState(initialFinance);
   const result = useQuery<Snapshot>({...handScope(stage,filters),breakdown:true},0);
   const snapshot = result?.value;
-  const money = useQuery<FinancialReport>(financialScope(filters));
+  const money = useQuery<FinancialReport>(financialScope(filters),0);
   const total=money?.value?.total;
   const finance=<div className="overview-money">
     <div className="overview-links">

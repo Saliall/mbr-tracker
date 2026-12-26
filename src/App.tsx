@@ -17,6 +17,7 @@ import { Hands, Replay } from "./Hands";
 import {FloatingReplay} from "./FloatingReplay";
 import { DecisionWorkbench } from "./DecisionWorkbench";
 import { DecisionReview } from "./DecisionReview";
+import type {Destination} from "./statReports";
 import {DecisionTrends} from "./DecisionTrends";
 import { FilterBar } from "./FilterBar";
 import { researchCount } from "./ResearchFilters";
@@ -101,6 +102,11 @@ export default function App() {
   const [profileEntry,setProfileEntry]=useState<string>();
   const [statSearch,searchFor]=useState("");
   const [findRequest,focusFind]=useState(0);
+  const [catalogTarget,setCatalogTarget]=useState<Destination>();
+  function openReport(target:Destination){
+    navigate(target==="finance"?"Overview":target==="cross"?"Positions":target);
+    setCatalogTarget(target);
+  }
   const [stage, setStage] = useState<Stage>("rush");
   const [popup, open] = useState("");
   const [filters, update] = useState(initial);
@@ -154,6 +160,7 @@ export default function App() {
 
   function navigate(next: Page) {
     go(next);
+    setCatalogTarget(undefined);
     setProfileEntry(undefined);
     setAnalysisFromReplay(false);
 
@@ -194,7 +201,7 @@ export default function App() {
   }
   function refreshArchive() {
     choose(undefined);
-    searchFor("");setProfileEntry(undefined);
+    searchFor("");setProfileEntry(undefined);setCatalogTarget(undefined);
     setAnalysisTarget(undefined);
     track(undefined);
     reload(value => value + 1);
@@ -321,12 +328,15 @@ export default function App() {
       {meta?.needs && !progress && <div className="migration">{t("Stored hands need recalculation to schema v")}{meta.analysis}.</div>}
       {progress && <div className="migration"><RefreshCw className="spin" size={16}/> {t("Recalculating stored hands:")} {fmt(progress.reanalyzed ?? 0)} / {fmt(progress.total ?? 0)}.</div>}
       {data ? <div className="stack workspace-page" data-page={page}>
+        {catalogTarget&&page!=="Player Profile"&&!analysisFromReplay&&<button className="link catalog-back" onClick={()=>navigate("Player Profile")}>
+          {lang==="ru"?"← Назад к статистике":"← Back to statistics"}
+        </button>}
         {page === "Overview" && (desktop ? <>
           {!Object.values(data.totals).some(n=>n>0) && !importing && <section className="panel analysis-toolbar" role="status" data-first-archive="true">
             <strong>{t("No hands in this database yet.")}</strong>
             <p>{t("Choose your own permitted TXT or ZIP hand histories. Add tournament summaries for payouts and places. Already have a database? Use Databases → Open or Restore.")}</p>
           </section>}
-          <StageOverview openSession={()=>navigate("Sessions")} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
+          <StageOverview initialFinance={catalogTarget==="finance"} openSession={()=>navigate("Sessions")} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={(stat?:string)=>{searchFor("");if(stat){navigate("Player Profile");setProfileEntry(stat);}else findStat();}} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
           {researchFilters>0 && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
@@ -357,10 +367,10 @@ export default function App() {
           <summary>{t("Hands in the full hand-filter sample (not the chart window)")}</summary>
           {inspectGraph&&<History key={JSON.stringify([stage,filters,refresh])} query={handScope(stage,filters)} openReplay={openReplay}/>}
         </details>}
-        {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
+        {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks initialCross={catalogTarget==="cross"} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
-        {showSource("Player Profile") && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
-          stage={stage} filters={filters} openReplay={openReplay} initialStat={profileEntry} search={statSearch} setSearch={searchFor} findRequest={findRequest} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
+        {(showSource("Player Profile")||catalogTarget) && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
+          stage={stage} filters={filters} openReplay={openReplay} initialStat={profileEntry} openReport={openReport} search={statSearch} setSearch={searchFor} findRequest={findRequest} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
         {(showSource("Tournaments") || showSource("Rush → Final")) && <div hidden={!(page === "Tournaments" || page === "Rush → Final")}>{desktop ?
           <TournamentWorkspace key={JSON.stringify([tournamentSource,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
             mode={tournamentSource === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />

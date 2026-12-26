@@ -7,6 +7,7 @@ import {PlayerProfile,statName} from './PlayerProfile';
 import {useEffect, useState, useRef} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
 import {Chart,fmt,seriesColors} from './Analytics';
+import type {Destination} from "./statReports";
 import {Search,SquarePlay} from "lucide-react";
 import {HandScroll} from "./HandScroll";
 import {StatDetail} from "./StatDetail";
@@ -237,7 +238,7 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
       </div></div>}
   </>;
 }
-export function ProfileWorkspace({stage,filters,openReplay,active=true,initialStat,search,setSearch,findRequest}:{
+export function ProfileWorkspace({stage,filters,openReplay,active=true,initialStat,search,setSearch,findRequest,openReport}:{openReport:(target:Destination)=>void;
   stage:string;filters:Filters;openReplay:OpenReplay;active?:boolean;initialStat?:string;
   search:string;setSearch:(value:string)=>void;findRequest:number;
 }) {
@@ -284,7 +285,7 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true,initialSt
       </select></label>
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
-      <PlayerProfile search={search} setSearch={setSearch} initialStat={initialStat} key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
+      <PlayerProfile filters={filters} openReport={openReport} search={search} setSearch={setSearch} initialStat={initialStat} key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
     </>}
   </section>;
 }

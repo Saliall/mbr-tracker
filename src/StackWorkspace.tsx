@@ -108,8 +108,8 @@ function StackWorkspace({stage,filters,openReplay,mode}:{stage:string;filters:Fi
  </section>{d&&<details className="panel tracker-hands position-hands" open={historyOpen} onToggle={e=>setHistoryOpen(e.currentTarget.open)}><summary>{t("Hands in this selection")}</summary>{drill&&<div className="analysis-toolbar"><strong>{t("Hand list only:")} {statName(drill.stat)}</strong><button className="btn" aria-pressed={drill.hits} onClick={()=>setDrill({...drill,hits:true})}>{t("Events")}</button><button className="btn" aria-pressed={!drill.hits} onClick={()=>setDrill({...drill,hits:false})}>{t("Opportunities")}</button><button className="btn" onClick={()=>setDrill(undefined)}>{t("Close drill")}</button></div>}{historyOpen&&<History key={JSON.stringify(history)} query={history} openReplay={openReplay}/>}</details>}</>;
 }
 const num=(n:number|undefined)=>n===undefined?'—':fmt(n,0);
-export function PositionsStacks({stage,filters,openReplay}:{stage:string;filters:Filters;openReplay:OpenReplay}){
- const [mode,setMode]=useState<Mode>('positions');
+export function PositionsStacks({stage,filters,openReplay,initialCross=false}:{initialCross?:boolean;stage:string;filters:Filters;openReplay:OpenReplay}){
+ const [mode,setMode]=useState<Mode>(initialCross?'cross':'positions');
  return <div className="positions-stacks"><div className="panel analysis-toolbar"><div className="workspace-stages" aria-label={t("Position and stack mode")}>
  {([['positions','Positions'],['stacks','Stacks'],['cross','Positions × stacks']] as const).map(([k,n])=><button key={k} aria-pressed={mode===k} onClick={()=>setMode(k)}>{t(n)}</button>)}</div></div>{mode==='positions'?<Explorer stage={stage} filters={filters} openReplay={openReplay}/>:<StackWorkspace stage={stage} filters={filters} openReplay={openReplay} mode={mode}/>}</div>;
 }
