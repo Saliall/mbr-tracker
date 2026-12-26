@@ -252,6 +252,27 @@ class Paths:
                 print("return",key,flush=True)
             print("PASS 17 reports",flush=True)
 
+        def partial():
+            if self.opts.partial=="summary":
+                wait(get('[data-first-archive]')+"?.isConnected")
+                wait(get('[data-metric="roi"]')+"?.textContent.includes('100')")
+                assert not run("!!document.querySelector('.latest-session,.integrated-history')")
+                click('.finance-toggle')
+                wait(get('.financial-results table')+"?.isConnected")
+            else:
+                wait(get('[data-open-stat="RFI"]')+"?.isConnected")
+                click('.wb-heading-context .workspace-stages button:last-child')
+                wait(get('.workspace-page .empty button')+"?.textContent.includes('Rush')")
+                click('.workspace-page .empty button')
+                wait(get('[data-open-stat="RFI"]')+"?.isConnected")
+                choose('.filter-position select','SB')
+                click('.filter-actions button[type=submit]')
+                wait(get('.workspace-page .empty')+"?.isConnected")
+                assert not run("!!document.querySelector('[data-first-archive],.workspace-page .empty button')")
+                click('.filter-actions button[type=button]')
+                wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
+            print("PASS partial",self.opts.partial,flush=True)
+
         def empty():
             wait(get('[data-first-archive]')+"?.isConnected")
             QTest.qWait(1200)
@@ -270,9 +291,12 @@ class Paths:
 
         def check():
             try:
-                if self.opts.empty or self.opts.topics or self.opts.reports:
+                scenario=next((check for enabled,check in [
+                    (self.opts.empty,empty),(self.opts.reports,reports),
+                    (self.opts.topics,topics),(self.opts.partial,partial)] if enabled),None)
+                if scenario:
                     wait(get(".workspace-page")+"?.isConnected")
-                    (empty if self.opts.empty else reports if self.opts.reports else topics)()
+                    scenario()
                     app.exit(0)
                     return
                 wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
@@ -390,6 +414,7 @@ if __name__ == "__main__":
     parser.add_argument("--language", choices=["ru","en"], default="ru")
     parser.add_argument("--width", type=int, default=1366)
     parser.add_argument("--height", type=int, default=768)
+    parser.add_argument("--partial",choices=["summary","rush"])
     parser.add_argument("--reports",action="store_true")
     parser.add_argument("--topics",action="store_true")
     parser.add_argument("--empty",action="store_true")
@@ -400,12 +425,17 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         os.environ["LOCALAPPDATA"] = work
         import desktop
-        if not options.empty:
+        if options.partial=="summary":
+            from tests.test_financial import summary
+            entry=Path(work)/"summary.txt"
+            entry.write_text(summary(123,payout="$2"),encoding="utf-8")
+            desktop.run("import",[entry])
+        elif not options.empty:
             from tests.test_decision_trends import composition_fixture
             path = Path(work)/"mix.txt"
             composition_fixture(path)
             assert desktop.run("import",[path])[0] == {"rush":160}
-            if not options.timing_only:
+            if not options.timing_only and not options.partial:
                 from tests.test_financial import summary
                 totals = []
                 for i in range(40):
