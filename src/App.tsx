@@ -9,7 +9,7 @@ import { DatabaseManager } from "./DatabaseManager";
 import { History, ProfileWorkspace, type ReplaySelection } from "./Explorer";
 import {PositionsStacks} from "./StackWorkspace";
 import { useState, useEffect, useRef, type ReactNode } from "react";
-import { RefreshCw, Upload, X } from "lucide-react";
+import { RefreshCw, Search, Upload, X } from "lucide-react";
 import { report, status as overview, positions, initial, desktop, call, onProgress,
   type Progress, type Report, type DesktopWorkspace } from "./data";
 import { Metrics, Stats, Chart, fmt } from "./Analytics";
@@ -99,6 +99,8 @@ export default function App() {
   const [page, go] = useState<Page>("Overview");
   const [leakTarget,setLeakTarget]=useState<string>();
   const [profileEntry,setProfileEntry]=useState<string>();
+  const [statSearch,searchFor]=useState("");
+  const [findRequest,focusFind]=useState(0);
   const [stage, setStage] = useState<Stage>("rush");
   const [popup, open] = useState("");
   const [filters, update] = useState(initial);
@@ -158,6 +160,20 @@ export default function App() {
     open("");
     window.scrollTo(0, 0);
   }
+  function findStat() {
+    navigate("Player Profile");
+    focusFind(n=>n+1);
+  }
+  useEffect(()=>{
+    function key(e:KeyboardEvent){
+      if(!desktop||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.code!=="KeyK")return;
+      if(selected||popup||task||receipt||message||document.querySelector('[aria-modal=true],dialog[open]'))return;
+      e.preventDefault();
+      findStat();
+    }
+    window.addEventListener("keydown",key);
+    return ()=>window.removeEventListener("keydown",key);
+  },[selected,popup,task,receipt,message]);
   function openReplay(id:string, handStage:string, selection?:ReplaySelection) {
     void handStage;
     window.dispatchEvent(new Event("mbr-clear-tooltip"));
@@ -178,6 +194,7 @@ export default function App() {
   }
   function refreshArchive() {
     choose(undefined);
+    searchFor("");setProfileEntry(undefined);
     setAnalysisTarget(undefined);
     track(undefined);
     reload(value => value + 1);
@@ -257,6 +274,10 @@ export default function App() {
   const ownScope=page==="Settings"||page==="Leak Tracker"||page==="Sessions"||page==="Decision Analysis";
   const bothStages=archiveScope||page==="Leak Tracker";
   const actions=<>
+    {desktop&&page!=="Player Profile"&&<button className="btn find-stat" title={t("Find a statistic")+" (Ctrl+K)"}
+      aria-label={t("Find a statistic")} aria-keyshortcuts="Control+k Meta+k" onClick={findStat}>
+      <Search size={15}/><span>{lang==="ru"?"Найти стат":"Find stat"}</span><kbd>Ctrl K</kbd>
+    </button>}
     {desktop ? <DatabaseManager activeName={data?.database??meta?.database} disabled={!!task||importing} onActiveChange={refreshArchive}/>
       : <button className="badge" onClick={()=>open("demo")}>{t("Demo data")}</button>}
     {importer}
@@ -306,7 +327,7 @@ export default function App() {
             <p>{t("Choose your own permitted TXT or ZIP hand histories. Add tournament summaries for payouts and places. Already have a database? Use Databases → Open or Restore.")}</p>
           </section>}
           <StageOverview openSession={()=>navigate("Sessions")} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
-            openPositions={(stat?:string)=>{navigate("Player Profile");setProfileEntry(stat);}} openArchive={()=>navigate("Tournaments")}
+            openPositions={(stat?:string)=>{searchFor("");if(stat){navigate("Player Profile");setProfileEntry(stat);}else findStat();}} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
           {researchFilters>0 && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
 
@@ -339,7 +360,7 @@ export default function App() {
         {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
         {showSource("Player Profile") && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
-          stage={stage} filters={filters} openReplay={openReplay} initialStat={profileEntry} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
+          stage={stage} filters={filters} openReplay={openReplay} initialStat={profileEntry} search={statSearch} setSearch={searchFor} findRequest={findRequest} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
         {(showSource("Tournaments") || showSource("Rush → Final")) && <div hidden={!(page === "Tournaments" || page === "Rush → Final")}>{desktop ?
           <TournamentWorkspace key={JSON.stringify([tournamentSource,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
             mode={tournamentSource === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />

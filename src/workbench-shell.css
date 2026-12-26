@@ -139,3 +139,16 @@
 .wb-content .trend-panel {padding:18px}
 .trend-guide {margin-top:14px;max-width:95ch}
 .wb-nav-link[data-workspace="Compare & practice"] span {white-space:normal;line-height:1.15}
+.wb-actions .find-stat {gap:6px;color:var(--wb-secondary)}
+.find-stat kbd {font:inherit;font-size:10px;color:var(--wb-muted);border:1px solid var(--wb-rule);border-radius:3px;padding:1px 4px}
+.pp-profile .catalog-find {display:flex;position:relative;align-items:center;min-width:220px;flex:1}
+.pp-profile .catalog-find svg {position:absolute;left:10px;color:var(--wb-accent);pointer-events:none}
+.desktop-workspace .catalog-find input[type=search] {width:100%;height:34px;background:var(--wb-chrome);border:1px solid var(--wb-rule);padding:4px 9px 4px 34px;border-radius:4px;color:var(--wb-text);font-size:13px}
+.catalog-find input::placeholder {color:var(--wb-muted)}
+.catalog-find input:focus {outline:1px solid var(--wb-accent)}
+.stat-count {margin-left:auto;font-size:12px;color:var(--wb-muted)}
+.stat-name-link {display:block;width:100%;text-align:left;color:var(--wb-accent);font:inherit;cursor:pointer;padding:4px 0}
+.stat-name-link:hover {text-decoration:underline;text-underline-offset:2px}
+.profile-table tr:has(.stat-name-link):hover {background:var(--wb-raised)}
+@media(max-width:1150px){.find-stat kbd{display:none}}
+@media(max-width:920px){.find-stat span{display:none}}

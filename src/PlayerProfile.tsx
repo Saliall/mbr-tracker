@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 import {leakCell,leakSource} from "./leakSource";
 import {frequency,frequencyHelp,STATS} from "./StatInfo";
 import {t,getLanguage} from "./i18n";
-import {BookOpenText,CornerDownRight,Layers3,Pin,PinOff,Search} from "lucide-react";
+import {BookOpenText,CornerDownRight,Layers3,Pin,PinOff} from "lucide-react";
 import {fmt,resultTone} from "./Analytics";
 import type {Snapshot,OpenReplay} from "./Explorer";
 import {familyOf,templatesFor,statisticRegistry,type CBetMode} from "./popupConfig";
@@ -11,7 +11,8 @@ import {StatMatrix,type StatData} from "./StatDetail";
 import {usePopupQuery} from "./popupQuery";
 import {cellRequest,type ProfilePick,type ProfileQuery,type Outcome} from "./profileInteraction";
 import {profileGroups,profilePositionOrder} from "./profileLayout";
-import {matchesStat,previewAnchor} from "./profileNavigation";
+import {lookup,exactStat} from "./statSearch";
+import {previewAnchor} from "./profileNavigation";
 import {ProfileHands} from "./ProfileHands";
 import {CBetAnalytics} from "./CBetAnalytics";
 import "./PlayerProfile.css";
@@ -95,17 +96,20 @@ function OutcomeButtons({outcome,onChange}:{outcome:Outcome;onChange:(m:Outcome)
  return <div className="profile-outcomes" role="group" aria-label={t("Filter hand list")}><span className="profile-list-label">{t("Hand list")}</span>{([["hits","Event hands"],["opportunities","Opportunities"],["missed","Missed opportunities"]] as const).map(([id,label])=><button className="btn" key={id} aria-pressed={outcome===id} onClick={()=>onChange(id)}>{t(label)}</button>)}</div>;
 }
 
-export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,initialStat}:{initialStat?:string;data:Snapshot;stage:string;chosen:string[];query:ProfileQuery;openReplay:OpenReplay;active?:boolean}) {
+export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,initialStat,search,setSearch}:{search:string;setSearch:(s:string)=>void;initialStat?:string;data:Snapshot;stage:string;chosen:string[];query:ProfileQuery;openReplay:OpenReplay;active?:boolean}) {
  const [pinned,setPinned]=useState<ProfilePick|undefined>(()=>initialStat?{stat:initialStat}:undefined),[holding,setHolding]=useState(""),[outcome,setOutcome]=useState<Outcome>("hits");
  const [local,setLocal]=useState<ProfileQuery>({});
  const [advanced,setAdvanced]=useState<CBetMode>();
- const [search,setSearch]=useState("");
  const [hover,setHover]=useState<Hover>();
  const [hoverHand,setHoverHand]=useState("");
  const [pinnedHover,setPinnedHover]=useState("");
  const [previewOutcome,setPreviewOutcome]=useState<Outcome>("hits");
  const intent=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const detailPane=useRef<HTMLDivElement>(null),tableScroll=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  clearTimeout(intent.current);setHover(undefined);setHoverHand("");
+  if(tableScroll.current)tableScroll.current.scrollTop=0;
+ },[search]);
  const ru=getLanguage()==="ru";
  function jumpGroup(title:string){setHover(undefined);const wrap=tableScroll.current,tr=Array.from(wrap?.querySelectorAll<HTMLTableRowElement>("[data-study-group]")??[]).find(row=>row.dataset.studyGroup===title);if(wrap&&tr){wrap.scrollTop+=tr.getBoundingClientRect().top-wrap.getBoundingClientRect().top-28;tr.focus({preventScroll:true});}}
  const grace=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),handGrace=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
@@ -142,7 +146,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
    const anchor=previewAnchor(el.getBoundingClientRect(),innerWidth,innerHeight,pinned?detailPane.current?.getBoundingClientRect():undefined);
    setPreviewOutcome("hits");setHoverHand("");setHover({pick,anchor});
   };
-  if(pinned)intent.current=setTimeout(show,120);else show();
+  intent.current=setTimeout(show,350);
  }
  const rows=d.positions.filter(r=>!chosen.length||chosen.includes(r.position)).sort((a,b)=>profilePositionOrder.indexOf(a.position)-profilePositionOrder.indexOf(b.position));
  function cell(stat:string,pos?:string) {
@@ -161,8 +165,9 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
  const cbetFamily=pinned&&familyOf(pinned.stat);
  const modes:CBetMode[]=cbetFamily==="cbet"?["hero","vs"]:cbetFamily==="vscbet"?["vs"]:cbetFamily==="delay"?["missed"]: [];
  const columns=rows.map(r=>r.position);
- const groups=profileGroups.map(g=>({...g,stats:g.stats.filter(id=>statisticRegistry[id]&&matchesStat(search,id,statName(id),g.title,t(g.title)))})).filter(g=>g.stats.length);
- const showAggression=matchesStat(search,"Aggression",t("Aggression"));
+ const groups=profileGroups.map(g=>({...g,stats:g.stats.filter(id=>statisticRegistry[id]&&lookup(search,id,STATS[id].label,statName(id),g.title,t(g.title),
+     STATS[id].group,STATS[id].group==="Preflop"?"":"Postflop"))})).filter(g=>g.stats.length);
+ const showAggression=lookup(search,"Aggression",t("Aggression"));
  function path(pick:ProfilePick){
   const pos=pick.position??(Array.isArray(query.chosen)&&query.chosen.length?query.chosen.join(", "):String(query.position||t("Total")));
   const depth=depthOptions.find(([id])=>id===query.profile_depth)?.[1];
@@ -174,7 +179,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})} onPointerEnter={e=>preview({stat:"@sample"},e.currentTarget)} onPointerLeave={leave}>{t("Hands")} <b>{fmt(d.n)}</b></button>
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>BB/100 <b className={resultTone(d.summary.bb100)}>{!d.n||d.summary.bb100==null?"—":fmt(d.summary.bb100,2,true)}</b></button>
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>EV BB/100 <b className={resultTone(d.summary.evbb100)}>{!d.n||d.summary.evbb100==null?"—":fmt(d.summary.evbb100,2,true)}</b></button>
-    <label className="profile-stat-find"><Search size={14} aria-hidden="true"/><input type="search" value={search} onChange={e=>{clearTimeout(intent.current);setSearch(e.target.value);setHover(undefined);setHoverHand("");}} aria-label={t("Find a statistic")} placeholder={t("Find a statistic")}/></label>
+    <span className="stat-count" role="status">{ru?"Статов":"Stats"} · {groups.reduce((n,g)=>n+g.stats.length,0)}</span>
    </div>
    {!!d.summary.unresolved&&<span className="profile-coverage" data-stat-tooltip={t("Partial or unresolved EV:")+" "+fmt(d.summary.unresolved)+" / "+fmt(d.n)+" · "+t("Missing numerical EV")+": "+fmt(d.summary.missing_numeric??0)+" · "+t("Missing EV status")+": "+fmt(d.summary.missing_status??0)}>{t("Partial or unresolved EV:")} {fmt(d.summary.unresolved)}</span>}
    {!d.n&&<p>{t("No hands match the current filters.")}</p>}
@@ -182,7 +187,8 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
     <colgroup><col className="study-stat-col"/>{Array.from({length:columns.length+1},(_,i)=><col key={i}/>)}</colgroup>
     <thead><tr><th>{t("Statistic")}</th><th>{t("Total")}</th>{columns.map(pos=><th key={pos}>{pos}</th>)}</tr></thead>
     {groups.map(group=><tbody key={group.title}><tr tabIndex={-1} data-study-group={group.title} className="profile-group-header"><th colSpan={columns.length+2}>{t(group.title)}</th></tr>
-      {group.stats.map(stat=><tr key={stat}><th scope="row">{statName(stat)}</th><td>{cell(stat)}</td>{columns.map(pos=><td key={pos}>{group.positions?cell(stat,pos):"·"}</td>)}</tr>)}
+      {group.stats.map(stat=><tr key={stat}><th scope="row"><button type="button" className="stat-name-link" data-stat-link={stat} data-exact={exactStat(search,stat,STATS[stat].label,statName(stat))}
+        data-stat-tooltip={frequencyHelp(stat,...(d.stats[stat]??[0,0]))} onClick={()=>pin({stat})}>{statName(stat)}</button></th><td>{cell(stat)}</td>{columns.map(pos=><td key={pos}>{group.positions?cell(stat,pos):"·"}</td>)}</tr>)}
     </tbody>)}
     {showAggression&&<tbody><tr tabIndex={-1} data-study-group="Aggression" className="profile-group-header"><th colSpan={columns.length+2}>{t("Aggression")}</th></tr><tr><td colSpan={columns.length+2}><Aggression query={query} cache={cache}/></td></tr></tbody>}
     {!groups.length&&!showAggression&&<tbody><tr><td colSpan={columns.length+2}><div className="profile-search-empty" role="status">{t("No matching statistics")} <button className="btn" onClick={()=>setSearch("")}>{t("Clear search")}</button></div></td></tr></tbody>}
@@ -192,8 +198,8 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
    {!pinned||!matrix?<div className="profile-empty study-index">
       <div className="study-index-head"><BookOpenText size={17} aria-hidden="true"/><b>{ru?"Разделы статистики":"Statistic groups"}</b></div>
       <div className="study-index-links">{[...groups.map(g=>g.title),...(showAggression?["Aggression"]:[])].map(group=><button type="button" key={group} onClick={()=>jumpGroup(group)}><span>{t(group)}</span><CornerDownRight size={12} aria-hidden="true"/></button>)}</div>
-      <div className="study-index-foot"><Pin size={14} aria-hidden="true"/><p>{t("Hover over a statistic to preview its matrix. Click to pin it, then choose a starting hand.")}</p></div>
-      <button className="btn study-open-sample" onClick={()=>pin({stat:"@sample"})}><Layers3 size={15}/>{t("Hands in this selection")}</button>
+      <div className="study-index-foot"><Pin size={14} aria-hidden="true"/><p>{ru?"Нажмите на название или процент, чтобы увидеть матрицу и раздачи. ∅ означает, что возможностей не было.":"Select a name or percentage to open the matrix and hands. ∅ means no opportunities."}</p></div>
+      <button className="btn study-open-sample" onClick={()=>pin({stat:"@sample"})}><Layers3 size={15}/>{ru?"Матрица всех рук":"All starting hands"}</button>
     </div>:<>
     <div className="profile-detail-head"><Pin size={15} aria-hidden="true"/><strong>{path(pinned)}</strong><button className="btn" onClick={()=>{setPinned(undefined);setHover(undefined);setPinnedHover("");}}><PinOff size={13} aria-hidden="true"/>{t("Close detail")}</button></div>
     <ContextControls key={labelOf(pinned)} pick={pinned} stage={stage} local={local} setLocal={v=>{setLocal(v);setHolding("");setPinnedHover("");}}/>

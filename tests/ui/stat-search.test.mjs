@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {lookup} from "../../src/statSearch.ts";
+import {profileGroups} from "../../src/profileLayout.ts";
+
+test("Poker notation and RU/EN searches share the same ledger IDs",()=>{
+ for (const [q,stat] of [
+  ["3-бет","3bet"],["fold to 3 bet","Fold vs 3bet"],["f3b","Fold vs 3bet"],
+  ["фолд на 3б","Fold vs 3bet"],["C‑Bet тёрна","Turn cbet"],["кбет флоп","Flop cbet"],
+  ["fold vs cb river","Fold vs River cbet"],["X/R","Check raise"],["чек-рейз","River check-raise"],
+  ["опен пуш","Open push"],["call all-in","Call direct push"],["опен рейз","RFI"],
+  ["WSD","W$SD"],["W$WSF","WWSF"],["VP$IP","VPIP"],["AF","Aggression"],["рестил","3Bet vs Steal"],
+ ]) assert.ok(lookup(q,stat),q);
+ assert.ok(!lookup("W$SD","WTSD"));
+ assert.ok(!lookup("3bet","4bet"));
+ assert.ok(!lookup("af","Flop cbet","after missed"));
+ assert.ok(!lookup("fold vs 3bet","Call vs 3bet"));
+});
+test("Every listed frequency can be found by its own name",()=>{
+ const ids=profileGroups.flatMap(g=>g.stats);
+ assert.equal(ids.length,new Set(ids).size);
+ for(const id of ids)assert.ok(lookup(id,id),id);
+});
+test("Enter favors the exact stat over a blind-defense variant",async()=>{
+ const {exactStat}=await import("../../src/statSearch.ts");
+ assert.ok(exactStat("3-бет","3bet"));
+ assert.ok(!exactStat("3-бет","3Bet vs Steal"));
+});

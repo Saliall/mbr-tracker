@@ -7,7 +7,7 @@ import {PlayerProfile,statName} from './PlayerProfile';
 import {useEffect, useState, useRef} from 'react';
 import {call, type Filters, type Report, type Point} from './data';
 import {Chart,fmt,seriesColors} from './Analytics';
-import {SquarePlay} from "lucide-react";
+import {Search,SquarePlay} from "lucide-react";
 import {HandScroll} from "./HandScroll";
 import {StatDetail} from "./StatDetail";
 import {FinanceCoverage, financeScopeLabel, type FinancialReport} from "./Financial";
@@ -237,7 +237,15 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
       </div></div>}
   </>;
 }
-export function ProfileWorkspace({stage,filters,openReplay,active=true,initialStat}:{stage:string;filters:Filters;openReplay:OpenReplay;active?:boolean;initialStat?:string}) {
+export function ProfileWorkspace({stage,filters,openReplay,active=true,initialStat,search,setSearch,findRequest}:{
+  stage:string;filters:Filters;openReplay:OpenReplay;active?:boolean;initialStat?:string;
+  search:string;setSearch:(value:string)=>void;findRequest:number;
+}) {
+  const input=useRef<HTMLInputElement>(null);
+  const scopeRef=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    if(findRequest&&!initialStat){input.current?.focus();input.current?.select();}
+  },[findRequest]);
   const [seats, setSeats] = useState('');
   const [position, setPosition] = useState('');
   const [depth,setDepth]=useState('');
@@ -247,11 +255,21 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true,initialSt
   const activePosition=filters.position||position;
   useEffect(()=>{if(filters.position)setPosition("");},[filters.position]);
   const chosen = activePosition ? [activePosition] : [];
-  const response = useQuery<Snapshot>({...query,chosen,profile_only:true});
+  const response = useQuery<Snapshot>({...query,chosen,profile_only:true},0);
   const data = response?.value;
-  return <section className="pp-profile">
+  return <section ref={scopeRef} className="pp-profile">
     <div className="panel analysis-toolbar">
-      <strong>Hero</strong>
+      <label className="catalog-find"><Search size={16} aria-hidden="true"/>
+        <input ref={input} type="search" value={search} onChange={e=>setSearch(e.target.value)}
+          aria-label={t("Find a statistic")} placeholder={t("Find a statistic")+" · RFI, 3-Bet, C-Bet"}
+          onKeyDown={e=>{
+            if(e.key==="Escape"&&search){e.preventDefault();setSearch("");}
+            if(e.key==="Enter"&&!e.nativeEvent.isComposing&&search.trim()){
+              const first=scopeRef.current?.querySelector<HTMLButtonElement>("[data-exact=true]")??scopeRef.current?.querySelector<HTMLButtonElement>("[data-stat-link]");
+              first?.click();
+            }
+          }}/>
+      </label>
       <label>{t("Seats")} <select className="btn" aria-label={t("Profile seats")} value={seats}
         onChange={event=>{setSeats(event.target.value);setPosition('')}}>
         <option value="">{t("All")}</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
@@ -266,7 +284,7 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true,initialSt
       </select></label>
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
-      <PlayerProfile initialStat={initialStat} key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
+      <PlayerProfile search={search} setSearch={setSearch} initialStat={initialStat} key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
     </>}
   </section>;
 }
