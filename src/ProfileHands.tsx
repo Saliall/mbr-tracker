@@ -1,8 +1,8 @@
 import {useState} from "react";
 import {Cards} from "./HandReplayer";
-import {SquarePlay} from "lucide-react";
+import {Eye,EyeOff,SquarePlay} from "lucide-react";
 import {fmt,resultTone} from "./Analytics";
-import {t} from "./i18n";
+import {t,useLanguage} from "./i18n";
 import type {OpenReplay} from "./Explorer";
 import {usePopupQuery} from "./popupQuery";
 import {historyRequest,type Outcome,type ProfileQuery} from "./profileInteraction";
@@ -25,19 +25,22 @@ function StreetActions({row,street}:{row:CompactRow;street:number}){
 }
 export function ProfileHands({matrix,holding,outcome,cache,openReplay,preview=false,onPin,onShowOpportunities}:{matrix:ProfileQuery;holding:string;outcome:Outcome;cache:Map<string,unknown>;openReplay:OpenReplay;preview?:boolean;onPin?:()=>void;onShowOpportunities?:()=>void}){
  const [offset,setOffset]=useState(0);
+ const ru=useLanguage()==="ru";
+ const [hidden,hide]=useState(outcome==="opportunities"&&matrix.stat!=="@sample");
+ const toggleLabel=hidden?(ru?"Показать действия и результаты":"Show actions and results"):(ru?"Скрыть действия и результаты":"Hide actions and results");
  const request=historyRequest(matrix,holding,outcome,offset);
  const response=usePopupQuery<HandPage>("explore",request,cache,preview?170:0);
  const page=response?.value;
  return <section className={"profile-hand-list"+(preview?" profile-preview-list":"")} data-profile-holding={holding} data-profile-outcome={outcome}>
-  <header><b>{holding||t("All")} · {t("Hands")} {page?fmt(page.count):"…"}</b><small>{t("Actions · BB")}</small>{preview&&onPin&&<button className="btn" onClick={onPin}>{t("Pin hands")}</button>}
+  <header><b>{holding||t("All")} · {t("Hands")} {page?fmt(page.count):"…"}</b>{!preview&&matrix.stat!=="@sample"?<button className="btn profile-visibility" aria-label={toggleLabel} title={toggleLabel} aria-pressed={hidden} onClick={()=>hide(!hidden)}>{hidden?<EyeOff size={14}/>:<Eye size={14}/>}</button>:<small>{t("Actions · BB")}</small>}{preview&&onPin&&<button className="btn" onClick={onPin}>{t("Pin hands")}</button>}
    {!preview&&<span className="profile-pages"><button className="btn" aria-label={t("Previous page")} disabled={!offset} onClick={()=>setOffset(Math.max(0,offset-100))}>‹</button><span>{page?.count?offset+1:0}–{offset+(page?.rows.length??0)}</span><button className="btn" aria-label={t("Next page")} disabled={!page||offset+100>=page.count} onClick={()=>setOffset(offset+100)}>›</button></span>}
   </header>
   {!page?<p role={response?.error?"alert":"status"}>{response?.error??t("Loading hands…")}</p>:!page.count?<div className="profile-empty-hands" role="status"><p>{t(matrix.stat==="@sample"?"No recorded hands match this selection.":outcome==="opportunities"?"No opportunities":outcome==="missed"?"No missed opportunities in this selection.":"No recorded actions in this selection.")}</p>
    {matrix.stat!=="@sample"&&outcome!=="opportunities"&&onShowOpportunities&&<button type="button" className="btn" onClick={onShowOpportunities}>{t("Show all opportunities")}</button>}</div>:
    <div className="profile-hand-scroll">{page.rows.slice(0,preview?5:100).map((row,i)=><div className="profile-hand" key={row.id} onDoubleClick={()=>openReplay(row.id,row.stage,{query:request,index:offset+i,count:page.count})}>
     <button className="profile-replay-start replay-shortcut" type="button" aria-label={"Replay "+row.id} onClick={()=>openReplay(row.id,row.stage,{query:request,index:offset+i,count:page.count})} onDoubleClick={e=>e.stopPropagation()}><SquarePlay size={15}/></button><div className="profile-hand-body">
-     <span className="profile-hand-top"><Cards list={row.cards}/><b>{row.position}</b><span className="profile-hand-id">{row.id}</span><strong className={resultTone(row.net)}>{row.net==null?"—":fmt(row.bb?row.net/row.bb:row.net,2,true)+(row.bb?" BB":" "+t("chips"))}</strong></span>
-     {[0,1,2,3].map(street=><StreetActions key={street} row={row} street={street}/>)}
+     <span className="profile-hand-top"><Cards list={row.cards}/><b>{row.position}</b><span className="profile-hand-id">{row.id}</span>{!hidden&&<strong className={resultTone(row.net)}>{row.net==null?"—":fmt(row.bb?row.net/row.bb:row.net,2,true)+(row.bb?" BB":" "+t("chips"))}</strong>}</span>
+     {!hidden&&[0,1,2,3].map(street=><StreetActions key={street} row={row} street={street}/>)}
    </div></div>)}</div>}
  </section>;
 }

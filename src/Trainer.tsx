@@ -8,11 +8,11 @@ import {Results,Table} from "./TrainingTable";
 
 type Index={sets:{name:string;config:Config}[];history:{id:string;name:string;created:number;count:number}[];total:number};
 const empty:Config={count:20,rng:false,skipFolds:false,weights:{},folds:{},hands:[]};
-export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:string}){
+export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:string[];close:()=>void;back:string}){
  const ru=useLanguage()==="ru",tr=(en:string,rus:string)=>ru?rus:en;
  const [archive,setArchive]=useState<Archive>({folders:[],ranges:[]}),[model,setModel]=useState<ComboModel>({});
  const [index,setIndex]=useState<Index>({sets:[],history:[],total:0}),[page,setPage]=useState(0);
- const [config,setConfig]=useState<Config>(()=>({...empty,weights:Object.fromEntries(ids.map(id=>[id,1]))}));
+ const [config,setConfig]=useState<Config>(()=>({...empty,hands:initialHand?[initialHand]:[],weights:Object.fromEntries(ids.map(id=>[id,1]))}));
  const [docs,setDocs]=useState<Record<string,Strategy>>({}),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [pastTitle,setPastTitle]=useState(""),[name,setName]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("root");
  const [session,setSession]=useState<Session>(),[questions,setQuestions]=useState<Question[]>([]);
@@ -42,7 +42,7 @@ export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:strin
    async function load(){
      for(const id of active){
        if(!live)return;
-       if(docs[id]||!archive.ranges.some(row=>row.id===id))continue;
+       if(docs[id]||!entries.has(id))continue;
        const s=await readStrategy(id);
        if(!live)return;
        setDocs(old=>({...old,[id]:s}));
@@ -55,7 +55,10 @@ export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:strin
  const pools=useMemo(()=>Object.keys(config.weights).filter(id=>docs[id]).map(id=>makePool(id,docs[id],model,config)),[config,docs,model]);
  const total=Object.values(config.weights).reduce((a,b)=>a+b,0);
  const ready=!!active.length&&active.length===pools.length&&pools.every(p=>p.rows.length&&Number.isInteger(p.weight)&&p.weight>=1&&p.weight<=1000)&&Number.isInteger(config.count)&&config.count>=1&&config.count<=200;
- const entry=(id:string)=>archive.ranges.find(x=>x.id===id);
+ const entries=useMemo(()=>new Map(archive.ranges.map(x=>[x.id,x])),[archive]);
+ const entry=(id:string)=>entries.get(id);
+ const byPool=new Map(pools.map(p=>[p.id,p]));
+ const completed=useMemo(()=>new Map(Object.entries(docs).map(([id,s])=>[id,aggregate(s).full])),[docs]);
  const visible=folderIds(archive,filter).filter(id=>entry(id)!.name.toLowerCase().includes(search.trim().toLowerCase()));
  const title=pastTitle||name.trim()||entry(active[0])?.name||tr("Practice","Тренировка");
  function start(){
@@ -124,9 +127,9 @@ export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:strin
        {!visible.length&&<p>{archive.ranges.length?tr("No matches","Нет совпадений"):tr("Create a strategy in Strategy Lab first.","Создайте стратегию в Strategy Lab.")}</p>}</div>
        <div className="ut-row"><h3>{tr("Dealing weights","Частота появления")}</h3><small>{tr("Relative weights · 1–1000","Относительные веса · 1–1000")}</small></div>
        <div className="ut-scroll ut-weight-list">{active.map(id=>{
-        const s=docs[id],pool=pools.find(p=>p.id===id),n=pool?.rows.length;
+        const s=docs[id],pool=byPool.get(id),n=pool?.rows.length;
         return <div key={id} className="ut-weight"><div><b>{entry(id)?.name??tr("Deleted strategy","Стратегия удалена")}</b>
-         {s&&<small className={n?"":"ut-warn"}>{n} / {aggregate(s).full} {tr("eligible / complete combos","в игре / заполнено")}</small>}
+         {s&&<small className={n?"":"ut-warn"}>{n} / {completed.get(id)} {tr("eligible / complete combos","в игре / заполнено")}</small>}
          {s&&config.skipFolds&&<label>Fold <select value={config.folds[id]??""} onChange={e=>update({folds:{...config.folds,[id]:e.target.value}})}><option value="">{tr("None","Не исключать")}</option>{s.actions.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}</div>
          <input type="number" aria-label={tr("Weight","Вес")+" "+entry(id)?.name} min={1} max={1000} value={config.weights[id]||""} onChange={e=>update({weights:{...config.weights,[id]:+e.target.value}})}/>
          <span>{total?(100*config.weights[id]/total).toFixed(1)+"%":"—"}</span><button className="btn" aria-label={tr("Remove","Убрать")+" "+entry(id)?.name} onClick={()=>pick([id],false)}>×</button></div>

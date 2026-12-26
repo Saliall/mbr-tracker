@@ -87,7 +87,9 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
   const at=useMemo(()=>practice?practiceFrame(full.frames,practice.stat):undefined,[full,practice?.stat]);
   const concealed=!!practice&&answer===undefined;
   const stop=useMemo(()=>reportStat?reviewFrame(full.frames,reportStat):undefined,[full,reportStat]);
-  const data=concealed?prefix(full,at??0):reportStat?prefix(full,stop??0):full;
+  const [manual,setManual]=useState(0);
+  const boundary=stop??manual;
+  const data=concealed?prefix(full,at??0):reportStat?prefix(full,boundary):full;
   const [step, setStep] = useState(()=>concealed?at??0:reportStat?stop??0:Math.max(0,initialMoment?full.frames.findIndex(
     f=>f.action_count===initialMoment.action&&f.street===initialMoment.street):0));
   const answerText=(v:boolean)=>ru?(v?"да":"нет"):(v?"yes":"no");
@@ -170,6 +172,11 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
           typeof answer==="boolean"&&actual!==undefined&&<span>{ru?"Сейчас":"Now"} · {answerText(answer)} / {ru?"В игре":"Played"} · {answerText(actual)}</span>}
         </div>}
         {reportStat&&<><b className="hr-report">{reportStat} · {stop==null?(ru?"Момент неоднозначен":"Ambiguous decision"):(ru?"До решения":"Before action")}</b>
+         {stop==null&&<button className="btn hr-decision" onClick={()=>{
+           setPlaying(false);
+           const next=full.frames.findIndex((f,i)=>i>boundary+1&&f.event.player==="Hero"&&["folds","checks","calls","raises","bets"].includes(f.event.kind));
+           if(next>0){setManual(next-1);setStep(next-1)}else{setManual(0);setStep(0)}
+         }}>{ru?"Следующее решение Hero":"Next Hero decision"}</button>}
          <button className="btn hr-reveal" onClick={revealReport}>{ru?"Показать продолжение":"Reveal continuation"}</button></>}
         {!practice&&!reportStat&&<div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>}
         {data.blinds && <div className="hr-blinds" data-level={data.level}>{t("Level")} <b>{data.level??"—"}</b> · SB <b>{chips.format(data.blinds.sb)}</b> / BB <b>{chips.format(data.blinds.bb)}</b> · {t("Ante")} <b>{chips.format(data.blinds.ante)}</b> {t("chips")}</div>}

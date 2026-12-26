@@ -43,7 +43,7 @@ function Grid({cells,mode,hand,pick}:{cells:Record<string,Cell>;mode:"actual"|"t
  })}</div>
 }
 
-function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link|null;setLink:(l:Link|null)=>void;close:()=>void;train:(id:string)=>void}){
+function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link|null;setLink:(l:Link|null)=>void;close:()=>void;train:(id:string,hand?:string)=>void}){
  const ru=useLanguage()==="ru",tr=(en:string,rus:string)=>ru?rus:en;
  const scope=scopeKey(query),stat=String(query.stat),spec=STATS[stat];
  const [source,setSource]=useState<{archive:Archive;model:ComboModel;data:Data}>();
@@ -70,6 +70,10 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
    readStrategy(id).then(s=>{if(live)setDoc(s)}).catch(e=>{if(live)fail(e)});
    return ()=>{live=false};
  },[id]);
+ const selectedConditions=conditions(query);
+ const unspecific=doc&&[!selectedConditions.hero&&doc.context.hero&&tr("position","позиция"),
+   !selectedConditions.players&&doc.context.players&&tr("players","число игроков"),
+   !selectedConditions.low&&!isFinite(selectedConditions.high)&&doc.context.stack&&tr("stack","стек")].filter(Boolean).join(", ");
  const bad=doc?conflicts(query,doc.context):[];
  const comparable=!!doc&&agreed&&!!actions.length&&!bad.length;
  const calculated=useMemo(()=>{
@@ -101,7 +105,7 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
       select(key);setDoc(undefined);setError("");setActions(known?link.actions:[]);agree(!!known);setDiff(false);
     }}>
      <option value="">{tr("Choose from Strategy Lab","Выбрать из Strategy Lab")}</option>
-     {source.archive.ranges.map(r=><option key={r.id} value={r.id}>{[archivePath(source.archive,r.folder),r.name].filter(Boolean).join(" / ")}</option>)}
+     {source.archive.ranges.map(r=><option key={r.id} value={r.id}>{[r.name,archivePath(source.archive,r.folder)].filter(Boolean).join(" · ")}</option>)}
     </select>
     {!source.archive.ranges.length&&<p>{tr("Create a strategy in Strategy Lab.","Создайте стратегию в Strategy Lab.")}</p>}
     {link?.stale&&<p className="ut-warn">{tr("Strategy changed. Check the link.","Стратегия изменилась. Проверьте привязку.")}</p>}
@@ -110,6 +114,7 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
      {doc&&<>
       <h3>{tr("Context","Контекст стратегии")}</h3>
       <p>{["format","stage","players","hero","stack","opponents","previous","sizes","description"].map(k=>doc.context[k]&&(k==="players"?doc.context[k]+tr(" players"," игр."):doc.context[k])).filter(Boolean).join(" · ")||tr("No metadata. Verify the situation manually.","Нет описания. Сверьте ситуацию вручную.")}</p>
+      {unspecific&&<p className="ut-warn">{tr("No filter for","В выборке не заданы")} · {unspecific}</p>}
       {!!bad.length&&<p className="ut-warn">{tr("Different context","Отличается контекст")} · {bad.map(k=>({hero:tr("position","позиция"),players:tr("players","игроки"),stage:tr("stage","стадия"),stack:tr("stack","стек")})[k]).join(", ")}</p>}
       <h3>{tr("Actions counted as","Что считать за")} {spec?.label??stat}</h3>
       {doc.actions.map(a=><label key={a.id}><input type="checkbox" data-map={a.id} checked={actions.includes(a.id)} onChange={e=>{
@@ -121,6 +126,7 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
      </>}
     </div>
     <button className="btn uc-bind" disabled={!comparable||bound||busy} onClick={()=>void bind()}>{bound?tr("Linked","Привязано"):tr("Link to these filters","Привязать к этой выборке")}</button>
+    {comparable&&cell.defined>0&&<button className="btn uc-train-one" onClick={()=>train(id,hand)}>{tr("Practice only","Только")} {hand} →</button>}
     <button className="btn primary uc-train" disabled={!doc} onClick={()=>train(id)}>{tr("Train strategy","Тренировать стратегию")} →</button>
    </section>
    <div className="uc-content">
@@ -139,7 +145,7 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
       <b>{tr("Gap","Разница")} {gap(cell.delta)} {tr("pp","п. п.")}</b>
       <span>{tr("Coverage","Покрытие")} {all.covered}/{source.data.opportunities}</span>
      </div>
-     <p>{tr("∅ no observations · — no complete target · amber dot under 30 opportunities · 0 observed zero","∅ нет наблюдений · — нет полного эталона · жёлтая точка < 30 возможностей · 0 наблюдаемый ноль")}</p>
+     <p>{tr("∅ no observations · — no complete target · amber dot under 30 opportunities · 0 observed zero","∅ нет наблюдений · — нет полного эталона · жёлтая точка < 30 возможностей · 0 действие не выбрано")}</p>
      <p>{tr("Only matched suits enter gaps and totals. Dim reference without data averages all suits. Gaps are descriptive.","Разница и итог — по совпавшим мастям. Без наблюдений тусклым показано среднее по всем мастям. Расхождение само по себе не означает ошибку.")}</p>
     </div>
    </div>
@@ -150,22 +156,26 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
 
 export function StrategyEntry({query}:{query:Situation}){
  const ru=useLanguage()==="ru",scope=scopeKey(query);
- const [link,setLink]=useState<Link|null>(),[open,setOpen]=useState(false),[training,train]=useState("");
+ const [link,setLink]=useState<Link|null>(),[open,setOpen]=useState(false),[training,setTraining]=useState<{id:string;hand?:string}>();
+ const train=(id:string,hand?:string)=>setTraining({id,hand});
  const [error,setError]=useState("");
  const enabled=supported.has(String(query.stat));
  useEffect(()=>{
    if(!enabled)return;
-   let live=true;
-   setLink(undefined);setError("");
-   study<Link|null>("study_link",{scope}).then(r=>{if(live)setLink(r)}).catch(e=>{if(live)setError(String(e))});
-   return ()=>{live=false};
+   let seq=0;
+   function refresh(){
+    const n=++seq;setLink(undefined);setError("");
+    study<Link|null>("study_link",{scope}).then(r=>{if(n===seq)setLink(r)}).catch(e=>{if(n===seq)setError(String(e))});
+   }
+   refresh();window.addEventListener("mbr-strategy-changed",refresh);
+   return ()=>{seq++;window.removeEventListener("mbr-strategy-changed",refresh)};
  },[enabled,scope]);
  if(!enabled)return null;
  return <div className="uc-entry">
    <button className="btn uc-open" disabled={link===undefined&&!error} onClick={()=>setOpen(true)}>{ru?"Сравнить":"Compare"}</button>
    {link&&!link.stale&&<button className="btn uc-direct" title={link.name} onClick={()=>train(link.id)}>{ru?"Тренировать":"Train"} →</button>}
    {error&&<small className="ut-bad">{error}</small>}
-   {open&&<Comparison query={query} link={link} setLink={setLink} close={()=>setOpen(false)} train={train}/>}
-   {training&&<Trainer ids={[training]} close={()=>train("")} back={open?(ru?"К сравнению":"Compare"):(ru?"К статистике":"Statistics")}/>}
+   {open&&<Comparison query={query} link={link} setLink={setLink} close={()=>{setOpen(false);window.dispatchEvent(new Event("mbr-strategy-changed"))}} train={train}/>}
+   {training&&<Trainer ids={[training.id]} initialHand={training.hand} close={()=>setTraining(undefined)} back={open?(ru?"К сравнению":"Compare"):(ru?"К статистике":"Statistics")}/>}
  </div>
 }

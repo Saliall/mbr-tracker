@@ -93,7 +93,7 @@ export function StrategyLab({close}:{close:()=>void}){
  async function importPreview(){if(!doc)return;setError("");try{const p=await cmd<Record<string,number>>({action:"parse",text:importText,mode:importMode});const r=importAction(doc,importId,p,false);setPreview(p);setConflicts(r.conflicts)}catch(e){setPreview(null);setConflicts([]);err(e)}}
  function importApply(force:boolean){if(!preview)return;change(s=>{const r=importAction(s,importId,preview,force);if(r.conflicts.length&&!force){setConflicts(r.conflicts);throw Error(tr("Resolve conflicts before importing","Устраните конфликты перед импортом"))}return r.strategy});setPreview(null);setConflicts([]);setImportText("");setPopup(null)}
  function openImport(){setImportId(active);setImportText("");setPreview(null);setConflicts([]);setPopup("import");void cmd<Listing>({action:"range_library_list"}).then(setSavedRanges).catch(()=>{})}
- async function closeSafe(){try{await flush();close()}catch(e){err(e)}}
+ async function closeSafe(){try{await flush();close();window.dispatchEvent(new Event("mbr-strategy-changed"))}catch(e){err(e)}}
  async function train(keys:string[]){try{await flush();setTraining(keys)}catch(e){err(e)}}
  return <>
  {training&&<Trainer ids={training} close={()=>setTraining(undefined)} back="Strategy Lab"/>}

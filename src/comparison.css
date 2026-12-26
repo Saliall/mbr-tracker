@@ -20,3 +20,8 @@
 .uc-foot{display:grid;gap:6px;border-top:1px solid #394658;padding-top:10px}
 .uc-foot .ut-row{flex-wrap:wrap}
 @media(max-width:1140px){.uc-layout{grid-template-columns:242px minmax(0,1fr)}.uc-content{padding:10px}.uc-pair{gap:9px}.uc-grid{gap:1px;max-height:135cqw}.uc-foot .ut-row{font-size:12px}}
+.uc-def .ut-warn{font-size:12px}
+.uc-layout>.ut-side{gap:10px}
+.uc-layout .uc-train-one{color:#bfdaff;background:#213b5e}
+.uc-layout .uc-strategy{font-weight:550}
+.uc-layout .uc-def{min-height:180px}
