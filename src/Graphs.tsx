@@ -57,7 +57,7 @@ function FinalRoster({filters}:{filters:Filters}) {
 }
 
 export function StageOverview({stage,filters,openPositions,openArchive,openLeak,showTournaments,openReplay,openReview,databaseId,hasHands}: {databaseId?:number;hasHands:boolean;openReplay:OpenReplay;openReview:()=>void;stage:Stage;filters:Filters;openPositions:(stat?:string)=>void;openArchive:()=>void;openLeak:(id:string)=>void;showTournaments:boolean}) {
-  const result = useQuery<Snapshot>({...handScope(stage,filters),breakdown:true});
+  const result = useQuery<Snapshot>({...handScope(stage,filters),breakdown:true},0);
   const snapshot = result?.value;
   const money = useQuery<FinancialReport>(financialScope(filters));
   const results=<div className="overview-results">

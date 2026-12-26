@@ -48,7 +48,7 @@ export function DecisionTrends(props:Props) {
   const [expanded,toggle]=useState(false);
   const [requested,request]=useState(false);
   const advanced=Object.values(props.scope.research??{}).some(v=>Array.isArray(v)?!!v.length:!!v);
-  const response=useQuery<Comparison>(!advanced||requested?{...props.scope,decision_windows:size}:null);
+  const response=useQuery<Comparison>(!advanced||requested?{...props.scope,decision_windows:size}:null,0);
   const data=response?.value;
   const setSize=(n:number)=>{
     resize(n);

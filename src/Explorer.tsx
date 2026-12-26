@@ -17,18 +17,21 @@ type Row = {counts:Record<string,[number,number]>; position:string; facts:Record
 export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; rates_ready?:boolean; graph:Point[]; lines:Record<string,number[]>;breakdown?:GraphBreakdown|null;line_counts?:Record<string,number>};
 type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number; effective_bb:number|null; cards:string[]; board:string[]}[]};
 const num = (x:number|null|undefined) => x == null ? '—' : fmt(x, Number.isInteger(x)?0:2);
-export function useQuery<T>(request:object|null) {
+export function useQuery<T>(request:object|null,delay=100) {
   const key=JSON.stringify(request);
   const [result,set]=useState<{key:string; value?:T; error?:string}>();
   useEffect(()=>{
     if(key==="null")return;
     let active=true;
     const controller=new AbortController();
-    const timer=setTimeout(()=>call<T>('explore',JSON.parse(key),controller.signal).then(value=>{
+    const send=()=>call<T>('explore',JSON.parse(key),controller.signal).then(value=>{
       if(active) set({key,value});
-    },err=>{if(active) set({key,error:localError(err)})}),100);
+    },err=>{if(active) set({key,error:localError(err)})});
+    // Applied filters and fixed commands need no typing debounce.
+    const timer=delay>0?setTimeout(send,delay):undefined;
+    if(delay<=0)void send();
     return ()=>{active=false;clearTimeout(timer);controller.abort()};
-  },[key]);
+  },[key,delay]);
   return result?.key===key ? result : undefined;
 }
 function Raw({id}:{id:string}) {
