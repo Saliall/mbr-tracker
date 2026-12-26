@@ -91,6 +91,7 @@ class Gate:
             assert run("(()=>{const root=document.querySelector('.rl-workspace'),matrix=document.querySelector('.rl-matrix').getBoundingClientRect(),editor=document.querySelector('.rl-editor').getBoundingClientRect(),right=document.querySelector('.rl-equity').getBoundingClientRect();return root.scrollHeight<=root.clientHeight+1&&matrix.width>300&&document.querySelector('.rl-header').getBoundingClientRect().height<=49&&getComputedStyle(document.querySelector('.rl-panel-heading h3')).display!=='none'&&matrix.bottom<=editor.bottom&&matrix.top>=editor.top&&right.right<=innerWidth+1&&right.bottom<=innerHeight+1})()"),run("Array.from(document.querySelectorAll('.rl-workspace,.rl-matrix,.rl-editor,.rl-equity')).map(e=>[e.className,e.getBoundingClientRect().toJSON(),e.scrollHeight,e.clientHeight])")
         def snap(n):
             if self.args.screenshots:
+                wait("document.querySelector('.rl-totals b')&&document.querySelectorAll('.rl-matrix button[aria-pressed=true]').length>0")
                 QTest.qWait(350);pix=window.grab();assert pix.save(str(self.args.screenshots/(n+'.png')));print('CAPTURE',n,pix.width(),pix.height(),flush=True)
         def check():
             try:
