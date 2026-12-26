@@ -20,18 +20,25 @@ def cents(value):
     return int(Decimal(value.replace(',', '.')) * 100)
 
 
+def _components(lines):
+    costs = [line for line in lines if line.startswith('Buy-in:')]
+    if len(costs) == 1 and _COST.fullmatch(costs[0]):
+        return sum(Decimal(x.replace(',', '.')) for x in re.findall(_COMPONENT, costs[0]))
+    return None
+
+
+def _parse_money(lines, components):
+    payouts = [line for line in lines if line.startswith('You received a total of')]
+    total = components * 100 if components is not None else None
+    cost = int(total) if total and total == total.to_integral_value() else None
+    payout = cents(m[1]) if len(payouts) == 1 and (m := _PAYOUT.fullmatch(payouts[0])) else None
+    return (cost if cost and cost > 0 else None, payout, 0)
+
+
 def parse_money(text):
     """Missing/ambiguous monetary fields remain NULL; zero is a valid payout."""
     lines = [line.strip() for line in text.splitlines()]
-    costs = [line for line in lines if line.startswith('Buy-in:')]
-    payouts = [line for line in lines if line.startswith('You received a total of')]
-    cost = None
-    if len(costs) == 1 and _COST.fullmatch(costs[0]):
-        total = sum(Decimal(x.replace(',', '.')) for x in re.findall(_COMPONENT, costs[0])) * 100
-        if total == total.to_integral_value():
-            cost = int(total)
-    payout = cents(m[1]) if len(payouts) == 1 and (m := _PAYOUT.fullmatch(payouts[0])) else None
-    return (cost if cost and cost > 0 else None, payout, 0)
+    return _parse_money(lines, _components(lines))
 
 
 def merge(old, new):
@@ -58,12 +65,16 @@ def combine_evidence(old, new):
 
 
 def extract(text, finish):
-    cost,payout,conflict=parse_money(text)
+    lines = [line.strip() for line in text.splitlines()]
+    components = _components(lines)
+    cost,payout,conflict = _parse_money(lines, components)
     prize=next((m for line in text.splitlines() if (m:=_RANK.fullmatch(line.strip()))),None)
     # Format supports at most 999,999,999.99 USD total. Any rank above that
     # supplies the same impossible lower bound; never overflow SQLite INTEGER.
     floor=int(min(Decimal(prize[1].replace(",", ".")),Decimal(10**9))*100) if prize else 0
-    bad_cost=int(finish is not None and cost is not None and Decimal(cost)/100 != finish.buyin)
+    # A parsed zero or sub-cent discrepancy is explicit evidence even when
+    # the amount itself cannot be persisted as a positive integer of cents.
+    bad_cost=int(finish is not None and components is not None and components != finish.buyin)
     if bad_cost:cost=None
     issue="; ".join(reason for value,reason in ((cost,"Missing or inconsistent buy-in components"),(payout,"Missing or malformed payout")) if value is None)
     if payout is not None and payout < floor:
@@ -96,23 +107,27 @@ def retain(c, records):
 def restore_cash_guards(c):
     """Only existing diagnostic source texts can prove a legacy floor/contradiction."""
     if c.execute("SELECT 1 FROM audit2_cash_guard_state").fetchone():return
-    from core import tournament_finish
-    from store import saved_tournament_finish
     with c:
         c.execute("BEGIN IMMEDIATE")
         if c.execute("SELECT 1 FROM audit2_cash_guard_state").fetchone():return
-        for raw, in c.execute("SELECT raw FROM summary_diagnostics"):
-            try:proof=tournament_finish(raw)
-            except ValueError:continue
-            if not proof:continue
-            ident,finish=proof
-            if saved_tournament_finish(c,ident).get(ident)!=finish:continue
-            if not c.execute("SELECT 1 FROM tournament_finance WHERE tournament=?",(ident,)).fetchone():continue
-            (_,payout,_,floor,bad_cost),_=extract(raw,finish)
-            conflict=int(payout is not None and payout<floor)
-            # Do not backfill money from a diagnostic. Replay only constraints.
-            if floor or bad_cost or conflict:retain(c,{ident:(None,None,conflict,floor,bad_cost)})
+        replay_constraints(c)
         c.execute("INSERT INTO audit2_cash_guard_state VALUES(1)")
+
+
+def replay_constraints(c):
+    from core import tournament_finish
+    from store import saved_tournament_finish
+    for raw, in c.execute("SELECT raw FROM summary_diagnostics"):
+        try:proof=tournament_finish(raw)
+        except ValueError:continue
+        if not proof:continue
+        ident,finish=proof
+        if saved_tournament_finish(c,ident).get(ident)!=finish:continue
+        if not c.execute("SELECT 1 FROM tournament_finance WHERE tournament=?",(ident,)).fetchone():continue
+        (_,payout,_,floor,bad_cost),_=extract(raw,finish)
+        conflict=int(payout is not None and payout<floor)
+        # Do not backfill money from a diagnostic. Replay only constraints.
+        if floor or bad_cost or conflict:retain(c,{ident:(None,None,conflict,floor,bad_cost)})
 
 
 def copy_whole(c):

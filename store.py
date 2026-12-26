@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS audit_real_state(done INTEGER PRIMARY KEY CHECK(done=
 CREATE TABLE IF NOT EXISTS audit_stage_evidence_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS audit2_stage_order_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS audit2_ev_state(done INTEGER PRIMARY KEY CHECK(done=1));
+CREATE TABLE IF NOT EXISTS audit4_evidence_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS audit3_blind_roles_state(done INTEGER PRIMARY KEY CHECK(done=1));
 CREATE TABLE IF NOT EXISTS ev_diagnostics(hand_id TEXT PRIMARY KEY REFERENCES hands(id) ON DELETE CASCADE,reason TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS summary_diagnostics(digest TEXT PRIMARY KEY,raw TEXT NOT NULL,reason TEXT NOT NULL);
@@ -294,7 +295,7 @@ def retain_finishes(c, finishes, *, explicit=False):
 
 def _neighbor(c,h,direction):
     order,op=('DESC','<') if direction=='previous' else ('ASC','>')
-    return c.execute("SELECT h.stage,h.raw,h.buyin,h.played,h.net,h.level,p.stack FROM hands h "
+    return c.execute("SELECT h.stage,h.raw,h.buyin,h.played,h.net,h.level,p.stack,h.bb FROM hands h "
                      "JOIN players p ON p.hand_id=h.id AND p.name='Hero' "
                      f"WHERE h.tournament=? AND h.played{op}? ORDER BY h.played {order},h.id {order} LIMIT 2",
                      (h.tournament,h.date)).fetchall()
@@ -308,7 +309,7 @@ def classify_short_chain(c,h,finishes):
         return None
     if c.execute("SELECT 1 FROM partial_tournaments WHERE tournament=?",(h.tournament,)).fetchone():
         return None
-    rows=c.execute("""SELECT h.id,h.stage,h.table_size,h.buyin,h.played,h.net,h.level,h.raw,p.stack,
+    rows=c.execute("""SELECT h.id,h.stage,h.table_size,h.buyin,h.played,h.net,h.level,h.raw,p.stack,h.bb,
                       (SELECT count(*) FROM players WHERE hand_id=h.id) AS seats
                       FROM hands h JOIN players p ON p.hand_id=h.id AND p.name='Hero'
                       WHERE h.tournament=? ORDER BY h.played,h.id""",(h.tournament,)).fetchall()
@@ -332,7 +333,8 @@ def classify_short_chain(c,h,finishes):
         m=TABLE.fullmatch(r['raw'].splitlines()[1])
         return m[1] if m else None
     if any(r['buyin']!=h.buyin for r in chain): return None
-    if any(a['played']>=b['played'] or a['level']>b['level'] or a['stack']+a['net']!=b['stack'] for a,b in zip(chain,chain[1:])): return None
+    if any(a['played']>=b['played'] or a['level']>b['level'] or a['bb']>b['bb']
+           or a['stack']+a['net']!=b['stack'] for a,b in zip(chain,chain[1:])): return None
     group=rows[lo:hi+1]
     if any(not 2<=r['seats']<=r['table_size'] or r['stage'] not in ('unknown','rush')
            or label(r)!=h.table_label for r in group): return None
@@ -374,7 +376,7 @@ def classify_boundary(c,h,finishes=None):
         table=TABLE.fullmatch(header[0]) if header else None
         return bool(table and int(table[2])==5 and (not same_table or table[1]==h.table_label))
     previous=_neighbor(c,h,'previous')
-    if (not certain(previous, same_table=False) or previous[0]['level']>h.level or
+    if (not certain(previous, same_table=False) or previous[0]['level']>h.level or previous[0]['bb']>h.bb or
             previous[0]['stack']+previous[0]['net']!=h.hero.stack):
         return None
     next_=_neighbor(c,h,'next')
@@ -389,7 +391,8 @@ def classify_boundary(c,h,finishes=None):
         if (evidence is None or evidence.buyin != buyin or evidence.started > previous[0]['played']
                 or (h.finish_place is not None and evidence.place != h.finish_place)):
             return None
-    if certain(previous) and certain(next_) and next_[0]['level']>=h.level and after>0 and next_[0]['stack']==after and h.finish_place is None:
+    if (certain(previous) and certain(next_) and next_[0]['level']>=h.level and next_[0]['bb']>=h.bb
+            and after>0 and next_[0]['stack']==after and h.finish_place is None):
         return 'rush_between_confirmed_hands'
     if after==0 and not next_ and not c.execute(
             "SELECT 1 FROM hands WHERE tournament=? AND stage='final' LIMIT 1",(h.tournament,)).fetchone():
@@ -537,6 +540,20 @@ def migrate_real_integrity(c,progress=lambda n:None):
     migrate_stage_order(c)
     migrate_audit2_ev(c)
     migrate_audit3_blind_roles(c)
+    migrate_evidence(c)
+
+
+def migrate_evidence(c):
+    """Recheck only existing constraints and inferred stages, once per archive."""
+    marker = 'SELECT 1 FROM audit4_evidence_state'
+    if c.execute(marker).fetchone():
+        return
+    with c:
+        c.execute('BEGIN IMMEDIATE')
+        if not c.execute(marker).fetchone():
+            financial.replay_constraints(c)
+            _revoke_stale_stage(c)
+            c.execute('INSERT INTO audit4_evidence_state VALUES(1)')
 
 
 def _migrate_source_integrity(c,progress):
