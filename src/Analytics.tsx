@@ -360,7 +360,8 @@ export function Stats({ data, open, openStat, stage="rush",leakQuery }: { data: 
           {(keys as string[]).map(key=>{
             const row=entries.get(key);
             return <div className="stat-summary-row" key={key}>
-              <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>
+              {openStat?<span className="stat-drill-name">{t(STATS[key]?.label??key)}</span>:
+                <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>}
               {openStat?<button type="button" className="stat-drill-value" data-open-stat={key}
                 aria-label={t(STATS[key]?.label??key)+" · "+(row?.opps?frequency(percent(row)):"—")+" · "+t("Stat Detail")}
                 data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}

@@ -146,7 +146,6 @@
 .desktop-workspace .catalog-find input[type=search] {width:100%;height:34px;background:var(--wb-chrome);border:1px solid var(--wb-rule);padding:4px 9px 4px 34px;border-radius:4px;color:var(--wb-text);font-size:13px}
 .catalog-find input::placeholder {color:var(--wb-muted)}
 .catalog-find input:focus {outline:1px solid var(--wb-accent)}
-.stat-count {margin-left:auto;font-size:12px;color:var(--wb-muted)}
 .stat-name-link {display:block;width:100%;text-align:left;color:var(--wb-accent);font:inherit;cursor:pointer;padding:4px 0}
 .stat-name-link:hover {text-decoration:underline;text-underline-offset:2px}
 .profile-table tr:has(.stat-name-link):hover {background:var(--wb-raised)}
@@ -158,3 +157,20 @@
 .desktop-workspace .study-profile .study-index-links .catalog-reports {color:var(--wb-accent)}
 .study-profile .cbet-block {padding-inline:0;min-width:0}
 .study-profile .cbet-table {max-width:100%;overflow:auto}
+.desktop-workspace .study-profile .profile-summary .study-topics {margin-left:auto;min-width:0;width:145px;font-size:12px;min-height:28px;color:var(--wb-accent)}
+.desktop-workspace .study-profile .profile-table .stat-name-link {text-align:left}
+.desktop-workspace .profile-table .final-stat-link {display:flex;align-items:center;gap:12px;justify-content:space-between;padding:5px 8px;white-space:normal}
+.final-stat-link span {white-space:nowrap;color:var(--wb-secondary);font-size:11px}
+.stat-summary-row:has(.stat-drill-name) {position:relative}
+.stat-drill-name {font-size:12px;color:var(--wb-secondary);line-height:1.35}
+.desktop-workspace .stat-summary-row .stat-drill-value {position:static}
+.stat-summary-row .stat-drill-value::after {content:"";position:absolute;inset:0;cursor:pointer}
+.stat-summary-row:has(.stat-drill-name):is(:hover,:focus-within) {background:var(--wb-raised)}
+.desktop-workspace .stat-summary-row:has(.stat-drill-name) :is(.stat-drill-value svg,.stat-drill-value strong) {color:var(--wb-accent);opacity:1}
+.desktop-workspace .stat-summary-row:has(.stat-drill-name):hover .stat-drill-name {color:var(--wb-accent);text-decoration:underline}
+.desktop-workspace .study-profile .profile-outcomes .btn {padding:3px 6px}
+.study-profile .profile-outcomes .profile-list-label {display:none}
+.study-profile .profile-context .btn {font-size:12px}
+.study-profile .profile-detail-pane:has(.cbet-block) .cbet-controls label {display:grid;align-content:start}
+.study-profile .cbet-controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end}
+.study-profile .cbet-controls select {max-width:100%;min-width:0}

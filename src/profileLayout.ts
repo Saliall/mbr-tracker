@@ -16,3 +16,9 @@ export const profileGroups:ProfileGroup[]=[
  {title:"Missed continuation bets",stats:["Missed Flop cbet","Delayed Turn cbet","Turn probe"]},
  {title:"Showdown",stats:["WTSD","WTSD postflop","W$SD","WWSF"]},
 ];
+
+// final_facts.record is the only producer for these counters. Preserve any
+// positive recorded denominator in older databases regardless of stage.
+export const finalTableOnly = new Set(["PFR legal","Raise",
+ ...["Flop","Turn","River"].flatMap(street=>["bet","raise","fold facing wager"].map(id=>street+" "+id)),
+]);

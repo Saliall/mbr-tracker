@@ -82,8 +82,21 @@ class Paths:
             wait(get('[data-stat-link="RFI"]')+"?.isConnected")
             assert run("document.documentElement.scrollWidth<=innerWidth")
             count = run("document.querySelectorAll('button.stat-name-link:not([data-report])').length")
-            print("Ledger rows", count, flush=True)
+            assert count == 46, count  # 11 more counters are recorded by final_facts only.
+            assert run(get(".study-topics")+".options.length") == 15
+            print("Rush rows", count, flush=True)
             capture("-catalog")
+            search("RFI")
+            click('[data-topic="opening"]')
+            wait(get('.tactical-popup .popup-content table')+"?.textContent.includes('80')")
+            capture("-table")
+            click(".popup-inspect-actions button:last-child")
+            wait(get(".popup-matrix .observed")+"?.isConnected")
+            assert run("document.querySelectorAll('.popup-matrix [data-holding]').length") == 169
+            click('.popup-matrix [data-holding="AA"]')
+            wait(get('.popup-history')+"?.isConnected")
+            click('.popup-head-actions button:last-child')
+            assert run(get(".catalog-find input")+".value==='RFI'")
             search("3-бет")
             wait(get('[data-stat-link="3bet"]')+"?.dataset.exact==='true'")
             QTest.keyClick(window.focusProxy() or window,Qt.Key.Key_Return)
@@ -136,8 +149,14 @@ class Paths:
             click('[data-workspace="Overview"]')
             QTest.keyClick(window.focusProxy() or window,Qt.Key.Key_K,Qt.KeyboardModifier.ControlModifier)
             wait("document.activeElement.matches('.catalog-find input')")
+            search("PFR legal")
+            click('[data-final-stat="PFR legal"]')
+            wait(get('[data-profile-stat="PFR legal"]')+"?.isConnected")
+            search("")
+            assert run("document.querySelectorAll('button.stat-name-link:not([data-report])').length") == 57
+            assert run(get(".study-topics")+".options.length") == 15
+            click(".profile-detail-head button")
             search("call shove")
-            click('.wb-heading-context .workspace-stages button:last-child')
             wait(get('[data-profile-cell="Call direct push"][data-profile-cell-position="total"]')+"?.textContent.includes('100')")
             assert run(get(".catalog-find input")+".value==='call shove'")
             capture("-push")

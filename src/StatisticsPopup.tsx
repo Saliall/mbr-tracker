@@ -58,7 +58,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
     const keydown=(event:KeyboardEvent)=>{
       const element=panel.current;
       if(!element?.getClientRects().length)return;
-      if(document.querySelector(".leak-dialog,.leak-menu"))return;
+      if(document.querySelector(".leak-dialog,.leak-menu,.floating-replayer")||event.defaultPrevented)return;
       if(event.key==="Escape"&&!pin){
         event.preventDefault();
         if(pane!=="tables"){setPane("tables");return;}
@@ -148,16 +148,16 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
       <header className="popup-head ix-inspector-head">
         <div><small>{stage==="final"?"FINAL":"RUSH"} · Hero</small><h2>{t(spec.title)}</h2></div>
         <div className="popup-head-actions">
-          <button type="button" className="btn" aria-pressed={pin} onClick={()=>setPin(!pin)}><Pin size={14} aria-hidden="true"/>{t(pin?"Unpin popup":"Pin popup")}</button>
+          <button type="button" className="btn" aria-pressed={pin} onClick={()=>{setPin(!pin);if(!pin)requestAnimationFrame(()=>panel.current?.scrollIntoView({block:"nearest"}));}}><Pin size={14} aria-hidden="true"/>{t(pin?"Unpin popup":"Pin popup")}</button>
           <button type="button" className="btn" aria-pressed={wide} onClick={()=>setWide(!wide)}><Maximize2 size={14} aria-hidden="true"/>{t(wide?"Compact popup":"Expand popup")}</button>
           <button type="button" className="btn" aria-label={t("Close")} title={t("Close")} onClick={close}><X size={15}/></button>
         </div>
       </header>
       <div className="popup-tools">
-        <label>{t("Popup family")} <select className="btn popup-select" aria-label={t("Popup family")} value={spec.id} onChange={e=>chooseFamily(e.target.value)}>
+        <label>{t("Topic")} <select className="btn popup-select" aria-label={t("Popup family")} value={spec.id} onChange={e=>chooseFamily(e.target.value)}>
           {configs.map(c=><option key={c.id} value={c.id}>{t(c.title)}</option>)}
         </select></label>
-        <label>{t("Breakdown")} <select className="btn popup-select" aria-label={t("Popup breakdown")} value={axis}
+        <label>{t("Group by")} <select className="btn popup-select" aria-label={t("Popup breakdown")} value={axis}
           onChange={e=>{setAxis(e.target.value as Axis);setHand("");setPick({...pick,group:"total"});}}>
           {spec.axes.map(a=><option key={a} value={a}>{t(axes[a])}</option>)}
         </select></label>

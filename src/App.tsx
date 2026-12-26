@@ -197,6 +197,7 @@ export default function App() {
   function changeStage(next:Stage) {
     if(finalOnly && next==="rush")navigate("Overview");
     if(next===stage) return;
+    setProfileEntry(undefined);
     setStage(next);
   }
   function refreshArchive() {
@@ -370,7 +371,7 @@ export default function App() {
         {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks initialCross={catalogTarget==="cross"} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
         {(showSource("Player Profile")||catalogTarget) && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
-          stage={stage} filters={filters} openReplay={openReplay} initialStat={profileEntry} openReport={openReport} search={statSearch} setSearch={searchFor} findRequest={findRequest} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
+          stage={stage} filters={filters} openReplay={openReplay} initialStat={profileEntry} openFinal={stat=>{changeStage("final");setProfileEntry(stat);}} openReport={openReport} search={statSearch} setSearch={searchFor} findRequest={findRequest} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
         {(showSource("Tournaments") || showSource("Rush → Final")) && <div hidden={!(page === "Tournaments" || page === "Rush → Final")}>{desktop ?
           <TournamentWorkspace key={JSON.stringify([tournamentSource,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
             mode={tournamentSource === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />
