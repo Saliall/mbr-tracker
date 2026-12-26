@@ -1,3 +1,6 @@
+import {createPortal} from "react-dom";
+import {RangeLab} from "./RangeLab";
+import {labSnapshot,type LabSnapshot} from "./rangeLabSnapshot";
 import {practiceFrame, prefix, question, recorded} from "./practice";
 import {t,formatMessage,locale,getLanguage} from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -75,6 +78,8 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
   practice?:{stat:string;mark:(different:boolean)=>void};
 }) {
   const ru=getLanguage()==="ru";
+  const [rangeContext,setRangeContext]=useState<LabSnapshot>();
+  useEffect(()=>{if(!rangeContext)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();setRangeContext(undefined)}};window.addEventListener("keydown",close,true);return()=>window.removeEventListener("keydown",close,true)},[rangeContext]);
   const [answer,setAnswer]=useState<boolean|"skip">();
   const at=useMemo(()=>practice?practiceFrame(full.frames,practice.stat):undefined,[full,practice?.stat]);
   const concealed=!!practice&&answer===undefined;
@@ -111,7 +116,7 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       const el=e.target as HTMLElement|null;
-      if(e.altKey||e.ctrlKey||e.metaKey||!document.activeElement?.closest(".floating-replayer")||el?.closest?.("input,textarea,select,button,[contenteditable=true]")||document.querySelector(".overlay"))return;
+      if(e.altKey||e.ctrlKey||e.metaKey||!document.activeElement?.closest(".floating-replayer")||el?.closest?.("input,textarea,select,button,[contenteditable=true]")||document.querySelector(".overlay,.rl-overlay"))return;
       const next:Record<string,number>={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:last};
       if(Object.prototype.hasOwnProperty.call(next,e.key)) { e.preventDefault();seek(next[e.key]); }
       if(e.code==="Space") {e.preventDefault();if(index<last)setPlaying(v=>!v);}
@@ -167,6 +172,8 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
           {(reason||decision?.money_reason) && <small>{t(reason??decision!.money_reason!)}</small>}
           {reason && latestDecision>=0 && <button className="link" onClick={()=>seek(latestDecision)}>{t("Jump to supported decision")}</button>}
         </div>}
+        {!concealed&&<button className="btn" onClick={()=>{setPlaying(false);setRangeContext(labSnapshot(data,index))}}>Range Lab</button>}
+        {rangeContext&&createPortal(<div className="rl-overlay" role="dialog" aria-modal="true" aria-label="Range Lab"><div className="rl-overlay-inner"><RangeLab context={rangeContext} close={()=>setRangeContext(undefined)}/></div></div>,document.body)}
         <div className="hr-units" role="group" aria-label={t("Amount units")}>
           <button aria-pressed={!useBB || !canUseBB} onClick={() => setBB(false)}>{t("Chips")}</button>
           <button aria-pressed={useBB && canUseBB} disabled={!canUseBB} onClick={() => setBB(true)}>BB</button>

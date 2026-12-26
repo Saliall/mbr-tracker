@@ -8,7 +8,7 @@ import { t, useLanguage } from "./i18n";
 
 export type Page = "Overview" | "Graphs" | "Sessions" | "Positions" | "Player Profile"
   | "Tournaments" | "Rush → Final" | "Hands" | "Decision Analysis" | "Decision Review"
-  | "Compare & practice" | "Leak Tracker" | "Settings";
+  | "Compare & practice" | "Leak Tracker" | "Settings" | "Range Lab";
 type Group = "analysis" | "archive" | "study" | "system";
 type Entry = { page: Page; icon: LucideIcon; group: Group };
 const entries: Entry[] = [
@@ -24,6 +24,7 @@ const entries: Entry[] = [
   {page:"Leak Tracker",icon:Target,group:"study"},
   {page:"Decision Review",icon:ScanSearch,group:"study"},
   {page:"Decision Analysis",icon:FlaskConical,group:"study"},
+  {page:"Range Lab",icon:Grid2X2,group:"study"},
   {page:"Settings",icon:Settings2,group:"system"},
 ];
 const groups: Record<Group, readonly [string,string]> = {

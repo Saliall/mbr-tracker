@@ -16,7 +16,7 @@ export function matrixTarget(key:string,at:number,whole=false):number|undefined 
  }
 }
 export function workspaceScope(page:string,filters:Record<string,string>,research:number) {
- const own=['Leak Tracker','Sessions','Settings','Decision Analysis'].includes(page);
+ const own=['Leak Tracker','Sessions','Settings','Decision Analysis','Range Lab'].includes(page);
  const tournament=page==='Tournaments'||page==='Rush → Final';
  const fields=Object.entries(filters).filter(([id,value])=>!own&&value!==''&&(!tournament||['date_from','date_to','buyin'].includes(id)));
  const handFilters=own||tournament?0:research;

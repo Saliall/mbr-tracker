@@ -110,7 +110,7 @@ def partial_rank():
 
 MADE=('high_card','pair','two_pair','trips','straight','flush','full_house','quads','straight_flush')
 RUNS=[set(range(i,i+5)) for i in range(9)]+[{12,0,1,2,3}]
-def classify(pair,board):
+def classify(pair,board,blocked=()):
     cards=(*pair,*board); score=partial_rank()(len(cards),(c_int*len(cards))(*cards))
     made=MADE[score>>20]; h=[c//4 for c in pair]; b=[c//4 for c in board]
     counts=Counter(c//4 for c in cards); bc=Counter(b)
@@ -131,11 +131,13 @@ def classify(pair,board):
         contribution=sum(r in h and bc[r]<2 for r in ps)
         structure=('board_two_pair','one_hole_two_pair','two_hole_two_pair')[contribution]
     if len(board)<5:
+        unseen=set(range(52))-set(cards)-set(blocked)
+        live_ranks={c//4 for c in unseen}
         suits=Counter(c%4 for c in cards)
         for u,n in suits.items():
             if any(c%4==u for c in pair):
-                if n==4: tags.append('flush_draw')
-                elif len(board)==3 and n==3: tags.append('backdoor_flush')
+                if n==4 and any(c%4==u for c in unseen): tags.append('flush_draw')
+                elif len(board)==3 and n==3 and sum(c%4==u for c in unseen)>=2: tags.append('backdoor_flush')
         ranks=set(h+b); hole=set(h)-set(b)
         missing=set()
         backdoor=False
@@ -143,15 +145,15 @@ def classify(pair,board):
             for run in RUNS:
                 if not hole.intersection(run): continue
                 miss=run-ranks
-                if len(miss)==1: missing.update(miss)
-                elif len(board)==3 and len(miss)==2: backdoor=True
+                if len(miss)==1 and miss<=live_ranks: missing.update(miss)
+                elif len(board)==3 and len(miss)==2 and miss<=live_ranks: backdoor=True
             if len(missing)==1: tags.append('gutshot')
             elif len(missing)>=2:
                 # Eight-out property; distinguish contiguous open-end from double gutters.
                 open_end=any(set(range(i,i+4))<=ranks and {i-1,i+4}<=missing for i in range(1,9)) or ({0,1,2,3}<=ranks and {12,4}<=missing)
-                tags.append('open_ended' if open_end else 'double_gutshot')
+                tags.append('multi_rank_draw' if len(missing)>2 else 'open_ended' if open_end else 'double_gutshot')
             elif backdoor: tags.append('backdoor_straight')
-        if 'flush_draw' in tags and any(t in tags for t in ('gutshot','open_ended','double_gutshot')):tags.append('combo_draw')
+        if 'flush_draw' in tags and any(t in tags for t in ('gutshot','open_ended','double_gutshot','multi_rank_draw')):tags.append('combo_draw')
     return made,structure,tags,kicker
 
 def distribution(text,board=(),dead=()):
@@ -162,7 +164,7 @@ def distribution(text,board=(),dead=()):
         for pair in pairs:
             w=weights[pair]; live=not blocked.intersection(pair); m=st=None; tags=[]; kicker=None
             if live and w and board:
-                m,st,tags,kicker=classify(pair,board)
+                m,st,tags,kicker=classify(pair,board,blocked)
                 made[m]+=w;structures[st]+=w
                 for tag in tags:draws[tag]+=w
             row=dict(combo=combo_name(pair),cls=cls,weight=w,available=live,made=m,structure=st,tags=tags,kicker=kicker)

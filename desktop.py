@@ -17,10 +17,10 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-beta.1-ux.3'
+UI_VERSION = '0.3.0-beta.1-ux.range-lab.1'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak', 'range_lab', 'range_lab_equity')
 
 
 def overview(c):
@@ -109,6 +109,16 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
         raise ValueError('Unknown command')
     if archive_cache is not None and kind!="leak" and mutates(kind, payload):
         archive_cache.clear()
+    if kind in ('range_lab','range_lab_equity'):
+        from range_lab import calculate, distribution, export, parse, top
+        if kind == 'range_lab_equity':
+            return calculate(payload['ranges'], payload['board'], payload['dead'],
+                             payload.get('samples',20000), payload.get('seed',1), cancelled)
+        if payload.get('action')=='top':
+            return export(top(float(payload['percent'])))
+        if payload.get('action')=='normalize':
+            return export(parse(payload['range']))
+        return distribution(payload['range'],payload['board'],payload['dead'])
     if kind == 'night_range':
         from night_ranges import status
         return status(payload["range"], payload["hero"], payload["board"])
@@ -508,7 +518,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
 
         def admit(self, key, kind, payload):
             tag = None
-            if kind in ('night_equity', 'night_analyze', 'night_review', 'night_bulk'):
+            if kind in ('night_equity', 'night_analyze', 'night_review', 'night_bulk', 'range_lab_equity'):
                 tag = payload.get("token")
                 if not isinstance(tag, str) or not 1 <= len(tag) <= 100:
                     raise ValueError("Invalid analysis request token")
@@ -753,5 +763,5 @@ def cli():
 if __name__ == '__main__':
     # The manual Windows test build must never auto-open the regular catalogue.
     if getattr(sys, 'frozen', False) and os.name == 'nt' and '-ux.' in UI_VERSION:
-        os.environ['LOCALAPPDATA'] = str(Path(os.environ['LOCALAPPDATA']) / 'MBRTrackerUX')
+        os.environ['LOCALAPPDATA'] = str(Path(os.environ['LOCALAPPDATA']) / ('MBRTrackerRangeLab' if 'range-lab' in UI_VERSION else 'MBRTrackerUX'))
     sys.exit(cli())

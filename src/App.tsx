@@ -1,3 +1,4 @@
+import {RangeLab} from "./RangeLab";
 import {selectionIdentity} from "./replaySelection";
 import {replaySelectionAt,workspaceScope} from "./profileNavigation";
 import {LeakProvider,LeakWorkspace} from "./LeakTracker";
@@ -281,7 +282,7 @@ export default function App() {
 
   const hasHands=!!data&&Object.values(data.totals).some(n=>n>0);
   const archiveScope=page==="Tournaments"||page==="Rush → Final";
-  const ownScope=page==="Settings"||page==="Leak Tracker"||page==="Sessions"||page==="Decision Analysis";
+  const ownScope=page==="Settings"||page==="Range Lab"||page==="Leak Tracker"||page==="Sessions"||page==="Decision Analysis";
   const bothStages=archiveScope||page==="Leak Tracker";
   const actions=<>
     {desktop&&page!=="Player Profile"&&<button className="btn find-stat" title={t("Find a statistic")+" (Ctrl+K)"}
@@ -292,7 +293,7 @@ export default function App() {
       : <button className="badge" onClick={()=>open("demo")}>{t("Demo data")}</button>}
     {importer}
   </>;
-  const stageControl=page==="Settings"?null:bothStages?
+  const stageControl=page==="Settings"||page==="Range Lab"?null:bothStages?
     <span className="wb-stage-note">{t("Both stages")}</span>:
     <div className="workspace-stages" role="group" aria-label={t("Game stage")}>
       <button type="button" aria-pressed={stage==="rush"&&!finalOnly} onClick={()=>changeStage("rush")}>Rush</button>
@@ -393,6 +394,7 @@ export default function App() {
             onLookup={id=>choose({id,from:selected.from})}
             onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,selection:replaySelectionAt(selected,id),moment:{action,street},scroll:window.scrollY});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />
         </FloatingReplay>}
+        {page==="Range Lab"&&<RangeLab/>}
         {page === "Decision Analysis" && <>
           {analysisFromReplay&&selected&&<button className="btn return-to-replay" onClick={()=>{go(selected.from);setAnalysisFromReplay(false);requestAnimationFrame(()=>window.scrollTo(0,selected.scroll??0));}}>{t("Back to replayer")}</button>}
           <DecisionWorkbench key={refresh} initial={analysisTarget} />
