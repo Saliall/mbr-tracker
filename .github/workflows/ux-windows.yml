@@ -43,6 +43,7 @@ jobs:
           python -m pip install PySide6==6.12.1 pyinstaller==6.11.1
           python -m PyInstaller --noconfirm --clean --onefile --windowed --name MBRTrackerUX --add-binary "equity.dll;." --add-data "preflop_equity.bin;." --add-data "tools/OMPEval-LICENSE.txt;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" desktop.py
           (Get-FileHash dist/MBRTrackerUX.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii dist/MBRTrackerUX.exe.sha256
+          Write-Host "EXE SHA256 $(Get-Content dist/MBRTrackerUX.exe.sha256)"
       - name: Smoke-test packaged resources and Qt WebChannel
         timeout-minutes: 4
         run: |
