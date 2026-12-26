@@ -50,6 +50,31 @@ class RangeLabTest(unittest.TestCase):
         self.assertTrue(r['table'])
         self.assertTrue(.80<r['players'][0]['equity']<.83)
         with self.assertRaises(ValueError):calculate(['random','random'],[],[],cancelled=lambda:True)
+    def test_native_five_to_seven_against_five_card_oracle(self):
+        from ctypes import c_int
+        from itertools import combinations
+        from random import Random
+        from test_core import five
+        from range_lab import partial_rank
+        rng=Random(72)
+        for n in (5,6,7):
+            for _ in range(250):
+                cards=rng.sample(range(52),n)
+                self.assertEqual(partial_rank()(n,(c_int*n)(*cards)),max(five(v) for v in combinations(cards,5)))
+    def test_classification_partitions_and_kickers(self):
+        r=distribution('random',['Ah','Kd','2c'],[])
+        self.assertEqual(r['available_count'],1176)
+        self.assertAlmostEqual(sum(x['weight'] for x in r['made']),1176)
+        self.assertAlmostEqual(sum(x['weight'] for x in r['structures']),1176)
+        c={x['combo']:x for x in r['combos']}
+        self.assertEqual(c['QsAs']['kicker_type'],'top_kicker')
+        self.assertEqual(c['AcAd']['structure'],'set')
+        self.assertEqual(c['KsAs']['structure'],'two_hole_two_pair')
+        self.assertEqual(c['3c3d']['structure'],'pocket_pair')
+    def test_explicit_unsampled_combo(self):
+        r=calculate(['AsAd','random'],[],['2c'],samples=1000)
+        self.assertEqual(len(r['players'][1]['combos']),1176)
+        self.assertTrue(any(x['equity'] is None and x['samples']==0 for x in r['players'][1]['combos']))
     def test_empty_and_conflicts(self):
         with self.assertRaises(ValueError): calculate(['AsAd','AsKs'],[],[])
         with self.assertRaises(ValueError): distribution('AA',['As','As','3d'],[])
