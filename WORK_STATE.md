@@ -23,3 +23,5 @@
 ## Вычисление сравнений
 
 decision_trends.py + explorer.explore. Запрос {stage, ...filters, decision_windows:100} возвращает группы [раньше, недавно], строки с counts, contexts, adjusted и причинами пропусков. Страница {stage, ...filters, page:true, stat, study_group:{ids,cell?}} ограничена теми же датированными возможностями. Синтетический прогон build_alpha25 обеих стадий прошёл. Далее — граничные тесты, проверка веса и удаления турнира, затем интеграция в StageOverview и реплеер.
+
+6 проверок tests/test_decision_trends.py прошли. Синтетика и независимый SQL в REGRESSION.md. Для Qt использовать tests.test_decision_trends.composition_fixture и временный LOCALAPPDATA. Далее — сделать видимыми результат и переходы из обзора.

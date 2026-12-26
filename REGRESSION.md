@@ -300,3 +300,7 @@ Alpha.23.1 migration keeps the prior fractional EV when allocation is ambiguous;
 ### development/astra-ultra · from 54bbbdf (audit.3)
 
 D5: `tests/test_completion_review.py::test_full_review_obeys_bb_and_research_and_ignores_legacy_jobs`. On the base, the full scan retained both BR9 and BR10 at BB ≥20, versus only BR9 in preview. Synthetic Final river calls, BB 10/20, AA/QQ. With scope format 3, five filter sets (including the empty intersection) produce five distinct resumable jobs whose pages agree with preview. Pre-v3 settings cannot be recovered. The money model and decision-relative stack bounds are unchanged.
+
+### Comparison from 74ee8fd · synthetic Rush and Final
+
+`python -m pytest --benchmark-disable tests/test_decision_trends.py` imports two sequences of 40 tournaments × four decisions. In the first, ordinary RFI goes from 28/80 to 52/80, weighted RFI from 50% to 50%. In the second, both position rates increase by 20 pp, matched RFI goes from 50% to 70%. All 40 leave-one-tournament-out values are recomputed by direct SQL to check the extremes. Tests also cover suppression, ties, date errors, exact filtered history, disjoint opportunities, stage, index and direct shove coverage (5 BB facing the shove vs 15 BB table depth). Changes to net/EV alone do not change unfiltered output.
