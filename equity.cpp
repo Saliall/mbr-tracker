@@ -128,3 +128,38 @@ API int evaluate_n(int n,const int *cards){
     for(int i=0;i<n;++i){int c=cards[i]; if(c<0||c>=52||used[c])return -1; used[c]=true;state.add(c);}
     return state.rank();
 }
+
+// Aggregate the verified immutable HU preflop table over all compatible
+// concrete hero/opponent pairs. No new hand-rank or equity model.
+#include <algorithm>
+#include <cmath>
+API int preflop_range_rank(const uint32_t *records,int count,const double *villain,double *mass,double *value) {
+    constexpr int N=1326; constexpr double boards=1712304.;
+    int cards[N][2], idx=0;
+    for(int a=0;a<52;++a)for(int b=a+1;b<52;++b){cards[idx][0]=a;cards[idx++][1]=b;}
+    int maps[24][52], suits[4]={0,1,2,3}, k=0;
+    do {for(int c=0;c<52;++c)maps[k][c]=(c&~3)+suits[c&3];++k;} while(std::next_permutation(suits,suits+4));
+    for(int i=0;i<N;++i){
+        if(!std::isfinite(villain[i])||villain[i]<0||villain[i]>1)return -1;
+        mass[i]=value[i]=0.;
+    }
+    for(int i=0;i<N;++i)for(int j=i+1;j<N;++j){
+        if(villain[i]==0&&villain[j]==0)continue;
+        int a=cards[i][0],b=cards[i][1],c=cards[j][0],d=cards[j][1];
+        if(a==c||a==d||b==c||b==d)continue;
+        uint32_t key=1u<<24;bool swapped=false;
+        for(auto &m:maps){
+            int x=m[a],y=m[b],u=m[c],v=m[d];
+            uint32_t l=(std::min(x,y)<<6)|std::max(x,y),r=(std::min(u,v)<<6)|std::max(u,v);
+            uint32_t candidate=(std::min(l,r)<<12)|std::max(l,r);
+            if(candidate<key){key=candidate;swapped=l>r;}
+        }
+        int lo=0,hi=count;
+        while(lo<hi){int middle=(lo+hi)/2;if(records[3*middle]<key)lo=middle+1;else hi=middle;}
+        if(lo==count||records[3*lo]!=key||records[3*lo+1]+records[3*lo+2]>1712304u)return -2;
+        double eq=(records[3*lo+1]+records[3*lo+2]/2.)/boards;if(swapped)eq=1-eq;
+        mass[i]+=villain[j];value[i]+=villain[j]*eq;
+        mass[j]+=villain[i];value[j]+=villain[i]*(1-eq);
+    }
+    return 0;
+}

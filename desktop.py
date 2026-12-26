@@ -20,7 +20,7 @@ from task_lane import Lane, Rejected
 UI_VERSION = '0.3.0-beta.1-ux.range-lab.2'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak', 'range_lab', 'range_lab_equity')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak', 'range_lab', 'range_lab_equity', 'range_lab_rank', 'range_library')
 
 
 def overview(c):
@@ -100,20 +100,28 @@ def cancellable_query(connection, cancelled):
 
 
 def mutates(kind, payload):
-    return kind == 'import' or (kind=='leak' and payload.get('action') in ('create','edit','archive','restore','delete')) or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
+    return kind == 'import' or (kind=='range_library' and payload.get('action') not in ('get',)) or (kind=='leak' and payload.get('action') in ('create','edit','archive','restore','delete')) or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
 
 
 def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, audit_import=False, archive_cache=None, import_context=None, import_cancel=lambda:False):
     """Execute one command on the worker thread. Qt is imported only by main()."""
     if kind not in COMMANDS:
         raise ValueError('Unknown command')
-    if archive_cache is not None and kind!="leak" and mutates(kind, payload):
+    if archive_cache is not None and kind not in ("leak","range_library") and mutates(kind, payload):
         archive_cache.clear()
-    if kind in ('range_lab','range_lab_equity'):
+    if kind == 'range_library':
+        from range_library import command
+        return command(store.db_path().parent/'range-library.sqlite3',payload)
+    if kind in ('range_lab','range_lab_equity','range_lab_rank'):
         from range_lab import calculate, distribution, export, parse, top
         if kind == 'range_lab_equity':
             return calculate(payload['ranges'], payload['board'], payload['dead'],
                              payload.get('samples',20000), payload.get('seed',1), cancelled)
+        if kind=='range_lab_rank':
+            if cancelled():raise ValueError('Cancelled')
+            value=export(top(float(payload['percent']),payload.get('criterion','chen'),payload.get('opponent','random')))
+            if cancelled():raise ValueError('Cancelled')
+            return value
         if payload.get('action')=='top':
             return export(top(float(payload['percent'])))
         if payload.get('action')=='normalize':
@@ -518,11 +526,21 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
 
         def admit(self, key, kind, payload):
             tag = None
-            if kind in ('night_equity', 'night_analyze', 'night_review', 'night_bulk', 'range_lab_equity'):
+            if kind in ('night_equity', 'night_analyze', 'night_review', 'night_bulk', 'range_lab_equity', 'range_lab_rank'):
                 tag = payload.get("token")
                 if not isinstance(tag, str) or not 1 <= len(tag) <= 100:
                     raise ValueError("Invalid analysis request token")
 
+            if kind=='range_library' and payload.get('action') in ('import_file','export_file'):
+                save=payload['action']=='export_file'
+                payload.pop('path',None)
+                choose=QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
+                title=self.text('Export range library','Экспорт диапазонов') if save else self.text('Import ranges','Импорт диапазонов')
+                filename='RangeLibrary.json' if save else ''
+                path,_=choose(window,title,filename,'Range library (*.json *.txt)' if not save else 'Range library (*.json)')
+                if not path:
+                    self.reply(key,'cancelled');return
+                payload['path']=path
             action = payload.get('action') if kind == 'database' else None
             if kind == 'import':
                 if smoke or soak:

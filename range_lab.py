@@ -1,16 +1,17 @@
 """Offline generalized weighted NLHE range analysis. Reuses night_ranges card IDs and native evaluator."""
 from bisect import bisect_right
 from collections import Counter, defaultdict
-from ctypes import POINTER, c_int
+from ctypes import POINTER, c_int, c_uint32, c_double
 from functools import lru_cache
 from itertools import accumulate, combinations, product
 from math import comb, isfinite, prod, sqrt, log, exp
 from random import Random
 import re
+import struct
 
 from night_ranges import BY_CLASS, DEALS, DECK, IDS, RANKS, label, evaluator
 from ev import library
-from preflop_table import lookup, BOARDS, table
+from preflop_table import lookup, BOARDS, table, HEADER, TABLE_SIZE
 
 def combo_name(pair):
     return ''.join(DECK[i] for i in pair)
@@ -82,7 +83,27 @@ def export(weights):
             parts.extend(item(combo_name(p),weights[p]) for p in pairs if weights[p])
     return ','.join(parts)
 
-def top(percent):
+@lru_cache(maxsize=12)
+def _equity_scores(weights):
+    raw=table()
+    if raw is None:raise ValueError('Exact preflop table unavailable')
+    entries=(c_uint32*(TABLE_SIZE*3))(*struct.unpack_from('<'+'I'*(TABLE_SIZE*3),raw,HEADER.size))
+    arr=c_double*len(DEALS);mass=arr();value=arr()
+    rank=library().preflop_range_rank
+    rank.argtypes=[POINTER(c_uint32),c_int,POINTER(c_double),POINTER(c_double),POINTER(c_double)]
+    rank.restype=c_int
+    if rank(entries,TABLE_SIZE,arr(*weights),mass,value)!=0:raise ValueError('Invalid preflop ranking table')
+    totals=defaultdict(lambda:[0.,0.])
+    for i,pair in enumerate(DEALS):
+        a=totals[label(pair)];a[0]+=value[i];a[1]+=mass[i]
+    return {c:a[0]/a[1] if a[1] else None for c,a in totals.items()}
+
+def equity_class_scores(opponent):
+    w=parse(opponent)
+    if not any(w.values()):raise ValueError('Opponent ranking range is empty')
+    return _equity_scores(tuple(w[p] for p in DEALS)).copy()
+
+def top(percent,criterion="chen",opponent="random"):
     """Deterministic Chen-style heuristic, not equity or a strategy chart; ties rank by class."""
     if not isfinite(percent) or not 0<=percent<=100: raise ValueError('Percent must be in [0,100]')
     def score(c):
@@ -90,8 +111,10 @@ def top(percent):
         if a==b:return max(5,2*high)
         gap=a-b-1
         return high+(2 if c.endswith('s') else 0)-[0,1,2,4,5][min(gap,4)]+(1 if gap<=1 and a<10 else 0)
+    if criterion not in ('chen','random','opponent'):raise ValueError('Invalid ranking criterion')
+    values=None if criterion=='chen' else equity_class_scores('random' if criterion=='random' else opponent)
     remaining=1326*percent/100; result=dict.fromkeys(DEALS,0.)
-    for c in sorted(BY_CLASS,key=lambda c:(score(c),RANKS.index(c[0]),RANKS.index(c[1]),c),reverse=True):
+    for c in sorted(BY_CLASS,key=lambda c:(score(c) if values is None else values[c] if values[c] is not None else -1,RANKS.index(c[0]),RANKS.index(c[1]),c),reverse=True):
         pairs=BY_CLASS[c]; w=min(1.,remaining/len(pairs))
         for p in pairs: result[p]=w
         remaining=max(0.,remaining-len(pairs)*w)

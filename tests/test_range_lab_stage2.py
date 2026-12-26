@@ -134,3 +134,26 @@ class Stage2(unittest.TestCase):
         self.assertAlmostEqual(p['classes']['AA']['probability'],1)
         self.assertNotAlmostEqual(p['combos'][0]['probability'],.5)
 if __name__=='__main__':unittest.main()
+
+class Ranking(unittest.TestCase):
+    def test_native_ranking_against_fixed_range(self):
+        from range_lab import equity_class_scores
+        from preflop_table import lookup, BOARDS
+        from night_ranges import BY_CLASS
+        result=equity_class_scores('AsAd:70,KcKd:30')
+        for cls in ('AA','AKs','72o','QQ'):
+            total=mass=0
+            for p in BY_CLASS[cls]:
+                for q,w in [((IDS['As'],IDS['Ad']),.7),((IDS['Kc'],IDS['Kd']),.3)]:
+                    if set(p)&set(q):continue
+                    a,t=lookup((*p,*q));total+=w*(a+t/2)/BOARDS;mass+=w
+            self.assertAlmostEqual(result[cls],total/mass,places=11)
+        selected=top(12.345,'opponent','AsAd:70,KcKd:30')
+        self.assertAlmostEqual(sum(selected.values()),1326*.12345,places=9)
+    def test_random_ranking(self):
+        from range_lab import equity_class_scores
+        s=equity_class_scores('random')
+        self.assertGreater(s['AA'],s['KK'])
+        self.assertGreater(s['AKs'],s['AKo'])
+        self.assertGreater(s['AKo'],s['72o'])
+        self.assertAlmostEqual(sum(top(25,'random').values()),331.5)
