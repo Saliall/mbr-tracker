@@ -31,3 +31,5 @@ decision_trends.py + explorer.explore. Запрос {stage, ...filters, decision
 StageOverview → DecisionTrends. Видны обе частоты и сравнение при общей структуре. Доступны позиционные группы, обе истории и переход по глобальным условиям в Decision Review для Final. При research расчёт по запросу. npm run typecheck и npm run build прошли. Следом — Qt-проверки, практика в реплеере и замер на большом архиве.
 
 Сравнение в PySide6 на 1366×768 RU прошло для старой и новой сборок. См. tools/decision_paths.py. Далее замерить задержку на 50 тыс. рук и добавить переход к решению до раскрытия результата.
+
+EXPLAIN QUERY PLAN для 40 турниров показал выбор perf_stage_options(stage) на каждом ID json_each вместо hands_by_tournament. В tools/bench_decision_trends.py сохранён воспроизводимый замер с проверкой равенства результатов. Далее зафиксировать нужный план и сравнить на 50 000 рук.
