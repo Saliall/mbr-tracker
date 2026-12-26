@@ -69,6 +69,81 @@ class Paths:
                 QTest.qWait(260)
                 assert window.grab().save(str(dest.with_name(dest.stem+suffix+dest.suffix)))
 
+        def catalog():
+            def search(term):
+                script = """(()=>{const e=document.querySelector('.catalog-find input');
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,%s);
+                e.dispatchEvent(new Event('input',{bubbles:true}));return true;})()"""
+                assert run(script % json.dumps(term))
+                QTest.qWait(120)
+
+            click(".find-stat")
+            wait("document.activeElement.matches('.catalog-find input')")
+            wait(get('[data-stat-link="RFI"]')+"?.isConnected")
+            assert run("document.documentElement.scrollWidth<=innerWidth")
+            count = run("document.querySelectorAll('button.stat-name-link:not([data-report])').length")
+            print("Ledger rows", count, flush=True)
+            capture("-catalog")
+            search("3-бет")
+            wait(get('[data-stat-link="3bet"]')+"?.dataset.exact==='true'")
+            QTest.keyClick(window.focusProxy() or window,Qt.Key.Key_Return)
+            wait(get('[data-profile-stat="3bet"]')+"?.isConnected")
+            search("F3B")
+            click('[data-stat-link="Fold vs 3bet"]')
+            wait(get('[data-profile-stat="Fold vs 3bet"]')+"?.isConnected")
+            search("unknown-987")
+            wait(get(".profile-search-empty")+"?.isConnected")
+            click(".profile-search-empty button")
+            search("RFI")
+            click('[data-profile-cell="RFI"][data-profile-cell-position="BTN"]')
+            wait(get('.profile-detail-pane [data-profile-position="BTN"] .observed')+"?.isConnected")
+            assert run("document.querySelectorAll('.profile-detail-pane [data-holding]').length") == 169
+            click('.profile-outcomes button:nth-of-type(2)')
+            wait(get('.profile-detail-pane .profile-hand-list header')+"?.innerText.includes('80')")
+            capture("-matrix")
+            click('.profile-detail-pane [data-holding="AA"]')
+            wait(get('.profile-detail-pane [data-profile-holding="AA"] .profile-hand-id')+"?.isConnected")
+            click(".profile-detail-pane .profile-replay-start")
+            wait(get(".floating-replayer")+"?.isConnected")
+            click(".floating-replay-title button:last-child")
+            wait(get('.profile-detail-pane [data-profile-holding="AA"]')+"?.isConnected")
+            search("сайзинг")
+            click('[data-report="hero"]')
+            wait(get('[data-cbet-mode="hero"] [data-cbet-band="total"]')+"?.isConnected")
+            capture("-sizing")
+            click('.profile-detail-pane .catalog-back')
+            search("ROI")
+            click('[data-report="finance"]')
+            wait(get(".financial-results table")+"?.isConnected")
+            click(".workspace-page>.catalog-back")
+            wait(get(".catalog-find input")+".value==='ROI'")
+            search("позиции стеки")
+            click('[data-report="cross"]')
+            wait(get('.positions-stacks .workspace-stages button:last-child')+"?.ariaPressed==='true'")
+            wait(get('.stack-scroll table')+"?.isConnected")
+            click(".workspace-page>.catalog-back")
+            search("RFI")
+            run("(()=>{const e=document.querySelector('.filter-position select');e.value='BTN';"
+                "e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
+            click('.filter-actions button[type=submit]')
+            wait(get('[data-profile-cell="RFI"][data-profile-cell-position="total"]')+"?.textContent.includes('80')")
+            assert run(get(".catalog-find input")+".value==='RFI'")
+            click('.filter-actions button[type=button]')
+            wait(get('[data-profile-cell="RFI"][data-profile-cell-position="total"]')+"?.textContent.includes('50')")
+            click('[data-workspace="Overview"]')
+            click('[data-open-stat="RFI"]')
+            wait(get('[data-profile-stat="RFI"] .observed')+"?.isConnected")
+            click('[data-workspace="Overview"]')
+            QTest.keyClick(window.focusProxy() or window,Qt.Key.Key_K,Qt.KeyboardModifier.ControlModifier)
+            wait("document.activeElement.matches('.catalog-find input')")
+            search("call shove")
+            click('.wb-heading-context .workspace-stages button:last-child')
+            wait(get('[data-profile-cell="Call direct push"][data-profile-cell-position="total"]')+"?.textContent.includes('100')")
+            assert run(get(".catalog-find input")+".value==='call shove'")
+            capture("-push")
+            click('.wb-heading-context .workspace-stages button:first-child')
+            click('[data-workspace="Overview"]')
+
         def check():
             try:
                 wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
@@ -80,7 +155,9 @@ class Paths:
                     assert not run(get(".trend-line"))
                     assert run("document.documentElement.scrollWidth<=innerWidth")
                     wait(get('.finance-toggle')+"?.isConnected")
+                    wait(get('.overview-links [data-metric="roi"]')+"?.textContent.includes('%')")
                     capture("")
+                    catalog()
                     click(".finance-toggle")
                     wait(get(".financial-results table")+"?.isConnected")
                     click(".finance-toggle")
@@ -191,6 +268,14 @@ if __name__ == "__main__":
         composition_fixture(path)
         assert desktop.run("import",[path])[0] == {"rush":160}
         if not options.timing_only:
+            from tests.test_financial import summary
+            totals = []
+            for i in range(40):
+                entry = Path(work)/f"summary-{i}.txt"
+                entry.write_text(summary(100+i, nominal="2.50", cost="$1.25+$0.25+$1",
+                                         payout="$11" if i%4==0 else "$0"), encoding="utf-8")
+                totals.append(entry)
+            desktop.run("import",totals)
             from tests.test_decision_state import archive, RUN
             final = archive({"D":500,"S":100,"Hero":300},
                             "D: folds\nS: raises 80 to 100 and is all-in\nHero: calls 80\n"+RUN,200)
