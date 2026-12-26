@@ -1,0 +1,256 @@
+"""Run native Qt against an isolated synthetic archive. No live or user data."""
+import argparse
+from datetime import datetime, timedelta
+import json
+import os
+from pathlib import Path
+import random
+import sys
+import tempfile
+import time
+import traceback
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tests.test_decision_state import archive
+from tools.range_lab_smoke import HAND
+import strategy_lab as sl
+
+
+def fixtures(path):
+    import desktop
+    import store
+    db = store.db_path().parent/'strategy-library.sqlite3'
+
+    def save(action, **p):
+        return sl.command(db, dict(action=action, **p))['created']
+
+    folder = save('folder_create', name='Rush')
+    opens = save('folder_create', parent=folder, name='Открытия · 20–40 BB')
+    doc = sl.blank()
+    doc['context'] = dict(stage='Rush', hero='BTN', stack='25 BB', players='5',
+                          opponents='SB 25 BB, BB 25 BB, UTG 25 BB, CO 25 BB',
+                          previous='UTG Fold  ·  CO Fold')
+    doc['actions'][1]['name'] = 'Limp'
+    doc['actions'][3]['name'] = 'Raise 2.5 BB'
+    weights = sl.parse_action('22+,A2s+,A2o+,K2s+,K7o+,Q5s+,Q8o+,J7s+,J9o+,T7s+,T9o,97s+,87s,76s,65s,54s')
+    mix = sl.parse_action('A2s-A5s,K2s-K6s,Q5s-Q8s,J7s-J9s,T7s-T9s,97s+,87s,76s,65s,54s,K7o-K9o,Q8o-Q9o,J9o,T9o,22-55')
+    for key in sl.KEYS:
+        doc['combos'][key] = ({'raise':60000000,'fold':25000000,'allin':15000000} if key in mix else
+                              {'raise':sl.UNIT} if key in weights else {'fold':sl.UNIT})
+    doc['combos']['KhAh'] = {'raise':55123456,'allin':44876544}
+    rid = save('range_save', folder=opens, name='BTN · Open 25 BB', text=json.dumps(doc))
+    second = sl.blank()
+    second['combos']={k:{'call':sl.UNIT} for k in sl.model()['AKs']}
+    save('range_save', folder=opens, name='Мастевые исключения', text=json.dumps(second))
+    rng = random.Random(574)
+    raw = []
+    for h, keys in sl.model().items():
+        if h in ('72o','83o','92o','43o','32s'):
+            continue
+        for _ in range(34 if h in ('AA','AKs','A5s','KQo','JTs','KJo','87s') else rng.randint(1,8)):
+            k = rng.choice(keys)
+            p = 0.6 if k in mix else .95 if k in weights else .04
+            hit = rng.random() < p
+            play = "UTG: folds\nCO: folds\n" + (
+                "Hero: raises 20 to 40\nSB: folds\nBB: folds\nUncalled bet (20) returned to Hero" if hit else
+                "Hero: folds\nSB: folds")
+            row = archive(dict.fromkeys(['Hero','SB','BB','UTG','CO'],500),play,50 if hit else 30,
+                          winner="Hero" if hit else "BB",size=5,hero=f"[{k[:2]} {k[2:]}]")
+            raw.append(row)
+    rng.shuffle(raw)
+    for i, row in enumerate(raw):
+        date = datetime(2026,12,24)+timedelta(seconds=i*45)
+        raw[i] = row.replace('#BR9:',f'#BR{6000+i}:').replace('2026/01/01 00:00:00',date.strftime('%Y/%m/%d %H:%M:%S'))
+    raw.append(HAND)
+    path.write_text('\n'.join(raw), encoding='utf8')
+    counts,errors = desktop.run('import',[path])
+    assert not errors and counts['rush']==len(raw), (counts,errors[:2])
+    return rid
+
+
+class Gate:
+    language='ru'
+
+    def __init__(self, rid, out):
+        self.rid, self.out = rid, out
+
+    def response(self, *args):
+        pass
+
+    def serialize(self, *args):
+        pass
+
+    def start(self,app,window,page,*args):
+        from PySide6.QtCore import QEventLoop,QTimer
+        from PySide6.QtTest import QTest
+        window.resize(1366,768)
+
+        def js(code):
+            loop=QEventLoop()
+            values=[]
+            def finish(value):
+                values.append(value)
+                loop.quit()
+            page.runJavaScript("JSON.stringify(("+code+"))",finish)
+            if not values:
+                QTimer.singleShot(5000,loop.quit)
+                loop.exec()
+            return json.loads(values[0]) if values and values[0] else None
+
+        def q(selector):
+            return "document.querySelector("+json.dumps(selector)+")"
+
+        def wait(expr):
+            until=time.monotonic()+9
+            while time.monotonic()<until:
+                if js("!!("+expr+")"):
+                    return
+                QTest.qWait(50)
+            raise AssertionError(expr)
+
+        def click(s):
+            el=q(s)
+            wait(el+"&&!"+el+".disabled")
+            js(el+".click()")
+            QTest.qWait(120)
+
+        def write(s,value,tag="HTMLInputElement",event="input"):
+            wait(q(s))
+            js("(()=>{let e="+q(s)+";Object.getOwnPropertyDescriptor("+tag+".prototype,'value').set.call(e,"+
+               json.dumps(value)+");e.dispatchEvent(new Event('"+event+"',{bubbles:true}))})()")
+            QTest.qWait(120)
+
+        def snap(name):
+            QTest.qWait(320)
+            if self.out:
+                self.out.mkdir(parents=True,exist_ok=True)
+                pix=window.grab()
+                assert pix.width()==1366 and pix.height()==768
+                assert pix.save(str(self.out/(name+'.png')))
+            print('CHECK',name,flush=True)
+
+        def geometry(selector):
+            el=q(selector)
+            assert js("(()=>{const e="+el+",r=e.getBoundingClientRect();return e.scrollWidth<=e.clientWidth+2&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.width>0})()"),selector
+
+        def check():
+            try:
+                wait(q('[data-workspace="Strategy Lab"]'))
+                QTest.qWait(650)
+                snap('01-overview')
+                click('[data-workspace="Player Profile"]')
+                cell='[data-profile-cell="RFI"][data-profile-cell-position="BTN"]'
+                click(cell)
+                wait(q('.profile-pinned-matrix .uc-open'))
+                wait(q('.profile-hand-pane .profile-replay-start'))
+                snap('02-statistics')
+                click('.profile-pinned-matrix .uc-open')
+                write('.uc-strategy',self.rid,'HTMLSelectElement','change')
+                click('[data-map="raise"]')
+                click('[data-map="allin"]')
+                click('.uc-confirm')
+                click('.uc-bind')
+                wait(q('.uc-direct'))
+                click('.uc-grid [data-class="AKs"]')
+                geometry('.uc-content')
+                snap('03-comparison')
+                click('.uc-diff')
+                wait(q('[data-view="delta"]'))
+                click('.uc-train')
+                wait(q('.ut-start')+'?.disabled===false')
+                click('dialog:last-of-type .ut-back')
+                click('.ut-back')
+                click('.profile-pinned-matrix .uc-direct')
+                wait(q('.ut-start')+'?.disabled===false')
+                click('.ut-back')
+                click('.profile-pinned-matrix [data-holding="AKo"]')
+                wait(q('.profile-hand-pane [data-profile-holding="AKo"] .profile-replay-start'))
+                click('.profile-hand-pane .profile-replay-start')
+                wait(q('.hr-report'))
+                assert js(q('.hr-report')+".textContent.includes('До решения')")
+                assert not js(q('.hr-events [data-event-kind="raises"]')+"||"+q('.ix-list-secondary .cards'))
+                before=js(q('.hr-controls input')+'.value')
+                click('.hr-lab')
+                wait(q('.rl-snapshot-button'))
+                assert not js(q('.rl-boardgroup .rl-card'))
+                click('.rl-back')
+                assert js(q('.hr-controls input')+'.value')==before
+                click('.hr-reveal')
+                wait(q('.hr-events [data-event-kind="raises"]'))
+                click('.floating-replay-title button:last-child')
+                wait(q('.profile-hand-pane [data-profile-holding="AKo"]'))
+                click('[data-workspace="Strategy Lab"]')
+                click('[data-strategy="'+self.rid+'"]')
+                wait(q('.sl-matrix [data-exception=true]'))
+                snap('05-strategy-lab')
+                click('.sl-to-range')
+                wait(q('.rl-matrix [aria-label="AKs"][aria-pressed=true]'))
+                weight=js(q('.rl-matrix [aria-label="AKs"]')+".style.getPropertyValue('--weight')")
+                assert abs(float(weight)-(3+.55123456)/4)<1e-8,weight
+                snap('04-range-lab')
+                click('.rl-back')
+                click('.sl-train-folder')
+                wait("document.querySelectorAll('.ut-weight').length===2")
+                click('.ut-back')
+                click('.sl-train')
+                wait(q('.ut-start')+'?.disabled===false')
+                write('.ut-name','BTN · Смешанные открытия')
+                write('.ut-options input[type=number]','5')
+                for hand in ('A5s','A4s','K5s','K4s','J9s','87s','76s','65s','54s'):
+                    js("Array.from(document.querySelectorAll('.ut-grid button')).find(e=>e.textContent==='"+hand+"').click()")
+                    QTest.qWait(35)
+                click('.ut-fold')
+                click('.ut-use-rng')
+                click('.ut-save')
+                wait(q('.ut-sets button'))
+                geometry('.ut-options')
+                snap('06-training-setup')
+                click('.ut-start')
+                wait(q('.ut-felt'))
+                geometry('.ut-choices')
+                snap('07-training-table')
+                roll=js(q('.ut-rng')+'.textContent')
+                combo=js(q('.ut-hole')+'.textContent')
+                for i,action in enumerate(['call','raise','fold','raise','allin']):
+                    click('[data-answer="'+action+'"]')
+                    wait(q('.ut-reference'))
+                    if i==0:
+                        assert js(q('.ut-reference')+'.dataset.allowed')=='false'
+                        snap('08-feedback')
+                    click('.ut-next')
+                wait(q('.ut-results'))
+                wait(q('.ut-result-wrap')+'?.inert===false')
+                snap('09-results')
+                click('.ut-retry')
+                assert js(q('.ut-rng')+'.textContent')==roll and js(q('.ut-hole')+'.textContent')==combo
+                click('.ut-back')
+                click('.ut-history button')
+                wait(q('.ut-results'))
+                click('.ut-back')
+                click('.ut-back')
+                click('.sl-header-actions button:last-child')
+                wait(q('.profile-hand-pane [data-profile-holding="AKo"]'))
+                click('[data-workspace="Trainer"]')
+                click('.ut-sets button')
+                assert js(q('.ut-use-rng')+'.checked')
+                click('.ut-back')
+                print('PASS unified platform',flush=True)
+                app.exit(0)
+            except Exception:
+                traceback.print_exc()
+                print(js('document.body.innerText.slice(-2500)'),flush=True)
+                window.grab().save(str(Path(tempfile.gettempdir())/'unified-failure.png'))
+                app.exit(1)
+        QTimer.singleShot(500,check)
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--screenshots',type=Path)
+    options=parser.parse_args()
+    with tempfile.TemporaryDirectory() as work:
+        os.environ['LOCALAPPDATA']=work
+        import desktop
+        key=fixtures(Path(work)/'fixture.txt')
+        raise SystemExit(desktop.main(soak=Gate(key,options.screenshots)))
