@@ -296,3 +296,7 @@ Alpha.23.1 migration keeps the prior fractional EV when allocation is ambiguous;
   hits/misses/opportunities, starting class, exact cards and unknown through
   negation. A single hand may have both a successful and a missed opportunity;
   distinguish decisions from unique hands. No stored ledger or EV is rewritten.
+
+### development/astra-ultra · from 54bbbdf (audit.3)
+
+D5: `tests/test_completion_review.py::test_full_review_obeys_bb_and_research_and_ignores_legacy_jobs`. On the base, the full scan retained both BR9 and BR10 at BB ≥20, versus only BR9 in preview. Synthetic Final river calls, BB 10/20, AA/QQ. With scope format 3, five filter sets (including the empty intersection) produce five distinct resumable jobs whose pages agree with preview. Pre-v3 settings cannot be recovered. The money model and decision-relative stack bounds are unchanged.

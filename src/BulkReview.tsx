@@ -1,6 +1,6 @@
 import type {ReplaySelection} from "./replaySelection";
 import {HandScroll} from "./HandScroll";
-import {t,formatMessage,localError} from "./i18n";
+import {t,formatMessage,localError,getLanguage} from "./i18n";
 import {Cards} from "./HandReplayer";
 import {useEffect,useRef,useState} from "react";
 import {call,onProgress} from "./data";
@@ -86,6 +86,9 @@ export function BulkReview({settings,replay,analyze}:Props) {
         <button className="btn" disabled={busy||!selected} onClick={()=>void start(saved.find(r=>r.job===selected)?.config)}>{t("Resume saved settings")}</button>
       </>}
     </div>
+    {(message||saved.length>0)&&<small className="muted">{getLanguage()==="ru"
+      ?"Старые задания без проверяемых фильтров скрыты. Запустите их заново с нужными условиями."
+      :"Older jobs with unverifiable filters are hidden. Run them again with the intended filters."}</small>}
     {!!message&&<p role="status">{message}</p>}
     {progress&&progress.total>0&&<label>{t("Archive scan progress")} <progress value={progress.done} max={progress.total}/>
       <span>{progress.done} / {progress.total}</span></label>}

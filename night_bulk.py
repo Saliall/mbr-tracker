@@ -12,7 +12,7 @@ from night_review import review
 from night_stats import selection
 import store
 
-FORMAT = 2
+FORMAT = 3  # Earlier jobs lost posted blinds and research before hashing.
 BATCH = 32
 PAGE = 50
 SCHEMA = """
@@ -78,11 +78,14 @@ def options(payload):
     filters=options.get("filters",{})
     if not isinstance(filters,dict):
         raise ValueError("Invalid archive filters")
-    options["filters"]={k:filters[k] for k in ("date_from","date_to","buyin","position","min_bb","max_bb","level","seats","chosen") if k in filters and filters[k] not in ("",None,[])}
+    fields = ("date_from", "date_to", "buyin", "position", "min_bb", "max_bb",
+              "level", "seats", "chosen", "bb_from", "bb_to", "research")
+    options["filters"] = {k: filters[k] for k in fields if k in filters and filters[k] not in ("", None, [], {})}
     truth=options.get("complete") is True and options.get("assumed") is True
     scoring=bool(truth and options.get("range") and options.get("profile"))
     if not scoring:
         options={k:v for k,v in options.items() if k in ("filters","observed_action")}
+    options["scope_version"] = FORMAT
     if len(canonical(options))>32768:
         raise ValueError("Review configuration is too large")
     return options
@@ -144,6 +147,8 @@ def scan(payload, *, cancelled, report):
     if cancelled():
         raise ValueError("Cancelled")
     with closing(sqlite3.connect(db.uri(path),uri=True)) as primary, sidecar() as saved:
+        from line_filters import register
+        register(primary)  # Same holding, action tree and relative position functions as store.connect.
         primary.row_factory=sqlite3.Row
         primary.execute("BEGIN")
         db.inspect_db(primary)
@@ -191,7 +196,10 @@ def scan(payload, *, cancelled, report):
 def list_saved():
     archive_id,path=scope()
     with sidecar() as saved:
-        records=saved.execute("SELECT * FROM jobs WHERE db_key=? ORDER BY updated DESC LIMIT 20",(identity(archive_id,path),))
+        # Do not silently resume an ambiguous old scope or delete historical work.
+        records=saved.execute("""SELECT * FROM jobs WHERE db_key=?
+            AND json_extract(config,'$.scope_version')=? ORDER BY updated DESC LIMIT 20""",
+                              (identity(archive_id,path),FORMAT))
         return [dict(metadata(r),config=json.loads(r["config"])) for r in records]
 
 
@@ -204,7 +212,7 @@ def result_page(payload):
     job=payload.get("job")
     with sidecar() as saved:
         row=saved.execute("SELECT * FROM jobs WHERE job=? AND db_key=?",(job,db_key)).fetchone()
-        if row is None or payload.get("receipt")!=digest([job,db_key,file_state(path)]):
+        if row is None or json.loads(row["config"]).get("scope_version") != FORMAT or payload.get("receipt")!=digest([job,db_key,file_state(path)]):
             raise ValueError("Active archive or revision changed; resume the review")
         rows=saved.execute("""SELECT data FROM results WHERE job=?
             ORDER BY scored DESC,loss DESC,hand,moment LIMIT ? OFFSET ?""",(job,PAGE+1,offset)).fetchall()

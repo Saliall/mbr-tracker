@@ -94,3 +94,46 @@ def test_scored_order_is_global_and_not_limited_to_twenty(tmp_path,monkeypatch):
     values=[row["loss_usd"] for page in pages for row in page]
     assert len(values)==110 and values==sorted(values,reverse=True)
     assert values[0]>0 and values[-1]==0
+
+
+def test_full_review_obeys_bb_and_research_and_ignores_legacy_jobs(tmp_path, monkeypatch):
+    """D5. Preview, full scan, persistence and page must describe the same input."""
+    import night_bulk as bulk
+    from tests.test_decision_state import archive
+    from tests.test_night_analyzer import PLAY
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    first = river()
+    second = archive({"Hero": 200, "V": 200},
+                     PLAY.replace("calls 10", "calls 5").replace("bets 180", "bets 190") +
+                     "\nHero: calls 190 and is all-in", 400, hero="[Qs Qd]", sb=5, bb=10)
+    second = second.replace("#BR9:", "#BR10:").replace("#77,", "#78,")
+    path = tmp_path / "final.txt"
+    path.write_text(first + "\n" + second, encoding="utf-8")
+    assert run("import", [path])[0] == {"final": 2}
+    jobs = set()
+    for filters, ids in [
+        ({}, {"BR9", "BR10"}),
+        ({"bb_from": "20"}, {"BR9"}),
+        ({"bb_to": "10"}, {"BR10"}),
+        ({"research": {"holding": ["AA"]}}, {"BR9"}),
+        ({"bb_from": "20", "research": {"holding": ["QQ"]}}, set()),
+    ]:
+        payload = dict(filters=dict(stage="final", **filters), observed_action="call")
+        preview = run("night_review", payload)
+        result = run("night_bulk", payload)
+        page = run("night_bulk_page", result)
+        assert {r["id"] for r in preview["items"]} == ids
+        assert {r["id"] for r in page["items"]} == ids
+        assert result["total"] == result["scanned"] == len(ids)
+        jobs.add(result["job"])
+    saved = run("night_bulk_list", {})
+    assert len(jobs) == len(saved) == 5
+    for job in saved:
+        assert run("night_bulk", job["config"])["job"] == job["job"]
+    # A legacy job may have lost conditions. Leave it on disk but never resume it.
+    with bulk.sidecar() as db, db:
+        row = db.execute("SELECT * FROM jobs LIMIT 1").fetchone()
+        db.execute("INSERT INTO jobs(job, db_key, revision, config) VALUES(?,?,?,?)",
+                   ("legacy", row["db_key"], row["revision"], '{"filters":{}}'))
+    assert {job["job"] for job in run("night_bulk_list", {})} == jobs
