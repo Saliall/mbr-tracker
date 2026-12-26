@@ -128,7 +128,7 @@ def exercise(app, window, page, destination, version, retained):
             return
         timer.stop()
         result = dict(version=version, window_loaded=True, webchannel=True,
-                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, research_round_trip=True, profile_popup_round_trip=True, language_switched=True, scenario_seconds=round(perf_counter()-started, 3))
+                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, research_round_trip=True, profile_popup_round_trip=True, language_switched=True, integrated_labs_verified=("integrated-labs" in version), scenario_seconds=round(perf_counter()-started, 3))
         Path(destination).write_text(json.dumps(result), encoding="utf-8")
         saved = True
         window.close()
@@ -470,6 +470,15 @@ def exercise(app, window, page, destination, version, retained):
         })()""",
         """Boolean(document.querySelector('[data-workspace="Settings"]')?.textContent.includes('Настройки'))""",
     ]
+
+    if "integrated-labs" in version:
+        scripts += [
+            """(() => {const b=document.querySelector('[data-workspace="Range Lab"]');if(!b)return false;b.click();return true})()""",
+            """(() => {const w=document.querySelector('.rl-workspace');if(!w||w.querySelectorAll('.rl-matrix button').length!==169)return false;w.querySelector('.rl-back').click();return true})()""",
+            """(() => {if(document.querySelector('.rl-workspace'))return false;const b=document.querySelector('[data-workspace="Strategy Lab"]');if(!b)return false;b.click();return true})()""",
+            """(() => {const w=document.querySelector('.sl-workspace');if(!w||!w.querySelector('.sl-header'))return false;w.querySelector('.sl-header-actions button:last-child').click();return true})()""",
+            """!document.querySelector('.sl-workspace') && !document.querySelector('.rl-workspace')""",
+        ]
 
     def tick():
         nonlocal busy

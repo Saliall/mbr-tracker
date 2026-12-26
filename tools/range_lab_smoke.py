@@ -80,10 +80,16 @@ class Gate:
             assert run("(()=>{Array.from(document.querySelectorAll("+json.dumps(selector)+")).find(b=>b.textContent.trim()==="+json.dumps(text)+").click();return true})()");QTest.qWait(120)
         def text_range(text):
             textbtn('.rl-top button',tr('Range text','Текст'));write('.rl-input textarea',text,'HTMLTextAreaElement');click('.rl-text-popup .rl-pop-head button')
+        def hot(code,shift=False,mod=True):
+            run("(()=>{document.activeElement?.blur();window.dispatchEvent(new KeyboardEvent('keydown',{code:"+json.dumps(code)+",ctrlKey:"+str(mod).lower()+",shiftKey:"+str(shift).lower()+",bubbles:true,cancelable:true}));return true})()");QTest.qWait(150)
+        def read_range():
+            textbtn('.rl-top button',tr('Range text','Текст'))
+            v=run(q('.rl-input textarea')+'.value')
+            click('.rl-text-popup .rl-pop-head button');return v
         def tab(i):click(f'.rl-playerbar .rl-player:nth-child({i+1}) button')
         def picker(kind,selection):
             click('.rl-'+('boardgroup' if kind=='board' else 'deadgroup' if kind=='dead' else 'cardgroup')+' .rl-cardstrip')
-            wait(q('.rl-picker'));click('.rl-picker .rl-controls button:first-of-type')
+            wait(q('.rl-picker'));textbtn('.rl-picker .rl-controls button',tr('Clear','Очистить'))
             for c in selection:click(f'.rl-deck button[aria-label="{c}"]')
             click('.rl-picker .rl-controls button:last-of-type')
         def eq(n=2):wait(f"document.querySelectorAll('.rl-eq-row strong').length==={n}&&!document.querySelector('.rl-equity [role=status]') && !!document.querySelector('.rl-eq-status .rl-live') && (document.querySelector('.rl-equity').dataset.equityMethod==='exact'||document.querySelector('.rl-equity').dataset.equityIterations==='20000')")
@@ -100,8 +106,24 @@ class Gate:
                 # Real card picker: two fixed Hero cards and three flop cards.
                 picker("hero",['As','Kh']);picker("board",BOARD.split());tab(1);text_range(BB);eq();layout()
                 assert run(q('.rl-cardgroup .rl-cardstrip')+".textContent.includes('A♠')");snap('01-hand-vs-range-1366x768')
+                tab(0);text_range('AsKh:75');eq()
+                click('.rl-cardgroup .rl-cardstrip .rl-card:nth-child(2)');wait(q('.rl-picker'))
+                assert run(q('.rl-deck button[aria-label="Jh"]')+'.disabled')
+                click('.rl-deck button[aria-label="Kd"]');wait("!document.querySelector('.rl-picker')")
+                assert read_range()=='AsKd:75';hot('KeyZ');assert read_range()=='AsKh:75';hot('KeyZ');assert read_range()=='AsKh';eq()
                 # Two real broad ranges.
                 tab(0);text_range(BTN);eq();layout();snap('02-range-vs-range-1366x768')
+                # Independent exact text histories including physical suit exceptions.
+                hot('KeyZ');assert read_range()=='AsKh'
+                tab(1);assert read_range()==BB;hot('KeyZ');assert read_range()==''
+                hot('KeyY');assert read_range()==BB
+                tab(0);hot('KeyZ',True);assert read_range()==BTN;eq()
+                # Drag eraser begins on an unselected cell, then crosses a selected cell.
+                textbtn('.rl-tools button',tr('Erase','Искл.'))
+                run("(()=>{let a=document.querySelector('[aria-label=\"32o\"]'),b=document.querySelector('[aria-label=\"AA\"]');a.dispatchEvent(new PointerEvent('pointerdown',{button:0,buttons:1,bubbles:true}));b.dispatchEvent(new PointerEvent('pointerover',{button:0,buttons:1,bubbles:true}));window.dispatchEvent(new PointerEvent('pointerup'));return true})()")
+                QTest.qWait(300);assert not run(q('.rl-matrix [aria-label="AA"]')+".getAttribute('aria-pressed')==='true'")
+                hot('KeyZ');assert read_range()==BTN;eq()
+                textbtn('.rl-tools button',tr('Paint','Выбор'))
                 click('.rl-view button:nth-child(2)');wait(q('.rl-matrix')+".dataset.mode==='equity'");assert run("document.querySelectorAll('.rl-matrix [data-value-state=value]').length>30");snap('03-equity-heatmap-1366x768')
                 click('.rl-detail [data-category="made:pair"]');wait(q('.rl-matrix')+".dataset.mode==='category'");assert run("document.querySelectorAll('.rl-matrix [data-highlight=yes]').length>0");snap('04-made-category-1366x768')
                 click('.rl-detail [data-category="draw:flush_draw"]');wait(q('.rl-detail [data-category="draw:flush_draw"]')+".getAttribute('aria-pressed')==='true'");snap('05-draw-category-1366x768')
@@ -109,19 +131,27 @@ class Gate:
                 run("(()=>{const e=document.querySelector('[data-category=\"made:pair\"]');e.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));return true})()");QTest.qWait(100)
                 assert run(q('[data-category="draw:flush_draw"]')+".getAttribute('aria-pressed')==='true'")
                 run("(()=>{const e=document.querySelector('[data-category=\"made:pair\"]');e.dispatchEvent(new MouseEvent('mouseout',{bubbles:true}));return true})()")
-                click('.rl-view button:first-child');right('.rl-matrix [aria-label="AKs"]');wait("document.querySelectorAll('.rl-combos input').length===4")
+                click('.rl-view button:first-child')
+                run("(()=>{document.querySelector('.rl-matrix [aria-label=\"AKs\"]').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));return true})()");QTest.qWait(150);snap('03-suit-preview-1366x768')
+                right('.rl-matrix [aria-label="AKs"]');wait("document.querySelectorAll('.rl-combos input').length===4")
                 snap('06-suit-weights-1366x768')
                 write('.rl-combos input[aria-label="KhAh weight"],.rl-combos input[aria-label="AhKh weight"]','35')
                 run("(()=>{const e=document.querySelector('.rl-combos input[aria-label=\"KhAh weight\"],.rl-combos input[aria-label=\"AhKh weight\"]');e.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));return true})()")
-                wait("Array.from(document.querySelectorAll('.rl-combos input')).some(e=>e.value==='35')");click('.rl-inspector .rl-pop-head button');eq()
-                click('.rl-boardgroup .rl-cardstrip');wait(q('.rl-picker'));snap('07-board-picker-1366x768')
+                wait("Array.from(document.querySelectorAll('.rl-combos input')).some(e=>e.value==='35')");click('.rl-inspector .rl-pop-head button');eq();hot('KeyZ');assert read_range()==BTN;hot('KeyY');eq()
+                click('.rl-boardgroup .rl-cardstrip .rl-card:nth-child(3)');wait(q('.rl-picker'));snap('07-board-picker-1366x768');click('.rl-deck button[aria-label="5c"]');wait("!document.querySelector('.rl-picker')");assert run(q('.rl-boardgroup')+".textContent.includes('5♣')");picker('board',BOARD.split());eq();click('.rl-boardgroup .rl-cardstrip');wait(q('.rl-picker'))
                 click('.rl-deck button[aria-label="2d"]');click('.rl-picker .rl-controls button:last-of-type');eq();assert run(q('.rl-boardgroup')+".textContent.includes("+json.dumps(tr('Turn','Тёрн'))+")")
                 picker('board',BOARD.split());eq()
                 click('.rl-library>button');wait("Array.from(document.querySelectorAll('.rl-lib-list button')).some(b=>b.textContent.includes('Rush'))")
                 run("(()=>{Array.from(document.querySelectorAll('.rl-lib-list button')).find(b=>b.textContent.includes('Rush')).click();return true})()")
                 wait("Array.from(document.querySelectorAll('.rl-lib-list button')).some(b=>b.textContent.includes('BTN'))")
                 run("(()=>{Array.from(document.querySelectorAll('.rl-lib-list button')).find(b=>b.textContent.includes('BTN · Open')).click();return true})()");wait("Array.from(document.querySelectorAll('.rl-lib-list button')).some(b=>b.textContent.includes('BTN · Open')&&b.getAttribute('aria-pressed')==='true')");snap('08-library-1366x768')
-                textbtn('.rl-lib-toolbar button',tr('Load','Загрузить'));eq();wait(q('.rl-totals')+"?.textContent.includes('357.3')")
+                click('.rl-lib-destination button');eq();wait(q('.rl-totals')+"?.textContent.includes('357.3')")
+                write('.rl-lib-search','BB · Call vs BTN');wait("document.querySelectorAll('.rl-load-now').length===1")
+                click('.rl-load-now');eq();wait(q('.rl-lib-status')+".textContent.includes('BB · Call vs BTN')")
+                write('.rl-lib-search','BTN · Open 20 BB');wait("document.querySelectorAll('.rl-load-now').length===1")
+                run("(()=>{const e=document.querySelector('.rl-lib-search');e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return true})()");eq()
+                wait(q('.rl-lib-status')+".textContent.includes('BTN · Open 20 BB')")
+                write('.rl-lib-search','')
                 write('.rl-lib-toolbar input','Saved range');wait(q('.rl-lib-toolbar input')+"?.value==='Saved range'");textbtn('.rl-lib-toolbar button',tr('Save range','Сохранить'));wait("Array.from(document.querySelectorAll('.rl-lib-list button')).some(b=>b.textContent.includes('Saved range'))");click('.rl-library>button')
                 click('.rl-playerbar > button');text_range(SB);eq(3);tab(1);snap('09-multiway-1366x768')
                 click('.rl-playerbar .rl-player:nth-child(3) .rl-remove');eq();tab(0)
