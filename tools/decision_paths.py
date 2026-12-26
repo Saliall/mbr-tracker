@@ -225,6 +225,33 @@ class Paths:
                 wait("!"+get(".tactical-popup"))
             print("PASS 28 topics",flush=True)
 
+        def reports():
+            click('.find-stat')
+            wait(get('.study-topics')+"?.isConnected")
+            links=run("[...document.querySelectorAll('button[data-report]')].map(e=>e.dataset.report)")
+            assert len(set(links))==len(links)==17,links
+            for key in links:
+                click(f'[data-report="{key}"]')
+                if key=='matrix':
+                    wait(get('.profile-detail-pane [data-profile-stat="@sample"] .observed')+"?.isConnected")
+                    back=".profile-detail-head button"
+                elif key in ('hero','vs','missed','places'):
+                    target='.tournament-overview' if key=='places' else f'[data-cbet-mode="{key}"] [data-cbet-band="total"]'
+                    wait(get('.profile-detail-pane '+target)+"?.isConnected")
+                    back='.profile-detail-pane .catalog-back'
+                else:
+                    page={'finance':'Overview','cross':'Positions'}.get(key,key)
+                    wait(get('.workspace-page')+"?.dataset.page==="+json.dumps(page))
+                    back='.workspace-page>.catalog-back'
+                QTest.qWait(360)
+                assert not run("""[...document.querySelectorAll('.workspace-page [role=alert]')].filter(
+                    e=>e.getClientRects().length&&e.innerText).map(e=>e.innerText)"""),key
+                assert run("document.documentElement.scrollWidth<=innerWidth"),key
+                click(back)
+                wait(get('.workspace-page')+"?.dataset.page==='Player Profile'")
+                print("return",key,flush=True)
+            print("PASS 17 reports",flush=True)
+
         def empty():
             wait(get('[data-first-archive]')+"?.isConnected")
             QTest.qWait(1200)
@@ -243,9 +270,9 @@ class Paths:
 
         def check():
             try:
-                if self.opts.empty or self.opts.topics:
+                if self.opts.empty or self.opts.topics or self.opts.reports:
                     wait(get(".workspace-page")+"?.isConnected")
-                    (empty if self.opts.empty else topics)()
+                    (empty if self.opts.empty else reports if self.opts.reports else topics)()
                     app.exit(0)
                     return
                 wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
@@ -260,6 +287,10 @@ class Paths:
                     wait(get('.overview-links [data-metric="roi"]')+"?.textContent.includes('%')")
                     capture("")
                     catalog()
+                    # Both requests can move the toggle between hit testing
+                    # and the physical mouse event on return from Final.
+                    wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
+                    wait(get('.overview-links [data-metric="roi"]')+"?.textContent.includes('%')")
                     click(".finance-toggle")
                     wait(get(".financial-results table")+"?.isConnected")
                     click(".finance-toggle")
@@ -359,6 +390,7 @@ if __name__ == "__main__":
     parser.add_argument("--language", choices=["ru","en"], default="ru")
     parser.add_argument("--width", type=int, default=1366)
     parser.add_argument("--height", type=int, default=768)
+    parser.add_argument("--reports",action="store_true")
     parser.add_argument("--topics",action="store_true")
     parser.add_argument("--empty",action="store_true")
     parser.add_argument("--capture", type=Path)
