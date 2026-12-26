@@ -156,3 +156,9 @@
 .desktop-workspace .study-profile .profile-pinned-matrix {min-width:0}
 .desktop-workspace .study-profile .profile-matrix-box .stat-matrix {grid-template-columns:repeat(13,minmax(0,1fr));column-gap:1px;overflow:visible}
 .desktop-workspace .study-profile .profile-matrix-box .stat-matrix button {min-width:0;padding:0;letter-spacing:-.02em}
+
+.desktop-workspace .first-archive{padding:clamp(20px,4vw,48px)}
+.first-archive h2{margin:0 0 12px;font-size:20px}
+.first-archive p{max-width:68ch;line-height:1.55;font-size:14px;color:var(--wb-secondary,#c2c8ce)}
+.first-archive p:last-child{margin:20px 0 0}
+.first-archive .btn{margin-top:14px}

@@ -278,6 +278,7 @@ export default function App() {
   const history = (all = false) => data && <Hands key={JSON.stringify([filters, refresh, page])} rows={data.rows}
     all={all} play={h => openReplay(h.id, "rush")} open={() => navigate("Hands")} />;
 
+  const hasHands=!!data&&Object.values(data.totals).some(n=>n>0);
   const archiveScope=page==="Tournaments"||page==="Rush → Final";
   const ownScope=page==="Settings"||page==="Leak Tracker"||page==="Sessions"||page==="Decision Analysis";
   const bothStages=archiveScope||page==="Leak Tracker";
@@ -333,11 +334,13 @@ export default function App() {
           {lang==="ru"?"← Назад к статистике":"← Back to statistics"}
         </button>}
         {page === "Overview" && (desktop ? <>
-          {!Object.values(data.totals).some(n=>n>0) && !importing && <section className="panel analysis-toolbar" role="status" data-first-archive="true">
-            <strong>{t("No hands in this database yet.")}</strong>
-            <p>{t("Choose your own permitted TXT or ZIP hand histories. Add tournament summaries for payouts and places. Already have a database? Use Databases → Open or Restore.")}</p>
+          {!hasHands && !importing && <section className="panel first-archive" data-first-archive="true">
+            <h2>{t("No hands in this database yet.")}</h2>
+            <p>{lang==="ru"?"Выберите историю раздач PokerCraft в TXT или ZIP. Для расчёта прибыли, ROI и мест добавьте файлы Tournament Summary.":"Choose PokerCraft hand histories in TXT or ZIP. Include Tournament Summary files for profit, ROI and places."}</p>
+            <button className="btn primary" disabled={!!task} onClick={()=>execute("import")}><Upload size={15}/>{lang==="ru"?"Выбрать файлы":"Choose files"}</button>
+            <p>{lang==="ru"?"Уже есть база? В меню «База» сверху можно открыть её или восстановить резервную копию.":"Already have a database? Use the database menu above to open it or restore a backup."}</p>
           </section>}
-          <StageOverview initialFinance={catalogTarget==="finance"} openSession={()=>navigate("Sessions")} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
+          <StageOverview hasHands={hasHands} stageHasHands={!!data.totals[stage]} switchStage={()=>changeStage(stage==="rush"?"final":"rush")} initialFinance={catalogTarget==="finance"} openSession={()=>navigate("Sessions")} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={(stat?:string)=>{searchFor("");if(stat){navigate("Player Profile");setProfileEntry(stat);}else findStat();}} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
           {researchFilters>0 && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
@@ -347,7 +350,7 @@ export default function App() {
           <div className="dashboard"><Chart data={data} /><Stats data={data} open={() => navigate("Positions")} /></div>
           {history()}
         </> : <p className="empty panel">{t("Final reports require the desktop app.")}</p>)}
-        {desktop&&showSource("Overview")&&<details className="panel tracker-hands integrated-history" hidden={page!=="Overview"} open={inspectOverview} onToggle={e=>setInspectOverview(e.currentTarget.open)}>
+        {desktop&&hasHands&&showSource("Overview")&&<details className="panel tracker-hands integrated-history" hidden={page!=="Overview"} open={inspectOverview} onToggle={e=>setInspectOverview(e.currentTarget.open)}>
           <summary>{t("Hands in this selection")}</summary>
           {inspectOverview&&<History key={JSON.stringify([stage,filters,refresh])} query={handScope(stage,filters)} openReplay={openReplay}/>}
         </details>}

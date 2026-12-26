@@ -56,7 +56,8 @@ function FinalRoster({filters}:{filters:Filters}) {
   </details>;
 }
 
-export function StageOverview({stage,filters,openPositions,openArchive,openLeak,showTournaments,openSession,initialFinance=false}: {
+export function StageOverview({hasHands,stageHasHands,switchStage,stage,filters,openPositions,openArchive,openLeak,showTournaments,openSession,initialFinance=false}: {
+  hasHands:boolean;stageHasHands:boolean;switchStage:()=>void;
   stage:Stage;filters:Filters;openPositions:(stat?:string)=>void;openArchive:()=>void;
   openLeak:(id:string)=>void;showTournaments:boolean;openSession:()=>void;initialFinance?:boolean;
 }) {
@@ -74,13 +75,13 @@ export function StageOverview({stage,filters,openPositions,openArchive,openLeak,
       {total?.count?<>
         <span>{t("Profit")} <b className={resultTone(total.profit)}>{usd(total.profit,true)}</b></span>
         <span data-metric="roi">ROI <b className={resultTone(total.roi)}>{roiValue(total.roi)}</b></span>
-        <small title={t("Confirmed financial results")}>{fmt(total.count)} / {fmt(money!.value!.known)} {t("tournaments")} · {ru?"по дате и бай-ину":"dates and buy-in only"}</small>
+        <small title={t("Confirmed financial results")}>{fmt(total.count)} / {fmt(money?.value?.known??0)} {t("tournaments")} · {ru?"по дате и бай-ину":"dates and buy-in only"}</small>
       </>:<span className="money-empty">{money?.error?t("Operation failed"):!total?t("Loading report…"):money?.value?.known?
          (ru?"Нет подтверждённых итогов. Проверьте Tournament Summary.":"No confirmed payouts. Check Tournament Summary files."):
          (ru?"Для прибыли и ROI импортируйте Tournament Summary":"Import Tournament Summary files for profit and ROI")}</span>}
-      <button className="latest-session" title={t("Sessions use the full archive, independent of global hand filters.")} onClick={openSession}>
+      {hasHands&&<button className="latest-session" title={t("Sessions use the full archive, independent of global hand filters.")} onClick={openSession}>
         <Clock3 size={15}/>{ru?"Последняя сессия":"Latest session"}<ArrowRight size={14}/>
-      </button>
+      </button>}
     </div>
     <div id="overview-finances" hidden={!expanded}>{expanded&&<FinancialTable data={money?.value} error={money?.error}/>}</div>
   </div>;
@@ -88,6 +89,12 @@ export function StageOverview({stage,filters,openPositions,openArchive,openLeak,
     <TournamentOverview stage={stage} filters={filters} openArchive={openArchive}/>
   </div>;
   const pinned=<PinnedLeaks stage={stage} open={openLeak}/>;
+  // Summary files can exist even before the first hand is imported.
+  if (!hasHands) return money?.value?.known||money?.error||initialFinance?<>{finance}{results}</>:null;
+  if (!stageHasHands) return <>{finance}<section className="panel empty">
+    {ru?`В базе нет раздач ${stage==="rush"?"Rush":"Final"}. `:`No ${stage==="rush"?"Rush":"Final"} hands in this database. `}
+    <button className="btn" onClick={switchStage}>{ru?"Перейти в ":"Switch to "}{stage==="rush"?"Final":"Rush"}</button>
+  </section>{pinned}{results}</>;
   if (!snapshot) return <><p className="empty panel" role="status">{result?.error ?? t("Loading overview…")}</p>{finance}{results}</>;
   if (!snapshot.n) return <>{finance}<section className="panel empty">{t("No hands match the current filters.")} {ru?"Проверьте стадию и фильтры.":"Check the stage and filters."}</section>{pinned}{results}</>;
   const stats = Object.entries(snapshot.stats).map(([stat,[hits,opps]]) => ({stat,hits,opps}));

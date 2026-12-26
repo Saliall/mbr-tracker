@@ -160,7 +160,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
  },[initialStat]);
  function preview(pick:ProfilePick,el:HTMLElement){
   clearTimeout(intent.current);clearGrace();
-  if(special||pinned?.stat===pick.stat&&pinned.position===pick.position){setHover(undefined);return;}
+  if(!d.n||special||pinned?.stat===pick.stat&&pinned.position===pick.position){setHover(undefined);return;}
   const show=()=>{
    if(!el.isConnected)return;
    const anchor=previewAnchor(el.getBoundingClientRect(),innerWidth,innerHeight,pinned?detailPane.current?.getBoundingClientRect():undefined);
@@ -253,6 +253,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
       <button className="btn study-open-sample" onClick={()=>pin({stat:"@sample"})}><Layers3 size={15}/>{ru?"Матрица всех рук":"All starting hands"}</button>
     </div>:<>
     <div className="profile-detail-head"><Pin size={15} aria-hidden="true"/><strong>{path(pinned)}</strong><button className="btn" onClick={()=>{setPinned(undefined);setHover(undefined);setPinnedHover("");}}><PinOff size={13} aria-hidden="true"/>{t("Close detail")}</button></div>
+    {!d.n?<p role="status" className="profile-empty-hands">{ru?"Нет раздач для этой выборки. Проверьте стадию, позицию и глубину стека или импортируйте историю.":"No hands in this sample. Check stage, position and stack depth or import hand histories."}</p>:<>
     <ContextControls key={labelOf(pinned)} pick={pinned} stage={stage} local={local} setLocal={v=>{setLocal(v);setHolding("");setPinnedHover("");}}/>
     {sampleMode(pinned.stat)&&<SampleResults query={matrix} cache={cache}/>}
     <div className="profile-drill-body"><div ref={pinnedMatrixRef} className="profile-pinned-matrix" onPointerEnter={clearHand} onPointerLeave={leaveHand}>
@@ -266,6 +267,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
     <ProfileHands onShowOpportunities={()=>setOutcome("opportunities")} key={JSON.stringify([matrix,holding,outcome])} matrix={matrix} holding={holding} outcome={outcome} cache={cache} openReplay={openReplay}/></div></div>
     {modes.length>0&&<div className="profile-extras">{modes.map(m=><button className="btn" key={m} aria-pressed={advanced===m} onClick={()=>setAdvanced(advanced===m?undefined:m)}>{t(m==="hero"?"C-Bet sizing and direct responses":m==="vs"?"Responses to opponent C-Bets":"Response after missed C-Bet OOP")}</button>)}</div>}
     {advanced&&<CBetAnalytics key={JSON.stringify([advanced,matrix])} mode={advanced} query={advancedQuery} cache={cache} openReplay={openReplay}/>}
+    </>}
    </>}
   </div>
   {hover&&previewMatrix&&createPortal(<div className={"profile-hover"+(hoverHand?" with-hands":"")} data-preview-side={hover.anchor.side} data-preview-stacked={hover.anchor.stack} role="region" aria-label={t("Matrix preview")} style={hover.anchor.style}
