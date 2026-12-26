@@ -133,7 +133,6 @@ class Stage2(unittest.TestCase):
         self.assertAlmostEqual(p['classes']['AA']['equity'],p['equity'])
         self.assertAlmostEqual(p['classes']['AA']['probability'],1)
         self.assertNotAlmostEqual(p['combos'][0]['probability'],.5)
-if __name__=='__main__':unittest.main()
 
 class Ranking(unittest.TestCase):
     def test_native_ranking_against_fixed_range(self):
@@ -157,3 +156,66 @@ class Ranking(unittest.TestCase):
         self.assertGreater(s['AKs'],s['AKo'])
         self.assertGreater(s['AKo'],s['72o'])
         self.assertAlmostEqual(sum(top(25,'random').values()),331.5)
+
+class SourceBlockers(unittest.TestCase):
+    def test_fixed_by_explicit_zero_and_board(self):
+        from range_lab import certain_blockers
+        self.assertEqual(set(certain_blockers(['AsAd,AcAh:0','AA'],1,[],[])),{'As','Ad'})
+        self.assertEqual(set(certain_blockers(['AsAd,AcAh','KK'],1,['2c','3d','Ac'],[])),{'As','Ad'})
+        self.assertEqual(distribution('AA',[],certain_blockers(['AsAd,AcAh:0','AA'],1,[],[]))['available_count'],1)
+
+class ClassificationExamples(unittest.TestCase):
+    def row(self,hand,board,dead=()):
+        d=distribution(hand,board,dead);return next(c for c in d['combos'] if c['weight'])
+    def test_paired_boards_and_kickers(self):
+        for hand,board,made,structure in [
+            ('AcKd',['Ah','Ad','7c'],'trips','trips'),
+            ('KdQd',['Ah','Ad','Ac'],'trips','board_trips'),
+            ('KsQh',['Ah','Ad','7c','7d','2s'],'two_pair','board_two_pair'),
+            ('KcKd',['Ah','Ad','7c','2d','3s'],'two_pair','pocket_plus_board'),
+            ('7hKd',['Ah','Ad','7c','2d','3s'],'two_pair','board_pair_plus_hole'),
+            ('7h9d',['Ah','7c','2d','3s','9h'],'two_pair','two_hole_two_pair'),
+            ('2c3d',['As','Ks','Qs','Js','Ts'],'straight_flush','straight_flush')]:
+            c=self.row(hand,board);self.assertEqual((c['made'],c['structure']),(made,structure))
+        c=self.row('As3c',['Ah','Kd','Qc','Js','2h'])
+        self.assertEqual(c['kicker_type'],'unused_kicker')
+    def test_wheel_double_gutter_backdoor(self):
+        c=self.row('As4s',['2h','3d','9c'])
+        self.assertIn('gutshot',c['tags']);self.assertEqual({x[0] for x in c['straight_outs']},{'5'})
+        c=self.row('2s9s',['3h','4d','5c'])
+        self.assertIn('open_ended',c['tags']);self.assertEqual({x[0] for x in c['straight_outs']},{'A','6'})
+        c=self.row('5sJs',['7h','8d','9c'])
+        self.assertIn('double_gutshot',c['tags']);self.assertEqual({x[0] for x in c['straight_outs']},{'6','T'})
+        c=self.row('AhKd',['2h','3h','9c'])
+        self.assertIn('backdoor_flush',c['tags'])
+        c=self.row('2sQd',['5h','6d','7c','8s'])
+        self.assertFalse(c['straight_outs'])
+    def test_log_mass_underflow_avoided(self):
+        r=calculate(['AsAd,2h3h:1e-180','AsAd,4h5h:1e-180','AsAd,6h7h:1e-180'],['2c','3d','7s','9c','Tc'])
+        self.assertEqual(r['method'],'exact')
+        for p in r['players']:
+            c=next(x for x in p['combos'] if x['combo']=='AdAs')
+            self.assertAlmostEqual(c['probability'],1/3,places=10)
+        self.assertAlmostEqual(sum(p['equity'] for p in r['players']),1)
+
+class ContributionTests(unittest.TestCase):
+    def test_best_five_minimum_hole_cards(self):
+        for hand,board,expected in [('2c3d',['As','Ks','Qs','Js','Ts'],'board_plays'),('Tc3d',['As','Kd','Qh','Js','2c'],'one_hole_used'),('5c6c',['2h','3d','4s'],'two_holes_used')]:
+            r=distribution(hand,board)
+            row=next(x for x in r['combos'] if x['weight'])
+            self.assertEqual(row['contribution'],expected)
+            self.assertEqual(r['contributions'][0]['percent'],100)
+    def test_no_triple_completion_for_unmade_six_rank_masks(self):
+        # Independent mathematical fact for standard NLHE 5/6 distinct
+        # ranks: an unmade straight can have at most two one-rank completions.
+        runs=[set(range(i,i+5)) for i in range(9)]+[{12,0,1,2,3}]
+        count=0
+        for n in (5,6):
+            for ranks in combinations(range(13),n):
+                seen=set(ranks)
+                if any(run<=seen for run in runs):continue
+                missing={r for r in range(13) if r not in seen and any(run<=seen|{r} for run in runs)}
+                self.assertLessEqual(len(missing),2);count+=1
+        self.assertGreater(count,2500)
+
+if __name__=='__main__':unittest.main()

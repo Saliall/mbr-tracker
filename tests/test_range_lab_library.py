@@ -31,3 +31,17 @@ class LibraryTest(unittest.TestCase):
     path.write_text(json.dumps({'format':'mbr-range-library','version':1,'folders':[],'ranges':[{'id':'r','folder':'root','name':'good','text':'AA'},{'id':'r2','folder':'root','name':'bad','text':'bogus'}]}))
     with self.assertRaises(ValueError):self.c('import_file',path=str(path),parent='root')
     self.assertEqual(self.c('list')['ranges'],[])
+
+ def test_folder_copy_move_and_single_export(self):
+    root=self.c('folder_create',parent='root',name='MTT')['created']
+    child=self.c('folder_create',parent=root,name='CO')['created']
+    rid=self.c('range_save',folder=child,name='Open',text='AKs:42.123456789012345')['created']
+    with self.assertRaises(ValueError):self.c('move',kind='folder',id=root,parent=child)
+    clone=self.c('copy',kind='folder',id=root)['created']
+    data=self.c('list');self.assertEqual(len(data['ranges']),2)
+    self.c('move',kind='range',id=rid,parent=clone)
+    self.assertEqual(self.c('get',id=rid)['folder'],clone)
+    path=Path(self.tmp.name)/'single.json'
+    self.c('export_file',path=str(path),id=rid)
+    clone_id=self.c('import_file',path=str(path),parent='root')['created']
+    self.assertEqual(self.c('get',id=clone_id)['text'],'AKs:42.123456789012345')

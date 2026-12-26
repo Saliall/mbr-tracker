@@ -17,7 +17,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-beta.1-ux.range-lab.2'
+UI_VERSION = '0.3.0-beta.1-ux.range-lab.3'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak', 'range_lab', 'range_lab_equity', 'range_lab_rank', 'range_library')
@@ -113,7 +113,7 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
         from range_library import command
         return command(store.db_path().parent/'range-library.sqlite3',payload)
     if kind in ('range_lab','range_lab_equity','range_lab_rank'):
-        from range_lab import calculate, distribution, export, parse, top
+        from range_lab import calculate, distribution, export, parse, top, certain_blockers
         if kind == 'range_lab_equity':
             return calculate(payload['ranges'], payload['board'], payload['dead'],
                              payload.get('samples',20000), payload.get('seed',1), cancelled)
@@ -126,7 +126,8 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
             return export(top(float(payload['percent'])))
         if payload.get('action')=='normalize':
             return export(parse(payload['range']))
-        return distribution(payload['range'],payload['board'],payload['dead'])
+        blockers=certain_blockers(payload['ranges'],payload['active'],payload['board'],payload['dead']) if 'ranges' in payload else payload['dead']
+        return distribution(payload['range'],payload['board'],blockers)
     if kind == 'night_range':
         from night_ranges import status
         return status(payload["range"], payload["hero"], payload["board"])

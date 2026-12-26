@@ -22,7 +22,8 @@ def name(value):
     return value.strip()
 
 def range_text(value):
-    if not isinstance(value,str) or not any(parse(value).values()):raise ValueError('Range is empty or invalid')
+    if not isinstance(value,str):raise ValueError('Range is invalid')
+    parse(value)
     return value  # retain source representation, not a rescaled/rounded serialization
 
 def one(c,sql,args):

@@ -189,24 +189,53 @@ def classify(pair,board,blocked=()):
 
 def distribution(text,board=(),dead=()):
     board,blocked=known(board,dead); weights=parse(text)
-    classes={}; rows=[]; made=defaultdict(float); draws=defaultdict(float); structures=defaultdict(float); kickers=defaultdict(float)
+    classes={}; rows=[]; made=defaultdict(float); draws=defaultdict(float); structures=defaultdict(float); kickers=defaultdict(float); contributions=defaultdict(float)
     for cls,pairs in BY_CLASS.items():
         entries=[]
         for pair in pairs:
-            w=weights[pair]; live=not blocked.intersection(pair); m=st=None; tags=[]; kicker=None; kicker_type=None; straight_outs=[]; flush_outs=[]
+            w=weights[pair]; live=not blocked.intersection(pair); m=st=None; tags=[]; kicker=None; kicker_type=None; straight_outs=[]; flush_outs=[]; contribution=None
             if live and w and board:
                 m,st,tags,kicker,kicker_type,straight_outs,flush_outs=classify(pair,board,blocked)
+                # Minimum number of hole cards needed to achieve best-five
+                # score: board plays / one hole card / two hole cards.
+                contribution='two_holes_used'
+                if len(board)>=4:
+                    rank=partial_rank();score=rank(len(board)+2,(c_int*(len(board)+2))(*board,*pair))
+                    if len(board)==5 and rank(5,(c_int*5)(*board))==score:
+                        contribution='board_plays'
+                    elif any(rank(len(board)+1,(c_int*(len(board)+1))(*board,p))==score for p in pair):
+                        contribution='one_hole_used'
+                contributions[contribution]+=w
                 if kicker_type:kickers[kicker_type]+=w
                 made[m]+=w;structures[st]+=w
                 for tag in tags:draws[tag]+=w
-            row=dict(combo=combo_name(pair),cls=cls,weight=w,available=live,made=m,structure=st,tags=tags,kicker=kicker,kicker_type=kicker_type,straight_outs=straight_outs,flush_outs=flush_outs)
+            row=dict(combo=combo_name(pair),cls=cls,weight=w,available=live,made=m,structure=st,tags=tags,kicker=kicker,kicker_type=kicker_type,straight_outs=straight_outs,flush_outs=flush_outs,contribution=contribution)
             entries.append(row);rows.append(row)
         classes[cls]=dict(original=sum(x['weight'] for x in entries),available=sum(x['weight'] for x in entries if x['available']),legal=sum(x['available'] for x in entries))
     original=sum(weights.values()); available=sum(r['weight'] for r in rows if r['available'])
     def stats(x):return [dict(name=k,weight=v,percent=v/available*100 if available else None) for k,v in x.items()]
     return dict(classes=classes,combos=rows,original_weight=original,available_weight=available,
                 original_count=sum(v>0 for v in weights.values()),available_count=sum(r['weight']>0 and r['available'] for r in rows),
-                legal=comb(52-len(blocked),2) if len(blocked)<=50 else 0,made=stats(made),draws=stats(draws),structures=stats(structures),kickers=stats(kickers))
+                legal=comb(52-len(blocked),2) if len(blocked)<=50 else 0,made=stats(made),draws=stats(draws),structures=stats(structures),kickers=stats(kickers),contributions=stats(contributions))
+
+def certain_blockers(ranges,active,board,dead):
+    """Known physical cards from other singleton ranges, including singleton
+    after blockers. Blank/invalid unfinished opponent drafts contribute no cards."""
+    _,blocked=known(board,dead)
+    groups={}
+    for i,text in enumerate(ranges):
+        try:groups[i]=[p for p,w in parse(text).items() if w and not blocked.intersection(p)]
+        except ValueError:
+            if i==active:raise
+    singles={}
+    while True:
+        new={i:g[0] for i,g in groups.items() if len(g)==1 and i not in singles}
+        if not new:break
+        singles.update(new)
+        used={c for p in singles.values() for c in p}
+        groups={i:g if i in singles else [p for p in g if not used.intersection(p)] for i,g in groups.items()}
+    return [*dead,*[DECK[c] for c in sorted({c for i,p in singles.items() if i!=active for c in p}-blocked)]]
+
 
 def calculate(ranges,board=(),dead=(),samples=20000,seed=1,cancelled=lambda:False,*,force_mc=False):
     if not 2<=len(ranges)<=9:raise ValueError('Need 2–9 ranges')
