@@ -1,3 +1,4 @@
+import {createPortal} from "react-dom";
 import {RangeLab} from "./RangeLab";
 import {selectionIdentity} from "./replaySelection";
 import {replaySelectionAt,workspaceScope} from "./profileNavigation";
@@ -99,6 +100,7 @@ export default function App() {
   const lang=useLanguage();
   useEffect(()=>{document.documentElement.lang=lang},[lang]);
   const [page, go] = useState<Page>("Overview");
+  const rangeBack=useRef<Page>("Overview");
   const [leakTarget,setLeakTarget]=useState<string>();
   const [profileScope,setProfileScope]=useState({seats:"",position:"",depth:""});
   const [profileEntry,setProfileEntry]=useState<string>();
@@ -161,6 +163,7 @@ export default function App() {
   }, [reportKey]);
 
   function navigate(next: Page) {
+    if(next==="Range Lab"&&page!=="Range Lab")rangeBack.current=page;
     go(next);
     setCatalogTarget(undefined);
     setAnalysisFromReplay(false);
@@ -394,7 +397,7 @@ export default function App() {
             onLookup={id=>choose({id,from:selected.from})}
             onAnalyze={(id,action,street)=>{setAnalysisTarget({id,action});choose({...selected,id,selection:replaySelectionAt(selected,id),moment:{action,street},scroll:window.scrollY});setAnalysisFromReplay(true);go("Decision Analysis");window.scrollTo(0,0);}} />
         </FloatingReplay>}
-        {page==="Range Lab"&&<RangeLab/>}
+        {page==="Range Lab"&&createPortal(<RangeLab close={()=>navigate(rangeBack.current)}/>,document.body)}
         {page === "Decision Analysis" && <>
           {analysisFromReplay&&selected&&<button className="btn return-to-replay" onClick={()=>{go(selected.from);setAnalysisFromReplay(false);requestAnimationFrame(()=>window.scrollTo(0,selected.scroll??0));}}>{t("Back to replayer")}</button>}
           <DecisionWorkbench key={refresh} initial={analysisTarget} />

@@ -79,7 +79,9 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
 }) {
   const ru=getLanguage()==="ru";
   const [rangeContext,setRangeContext]=useState<LabSnapshot>();
-  useEffect(()=>{if(!rangeContext)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();setRangeContext(undefined)}};window.addEventListener("keydown",close,true);return()=>window.removeEventListener("keydown",close,true)},[rangeContext]);
+  const savedRanges=useRef(new Map<string,string[]>());
+  useEffect(()=>{savedRanges.current.clear();setRangeContext(undefined)},[full]);
+  useEffect(()=>{if(!rangeContext)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!document.querySelector(".rl-tool-shade,.rl-lib-box")){e.preventDefault();e.stopPropagation();setRangeContext(undefined)}};window.addEventListener("keydown",close,true);return()=>window.removeEventListener("keydown",close,true)},[rangeContext]);
   const [answer,setAnswer]=useState<boolean|"skip">();
   const at=useMemo(()=>practice?practiceFrame(full.frames,practice.stat):undefined,[full,practice?.stat]);
   const concealed=!!practice&&answer===undefined;
@@ -173,7 +175,7 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
           {reason && latestDecision>=0 && <button className="link" onClick={()=>seek(latestDecision)}>{t("Jump to supported decision")}</button>}
         </div>}
         {!concealed&&<button className="btn" onClick={()=>{setPlaying(false);setRangeContext(labSnapshot(data,index))}}>Range Lab</button>}
-        {rangeContext&&createPortal(<div className="rl-overlay" role="dialog" aria-modal="true" aria-label="Range Lab"><div className="rl-overlay-inner"><RangeLab context={rangeContext} close={()=>setRangeContext(undefined)}/></div></div>,document.body)}
+        {rangeContext&&createPortal(<div className="rl-overlay" role="dialog" aria-modal="true" aria-label="Range Lab"><div className="rl-overlay-inner"><RangeLab context={rangeContext} initialRanges={savedRanges.current.get(JSON.stringify(rangeContext))} onRangesChanged={r=>savedRanges.current.set(JSON.stringify(rangeContext),r)} close={()=>setRangeContext(undefined)}/></div></div>,document.body)}
         <div className="hr-units" role="group" aria-label={t("Amount units")}>
           <button aria-pressed={!useBB || !canUseBB} onClick={() => setBB(false)}>{t("Chips")}</button>
           <button aria-pressed={useBB && canUseBB} disabled={!canUseBB} onClick={() => setBB(true)}>BB</button>
