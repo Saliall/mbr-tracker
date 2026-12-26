@@ -363,10 +363,10 @@ export function Stats({ data, open, openStat, stage="rush",leakQuery }: { data: 
               {openStat?<span className="stat-drill-name">{t(STATS[key]?.label??key)}</span>:
                 <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>}
               {openStat?<button type="button" className="stat-drill-value" data-open-stat={key}
-                aria-label={t(STATS[key]?.label??key)+" · "+(row?.opps?frequency(percent(row)):"—")+" · "+t("Stat Detail")}
+                aria-label={t(STATS[key]?.label??key)+" · "+(row?.opps?frequency(percent(row)):data.summary.n?"∅":"—")+" · "+t("Stat Detail")}
                 data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}
-                disabled={!row?.opps&&!leakQuery} onClick={()=>openStat(key)}><strong>{row?.opps?frequency(percent(row)):"—"}</strong><ArrowUpRight size={12} aria-hidden="true"/></button>
-                :<strong tabIndex={0} data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):"—"}</strong>}
+                disabled={!row?.opps&&!leakQuery} onClick={()=>openStat(key)}><strong>{row?.opps?frequency(percent(row)):data.summary.n?"∅":"—"}</strong><ArrowUpRight size={12} aria-hidden="true"/></button>
+                :<strong tabIndex={0} data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):data.summary.n?"∅":"—"}</strong>}
 
             </div>;
           })}

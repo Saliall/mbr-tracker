@@ -46,3 +46,13 @@ test("Common Russian C-bet spellings find stats and sizing reports",async()=>{
   assert.deepEqual(reportsFor("сайзинг "+spelling).map(row=>row[0]),["hero","vs","missed"]);
  }
 });
+
+test("Search connects situation names to their street and opens hand history",async()=>{
+ const {exactStat}=await import("../../src/statSearch.ts");
+ const {reportsFor}=await import("../../src/statReports.ts");
+ assert.ok(exactStat("цбет флоп","Flop cbet"));
+ assert.ok(!exactStat("цбет флоп","Fold vs flop cbet"));
+ assert.ok(lookup("донкбет","Flop donk"));
+ assert.ok(lookup("ф3б","Fold vs 3bet"));
+ assert.deepEqual(reportsFor("реплеер").map(row=>row[0]),["Hands"]);
+});

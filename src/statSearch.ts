@@ -8,7 +8,7 @@ const synonyms:Record<string,string>={
   Steal:"ats attempt to steal стил",
   "3Bet vs Steal":"resteal рестил 3bs",
   "Fold vs Steal":"fts fold blind to steal защита блайнда",
-  "Fold vs 3bet":"f3b fto3b fvs3b fold3bet",
+  "Fold vs 3bet":"ф3б f3b fto3b fvs3b fold3bet",
   "Call vs 3bet":"c3b call3bet",
   "Fold vs 4bet":"f4b fto4b",
   "Call vs 4bet":"c4b",
@@ -23,6 +23,7 @@ const synonyms:Record<string,string>={
   "Call direct push · Cover":"покрываю covers",
   "Call direct push · Covered":"покрывают covered",
   "Call direct push · Equal":"равные equal",
+  "Flop donk":"donkbet донкбет донк бет",
   "Flop cbet":"cbf fcb flop continuation bet",
   "Turn cbet":"cbt tcb double barrel второй баррель",
   "River cbet":"cbr rcb triple barrel третий баррель",
@@ -42,7 +43,7 @@ const words:Record<string,string>={
   префлоп:"preflop",постфлоп:"postflop",шоудаун:"showdown",вскрытие:"showdown",
   бет:"bet",ставка:"bet",рейз:"raise",фолд:"fold",колл:"call",кол:"call",чек:"check",лимп:"limp",донк:"donk",
   пуш:"push",shove:"push",jam:"push",оллин:"push",allin:"push",стил:"steal",
-  контбет:"cbet",кбет:"cbet",сбет:"cbet",цбет:"cbet",cb:"cbet",xr:"checkraise",cr:"checkraise",чекрейз:"checkraise",
+  контбет:"cbet",кбет:"cbet",конбет:"cbet",сбет:"cbet",цбет:"cbet",cb:"cbet",xr:"checkraise",cr:"checkraise",чекрейз:"checkraise",
   "3б":"3bet","4б":"4bet","3b":"3bet","4b":"4bet",трибет:"3bet",форбет:"4bet",
 };
 function tokens(input:string) {
@@ -64,6 +65,10 @@ export function lookup(search:string,id:string,...labels:string[]) {
 }
 
 export function exactStat(search:string,...labels:string[]) {
-  const q=tokens(search).join("");
-  return !!q&&labels.some(label=>q===tokens(label).join(""));
+  const q=tokens(search);
+  return !!q.length&&labels.some(label=>{
+    const parts=tokens(label);
+    return q.join("")===parts.join("")||
+      (q.length===parts.length&&[...q].sort().join(" ")===parts.sort().join(" "));
+  });
 }

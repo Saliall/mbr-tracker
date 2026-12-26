@@ -6,11 +6,11 @@ import {t,getLanguage} from "./i18n";
 import {BookOpenText,CornerDownRight,Layers3,Pin,PinOff} from "lucide-react";
 import {fmt,resultTone} from "./Analytics";
 import type {Snapshot,OpenReplay} from "./Explorer";
-import {familyOf,templatesFor,statisticRegistry,type CBetMode} from "./popupConfig";
+import {familyOf,templatesFor,rateKeys,statisticRegistry,type CBetMode} from "./popupConfig";
 import {StatMatrix,type StatData} from "./StatDetail";
 import {usePopupQuery} from "./popupQuery";
 import {cellRequest,type ProfilePick,type ProfileQuery,type Outcome} from "./profileInteraction";
-import {StatisticsPopup} from "./StatisticsPopup";
+import {StatisticsPopup,type PopupStart} from "./StatisticsPopup";
 import {profileGroups,profilePositionOrder,finalTableOnly} from "./profileLayout";
 import {reportsFor,type ReportLink,type Destination} from "./statReports";
 import type {Filters} from "./data";
@@ -106,11 +106,17 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
  const [advanced,setAdvanced]=useState<CBetMode>();
  const [special,showSpecial]=useState<CBetMode|"places">();
  const reports=reportsFor(search);
- const [topic,setTopic]=useState("");
+ const [topic,setTopic]=useState<PopupStart>();
  const templates=templatesFor(stage);
- const topics=search.trim()?templates.filter(spec=>lookup(search,"",spec.title,t(spec.title),"таблица разбивка tables popup")):[];
- function showTopic(id:string){
-   clearTimeout(intent.current);setHover(undefined);setPinnedHover("");setTopic(id);
+ const exact=(id:string)=>exactStat(search,id,STATS[id]?.label??"",statName(id));
+ const direct=(id:string)=>lookup(search,id,STATS[id]?.label??"",statName(id));
+ const topics=search.trim()?templates.flatMap(spec=>{
+   const ids=rateKeys(spec);
+   const stat=ids.find(exact)??ids.find(direct);
+   return stat||lookup(search,"",spec.title,t(spec.title),"таблица разбивка tables popup")?[{...spec,stat}]:[];
+ }):[];
+ function showTopic(family:string,stat?:string){
+   clearTimeout(intent.current);setHover(undefined);setPinnedHover("");setTopic({family,stat});
  }
  function openLink(link:ReportLink){
   if(link==="matrix")pin({stat:"@sample"});
@@ -193,6 +199,11 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
  const finalOnly=(stat:string)=>stage==="rush"&&finalTableOnly.has(stat)&&!d.stats[stat]?.[1];
  const groups=profileGroups.map(g=>({...g,stats:g.stats.filter(id=>statisticRegistry[id]&&(!finalOnly(id)||!!search.trim())&&lookup(search,id,STATS[id].label,statName(id),g.title,t(g.title),
      STATS[id].group,STATS[id].group==="Preflop"?"":"Postflop"))})).filter(g=>g.stats.length);
+ if(search.trim()){
+   // Keep related rows together, with the Enter target visible first.
+   for(const g of groups)g.stats.sort((a,b)=>Number(exact(b))-Number(exact(a)));
+   groups.sort((a,b)=>Number(exact(b.stats[0]))-Number(exact(a.stats[0])));
+ }
  const showAggression=lookup(search,"Aggression",t("Aggression"));
  const reportRows=(reports.length>0||topics.length>0)&&<tbody className="report-links">
   <tr tabIndex={-1} data-study-group="reports" className="profile-group-header"><th colSpan={columns.length+2}>{ru?"Матрица и отчёты":"Matrix and reports"}</th></tr>
@@ -202,7 +213,7 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
     </button>
   </td></tr>)}
   {topics.map(spec=><tr key={spec.id}><td colSpan={columns.length+2}>
-    <button className="stat-name-link" data-stat-link={spec.id} data-topic={spec.id} onClick={()=>showTopic(spec.id)}>
+    <button className="stat-name-link" data-stat-link={spec.id} data-topic={spec.id} onClick={()=>showTopic(spec.id,spec.stat)}>
       {ru?"Таблица · ":"Table · "}{t(spec.title)}<CornerDownRight size={13}/>
     </button>
   </td></tr>)}
@@ -213,8 +224,8 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
   return [stage==="rush"?"Rush":"Final",sampleMode(pick.stat)?t("Hands"):statName(pick.stat),pos,depth].filter(Boolean).join(" · ");
  }
  return <>
- {topic&&<StatisticsPopup key={topic} start={{family:topic}} stage={stage} data={d} query={query}
-   openReplay={openReplay} close={()=>setTopic("")}/>}
+ {topic&&<StatisticsPopup key={topic.family} start={topic} stage={stage} data={d} query={query}
+   openReplay={openReplay} close={()=>setTopic(undefined)}/>}
  <div className="pp pro-profile interactive-profile study-profile" data-pinned={!!pinned||!!special} aria-label={t(stage==="final"?"Final statistics":"Rush statistics")}>
   <div className="profile-stat-pane">
    <div className="profile-summary">
@@ -233,9 +244,9 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
     <thead><tr><th>{t("Statistic")}</th><th>{t("Total")}</th>{columns.map(pos=><th key={pos}>{pos}</th>)}</tr></thead>
     {groups.map(group=><tbody key={group.title}><tr tabIndex={-1} data-study-group={group.title} className="profile-group-header"><th colSpan={columns.length+2}>{t(group.title)}</th></tr>
       {group.stats.map(stat=>finalOnly(stat)?<tr key={stat}>
-       <td colSpan={columns.length+2}><button className="stat-name-link final-stat-link" data-stat-link={stat} data-final-stat={stat}
+       <td colSpan={columns.length+2}><button className="stat-name-link final-stat-link" data-stat-link={stat} data-final-stat={stat} data-exact={exact(stat)}
         onClick={()=>openFinal(stat)}>{statName(stat)}<span>{ru?"Открыть в Final →":"View in Final →"}</span></button></td>
-      </tr>:<tr key={stat}><th scope="row"><button type="button" className="stat-name-link" data-stat-link={stat} data-exact={exactStat(search,stat,STATS[stat].label,statName(stat))}
+      </tr>:<tr key={stat}><th scope="row"><button type="button" className="stat-name-link" data-stat-link={stat} data-exact={exact(stat)}
         data-stat-tooltip={frequencyHelp(stat,...(d.stats[stat]??[0,0]))} onClick={()=>pin({stat})}>{statName(stat)}</button></th><td>{cell(stat)}</td>{columns.map(pos=><td key={pos}>{cell(stat,pos)}</td>)}</tr>)}
     </tbody>)}
     {showAggression&&<tbody><tr tabIndex={-1} data-study-group="Aggression" className="profile-group-header"><th colSpan={columns.length+2}>{t("Aggression")}</th></tr><tr><td colSpan={columns.length+2}><Aggression query={query} cache={cache}/></td></tr></tbody>}

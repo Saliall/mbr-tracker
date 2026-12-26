@@ -19,6 +19,7 @@ const links:Link[]=[
  ["finance","Прибыль и ROI по бай-инам","Profit and ROI by buy-in","roi money profit cash payout financial cost финансы прибыль выплаты расходы байин деньги"],
  ["Rush → Final","Выход в Final и перенос фишек","Final rate and entry stacks","rush final carry starting stack transfer rank chips финалка проход выходы пронос стек ранги медиана стартовый средний"],
  ["places","Итоговые места в Final","Final placements","top 3 top3 топ 3 топ3 wins place первое финалка победы распределение среднее место места"],
+ ["Hands","Архив раздач и реплеер","Hand history and replayer","hands history replay hand id hh раздача раздачи история повтор просмотр реплей"],
  ["Tournaments","Архив турниров","Tournament archive","tournaments турнир id история турниры"],
  ["Sessions","Итоги сессии","Session results","сессии сессия session час длительность volume"],
  ["Compare & practice","Сравнение и практика","Compare & practice","динамика сравнить повторить тренировка разбор decisions trends"],
