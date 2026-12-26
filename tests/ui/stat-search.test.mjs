@@ -37,3 +37,12 @@ test("Report search routes are unique and cover the three continuation scopes",a
  assert.deepEqual(ids("топ 3"),["places"]);
  assert.equal(new Set(ids("")).size,ids("").length);
 });
+
+test("Common Russian C-bet spellings find stats and sizing reports",async()=>{
+ const {reportsFor}=await import("../../src/statReports.ts");
+ for(const spelling of ["c-bet","c-бет","цбет","ц-бет","ц бет","сбет","кбет"]){
+  assert.ok(lookup(spelling+" флоп","Flop cbet"),spelling);
+  assert.ok(lookup(spelling+" тёрна","Turn cbet"),spelling);
+  assert.deepEqual(reportsFor("сайзинг "+spelling).map(row=>row[0]),["hero","vs","missed"]);
+ }
+});
