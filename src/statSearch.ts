@@ -72,3 +72,10 @@ export function exactStat(search:string,...labels:string[]) {
       (q.length===parts.length&&[...q].sort().join(" ")===parts.sort().join(" "));
   });
 }
+
+/** One explicit street can seed a report. A general query uses its normal default. */
+export function searchStreet(text:string){
+  const words=tokens(text);
+  const matches=["flop","turn","river"].filter(street=>words.includes(street));
+  return matches.length!==1?undefined:matches[0]==="river"?3:matches[0]==="turn"?2:1;
+}

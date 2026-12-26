@@ -304,3 +304,22 @@ D5: `tests/test_completion_review.py::test_full_review_obeys_bb_and_research_and
 ### Comparison from 74ee8fd · synthetic Rush and Final
 
 `python -m pytest --benchmark-disable tests/test_decision_trends.py` imports two sequences of 40 tournaments × four decisions. In the first, ordinary RFI goes from 28/80 to 52/80, weighted RFI from 50% to 50%. In the second, both position rates increase by 20 pp, matched RFI goes from 50% to 70%. All 40 leave-one-tournament-out values are recomputed by direct SQL to check the extremes. Tests also cover suppression, ties, date errors, exact filtered history, disjoint opportunities, stage, index and direct shove coverage (5 BB facing the shove vs 15 BB table depth). Changes to net/EV alone do not change unfiltered output.
+
+## Experimental UX Windows · 7c36329 / beta.1-ux.2
+
+Independent review D6 and D7 reproduced with generated inputs in
+`tests/test_ux_evidence.py`. Before the patch 8 of 16 cases failed.
+
+- Combining a partial $1 cost with a $2 payout accompanied by $0 or $0.999
+  components now leaves ROI unknown in either order. The exact $0.905 +
+  $0.095 control remains eligible, as does a missing field supplied elsewhere.
+- For both a HU boundary and a short table before Final, a BB decrease on
+  either edge leaves the candidate unknown with no Hero ledger or EV.
+  Nondecreasing BB and the same continuous stack evidence retain Rush.
+- An existing catalogue gets the usual snapshot before additive schema changes.
+  The marker is committed with the repair. Injected failure rolls back both
+  constraints and marker. Reopening retains raw histories and net chips.
+  Missing legacy summary evidence cannot be reconstructed.
+
+Python 3.12, native equity, pytest --benchmark-disable, 628 passed including
+17 targeted cases. No timing comparison. Independent D1–4 and D8 remain open.

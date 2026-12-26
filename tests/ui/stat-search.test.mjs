@@ -56,3 +56,12 @@ test("Search connects situation names to their street and opens hand history",as
  assert.ok(lookup("ф3б","Fold vs 3bet"));
  assert.deepEqual(reportsFor("реплеер").map(row=>row[0]),["Hands"]);
 });
+
+test("Only a unique street initializes a C-Bet report",async()=>{
+ const {searchStreet}=await import("../../src/statSearch.ts");
+ assert.equal(searchStreet("цбет тёрна"),2);
+ assert.equal(searchStreet("сайзинг c-бет ривер"),3);
+ assert.equal(searchStreet("Flop cbet"),1);
+ assert.equal(searchStreet("turn river"),undefined);
+ assert.equal(searchStreet("сайзинг"),undefined);
+});

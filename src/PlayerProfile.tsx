@@ -15,7 +15,7 @@ import {profileGroups,profilePositionOrder,finalTableOnly} from "./profileLayout
 import {reportsFor,type ReportLink,type Destination} from "./statReports";
 import type {Filters} from "./data";
 import {TournamentOverview} from "./Tournaments";
-import {lookup,exactStat} from "./statSearch";
+import {lookup,exactStat,searchStreet} from "./statSearch";
 import {previewAnchor} from "./profileNavigation";
 import {ProfileHands} from "./ProfileHands";
 import {CBetAnalytics} from "./CBetAnalytics";
@@ -104,6 +104,7 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
  const [pinned,setPinned]=useState<ProfilePick|undefined>(()=>initialStat?{stat:initialStat}:undefined),[holding,setHolding]=useState(""),[outcome,setOutcome]=useState<Outcome>("hits");
  const [local,setLocal]=useState<ProfileQuery>({});
  const [advanced,setAdvanced]=useState<CBetMode>();
+ const [reportStreet,setReportStreet]=useState<number>();
  const [special,showSpecial]=useState<CBetMode|"places">();
  const reports=reportsFor(search);
  const [topic,setTopic]=useState<PopupStart>();
@@ -121,7 +122,7 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
  function openLink(link:ReportLink){
   if(link==="matrix")pin({stat:"@sample"});
   else if(link==="hero"||link==="vs"||link==="missed"||link==="places"){
-   setHover(undefined);clearTimeout(intent.current);showSpecial(link);
+   setHover(undefined);clearTimeout(intent.current);setReportStreet(searchStreet(search));showSpecial(link);
    revealDetail();
   }else openReport(link);
  }
@@ -259,7 +260,7 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
     {special==="places"?<>
       <p className="muted">{t("Cross-stage archive · Period and buy-in apply; hand-level filters do not.")}</p>
       <TournamentOverview stage="final" filters={filters} openArchive={()=>openReport("Tournaments")}/>
-    </>:<CBetAnalytics key={special} mode={special} query={query} cache={cache} openReplay={openReplay}/>}
+    </>:<CBetAnalytics key={special+String(reportStreet)} initialStreet={reportStreet} mode={special} query={query} cache={cache} openReplay={openReplay}/>}
    </>:!pinned||!matrix?<div className="profile-empty study-index">
       <div className="study-index-head"><BookOpenText size={17} aria-hidden="true"/><b>{ru?"Разделы статистики":"Statistic groups"}</b></div>
       <div className="study-index-links">
@@ -282,7 +283,7 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
     {holding&&<button className="profile-holding-chip" onClick={()=>setHolding("")}>{holding} × · {t("All")}</button>}
     <ProfileHands onShowOpportunities={()=>setOutcome("opportunities")} key={JSON.stringify([matrix,holding,outcome])} matrix={matrix} holding={holding} outcome={outcome} cache={cache} openReplay={openReplay}/></div></div>
     {modes.length>0&&<div className="profile-extras">{modes.map(m=><button className="btn" key={m} aria-pressed={advanced===m} onClick={()=>setAdvanced(advanced===m?undefined:m)}>{t(m==="hero"?"C-Bet sizing and direct responses":m==="vs"?"Responses to opponent C-Bets":"Response after missed C-Bet OOP")}</button>)}</div>}
-    {advanced&&<CBetAnalytics key={JSON.stringify([advanced,matrix])} mode={advanced} query={advancedQuery} cache={cache} openReplay={openReplay}/>}
+    {advanced&&<CBetAnalytics initialStreet={searchStreet(pinned.stat)} key={JSON.stringify([advanced,matrix])} mode={advanced} query={advancedQuery} cache={cache} openReplay={openReplay}/>}
     </>}
    </>}
   </div>

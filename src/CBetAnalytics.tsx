@@ -19,8 +19,8 @@ type Report={rows:Record<string,CBetRow>;examined:number;unknown:number};
 type Reaction=keyof typeof actionLabels;
 const pct=(h:number,o:number)=>frequency(o?100*h/o:null,1,"∅");
 
-export function CBetAnalytics({mode,query,cache,openReplay}:{mode:CBetMode;query:Record<string,unknown>;cache:Map<string,unknown>;openReplay:OpenReplay}){
-  const [street,setStreet]=useState(1),[relative,setRelative]=useState(""),[players,setPlayers]=useState("");
+export function CBetAnalytics({initialStreet=1,mode,query,cache,openReplay}:{initialStreet?:number;mode:CBetMode;query:Record<string,unknown>;cache:Map<string,unknown>;openReplay:OpenReplay}){
+  const [street,setStreet]=useState(initialStreet),[relative,setRelative]=useState(""),[players,setPlayers]=useState("");
   const [stackBand,setStackBand]=useState("");
   const stackSpec=loadStackSpec(String(query.stage));
   const ownsStack=!query.stack_filter;

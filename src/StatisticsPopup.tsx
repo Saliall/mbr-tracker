@@ -5,6 +5,7 @@ import {useEffect,useRef,useState} from "react";
 import {t} from "./i18n";
 import {Pin, Maximize2, X} from "lucide-react";
 import {usePopupQuery} from "./popupQuery";
+import {searchStreet} from "./statSearch";
 import {CBetAnalytics} from "./CBetAnalytics";
 import {fmt} from "./Analytics";
 import {frequencyHelp} from "./StatInfo";
@@ -187,7 +188,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
         <span>{focusLabel} · {rowLabel(pick.group)}</span>
       </div>
       <div className="popup-scroll">
-        {pane==="tables"&&spec.blocks.map(b=>b.kind==="cbet"?<CBetAnalytics key={b.mode} mode={b.mode} query={{...query,popup_scope:scope}} cache={cache} openReplay={openReplay}/>:null)}
+        {pane==="tables"&&spec.blocks.map(b=>b.kind==="cbet"?<CBetAnalytics initialStreet={family===start.family?searchStreet(start.stat??""):undefined} key={b.mode} mode={b.mode} query={{...query,popup_scope:scope}} cache={cache} openReplay={openReplay}/>:null)}
         {pane==="tables"&&<div className="popup-grid">
           <div className="popup-content">
             {!keys.length&&!resultOn&&<p>{t("No metrics in this family for the selected street.")}</p>}
