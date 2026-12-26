@@ -19,7 +19,7 @@ type Metric = Omit<Context,"cell"> & {
 };
 type Group = {ids:string[]; first:string|null; last:string|null};
 type Comparison = {groups:Pair<Group>; rows:Metric[]; limits:{cell:number;tournaments:number;weight:number;coverage:number}};
-type Props = {scope:Record<string,unknown>; openReplay:OpenReplay; openReview?:()=>void};
+type Props = {databaseId?:number;scope:Record<string,unknown>; openReplay:OpenReplay; openReview?:()=>void};
 type Which = 0|1;
 type Pick = {side:Which; context?:Context};
 const sides:Which[]=[0,1];
@@ -30,7 +30,7 @@ const counts=([h,n]:Counts)=>fmt(h)+"/"+fmt(n);
 const delta=(x:number)=>fmt(Math.abs(x)<.05?0:x,1,true);
 function description([position,depth,seats,buyin,role]:Cell,ru:boolean) {
   const cover=role.endsWith("· Cover")?(ru?"покрываю":"I cover"):role.endsWith("· Covered")?(ru?"меня покрывают":"covered"):(ru?"равные стеки":"equal stacks");
-  return [position, bands[depth]+" BB", seats+"-max", "$"+buyin, ...(role?[cover]:[])].join(" · ");
+  return [position, bands[depth]+" BB", seats+(ru?" игр.":" players"), "$"+buyin, ...(role?[cover]:[])].join(" · ");
 }
 function span(g:Group) {
   if(!g.first||!g.last)return "—";
@@ -64,11 +64,26 @@ export function DecisionTrends(props:Props) {
   return <Study key={size} {...props} data={data} expanded={expanded} toggle={toggle} size={size} setSize={setSize}/>;
 }
 
-function Study({data,scope,openReplay,openReview,expanded,toggle,size,setSize}:Props & {
+function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size,setSize}:Props & {
   data:Comparison; expanded:boolean; toggle:(v:boolean)=>void; size:number; setSize:(n:number)=>void;
 }) {
   const ru=useLanguage()==="ru";
-  const [selected,select]=useState("");
+  const preference=databaseId==null?undefined:"mbr-trend-focus-v1-"+databaseId+"-"+scope.stage;
+  const [selected,select]=useState(()=>{
+    try {
+      const stored=preference&&localStorage.getItem(preference);
+      return stored&&data.rows.some(r=>r.stat===stored)?stored:"";
+    } catch {return "";}
+  });
+  function focus(stat:string){
+    select(stat); pick(undefined);
+    try {
+      if(preference){
+        if(stat)localStorage.setItem(preference,stat);
+        else localStorage.removeItem(preference);
+      }
+    } catch {/* Optional preference, local to this database and stage. */}
+  }
   const [picked,pick]=useState<Pick>();
   const row=data.rows.find(r=>r.stat===selected)??data.rows[0];
   const {adjusted:a,reason,stat}=row;
@@ -124,14 +139,15 @@ function Study({data,scope,openReplay,openReview,expanded,toggle,size,setSize}:P
     <div className="trend-line">
       <div className="trend-lead">
         <label htmlFor="trend-stat">{title}</label>
-        <select id="trend-stat" className="btn" value={selected} onChange={e=>{select(e.target.value); pick(undefined);}}>
+        <select id="trend-stat" className="btn" value={selected} title={ru?"Выбор сохраняется для этой базы и стадии":"Saved for this database and stage"}
+          onChange={e=>focus(e.target.value)}>
           <option value="">{ru?"Авто":"Auto"} · {name(data.rows[0].stat)}</option>
           {data.rows.map(x=><option key={x.stat} value={x.stat}>{name(x.stat)}</option>)}
         </select>
       </div>
       <div className="trend-compare">{item(0)}<span aria-hidden="true">→</span>{item(1)}</div>
       <div className="trend-adjusted" data-matched={!!a}>
-        {a?<><small>{ru?"При одинаковом составе":"At the same mix"}</small>
+        {a?<><small>{ru?"С учётом состава ситуаций":"With the same mix of contexts"}</small>
           <strong>{frequency(a.rates[0])} → {frequency(a.rates[1])} · {delta(a.delta)} {pp}</strong></>:
           <span>{reason&&reasonLabel[reason]}</span>}
       </div>
