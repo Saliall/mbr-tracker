@@ -1,3 +1,4 @@
+import {selectionIdentity} from "./replaySelection";
 import {replaySelectionAt,workspaceScope} from "./profileNavigation";
 import {LeakProvider,LeakWorkspace} from "./LeakTracker";
 import {StatTooltipLayer} from "./StatInfo";
@@ -342,7 +343,7 @@ export default function App() {
           stage==="rush"?<div className="tracker-hands">{history(true)}</div>:<p className="empty panel">{t("Final hands require the desktop app.")}</p>}</div>}
 
         {selected&&!analysisFromReplay&&<FloatingReplay close={()=>choose(undefined)}>
-          <Replay key={JSON.stringify([refresh,data.database])} hand={selected} moment={selected.moment}
+          <Replay key={JSON.stringify([refresh,data.database,selected.selection?.practiceStat&&selectionIdentity(selected.selection)])} hand={selected} moment={selected.moment}
             backLabel={selected.from} back={()=>{go(selected.from);choose(undefined);}} selection={selected.selection}
             onNeighbor={(id,_handStage,selection,moment)=>choose({id,from:selected.from,selection,moment})}
             onLookup={id=>choose({id,from:selected.from})}

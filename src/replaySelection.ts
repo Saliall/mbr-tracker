@@ -2,7 +2,7 @@
  * to that source, never to the currently visible global filters. */
 export type ReplayMoment={action:number;street:string};
 export type ReplayTarget={id:string;stage?:string;moment?:ReplayMoment};
-type Cursor={index:number;count:number};
+type Cursor={index:number;count:number;practiceStat?:string};
 export type ReplaySelection=Cursor&({kind?:'query';query:object}|{kind:'ordered';rows:ReplayTarget[]}|{kind:'review';job:string;receipt:string});
 export type ReplaySummary={id:string;stage:string;position:string|null;cards:string[];board:string[];net:number|null;bb:number;moment?:ReplayMoment};
 export function orderedSelection(rows:ReplayTarget[],index:number):ReplaySelection {

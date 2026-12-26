@@ -43,3 +43,15 @@ test("unknown and ambiguous prefixes are not guessed",()=>{
   assert.equal(practiceFrame(f,"VPIP"),undefined);
   assert.equal(practiceFrame(f,"Call direct push"),undefined);
 });
+
+test("the observed binary decision distinguishes raises and all-in raises",async()=>{
+  const {recorded}=await import("../../src/practice.ts");
+  const raise={event:{kind:"raises"},players:{Hero:{all_in:false}}};
+  assert.equal(recorded(raise,"RFI"),true);
+  assert.equal(recorded(raise,"Open push"),false);
+  raise.players.Hero.all_in=true;
+  assert.equal(recorded(raise,"Open push"),true);
+  assert.equal(recorded(raise,"Rejam"),true);
+  assert.equal(recorded(raise,"Fold vs 3bet"),false);
+  assert.equal(recorded({event:{kind:"calls"}},"Call direct push"),true);
+});

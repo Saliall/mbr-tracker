@@ -35,3 +35,30 @@ export function practiceFrame(frames:ReplayData["frames"],stat:string):number|un
 export function prefix(data:ReplayData,at:number):ReplayData {
   return {...data,raw:"",result:undefined,frames:data.frames.slice(0,at+1)};
 }
+
+export function question(stat:string, ru:boolean) {
+  const prompts:Record<string,[string,string]>={
+    RFI:["Открыть рейзом?","Open raise?"],
+    "Open push":["Открыть пушем?","Open shove?"],
+    "3bet":["Сделать 3-бет?","3-bet?"],
+    Rejam:["Сделать пуш в ответ?","Rejam?"],
+    "Fold vs 3bet":["Сбросить на 3-бет?","Fold to the 3-bet?"],
+    "Call direct push":["Коллировать пуш?","Call the shove?"],
+    "Flop cbet":["Поставить контбет?","C-bet the flop?"],
+    "Fold vs flop cbet":["Сбросить на контбет?","Fold to the c-bet?"],
+  };
+  return prompts[stat]?.[ru?0:1];
+}
+
+// Compare the binary prompt to the immediate recorded action, never to its payoff.
+export function recorded(frame:ReplayData["frames"][number],stat:string) {
+  const kind=frame.event.kind;
+  switch(stat){
+    case "RFI":case "3bet":return kind==="raises";
+    case "Open push":case "Rejam":return kind==="raises"&&frame.players.Hero.all_in;
+    case "Fold vs 3bet":case "Fold vs flop cbet":return kind==="folds";
+    case "Call direct push":return kind==="calls";
+    case "Flop cbet":return kind==="bets";
+    default:return undefined;
+  }
+}

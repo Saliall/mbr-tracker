@@ -342,3 +342,7 @@
   .is-replayer .hr-note{grid-area:note;}
   .is-replayer .hr-seat-piles[data-center-seat=true]{margin-left:clamp(28px,6vw,50px);}
 }
+.hr-practice {display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-size:12px; color:var(--wb-secondary)}
+.hr-practice b {color:var(--wb-text)}
+.hr-practice .btn,.hr-practice .link {min-height:26px; height:auto; padding:3px 8px; font-size:12px}
+.hr-practice .btn {border-color:var(--wb-accent)}

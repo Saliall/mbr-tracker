@@ -107,8 +107,8 @@ export function ReplayHandList({selection,id,expanded,onToggle,onChoose}:{select
               <button type="button" className="ix-list-item" data-hand-index={i} data-hand-id={row.id} aria-current={active?"true":undefined}
                 aria-label={formatMessage("Replay {id}",{id:row.id})+(row.moment?" · "+t(row.moment.street)+" #"+row.moment.action:"")}
                 title={row.id+(row.moment?" · "+t(row.moment.street)+" #"+row.moment.action:"")} onClick={()=>onChoose(row,i)}>
-                <span className="ix-list-primary"><Cards list={row.cards}/><b>{row.position||"—"}</b><strong className={value==null?"":resultTone(value)}>{value==null?"—":fmt(value,chips?0:1,true)}<small>{chips?t("chips"):"BB"}</small></strong></span>
-                <span className="ix-list-secondary"><Cards list={row.board}/><small>{row.moment?t(row.moment.street)+" #"+row.moment.action:fmt(i+1,0)}</small></span>
+                <span className="ix-list-primary"><Cards list={row.cards}/><b>{row.position||"—"}</b>{!selection.practiceStat&&<strong className={value==null?"":resultTone(value)}>{value==null?"—":fmt(value,chips?0:1,true)}<small>{chips?t("chips"):"BB"}</small></strong>}</span>
+                <span className="ix-list-secondary">{!selection.practiceStat&&<Cards list={row.board}/>}<small>{row.moment?t(row.moment.street)+" #"+row.moment.action:fmt(i+1,0)}</small></span>
               </button>
             </div>;
           })}

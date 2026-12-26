@@ -1,5 +1,6 @@
-import {t,formatMessage,locale} from "./i18n";
-import { useEffect, useRef, useState } from "react";
+import {practiceFrame, prefix, question, recorded} from "./practice";
+import {t,formatMessage,locale,getLanguage} from "./i18n";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import "./hand-replayer.css";
 
@@ -69,8 +70,25 @@ function ChipPile({kind,value,amount,label}:{kind:"bank"|"bet"|"ante"|"return"|"
 }
 
 /** Presentation only: render snapshots without access to the DB or global navigation. */
-export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData; onAnalyze?: (action:number, street:string)=>void;initialMoment?:{action:number;street:string} }) {
-  const [step, setStep] = useState(()=>Math.max(0,initialMoment?data.frames.findIndex(f=>f.action_count===initialMoment.action&&f.street===initialMoment.street):0));
+export function HandReplayer({ data:full,onAnalyze,initialMoment,practice }: {
+  data:ReplayData; onAnalyze?: (action:number, street:string)=>void;initialMoment?:{action:number;street:string};
+  practice?:{stat:string;mark:(different:boolean)=>void};
+}) {
+  const ru=getLanguage()==="ru";
+  const [answer,setAnswer]=useState<boolean|"skip">();
+  const at=useMemo(()=>practice?practiceFrame(full.frames,practice.stat):undefined,[full,practice?.stat]);
+  const concealed=!!practice&&answer===undefined;
+  const data=concealed?prefix(full,at??0):full;
+  const [step, setStep] = useState(()=>concealed?at??0:Math.max(0,initialMoment?full.frames.findIndex(
+    f=>f.action_count===initialMoment.action&&f.street===initialMoment.street):0));
+  const answerText=(v:boolean)=>ru?(v?"да":"нет"):(v?"yes":"no");
+  const actual=practice&&at!=null?recorded(full.frames[at+1],practice.stat):undefined;
+  function reveal(choice:boolean|"skip"){
+    setPlaying(false);
+    setAnswer(choice);
+    setStep(at==null?0:at+1);
+    if(choice!=="skip"&&actual!==undefined)practice?.mark(choice!==actual);
+  }
   const [useBB, setBB] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLButtonElement>(null);
@@ -120,7 +138,7 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
   const jumps = data.frames.flatMap((f,i)=>f.event.kind==="street"?[{i,street:f.street}]:[]);
   const preferredDecision = data.frames.findIndex(f=>f.decision?.money_reason===null);
   const latestDecision = preferredDecision>=0 ? preferredDecision : data.frames.map(f=>f.decision?.reason===null).lastIndexOf(true);
-  const retrospection = index===last && data.result;
+  const retrospection = !concealed && index===last && data.result;
   const effective = decision?.effective;
   const display=frame.chip_display??{bank:frame.pot-Object.values(frame.players).reduce((sum,p)=>sum+p.bet,0),antes:{},transfer:null};
   // Show individual bank piles only when the recorded layer amounts describe
@@ -133,9 +151,18 @@ export function HandReplayer({ data,onAnalyze,initialMoment }: { data:ReplayData
   return (
     <div className="hand-replayer">
       <div className="hr-toolbar">
-        <div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>
+        {practice&&<div className="hr-practice" data-concealed={concealed}>
+          <b>{at==null?(ru?"Момент выбора неоднозначен":"Ambiguous decision"):question(practice.stat,ru)}</b>
+          {concealed?<>{at!=null&&<>
+            <button type="button" className="btn" data-answer="yes" onClick={()=>reveal(true)}>{ru?"Да":"Yes"}</button>
+            <button type="button" className="btn" data-answer="no" onClick={()=>reveal(false)}>{ru?"Нет":"No"}</button>
+          </>}
+          <button type="button" className="link" onClick={()=>reveal("skip")}>{at==null?(ru?"Открыть с начала":"Start at beginning"):(ru?"Показать ход":"Reveal action")}</button></>:
+          typeof answer==="boolean"&&actual!==undefined&&<span>{ru?"Сейчас":"Now"} · {answerText(answer)} / {ru?"В игре":"Played"} · {answerText(actual)}</span>}
+        </div>}
+        {!practice&&<div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>}
         {data.blinds && <div className="hr-blinds" data-level={data.level}>{t("Level")} <b>{data.level??"—"}</b> · SB <b>{chips.format(data.blinds.sb)}</b> / BB <b>{chips.format(data.blinds.bb)}</b> · {t("Ante")} <b>{chips.format(data.blinds.ante)}</b> {t("chips")}</div>}
-        {onAnalyze && <div className="hr-analyze">
+        {onAnalyze && !concealed && <div className="hr-analyze">
           <button className="btn" disabled={reason!==null} title={reason||decision?.money_reason?t(reason??decision!.money_reason!):undefined} onClick={()=>onAnalyze(frame.action_count,frame.street)}>{t("Analyze Final decision")}</button>
           {(reason||decision?.money_reason) && <small>{t(reason??decision!.money_reason!)}</small>}
           {reason && latestDecision>=0 && <button className="link" onClick={()=>seek(latestDecision)}>{t("Jump to supported decision")}</button>}

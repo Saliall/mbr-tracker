@@ -1,7 +1,7 @@
 import type {OpenReplay, ReplaySelection} from "./Explorer";
 import {ReplayHandList,fetchSelectionPage} from "./ReplayHandList";
 import {replayPageSize,type ReplaySummary} from "./replaySelection";
-import {t,formatMessage,localError,locale} from "./i18n";
+import {t,formatMessage,localError,locale,getLanguage} from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -215,6 +215,14 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
   }, [id]);
 
   const current = result?.id === id ? result : undefined;
+  const practice=selection?.practiceStat;
+  const [differences,remember]=useState<number[]>([]);
+  function mark(different:boolean){
+    if(!selection)return;
+    const index=selection.index;
+    remember(old=>different?[...new Set([...old,index])].sort((a,b)=>a-b):old.filter(i=>i!==index));
+  }
+  const nextDifference=differences.find(i=>i>(selection?.index??0))??differences[0];
   const [neighbors,setNeighbors]=useState(false);
   const [neighborError,setNeighborError]=useState("");
   const life=useRef<AbortController|null>(null);
@@ -253,7 +261,13 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
         </button>
         <h2>{id || t("Replayer")}</h2>
         {current?.data?.stage && <span className="replay-stage" data-stage={current.data.stage}>{current.data.stage === "rush" ? "Rush" : current.data.stage === "final" ? "Final" : t("Other stage")}</span>}
-        {current?.data && (
+        {practice&&selection&&!!differences.length&&<button type="button" className="btn hr-differences"
+          title={getLanguage()==="ru"?"Вернуться к другому выбору. Список действует до закрытия реплеера.":"Revisit different choices until you close this replay."}
+          disabled={neighbors||nextDifference===selection.index}
+          onClick={()=>void adjacent(nextDifference-selection.index)}>
+          {getLanguage()==="ru"?"Расхождения":"Different choices"} · {differences.length}
+        </button>}
+        {current?.data && !practice && (
           <button className="btn ml-auto" aria-pressed={raw} onClick={() => toggle(!raw)}>
             {raw?<LayoutGrid size={15}/>:<FileText size={15} /> } {t(raw ? "Table" : "Source")}
           </button>
@@ -284,8 +298,8 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
       <div className="ix-replay-main">
       {current?.data ? (
         <>
-          <div className="hr-content" hidden={raw}><HandReplayer key={id+":"+String(moment?.action??"")+":"+String(moment?.street??"")} data={current.data} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
-          {raw && <pre>{current.data.raw}</pre>}
+          <div className="hr-content" hidden={raw&&!practice}><HandReplayer key={id+":"+String(moment?.action??"")+":"+String(moment?.street??"")} data={current.data} practice={practice?{stat:practice,mark}:undefined} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
+          {raw && !practice && <pre>{current.data.raw}</pre>}
         </>
       ) : (
         <div className="empty" role={current?.error ? "alert" : "status"}>
