@@ -62,6 +62,24 @@ def check_session(data):
 
 def execute(c, p):
     action = p['action']
+    if action == 'study_distance':
+        # The stored mixes are the targets at the time of each answer. Never
+        # rescore an old question with the current document or pool retries.
+        key, spot = p['id'], p['spot']
+        rows = []
+        for (raw,) in c.execute('SELECT data FROM training_log_v1 ORDER BY rowid DESC'):
+            data = json.loads(raw)
+            saved = data['spots'].get(key)
+            if (data.get('retry') or not saved or saved['context'] != spot['context']
+                    or saved['actions'] != spot['actions']):
+                continue
+            for answer in reversed(data['answers']):
+                if (answer['id'] == key and len(answer['mix']) > 1
+                        and (answer['roll'] is not None) == p['rng']):
+                    rows.append(answer)
+                    if len(rows) == 1000:
+                        return rows
+        return rows
     if action == 'study_set':
         cfg = p['config']
         check_config(cfg)
@@ -115,5 +133,5 @@ def command(db, payload):
         c.execute('PRAGMA foreign_keys=ON')
         c.executescript(SCHEMA + STUDY)
         with c:
-            c.execute('BEGIN' if payload['action'] in ('study_link','study_index','study_session') else 'BEGIN IMMEDIATE')
+            c.execute('BEGIN' if payload['action'] in ('study_link','study_index','study_session','study_distance') else 'BEGIN IMMEDIATE')
             return execute(c, payload)

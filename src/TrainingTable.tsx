@@ -3,7 +3,8 @@ import {Cards} from "./HandReplayer";
 import {useLanguage} from "./i18n";
 import {matrixClasses} from "./rangeLabUI";
 import {pct} from "./strategyModel";
-import {grade,frequencies,intervals,misses,type Question,type Session,type Spot,type Answer} from "./trainerModel";
+import {study} from "./StudyLayer";
+import {rollText,grade,frequencies,intervals,misses,type Question,type Session,type Spot,type Answer} from "./trainerModel";
 
 const cards=(q:Question)=>[q.combo.slice(2),q.combo.slice(0,2)];
 const rate=(v:number,n:number)=>n?(100*v/n).toFixed(1)+"%":"—";
@@ -34,8 +35,8 @@ function Reference({spot,a}:{spot:Spot;a:Answer}){
    <div className="ut-ruler">{intervals(spot,a).map(x=><i key={x.id} style={{width:pct(x.end-x.begin)+"%",background:x.color}}/>)}
    {a.roll!==null&&<b style={{left:pct(a.roll)+"%"}}/>}</div>
    {intervals(spot,a).map(x=><div key={x.id} className="ut-ref-row" data-picked={x.id===a.choice}>
-     <span><i className="ut-dot" style={{background:x.color}}/>{x.name}{x.id===a.choice?" ✓":""}</span><b>{pct(x.end-x.begin)}%</b>
-     {a.roll!==null&&x.end>x.begin&&<small>[{pct(x.begin)}, {pct(x.end)})</small>}
+     <span><i className="ut-dot" style={{background:x.color}}/>{x.name}{x.id===a.choice?(ru?" · ваш выбор":" · chosen"):""}</span><b>{pct(x.end-x.begin)}%</b>
+     {a.roll!==null&&x.end>x.begin&&<small className="ut-interval">[{pct(x.begin)}, {pct(x.end)})</small>}
    </div>)}
  </div>
 }
@@ -60,10 +61,10 @@ export function Table({session,questions,answer,finish}:{session:Session;questio
       const s=session.spots[r.id],g=grade(s,r);
       return <div key={i} title={s.name}><Cards list={cards(r)}/><span>{s.actions.find(x=>x.id===r.choice)?.name}</span><b className={!g.allowed?"ut-bad":g.miss?"ut-warn":"ut-ok"}>{!g.allowed?"×":g.miss?"RNG":"✓"}</b></div>
     }).reverse()}</div>
-    <button className="btn" onClick={finish}>{ru?"Завершить":"Finish"}</button>
+    <small>{ru?"1–9  Выбор действия · Enter  Дальше":"1–9  Choose action · Enter  Next"}</small>
    </section>
    <section className="ut-center">
-    <div className="ut-row"><h2>{spot.name}</h2>{q.roll!==null&&<b className="ut-rng">RNG {pct(q.roll)}</b>}</div>
+    <div className="ut-row"><h2>{spot.name}</h2>{q.roll!==null&&<b className="ut-rng" title={pct(q.roll)}>RNG {rollText(spot,q)}</b>}</div>
     <Board q={q} spot={spot}/>
     <div className="ut-choices">{spot.actions.map((x,i)=><button key={x.id} data-answer={x.id} aria-pressed={a?.choice===x.id}
       disabled={!!a} style={{borderBottomColor:x.color}} onClick={()=>choose(x.id)}>{i<9&&<kbd>{i+1}</kbd>}{x.name}</button>)}</div>
@@ -82,7 +83,19 @@ export function Results({session,retry,reset}:{session:Session;retry:(q:Question
  const ok=grades.filter(g=>g.allowed).length,rng=grades.filter(g=>g.matched!==null),hit=rng.filter(g=>g.matched).length;
  const [i,setI]=useState(()=>Math.max(0,grades.findIndex(g=>g.miss)));
  const a=answers[i],spot=spots[a.id];
- const rows=frequencies(spot,answers.filter(r=>r.id===a.id));
+ const [series,showSeries]=useState(false);
+ const [history,load]=useState<{key:string;data:Answer[];error?:string}>();
+ const key=JSON.stringify([a.id,a.roll!==null]);
+ useEffect(()=>{
+   if(!series)return;
+   let live=true;
+   study<Answer[]>("study_distance",{id:a.id,spot,rng:a.roll!==null}).then(data=>{
+     if(live)load({key,data});
+   }).catch(e=>{if(live)load({key,data:[],error:String(e)})});
+   return ()=>{live=false};
+ },[series,key]);
+ const current=history?.key===key?history:undefined;
+ const rows=frequencies(spot,series?current?.data??[]:answers.filter(r=>r.id===a.id));
  return <div className="ut-results">
   <section className="ut-side">
    <h3>{ru?"Решения":"Decisions"} · {answers.length}</h3>
@@ -96,13 +109,16 @@ export function Results({session,retry,reset}:{session:Session;retry:(q:Question
    <div className="ut-summary"><span>{ru?"Допустимые действия":"Allowed actions"}<b>{ok} / {answers.length} · {rate(ok,answers.length)}</b></span>
     {!!rng.length&&<span>{ru?"Совпадение с RNG":"RNG hits"}<b>{hit} / {rng.length} · {rate(hit,rng.length)}</b></span>}</div>
    <h3>{spot.name} · {ru?"Смешанные решения":"Mixed hands"} ({rows[0].n})</h3>
-   {!rows[0].n?<p>{ru?"В этой ситуации выпали только чистые действия.":"Only pure decisions dealt here."}</p>:
+   <div className="ut-series"><button className="btn" aria-pressed={!series} onClick={()=>showSeries(false)}>{ru?"Эта тренировка":"This session"}</button>
+    <button className="btn ut-distance" aria-pressed={series} onClick={()=>showSeries(true)}>{ru?"Дистанция":"Across sessions"}</button>
+    {series&&<small>{ru?"До 1 000 решений без повторов ошибок":"Up to 1,000 decisions excluding retries"} · {a.roll===null?(ru?"без RNG":"no RNG"):"RNG"}</small>}</div>
+   {series&&!current?<p>…</p>:series&&current?.error?<p>{current.error}</p>:!rows[0].n?<p>{ru?"В этой ситуации выпали только чистые действия.":"Only pure decisions dealt here."}</p>:
     <div className="ut-scroll"><table><thead><tr><th>{ru?"Действие":"Action"}</th><th>{ru?"Выбор":"Actual"}</th><th>{ru?"Эталон":"Target"}</th><th>{ru?"Разница, п. п.":"Gap, pp"}</th></tr></thead>
     <tbody>{rows.map(x=><tr key={x.action.id}><td><i className="ut-dot" style={{background:x.action.color}}/>{x.action.name}</td><td>{rate(x.count,x.n)}</td><td>{rate(x.target,x.n)}</td><td>{(100*(x.count-x.target)/x.n).toFixed(1)}</td></tr>)}</tbody></table>
     <p>{ru?"Эталон усреднён по выпавшим смешанным комбинациям. На короткой дистанции доли могут заметно отличаться.":"Target averaged over the mixed combos dealt. Small samples can vary widely."}</p></div>}
    <div className="ut-row"><button className="btn" onClick={reset}>{ru?"Новая тренировка":"New session"}</button>
     <button className="btn primary ut-retry" disabled={!wrong.length} onClick={()=>retry(wrong)}>{ru?"Повторить ошибки":"Retry misses"} · {wrong.length}</button></div>
   </section>
-  <section className="ut-side"><h3>{a.hand}{a.roll!==null?" · RNG "+pct(a.roll):""}</h3><div className="ut-hole"><Cards list={cards(a)}/></div><Reference spot={spot} a={a}/></section>
+  <section className="ut-side"><h3>{a.hand}{a.roll!==null?" · RNG "+rollText(spot,a):""}</h3><div className="ut-hole"><Cards list={cards(a)}/></div><Reference spot={spot} a={a}/></section>
  </div>
 }

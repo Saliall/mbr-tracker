@@ -14,7 +14,7 @@ export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:strin
  const [index,setIndex]=useState<Index>({sets:[],history:[],total:0}),[page,setPage]=useState(0);
  const [config,setConfig]=useState<Config>(()=>({...empty,weights:Object.fromEntries(ids.map(id=>[id,1]))}));
  const [docs,setDocs]=useState<Record<string,Strategy>>({}),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [name,setName]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("root");
+ const [pastTitle,setPastTitle]=useState(""),[name,setName]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("root");
  const [session,setSession]=useState<Session>(),[questions,setQuestions]=useState<Question[]>([]);
  const [saving,setSaving]=useState(false),[unsaved,setUnsaved]=useState(false),[run,setRun]=useState(0);
  const active=Object.keys(config.weights);
@@ -47,7 +47,7 @@ export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:strin
        if(!live)return;
        setDocs(old=>({...old,[id]:s}));
        const fold=s.actions.find(a=>/^(fold|фолд)$/i.test(a.name.trim()));
-       if(fold)setConfig(old=>id in old.folds?old:{...old,folds:{...old.folds,[id]:fold.id}});
+       if(fold)setConfig(old=>old.folds[id]===""||s.actions.some(a=>a.id===old.folds[id])?old:{...old,folds:{...old.folds,[id]:fold.id}});
      }
    }
    void load().catch(fail);return ()=>{live=false};
@@ -57,7 +57,7 @@ export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:strin
  const ready=!!active.length&&active.length===pools.length&&pools.every(p=>p.rows.length&&Number.isInteger(p.weight)&&p.weight>=1&&p.weight<=1000)&&Number.isInteger(config.count)&&config.count>=1&&config.count<=200;
  const entry=(id:string)=>archive.ranges.find(x=>x.id===id);
  const visible=folderIds(archive,filter).filter(id=>entry(id)!.name.toLowerCase().includes(search.trim().toLowerCase()));
- const title=name.trim()||entry(active[0])?.name||tr("Practice","Тренировка");
+ const title=pastTitle||name.trim()||entry(active[0])?.name||tr("Practice","Тренировка");
  function start(){
    if(!ready)return;
    const qs=Array.from({length:config.count},()=>deal(pools,config.rng));
@@ -75,12 +75,12 @@ export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:strin
  }
  function finish(){
    setQuestions([]);
-   if(!session?.answers.length){setSession(undefined);return}
+   if(!session?.answers.length){reset();return}
    const used=new Set(session.answers.map(a=>a.id));
    const data={...session,spots:Object.fromEntries(Object.entries(session.spots).filter(([id])=>used.has(id)))};
    setSession(data);void save(data);
  }
- function reset(){setSession(undefined);setError("");setNotice("");setUnsaved(false)}
+ function reset(){setPastTitle("");setSession(undefined);setError("");setNotice("");setUnsaved(false)}
  const playing=!!questions.length;
  function goBack(){if(saving)return;if(playing)finish();else if(session)reset();else close()}
  const existing=index.sets.some(s=>s.name===name.trim());
@@ -101,7 +101,7 @@ export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:strin
     <button className="btn ut-back" disabled={saving} onClick={goBack}>{playing?tr("End session","Завершить тренировку"):session?tr("← Setup","← Настройки"):"← "+back}</button>
    </header>
    {session?playing?<Table session={session} questions={questions} answer={a=>setSession(s=>s&&s.answers.length===session.answers.length?{...s,answers:[...s.answers,a]}:s)} finish={finish}/>:
-    <div className="ut-result-wrap" inert={saving}><Results session={session} retry={qs=>{setSession({...session,answers:[]});setQuestions(qs);setUnsaved(false);setError("")}} reset={reset}/></div>:
+    <div className="ut-result-wrap" inert={saving}><Results session={session} retry={qs=>{setSession({...session,retry:true,answers:[]});setQuestions(qs);setUnsaved(false);setError("")}} reset={reset}/></div>:
     <div className="ut-setup">
      <section className="ut-side">
        <h3>{tr("My drills","Мои наборы")}</h3>
@@ -112,8 +112,8 @@ export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:strin
        <input className="ut-name" placeholder={tr("Drill name","Название набора")} maxLength={100} value={name} onChange={e=>{setName(e.target.value);setNotice("")}}/>
        <div className="ut-row"><button className="btn ut-save" disabled={!name.trim()||!ready} onClick={()=>void editSet(false)}>{existing?tr("Update drill","Обновить набор"):tr("Save drill","Сохранить набор")}</button>
        {existing&&<button className="btn" onClick={()=>void editSet(true)}>{tr("Delete","Удалить")}</button>}</div>
-       <div className="ut-row"><h3>{tr("History","История")} · {index.total}</h3><div><button className="btn" disabled={!page} onClick={()=>setPage(page-1)}>‹</button><button className="btn" disabled={index.total<=(page+1)*25} onClick={()=>setPage(page+1)}>›</button></div></div>
-       <div className="ut-scroll ut-history">{index.history.map(row=><button key={row.id} onClick={()=>void study<Session>("study_session",{id:row.id}).then(s=>{setName(row.name);setSession(s);setError("");setNotice("")}).catch(fail)}>{row.name}<small>{new Date(row.created*1000).toLocaleString(ru?"ru":"en")} · {row.count}</small></button>)}</div>
+       <div className="ut-row"><h3>{tr("History","История")} · {index.total}</h3><div className="ut-pages"><button className="btn" disabled={!page} onClick={()=>setPage(page-1)}>‹</button><button className="btn" disabled={index.total<=(page+1)*25} onClick={()=>setPage(page+1)}>›</button></div></div>
+       <div className="ut-scroll ut-history">{index.history.map(row=><button key={row.id} onClick={()=>void study<Session>("study_session",{id:row.id}).then(s=>{setPastTitle(row.name);setSession(s);setError("");setNotice("")}).catch(fail)}>{row.name}<small>{new Date(row.created*1000).toLocaleString(ru?"ru":"en")} · {row.count}</small></button>)}</div>
      </section>
      <section className="ut-side ut-select">
        <div className="ut-row"><h2>{tr("Situations","Игровые ситуации")} · {active.length}</h2><button className="btn" onClick={()=>update({weights:{}})}>{tr("Clear","Сбросить выбор")}</button></div>
@@ -134,7 +134,7 @@ export function Trainer({ids,close,back}:{ids:string[];close:()=>void;back:strin
        <small>{tr("Only 100% assigned combos. Each eligible physical pair is equally likely within a spot.","В игре только полностью заполненные комбинации. Внутри ситуации каждая пара карт равновероятна.")}</small>
      </section>
      <section className="ut-side ut-options">
-       <div className="ut-row"><h3>{tr("Starting hands","Стартовые руки")}</h3><button className="btn" onClick={()=>update({hands:[]})}>{tr("All","Все")} · {config.hands.length||169}</button></div>
+       <div className="ut-row ut-options-hands"><h3>{tr("Starting hands","Стартовые руки")}</h3><small>{config.hands.length||169} / 169</small><button className="btn" disabled={!config.hands.length} onClick={()=>update({hands:[]})}>{tr("Select all","Все руки")}</button></div>
        <div className="ut-grid">{matrixClasses.map(h=><button key={h} aria-pressed={config.hands.includes(h)} data-lit={config.hands.includes(h)} onClick={()=>update({hands:config.hands.includes(h)?config.hands.filter(x=>x!==h):[...config.hands,h]})}>{h}</button>)}</div>
        <small>{tr("Select specific classes or leave all enabled.","Выберите отдельные руки или оставьте все 169.")}</small>
        <label><input type="checkbox" className="ut-fold" checked={config.skipFolds} onChange={e=>update({skipFolds:e.target.checked})}/>{tr("Exclude 100% folds","Исключить чистые фолды")}</label>

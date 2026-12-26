@@ -41,3 +41,8 @@ test("mixed target conditions on hands dealt, separate from forced decisions",()
 test("folder includes descendants, not siblings",()=>{
  assert.deepEqual(folderIds({folders:[{id:"c",parent:"b"},{id:"b",parent:"a"}],ranges:[{folder:"c",id:"1"},{folder:"root",id:"2"}]},"a"),["1"]);
 });
+test("short RNG label stays inside the same interval for micro percentages",async()=>{
+ const {rollText}=await import("../../src/trainerModel.ts");
+ assert.equal(rollText(s,{...pool.rows[1],roll:U-1}),"99.999999");
+ assert.equal(rollText(s,{...pool.rows[1],roll:12345678}),"12.34");
+});

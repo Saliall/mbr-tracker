@@ -5,7 +5,7 @@ export type Config = {weights:Record<string,number>;count:number;rng:boolean;ski
 export type Spot = Pick<Strategy,"actions"|"context"> & {name:string};
 export type Question = {id:string;combo:string;hand:string;mix:Mix;roll:number|null};
 export type Answer = Question & {choice:string};
-export type Session = {spots:Record<string,Spot>;answers:Answer[]};
+export type Session = {retry?:boolean;spots:Record<string,Spot>;answers:Answer[]};
 export type Pool = {id:string;weight:number;rows:Omit<Question,"roll">[]};
 
 export function folderIds(archive:Archive, folder:string) {
@@ -78,4 +78,12 @@ export function frequencies(spot:Spot,answers:Answer[]){
    }
    return {action,n:mixed.length,count,target,variance};
  });
+}
+
+// Keep the display compact without ever rounding into the next RNG interval.
+export function rollText(spot:Spot,q:Question){
+ if(q.roll===null)return "";
+ const interval=intervals(spot,q).find(a=>a.begin<=q.roll!&&q.roll!<a.end);
+ const compact=Math.floor(q.roll/10000)*10000;
+ return pct(interval&&compact>=interval.begin?compact:q.roll);
 }

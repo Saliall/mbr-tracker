@@ -93,3 +93,25 @@ dialog.study-layer{position:fixed;inset:0;width:100vw;height:100vh;max-width:non
  .ut-board{gap:12px}.ut-seat{min-width:48px;padding:5px 6px}
  .ut-bare{flex-direction:column;gap:10px}.ut-bare .ut-grid{width:290px}.ut-bare h2{display:none}
 }
+/* Do not inherit the older document header dimensions and letter spacing. */
+.ut-root .ut-header{height:52px;min-height:0;max-height:52px}
+.study-layer h3{letter-spacing:normal;text-transform:none}
+.ut-pages{display:flex;gap:4px}
+.ut-prompt,.ut-reference,.ut-weight-list{scrollbar-gutter:stable}
+.ut-root .ut-prompt{line-height:1.55}
+.ut-root .ut-log{margin-bottom:auto}
+.ut-root .ut-choices button{justify-content:center;line-height:1.25}
+.ut-root .ut-summary{flex-wrap:wrap;row-gap:12px}
+.ut-root .ut-ref-row[data-picked=true]{box-shadow:inset 3px 0 #91b9fc;padding-left:9px}
+.ut-root .ut-ref-row span{overflow-wrap:anywhere;min-width:0}
+.ut-root .ut-interval{white-space:nowrap}
+.ut-root .ut-analysis>.ut-row{flex-wrap:wrap}
+.ut-root .ut-analysis .ut-scroll{flex:1 0 170px}
+.ut-root .ut-series{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ut-root .ut-series .btn[aria-pressed=true]{background:#325997;border-color:#76a4ed}
+.ut-history button,.ut-sets button{font-size:14px}
+.ut-log .cards,.ut-result-choice .cards{flex-shrink:0}
+.ut-options .ut-grid{max-width:min(390px,calc(100vh - 375px))}
+.ut-root .ut-side .ut-options-hands{gap:4px}
+.ut-root .ut-side .ut-options-hands small{margin-left:auto}
+html:has(.study-layer[open],.sl-workspace,.rl-workspace){overflow:hidden}

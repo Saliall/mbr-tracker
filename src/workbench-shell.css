@@ -178,3 +178,13 @@
 .wb-layout[data-nav-mode="rail"] .wb-nav-toggle{flex-direction:column;gap:3px;min-height:42px}
 .wb-layout[data-nav-mode="rail"] .wb-nav-toggle span{display:block;font-size:10px;color:var(--wb-secondary)}
 .wb-layout[data-nav-mode="full"] .wb-nav-link span{white-space:normal;overflow-wrap:anywhere}
+
+/* Fit all study tools and Settings on a 768px desktop without a second scroll. */
+@media(min-height:731px) and (max-height:825px){
+ .wb-layout .wb-navigation{gap:10px;padding-block:2px 5px}
+ .wb-layout .wb-nav-link{height:31px}
+ .wb-layout .wb-nav-link[data-workspace="Compare & practice"]{height:35px}
+}
+.workbench .uc-entry .btn{min-height:30px;justify-content:center;padding:5px 8px;font-size:12px}
+.workbench .uc-entry .uc-open{color:#c3d6fd;background:#283851;border-color:#475f83}
+.workbench .uc-entry .uc-direct{background:#244537;border-color:#426753;color:#aff2cd}
