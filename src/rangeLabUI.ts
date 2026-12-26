@@ -29,3 +29,16 @@ export function strokeWeight(rows:{cls:string;weight:number}[],cls:string,value:
  const group=rows.filter(c=>c.cls===cls);
  return group.length&&group.every(c=>Math.abs(c.weight-value)<1e-10)?0:value;
 }
+
+// Present the same groups in a stable poker order regardless of source order.
+const categoryOrder=[
+ "straight_flush","quads","full_house","flush","straight","set","trips","board_trips",
+ "two_pair","two_hole_two_pair","pocket_plus_board","board_pair_plus_hole","board_two_pair",
+ "pair","overpair","top_pair","middle_pair","pocket_pair","bottom_pair","underpair","board_pair","high_card",
+ "combo_draw","flush_draw","open_ended","double_gutshot","multi_rank_draw","gutshot","backdoor_flush","backdoor_straight",
+ "top_kicker","other_kicker","unused_kicker","two_holes_used","one_hole_used","board_plays"
+];
+export function categoryRank(name:string){
+ const index=categoryOrder.indexOf(name);
+ return index<0?categoryOrder.length:index;
+}

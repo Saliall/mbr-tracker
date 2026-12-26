@@ -54,3 +54,31 @@
 .rl-tools .rl-presets .btn{padding:3px 5px}
 .rl-matrix{user-select:none;touch-action:none}
 @container(max-width:565px){.rl-presets{display:none}}
+
+.rl-preview{border-top:1px solid #39475a;padding-top:8px;margin-top:8px;min-height:0;overflow:auto;scrollbar-width:thin}
+.rl-preview-title,.rl-preview-label{display:flex;align-items:center;justify-content:space-between;gap:4px;color:#b8c8db;font-size:11px}
+.rl-preview-title strong{color:#f3f6fa;font-size:16px}
+.rl-preview-title button{padding:3px}
+.rl-preview-label{margin:6px 0}
+.rl-preview-label b{color:#c3dfef}
+.rl-mini-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+.rl-mini-grid>div{display:flex;align-items:center;gap:2px;background:#243348;padding:2px 4px;line-height:1;border-radius:2px;font-size:11px;color:#e3edf8}
+.rl-mini-grid .rl-card{width:26px;height:20px;font-size:12px;border-radius:2px}
+.rl-mini-grid span:last-of-type{margin-left:auto}
+.rl-mini-grid .empty{opacity:.52}
+.rl-mini-grid .blocked{background:repeating-linear-gradient(45deg,#443f59,#443f59 4px,#313a4b 4px,#313a4b 8px)}
+.rl-mini-grid .blocked .rl-card{opacity:.62}
+.rl-mini-grid .match,.rl-combos .rl-row-match{box-shadow:inset 3px 0 #f1ce7b;background:#524228}
+.rl-equity{container-type:inline-size}
+@container(max-width:236px){.rl-mini-grid .rl-card{width:21px;font-size:11px}.rl-mini-grid>div{padding-inline:1px}.rl-preview-title,.rl-preview-label{flex-wrap:wrap}}
+.rl-matrix button small:empty{display:none}
+.rl-matrix button[data-value-state=none]:nth-child(14n+1){background:#354359;color:#fff}
+.rl-matrix button[data-value-state=value]{text-shadow:0 1px 2px #101521}
+.rl-matrix[data-mode=category] button[data-value-state=value]:not([data-highlight]){color:#9eafc4}
+.rl-matrix[data-mode=category] button[data-value-state=value]:not([data-highlight]) small{color:#8498b1}
+.rl-stat-foot small,.rl-caption{font-size:11px}
+.rl-class-weights{gap:6px}
+.rl-class-weights span{margin-right:auto}
+.rl-inspector{width:min(95vw,610px)}
+.rl-inspector .rl-combos>div>button{width:64px}
+.rl-inspector .rl-combo-equity{margin-left:auto}

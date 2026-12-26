@@ -36,3 +36,10 @@ test('only uniform classes at the brush weight toggle off',()=>{
  rows[0].weight=0;
  assert.equal(strokeWeight(rows,'AKs',0.5),0.5);
 });
+
+import {categoryRank} from '../../src/rangeLabUI.ts';
+test('consistent poker order with backdoors and unknown labels last',()=>{
+ for(const expected of [['quads','trips','two_pair','pair','high_card'],['set','overpair','top_pair','underpair'],['flush_draw','gutshot','backdoor_flush','other']]){
+  assert.deepEqual([...expected].reverse().sort((a,b)=>categoryRank(a)-categoryRank(b)),expected);
+ }
+});
