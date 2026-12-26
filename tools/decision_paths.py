@@ -67,9 +67,15 @@ class Paths:
             try:
                 wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
                 print("Overview ready, ms",round(1000*(time.monotonic()-self.started)),flush=True)
+                if self.opts.timing_only and self.opts.baseline:
+                    app.exit(0)
+                    return
                 if not self.opts.baseline:
                     wait(get('[data-trend="RFI"] [data-matched=true]')+"?.textContent.includes('50')")
                     print("Comparison ready, ms",round(1000*(time.monotonic()-self.started)),flush=True)
+                    if self.opts.timing_only:
+                        app.exit(0)
+                        return
                     print("Overview", run(get(".trend-line")+".innerText"), flush=True)
                     assert run("document.documentElement.scrollWidth<=innerWidth")
                     if self.opts.capture:
@@ -139,6 +145,7 @@ if __name__ == "__main__":
     parser.add_argument("--language", choices=["ru","en"], default="ru")
     parser.add_argument("--width", type=int, default=1366)
     parser.add_argument("--capture", type=Path)
+    parser.add_argument("--timing-only", action="store_true")
     parser.add_argument("--baseline", action="store_true",help="Use with the original audit.3 dist")
     options = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:

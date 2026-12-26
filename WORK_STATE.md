@@ -39,3 +39,7 @@ EXPLAIN QUERY PLAN для 40 турниров показал выбор perf_sta
 Режим практики поддержан HandReplayer, Hands, ReplayHandList через selection.practiceStat. 18 UI-тестов Node и typecheck прошли. Следом — кнопки запуска из сравнения и проверка раскрытия / перехода к расхождению в Qt.
 
 Запуск «Практики» из обзора и строки контекста подключён. npm run typecheck/build и нативный сценарий tools/decision_paths.py прошли в RU 1366 и EN 1024. Проверены скрытие действий, борда, net и источника, раскрытие и возврат к расхождению. Осталось проверить время появления сводки последовательно, большой прогон тестов и граничные случаи интерфейса.
+
+## Проверки на 8acc543
+
+Собраны нативная equity.so и HTML. Полный `python -m pytest -q --benchmark-disable` — 611 passed и 16 subtests, предупреждение anyio. `node --experimental-strip-types --test tests/ui/*.test.mjs` — 18 passed. `python -m ruff check .` прошёл, расширенный `--select E9,F tests tools` даёт 9 F401 в неизменённом tests/test_audit2_qa_sensitivity.py (регистрация старых тестов). Все затронутые файлы проходят. Не удалять импорты тестов. Перед улучшением времени открытия добавлен режим --timing-only.
