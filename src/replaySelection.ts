@@ -32,6 +32,9 @@ export function selectionIdentity(s:ReplaySelection){
 // explicit bookmarks and the independent binary quiz have their own start rules.
 export function reviewStat(s?:ReplaySelection){
  if(!s||s.practiceStat||!("query" in s))return;
- const stat=(s.query as {stat?:unknown}).stat;
+ return reportStat(s.query);
+}
+export function reportStat(query:object){
+ const stat=(query as {stat?:unknown}).stat;
  return typeof stat==="string"&&stat&&stat!=="@sample"?stat:undefined;
 }

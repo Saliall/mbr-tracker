@@ -211,6 +211,20 @@ class Gate:
                 click('.popup-table [aria-label^="RFI · BTN"]')
                 wait(q('.popup-inspect .uc-direct'))
                 snap('11-opening-report')
+                click('.popup-inspect-actions .primary')
+                wait(q('.popup-history .replay-shortcut'))
+                cells="document.querySelectorAll('.popup-history tbody tr:first-child .table-cards').length"
+                assert js(cells)==1
+                click('.popup-history .history-reveal')
+                assert js(cells)==2
+                click('.popup-history .history-reveal')
+                assert js(cells)==1
+                click('.popup-history .replay-shortcut')
+                wait(q('.hr-report'))
+                assert not js(q('.hr-events [data-event-kind="raises"]'))
+                click('.floating-replay-title button:last-child')
+                wait(q('.popup-history .replay-shortcut'))
+                assert js(cells)==1
                 click('.popup-nav button:last-of-type')
                 wait(q('.popup-matrix .stat-matrix'))
                 click('.popup-matrix .uc-direct')
