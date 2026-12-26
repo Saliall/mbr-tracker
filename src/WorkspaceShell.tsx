@@ -4,11 +4,11 @@ import {
   FlaskConical, Grid2X2, Layers3, PanelLeftClose, PanelLeftOpen,
   ScanSearch, Settings2, Spade, Target, Trophy, type LucideIcon,
 } from "lucide-react";
-import { t, useLanguage } from "./i18n";
+import { t, useLanguage, getLanguage } from "./i18n";
 
 export type Page = "Overview" | "Graphs" | "Sessions" | "Positions" | "Player Profile"
   | "Tournaments" | "Rush → Final" | "Hands" | "Decision Analysis" | "Decision Review"
-  | "Compare & practice" | "Leak Tracker" | "Settings" | "Range Lab" | "Strategy Lab";
+  | "Compare & practice" | "Leak Tracker" | "Settings" | "Range Lab" | "Strategy Lab" | "Trainer";
 type Group = "analysis" | "archive" | "study" | "system";
 type Entry = { page: Page; icon: LucideIcon; group: Group };
 const entries: Entry[] = [
@@ -26,6 +26,7 @@ const entries: Entry[] = [
   {page:"Decision Analysis",icon:FlaskConical,group:"study"},
   {page:"Range Lab",icon:Grid2X2,group:"study"},
   {page:"Strategy Lab",icon:Layers3,group:"study"},
+  {page:"Trainer",icon:Spade,group:"study"},
   {page:"Settings",icon:Settings2,group:"system"},
 ];
 const groups: Record<Group, readonly [string,string]> = {
@@ -33,7 +34,7 @@ const groups: Record<Group, readonly [string,string]> = {
   study:["Разбор игры","Study"], system:["Приложение","Application"],
 };
 const groupName=(group:Group,ru:boolean)=>groups[group][ru?0:1];
-const pageName=(page:Page)=>t(page==="Positions"?"Positions & Stacks":page==="Player Profile"?"Statistics":page);
+const pageName=(page:Page)=>page==="Trainer"?(getLanguage()==="ru"?"Тренажёр":"Trainer"):t(page==="Positions"?"Positions & Stacks":page==="Player Profile"?"Statistics":page);
 const sectionFor=(page:Page)=>entries.find(row=>row.page===page)!.group;
 
 const compactViewport=()=>matchMedia("(max-width: 1039px)").matches;

@@ -1,7 +1,7 @@
 """Read-only statistics on the canonical Hero/stage/filter scope."""
 from explorer import STAGE_SCOPE, scope
 from performance_indexes import hero_ledger
-from dealt_holding import holding
+from dealt_holding import cards, label
 
 
 def selection(filters):
@@ -64,13 +64,23 @@ def detail(c, filters):
         rows=c.execute("SELECT h.raw,s.hits,s.opps"+query+" AND s.stat=? AND s.opps>0", [*args,name])
     seen=hits=opps=known_hands=known_opps=known_hits=0
     classes={}
+    physical = {} if filters.get('physical') is True else None
+    if physical is not None:
+        from night_ranges import IDS
+        from range_lab import combo_name
     for raw,h,o in rows:
         seen+=1
         hits+=h
         opps+=o
-        category=holding(raw)
-        if category is None:
+        pair = cards(raw)
+        if not pair or len(pair) != 2:
             continue
+        category = label(*pair)
+        if physical is not None:
+            key = combo_name(tuple(sorted(map(IDS.__getitem__, pair))))
+            bucket = physical.setdefault(key, [0, 0])
+            bucket[0] += h
+            bucket[1] += o
         known_hands+=1
         known_opps+=o
         known_hits+=h
@@ -81,4 +91,5 @@ def detail(c, filters):
         point["opportunities"]+=o
         point["hands"]+=1
     return dict(stat=name,classes=classes,seen=seen,hits=hits,opportunities=opps,known_hands=known_hands,
-                known_opps=known_opps,known_hits=known_hits)
+                known_opps=known_opps,known_hits=known_hits,
+                **({"physical":physical} if physical is not None else {}))

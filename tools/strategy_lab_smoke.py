@@ -83,8 +83,8 @@ class Gate:
     # Brush gesture + undo/redo (real pointer handlers, no model injection).
     run("(()=>{const a=document.querySelector('.sl-matrix button[aria-label=AA]'),b=document.querySelector('.sl-matrix button[aria-label=AKs]');a.dispatchEvent(new PointerEvent('pointerdown',{button:0,buttons:1,bubbles:true}));b.dispatchEvent(new PointerEvent('pointerover',{button:0,buttons:1,bubbles:true,relatedTarget:a}));window.dispatchEvent(new PointerEvent('pointerup',{button:0,bubbles:true}));return true})()")
     wait(q('.sl-matrix button[aria-label=AA]')+".dataset.state==='full'");saved()
-    click('.sl-header-actions button:nth-of-type(2)');wait(q('.sl-matrix button[aria-label=AA]')+".dataset.state==='empty'")
-    click('.sl-header-actions button:nth-of-type(3)');wait(q('.sl-matrix button[aria-label=AA]')+".dataset.state==='full'")
+    click('.sl-header-actions button[title="Ctrl+Z"]');wait(q('.sl-matrix button[aria-label=AA]')+".dataset.state==='empty'")
+    click('.sl-header-actions button[title="Ctrl+Y"]');wait(q('.sl-matrix button[aria-label=AA]')+".dataset.state==='full'")
     # Explicit import action, conflicting input rejected, real mix.
     import_action('raise',RAISE,show=True);import_action('call',CALL);import_action('allin',ALLIN)
     import_action('call','AA:100',conflict=True)

@@ -323,3 +323,5 @@ Independent review D6 and D7 reproduced with generated inputs in
 
 Python 3.12, native equity, pytest --benchmark-disable, 628 passed including
 17 targeted cases. No timing comparison. Independent D1–4 and D8 remain open.
+
+Unified platform, base 9c0934e. tests/test_night_stats.py checks physical=true against the unchanged class response and opposite outcomes for two AKs suits in the same RFI UTG scope (build_alpha242). Passed locally. No changes to opportunity predicates or EV. tests/ui/comparison.test.mjs checks reference weighting on observed suits, matched coverage and incomplete rows.
