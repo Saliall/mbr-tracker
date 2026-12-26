@@ -1,0 +1,2 @@
+# Range Lab validation
+No new test result claimed yet. Independent expectations: 52 choose 2 = 1326; pairs 6, suited 4, offsuit 12. Blocked cards remove only available combinations. Weighted joint equity is conditional on disjoint hole cards and known board/dead cards. Tie share 1/k. A river royal board gives 1/k to each player. Made hand classes mutually exclusive; draw tags may overlap, denominator available weighted mass. Approximation must be explicitly identified.

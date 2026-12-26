@@ -1,0 +1,6 @@
+# Range Lab — stage 1
+Base: development/ux-refinement @ 85c64315c674a43f42b4a29b9743553606ef23f2.
+Offline post-session study only. No live integration, stable update channel changes, or invented reads.
+References: https://www.flopzilla.com/ and https://www.flopzilla.com/videos/ — editable weighted ranges, dead cards, range-vs-range / hand-vs-range, combo and percentage output, class highlights, reusable ranges. oRanges developer discussion: https://forumserver.twoplustwo.com/167/poker-software/oranges-calculator-1721510/index4.html — range constructor, user filters and board texture study. Do not copy visual assets or proprietary formats.
+Architecture: standalone NLHE concrete-combination model; selected source weight separate from effective blocker-adjusted range. Use existing native rank representation and desktop/offline workflow. Add range lab independent of MBR-specific filters. No strategy solver, EV advice, live assistance or cross-discipline import in stage 1.
+Plan: model and import/export tests; weighted board classification and native equity orchestration; standalone UI + exact selected-decision replay snapshot; cancellation/staleness; validation, Windows experimental artifact. Preserve prior branch and update.json.
