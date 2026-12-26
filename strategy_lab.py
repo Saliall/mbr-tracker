@@ -78,6 +78,9 @@ def command(db,payload):
     # Reuse physical model and transactional range archive infrastructure;
     # strategy documents use their own codec and isolated SQLite DB.
     action=payload.get('action')
+    if isinstance(action,str) and action.startswith('study_'):
+        import training_store
+        return training_store.command(db,payload)
     if action=='model':return model()
     if action=='parse':return parse_action(payload.get('text'),payload.get('mode','percent'))
     if action=='new':
