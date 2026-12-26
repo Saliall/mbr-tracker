@@ -34,6 +34,22 @@ def one(c,sql,args):
 def folder(c,id):
     return one(c,'SELECT * FROM folders WHERE id=?',(id,))
 
+def folder_depth(c,id):
+    depth=0;seen=set()
+    while id!='root':
+        if id in seen:raise ValueError('Invalid folder graph')
+        seen.add(id);id=folder(c,id)['parent'];depth+=1
+    return depth
+
+def subtree_height(c,id):
+    rows=[dict(r) for r in c.execute('SELECT id,parent FROM folders')]
+    children={}
+    for r in rows:children.setdefault(r['parent'],[]).append(r['id'])
+    pending=[(id,0)];height=0
+    while pending:
+        node,dep=pending.pop();height=max(height,dep);pending.extend((x,dep+1) for x in children.get(node,[]))
+    return height
+
 def unique(c,table,parent,n):
     column='parent' if table=='folders' else 'folder'
     base=n; i=2
@@ -63,7 +79,7 @@ def export_atomic(path,payload):
     finally:
         if temp is not None:temp.unlink(missing_ok=True)
 
-def import_payload(c,data,parent,validator=range_text,format_id="mbr-range"):
+def import_payload(c,data,parent,validator=range_text,format_id="mbr-range",max_depth=None):
     folder(c,parent)
     if not isinstance(data,dict) or data.get('version')!=1:raise ValueError('Unsupported library file')
     if data.get('format')==format_id:
@@ -88,7 +104,17 @@ def import_payload(c,data,parent,validator=range_text,format_id="mbr-range"):
     for r in rs:
         if not isinstance(r,dict) or not isinstance(r.get('folder'),str) or not isinstance(r.get('id'),str) or r['id'] in range_ids or r['folder'] not in {'root',*nodes}:raise ValueError('Invalid range reference')
         range_ids.add(r['id']);name(r.get('name'));validator(r.get('text'))
-    root=make_folder(c,parent,'Imported library');mapped={'root':root}
+    # Strategy backup restored into a fresh root preserves the exact tree.
+    empty_root=format_id=='mbr-strategy' and parent=='root' and not c.execute("SELECT 1 FROM folders WHERE id!='root' UNION ALL SELECT 1 FROM ranges LIMIT 1").fetchone()
+    if max_depth is not None:
+        depth=folder_depth(c,parent)+(0 if empty_root else 1)
+        for f in fs:
+            cur=f;extra=1
+            while cur['parent']!='root':
+                extra+=1;cur=nodes[cur['parent']]
+            if depth+extra>max_depth:raise ValueError('Folder nesting limit exceeded')
+        if depth>max_depth:raise ValueError('Folder nesting limit exceeded')
+    root=parent if empty_root else make_folder(c,parent,'Imported library');mapped={'root':root}
     pending=list(fs)
     while pending:
         for f in pending[:]:
@@ -97,7 +123,7 @@ def import_payload(c,data,parent,validator=range_text,format_id="mbr-range"):
     for r in rs:make_range(c,mapped[r['folder']],r['name'],r['text'],validator)
     return root
 
-def command(db,payload,*,validator=range_text,format_id="mbr-range",allow_txt=True):
+def command(db,payload,*,validator=range_text,format_id="mbr-range",allow_txt=True,max_bytes=LIMIT,max_depth=None):
     db=Path(db);db.parent.mkdir(parents=True,exist_ok=True)
     with closing(sqlite3.connect(db)) as c:
         c.row_factory=sqlite3.Row;c.execute('PRAGMA foreign_keys=ON');c.executescript(SCHEMA)
@@ -112,7 +138,9 @@ def command(db,payload,*,validator=range_text,format_id="mbr-range",allow_txt=Tr
                         for n,text in legacy.items():make_range(c,'root',n,text)
                         c.execute("INSERT INTO meta VALUES('legacy_v1','1')")
                 elif action=='get':return one(c,'SELECT * FROM ranges WHERE id=?',(payload.get('id'),))
-                elif action=='folder_create':created=make_folder(c,payload.get('parent','root'),payload.get('name'))
+                elif action=='folder_create':
+                    if max_depth is not None and folder_depth(c,payload.get('parent','root'))>=max_depth:raise ValueError('Folder nesting limit exceeded')
+                    created=make_folder(c,payload.get('parent','root'),payload.get('name'))
                 elif action=='range_save':
                     rid=payload.get('id')
                     if rid:
@@ -137,6 +165,7 @@ def command(db,payload,*,validator=range_text,format_id="mbr-range",allow_txt=Tr
                         while cur['id']!='root':
                             if cur['id']==id and kind=='folder':raise ValueError('Cannot move a folder inside itself')
                             cur=folder(c,cur['parent'])
+                        if max_depth is not None and kind=='folder' and folder_depth(c,target)+1+subtree_height(c,id)>max_depth:raise ValueError('Folder nesting limit exceeded')
                         c.execute(f'UPDATE {table} SET {link}=?,name=? WHERE id=?',(target,unique(c,table,target,row['name']),id))
                     elif kind=='range':created=make_range(c,row['folder'],row['name'],row['text'],validator)
                     else:
@@ -160,13 +189,13 @@ def command(db,payload,*,validator=range_text,format_id="mbr-range",allow_txt=Tr
                     if action=='export_data':return data
                     export_atomic(payload['path'],data)
                 elif action=='import_data':
-                    created=import_payload(c,payload.get('data'),payload.get('parent','root'),validator,format_id)
+                    created=import_payload(c,payload.get('data'),payload.get('parent','root'),validator,format_id,max_depth)
                 elif action=='import_file':
                     path=Path(payload['path'])
-                    if path.stat().st_size>LIMIT:raise ValueError('Library file too large')
+                    if path.stat().st_size>max_bytes:raise ValueError('Library file too large')
                     raw=path.read_text(encoding='utf-8-sig')
                     if path.suffix.lower()=='.txt' and allow_txt:created=make_range(c,payload.get('parent','root'),path.stem,raw,validator)
-                    else:created=import_payload(c,json.loads(raw),payload.get('parent','root'),validator,format_id)
+                    else:created=import_payload(c,json.loads(raw),payload.get('parent','root'),validator,format_id,max_depth)
                 else:raise ValueError('Unknown library action')
                 return listing(c,created)
         except sqlite3.IntegrityError as e:raise ValueError('Duplicate name or invalid library operation') from e

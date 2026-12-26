@@ -82,4 +82,4 @@ def command(db,payload):
     if action=='parse':return parse_action(payload.get('text'),payload.get('mode','percent'))
     if action=='new':
         payload={**payload,'action':'range_save','text':json.dumps(blank())}
-    return range_library.command(db,payload,validator=validate_text,format_id='mbr-strategy',allow_txt=False)
+    return range_library.command(db,payload,validator=validate_text,format_id='mbr-strategy',allow_txt=False,max_bytes=256*1024*1024,max_depth=64)

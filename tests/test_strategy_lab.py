@@ -1,4 +1,4 @@
-import json,tempfile,unittest
+import json,tempfile,unittest,sqlite3
 from pathlib import Path
 from strategy_lab import model, parse_action, validate, command, UNIT, blank
 
@@ -31,8 +31,20 @@ class Backend(unittest.TestCase):
    foldclone=act('copy',kind='folder',id=a)['created']
    with self.assertRaises(ValueError):act('move',kind='folder',id=a,parent=b)
    act('export_file',path=str(archive));restored=command(db2,{'action':'import_file','path':str(archive),'parent':'root'})
-   self.assertEqual(len(restored['ranges']),4);self.assertTrue(any(f['name']=='Rush' for f in restored['folders']))
+   self.assertEqual(len(restored['ranges']),4);self.assertTrue(any(f['name']=='Rush' for f in restored['folders']));self.assertFalse(any(f['name']=='Imported library' for f in restored['folders']))
+   with sqlite3.connect(db2) as c:self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0],'ok');self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[])
    self.assertTrue(any(json.loads(command(db2,dict(action='get',id=r['id']))['text'])==d for r in restored['ranges']))
    before=act('list');bad=json.loads(archive.read_text());bad['ranges'][0]['text']='{}';archive.write_text(json.dumps(bad))
    with self.assertRaises(ValueError):act('import_file',path=str(archive))
    self.assertEqual(before,act('list'))
+
+ def test_depth_and_range_library_isolation(self):
+  with tempfile.TemporaryDirectory() as td:
+   db=Path(td)/'s.sqlite3';p='root'
+   for i in range(64):p=command(db,{'action':'folder_create','parent':p,'name':str(i)})['created']
+   with self.assertRaises(ValueError):command(db,{'action':'folder_create','parent':p,'name':'too deep'})
+   from range_library import command as range_cmd
+   old=Path(td)/'r.sqlite3';rid=range_cmd(old,{'action':'range_save','folder':'root','name':'Original','text':'AKs:50'})['created']
+   self.assertEqual(range_cmd(old,{'action':'get','id':rid})['text'],'AKs:50')
+   with self.assertRaises(ValueError):command(db,{'action':'import_data','data':range_cmd(old,{'action':'export_data'}),'parent':'root'})
+   self.assertEqual(range_cmd(old,{'action':'get','id':rid})['text'],'AKs:50')
