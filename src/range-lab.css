@@ -14,3 +14,4 @@
 @media(max-width:1250px){.rl-columns{grid-template-columns:minmax(360px,1fr) minmax(260px,1fr)}.rl-equity{grid-column:1/-1}}
 @media(max-width:850px){.rl-columns{grid-template-columns:minmax(0,1fr)}.rl-equity{grid-column:auto}.rl-matrix{max-width:100%}.rl-board label{flex-direction:column;align-items:start}}
 .rl-equity .rl-controls input[type=number]{width:82px}
+@media(min-width:851px) and (max-width:1250px){.rl-editor{grid-row:span 2}.rl-equity{grid-column:2}}

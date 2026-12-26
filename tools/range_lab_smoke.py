@@ -50,6 +50,14 @@ class Gate:
                 wait(get('.rl-board')+"?.textContent.includes("+json.dumps("Борд" if self.args.language=="ru" else "Board")+")")
 
                 wait(get('.rl-totals')+"?.textContent.includes('0')")
+                click('.rl-matrix button[aria-label="AA"]')
+                wait(get('.rl-totals')+"?.textContent.includes('6')")
+                click('.rl-combos div:first-child button')
+                wait(get('.rl-totals')+"?.textContent.includes('5')")
+                # Editing a precise suit combination must permit typing more than one digit.
+                write('.rl-combos div:first-child input','25')
+                run("(()=>{document.querySelector('.rl-combos div:first-child input').dispatchEvent(new FocusEvent('focusout',{bubbles:true}));return true})()")
+                wait(get('.rl-input textarea')+"?.value.includes('AcAd:25')")
                 write('.rl-input textarea','AsAd','HTMLTextAreaElement')
                 wait(get('.rl-totals')+"?.textContent.includes('1')")
                 click('.rl-playerbar span:nth-child(2) button')
