@@ -333,6 +333,14 @@ def explore(c, f):
             # SQLite cannot replace a function with another cursor active.
             batch_actions = False
     q, args = scope(f, batch_actions=batch_actions,session_ids=session_ids)
+    if "decision_windows" in f:
+        from decision_trends import compare
+        return compare(c, q, args, f)
+    if "study_group" in f:
+        from decision_trends import group_scope
+        if not f.get("page"):
+            raise ValueError("Comparison group requires hand history")
+        q,args=group_scope(q,args,f["study_group"],f.get("stat"))
     if f.get('roster_breakdown') is True:
         if f['stage']!='final':
             raise ValueError('Final only')
