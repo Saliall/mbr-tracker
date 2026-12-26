@@ -6,6 +6,7 @@ import {type FinancialReport,usd,roiValue,FinanceCoverage} from "./Financial";
 import {History,SelectionGraph,useQuery,type OpenReplay,type Snapshot} from "./Explorer";
 import type {Stage} from "./App";
 import {date} from "./data";
+import {OpportunityHands} from "./OpportunityHands";
 import "./sessions.css";
 
 type Session={
@@ -40,6 +41,9 @@ function SessionDetail({selected,gap,stage,openReplay}:{selected:Session;gap:num
   const data=response?.value;
   const snapshot=useQuery<Snapshot>({...query,breakdown:true});
   const [history,showHistory]=useState(false);
+  const [pick,selectStat]=useState<{stage:Stage;stat:string}>();
+  const chosen=pick?.stage===stage?pick.stat:undefined;
+  useEffect(()=>selectStat(undefined),[stage]);
   const s=data?.session??selected, money=data?.finance.total,m=data?.outcomes;
   const stats=snapshot?.value?{summary:snapshot.value.summary,stats:Object.entries(snapshot.value.stats).map(([stat,[hits,opps]])=>({stat,hits,opps}))}:undefined;
   const snap=snapshot?.value;
@@ -77,8 +81,11 @@ function SessionDetail({selected,gap,stage,openReplay}:{selected:Session;gap:num
     <div className="session-graph-stats">
       <div className="session-graph"><SelectionGraph query={query} financial={{...selector,financial:true}} financialData={data?.finance}
         financeLabel={scopeText} resultsOnly full={snapshot?.value}/></div>
-      {stats?<Stats data={stats} stage={stage}/>:<p className="panel empty" role="status">{snapshot?.error??t("Loading report…")}</p>}
+      {stats?<Stats data={stats} stage={stage} openStat={stat=>selectStat({stage,stat})}/>:<p className="panel empty" role="status">{snapshot?.error??t("Loading report…")}</p>}
     </div>
+    {chosen&&snap?.stats[chosen]&&<OpportunityHands key={chosen} query={query} stat={chosen}
+      context={dayText(dayOf(s.start))+" "+s.start.slice(11,16)+" · "+(stage==="rush"?"Rush":"Final")}
+      counts={snap.stats[chosen]} openReplay={openReplay} close={()=>selectStat(undefined)}/>}
     <details className="panel tracker-hands integrated-history session-history" open={history} onToggle={e=>showHistory(e.currentTarget.open)}>
       <summary>{t("Session hand history")} · {stage==="rush"?"Rush":"Final"}</summary>
       {history&&<History key={stage} query={query} openReplay={openReplay}/>}

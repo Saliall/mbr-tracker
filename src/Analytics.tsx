@@ -364,7 +364,7 @@ export function Stats({ data, open, openStat, stage="rush",leakQuery }: { data: 
               {openStat?<button type="button" className="stat-drill-value" data-open-stat={key}
                 aria-label={t(STATS[key]?.label??key)+" · "+(row?.opps?frequency(percent(row)):"—")+" · "+t("Stat Detail")}
                 data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}
-                onClick={()=>openStat(key)}><strong>{row?.opps?frequency(percent(row)):"—"}</strong><ArrowUpRight size={12} aria-hidden="true"/></button>
+                disabled={!row?.opps} onClick={()=>openStat(key)}><strong>{row?.opps?frequency(percent(row)):"—"}</strong><ArrowUpRight size={12} aria-hidden="true"/></button>
                 :<strong tabIndex={0} data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):"—"}</strong>}
 
             </div>;

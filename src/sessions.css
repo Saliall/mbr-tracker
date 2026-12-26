@@ -46,3 +46,9 @@
 
 .session-winrates .session-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:730px){.session-winrates .session-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.opportunity-hands {padding:8px; min-width:0; display:grid; gap:6px; scroll-margin-block:14px}
+.opportunity-hands h2 {margin:0; font-size:14px; line-height:1.4}
+.opportunity-hands .analysis-toolbar {flex-wrap:wrap; min-height:0; padding:2px; gap:6px}
+.opportunity-hands .btn[aria-pressed=true] {border-color:var(--mint); color:var(--mint); background:var(--selected)}
+.opportunity-hands .profile-hand-scroll {height:clamp(170px,33vh,360px); max-height:none}
+.opportunity-hands .profile-hand-list {min-height:clamp(200px,38vh,400px)}

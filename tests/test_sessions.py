@@ -84,3 +84,37 @@ def test_missing_time_and_summary_only_do_not_invent_duration(tmp_path):
         index=explore(c,{'sessions':True})
         assert index['unassigned']==1 and index['sessions'][0]['tournaments']==1
         assert index['sessions'][0]['end'] is None and index['sessions'][0]['duration'] is None
+
+
+def test_session_stat_history_matches_ledger_across_midnight_and_pages(tmp_path):
+    from tests.test_decision_state import archive
+    from hand_replay import load_replay
+
+    def opening(i, hit, tournament, stamp):
+        play = ("Hero: raises 20 to 40\nS: folds\nB: folds\nUncalled bet (20) returned to Hero"
+                if hit else "Hero: folds\nS: folds")
+        raw = archive({"Hero": 200, "S": 200, "B": 200, "U": 200, "CO": 200},
+                      "U: folds\nCO: folds\n"+play, 50 if hit else 30,
+                      winner="Hero" if hit else "B", size=5)
+        return raw.replace("#BR9:", f"#BR{i}:").replace("#77,", f"#{tournament},").replace(
+            "2026/01/01 00:00:00", stamp)
+
+    raw = [opening(i, i % 2, 1, "2026/01/01 23:55:00" if i == 1 else "2026/01/02 01:10:00")
+           for i in range(1, 103)]
+    raw.append(opening(103, True, 2, "2026/01/02 00:40:00"))
+    path = tmp_path / "study.txt"
+    path.write_text("\n".join(raw), encoding="utf-8")
+    with closing(store.connect(tmp_path/"study.db")) as c:
+        assert store.import_paths(c, [path])[0] == {"rush": 103}
+        query = dict(session_id="1", session_gap=30, stage="rush")
+        assert explore(c, query)["stats"]["RFI"] == [51, 102]
+        for outcome, expected in (("opportunities", range(1, 103)), ("hits", range(1, 103, 2)),
+                                  ("missed", range(2, 103, 2))):
+            request = dict(query, page=True, stat="RFI", stat_outcome=outcome, compact_history=True)
+            result = explore(c, request)
+            assert result["count"] == len(expected)
+            ids = [r["id"] for r in result["rows"]]
+            ids += [r["id"] for r in explore(c, dict(request, offset=100, compact_history=False))["rows"]]
+            assert set(ids) == {f"BR{i}" for i in expected}
+            assert load_replay(c, ids[-1])["stage"] == "rush"
+        assert explore(c, dict(query, stage="final", page=True, stat="RFI"))["count"] == 0
