@@ -19,7 +19,7 @@ type Metric = Omit<Context,"cell"> & {
 };
 type Group = {ids:string[]; first:string|null; last:string|null};
 type Comparison = {groups:Pair<Group>; rows:Metric[]; limits:{cell:number;tournaments:number;weight:number;coverage:number}};
-type Props = {databaseId?:number;scope:Record<string,unknown>; openReplay:OpenReplay; openReview?:()=>void};
+type Props = {ready:boolean;databaseId?:number;scope:Record<string,unknown>; openReplay:OpenReplay; openReview?:()=>void};
 type Which = 0|1;
 type Pick = {side:Which; context?:Context};
 const sides:Which[]=[0,1];
@@ -54,6 +54,9 @@ export function DecisionTrends(props:Props) {
     resize(n);
     try {localStorage.setItem("mbr-compare-window",String(n));}catch{/* optional */}
   };
+  // The metrics above us replace a loading line. Keep controls out of the
+  // tab order until they occupy their final location.
+  if(!props.ready)return null;
   if(advanced&&!requested)return <div className="panel trend-status"><button className="link" onClick={()=>request(true)}>
     {ru?"Сравнить решения с учётом фильтров раздач":"Compare decisions with hand filters applied"}</button></div>;
   if(!data)return <div className="panel trend-status" role="status">{response?.error??(ru?"Сравниваем решения…":"Comparing decisions…")}</div>;
@@ -132,7 +135,7 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
       data-period={side} title={ru?"Раздачи со всеми возможностями":"Hands with all opportunities"}
       onClick={()=>pick({side,context})}>
       {!context&&<small>{period[side]} · {fmt(groups[side].ids.length)} {ru?"турн.":"tour."}</small>}
-      <span><b>{ratio(sample)}</b> <small>{counts(sample)}</small></span>
+      <span><b>{ratio(sample)}</b> {sample[1]>0&&<small>{counts(sample)}</small>}</span>
     </button>;
   };
   return <section className="panel trend-panel" aria-label={title} data-trend={stat}>
@@ -166,11 +169,11 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
           {[25,100,500].map(n=><option key={n}>{n}</option>)}</select></label>
         {sides.map(i=><span key={i}>{period[i]} · {span(groups[i])}</span>)}
       </div>
-      <p>{ru?"В общих ситуациях":"In shared contexts"} · {sides.map(i=>fmt(row.covered[i])+"/"+fmt(row.counts[i][1])).join(" → ")} {ru?"возможностей":"opportunities"}
+      {row.weight>0&&<p>{ru?"В общих ситуациях":"In shared contexts"} · {sides.map(i=>fmt(row.covered[i])+"/"+fmt(row.counts[i][1])).join(" → ")} {ru?"возможностей":"opportunities"}
         {" · "}{dual(row.matched_tournaments)} {ru?"турниров":"tournaments"} · {ru?"сумма весов":"total weight"} {fmt(row.weight)}.
         {a&&<> {ru?"Если убрать один турнир":"Omitting any one tournament"} {delta(a.sensitivity[0])} … {delta(a.sensitivity[1])} {pp}.
         {a.sensitivity[0]<0&&a.sensitivity[1]>0&&(ru?" Знак разницы меняется.":" The sign changes.")}</>}
-      </p>
+      </p>}
       {row.contexts.length>0&&<div className="trend-table">
         <table className="compact-grid"><thead><tr>
           <th>{ru?"Позиция · стек · игроки · лимит":"Seat · stack · players · buy-in"}</th>

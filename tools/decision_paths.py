@@ -91,6 +91,7 @@ class Paths:
                     wait(get('.ix-list-item[aria-current=true]')+"?.dataset.handId==='BR160'")
                     assert not run(get('.ix-list-primary strong,.ix-list-secondary .cards,.hr-events [data-event-kind=collect]'))
                     assert not run(get('.hr-heading .btn.ml-auto'))
+                    assert run("document.elementFromPoint(10,10).classList.contains('practice-backdrop')")
                     # BR160 is a UTG fold. Try an open raise, then revisit the difference.
                     click('[data-answer=yes]')
                     wait(get('.hr-differences')+"?.textContent.includes('1')")
@@ -163,7 +164,7 @@ class Paths:
                 app.exit(0)
             except Exception:
                 traceback.print_exc()
-                print(run("document.body.innerText.slice(0,1200)"),flush=True)
+                print(run("document.body.innerText.slice(0,1600)"),flush=True)
                 if self.opts.capture:
                     window.grab().save(str(self.opts.capture))
                 app.exit(1)

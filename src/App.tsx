@@ -342,7 +342,7 @@ export default function App() {
             query={handScope(stage,filters)} openReplay={openReplay}/></section> :
           stage==="rush"?<div className="tracker-hands">{history(true)}</div>:<p className="empty panel">{t("Final hands require the desktop app.")}</p>}</div>}
 
-        {selected&&!analysisFromReplay&&<FloatingReplay close={()=>choose(undefined)}>
+        {selected&&!analysisFromReplay&&<FloatingReplay practice={!!selected.selection?.practiceStat} close={()=>choose(undefined)}>
           <Replay key={JSON.stringify([refresh,data.database,selected.selection?.practiceStat&&selectionIdentity(selected.selection)])} hand={selected} moment={selected.moment}
             backLabel={selected.from} back={()=>{go(selected.from);choose(undefined);}} selection={selected.selection}
             onNeighbor={(id,_handStage,selection,moment)=>choose({id,from:selected.from,selection,moment})}

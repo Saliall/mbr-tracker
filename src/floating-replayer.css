@@ -65,3 +65,6 @@
 .ix-list-error{color:var(--wb-loss,#ff8290);font-size:11px;padding:6px;line-height:1.35}.ix-list-error .btn{display:block;margin-top:3px}
 @container(max-width:860px){.floating-replayer .ix-replay-body.has-selection{grid-template-columns:200px minmax(0,1fr)}.ix-list-header strong{font-size:10px}.ix-list-header>span{font-size:9px}}
 @container(max-width:750px){.floating-replayer .ix-replay-body.has-selection{grid-template-columns:1fr;grid-template-rows:minmax(100px,28%) minmax(0,1fr)}.ix-replay-body.has-selection .ix-hand-selection{border-inline-end:0;border-bottom:1px solid var(--wb-rule,#30363e)}}
+
+/* Keep aggregate profit and the previous hand list outside the practice view. */
+.practice-backdrop {position:fixed;inset:0;z-index:109;background:var(--wb-canvas,#111316)}

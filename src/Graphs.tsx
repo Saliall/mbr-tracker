@@ -68,7 +68,7 @@ export function StageOverview({stage,filters,openPositions,openArchive,openLeak,
   // Schedule both reads on first mount. A keyed comparison survives the
   // loading → dashboard transition instead of starting another debounce cycle.
   const trends=hasHands&&!result?.error&&snapshot?.n!==0&&<DecisionTrends key={JSON.stringify(filters)}
-    databaseId={databaseId} scope={handScope(stage,filters)} openReplay={openReplay}
+    ready={!!snapshot} databaseId={databaseId} scope={handScope(stage,filters)} openReplay={openReplay}
     openReview={stage==="final"?openReview:undefined}/>;
   if (!snapshot) return <><p className="empty panel" role="status">{result?.error ?? t("Loading overview…")}</p>{trends}{results}</>;
   if (!snapshot.graph.length) return <><Metrics stage={stage} data={snapshot} roi={money?.value?.total.roi??null}/>{pinned}{trends}<p className="empty panel">{t("Cumulative results are unavailable for this selection. Open Positions for recorded rows.")}</p>{results}</>;
