@@ -66,12 +66,13 @@ class Paths:
         def capture(suffix):
             dest = self.opts.capture
             if dest:
-                QTest.qWait(260)
+                QTest.mouseMove(window.focusProxy() or window, QPoint(3,3))
+                QTest.qWait(320)
                 assert window.grab().save(str(dest.with_name(dest.stem+suffix+dest.suffix)))
 
         def catalog():
             def search(term):
-                script = """(()=>{const e=document.querySelector('.catalog-find input');
+                script = """(()=>{const e=document.querySelector('.catalog-find input');e.focus();
                 Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,%s);
                 e.dispatchEvent(new Event('input',{bubbles:true}));return true;})()"""
                 assert run(script % json.dumps(term))
@@ -96,6 +97,7 @@ class Paths:
             click('.popup-matrix [data-holding="AA"]')
             wait(get('.popup-history')+"?.isConnected")
             click('.popup-head-actions button:last-child')
+            wait("document.activeElement.matches('[data-topic=opening]')")
             assert run(get(".catalog-find input")+".value==='RFI'")
             search("3-бет")
             wait(get('[data-stat-link="3bet"]')+"?.dataset.exact==='true'")
