@@ -21,14 +21,14 @@ const local=(error:string,ru:boolean)=>{const s=error.replace(/^Error: /,"");ret
 const cards=(s:string)=>s.trim().split(/[,\s]+/).filter(Boolean);
 const fmt=(x:number|null|undefined,d=2)=>x==null?"—":x.toFixed(d);
 function Card({card}:{card:string}){return <span className={"rl-card suit-"+card[1]}>{card[0]}{symbols[card[1]]}</span>}
-export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?:LabSnapshot;close?:()=>void;initialRanges?:string[];onRangesChanged?:(r:string[])=>void}){
+export function RangeLab({context,close,initialRanges,onRangesChanged,sourceAction}:{sourceAction?:string;context?:LabSnapshot;close?:()=>void;initialRanges?:string[];onRangesChanged?:(r:string[])=>void}){
  const ru=useLanguage()==="ru", tr=(e:string,r:string)=>ru?r:e, n=(s:string)=>ru?names[s]??s:en(s);
  const initialOpponents=context?.seats.filter(s=>s.name!=="Hero"&&!s.folded)??[];
  const [edits,setEdits]=useState(()=>(initialRanges??[context?.hero.length===2?context.hero.join(""):"",...Array(Math.max(1,initialOpponents.length)).fill("")]).map(historyFor));
  const ranges=edits.map(h=>h.text);
  const textEditing=useRef(false);
  const [labels,setLabels]=useState(()=>[context?.seats.find(s=>s.name==="Hero")?.position?"Hero · "+context.seats.find(s=>s.name==="Hero")!.position:"Hero",...initialOpponents.map(s=>s.position??s.name)]);
- const [active,setActive]=useState(()=>exactHand(ranges[0]).length&&ranges[1]===""?1:0),[board,setBoard]=useState(context?.board.join(" ")??""),[dead,setDead]=useState("");
+ const [active,setActive]=useState(()=>!sourceAction&&exactHand(ranges[0]).length&&ranges[1]===""?1:0),[board,setBoard]=useState(context?.board.join(" ")??""),[dead,setDead]=useState("");
  const [brush,setBrush]=useState(100),[mode,setMode]=useState<"paint"|"erase">("paint"),[picked,setSelected]=useState(""),[peek,setPeek]=useState(""),[highlight,setHighlight]=useState("");
  const [criterion,setCriterion]=useState("chen"),[rankOpponent,setRankOpponent]=useState(1),[rankBusy,setRankBusy]=useState(false),[percent,setPercent]=useState(15),[samples,setSamples]=useState(20000),[picker,setPicker]=useState<CardPickerKind|null>(null);
  const [draft,setDraft]=useState<string[]>([]),[cardText,setCardText]=useState(""),[inspector,setInspector]=useState(false),[advanced,setAdvanced]=useState(false),[textOpen,setTextOpen]=useState(false),[statsTab,setStatsTab]=useState<"main"|"detail">("main"),[hover,setHover]=useState(""),[matchesOpen,setMatchesOpen]=useState(false),[snapshotOpen,setSnapshotOpen]=useState(false);
@@ -176,7 +176,7 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
  const hitWeight=new Map<string,number>();for(const c of list)hitWeight.set(c.cls,(hitWeight.get(c.cls)??0)+c.weight);
  const detail=(c:Conditional|undefined)=>c?.equity==null?result?.method==="exact"?tr("No compatible deal","Нет совместимых распределений"):tr("Not sampled / waiting","Нет выборки / ожидание"):fmt(c.equity*100)+"% · "+tr("conditional probability","условная вероятность")+" "+fmt(c.probability*100)+"%"+(result?.method!=="exact"?" · n="+c.samples+" · ±"+fmt(c.bound95==null?null:c.bound95*100)+" pp":"");
  const playerName=(i:number)=>i===0?tr("Player 1","Игрок 1"):tr("Player","Игрок")+" "+(i+1);
- const cn=(i:number)=>context&&labels[i]?labels[i]:i===0&&hero.length?"Hero":playerName(i);
+ const cn=(i:number)=>sourceAction&&i===0?sourceAction:context&&labels[i]?labels[i]:i===0&&hero.length?"Hero":playerName(i);
  const currentStreet=cards(board).length===5?tr("River","Ривер"):cards(board).length===4?tr("Turn","Тёрн"):cards(board).length===3?tr("Flop","Флоп"):tr("Preflop","Префлоп");
  const palette=["#5b9de9","#e7a26b","#54c5a1","#b39aef","#dbce7d","#e98eb0","#81bcd4","#e88b79","#99b384"];
  const title=(i:number)=>cn(i)+(exactHand(ranges[i]??"").length?" · "+exactHand(ranges[i]).map(c=>c[0]+symbols[c[1]]).join(" "):"");
@@ -190,7 +190,7 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
      onLoad={text=>{
        if(currentKey.current!==key)return false;
        assign(text);setSelected("");setHighlight("");setHover("");setView("weights");return true;
-     }} valid={!!dist&&dist.original_count>0}/>{close&&<button className="btn rl-back" onClick={close}>{context?tr("← Back to replayer","← В реплеер"):tr("← Tracker","← В трекер")}</button>}</div>
+     }} valid={!!dist&&dist.original_count>0}/>{close&&<button className="btn rl-back" onClick={close}>{sourceAction?"← Strategy Lab":context?tr("← Back to replayer","← В реплеер"):tr("← Tracker","← В трекер")}</button>}</div>
   </header>
   {context&&snapshotOpen&&<div className="rl-popover rl-snapshot"><div className="rl-pop-head"><strong>{tr("Decision snapshot","Состояние решения")}</strong><button className="btn" onClick={()=>setSnapshotOpen(false)}>×</button></div><div className="rl-seats">{context.seats.map(s=><span key={s.name}>{s.name} {s.position??"—"} · {s.stack??"—"} {s.folded?tr("folded","фолд"):""}</span>)}</div><h4>{tr("Previous actions","Предыдущие действия")}</h4>{context.actions.map((a,i)=><div key={i}>{ru?actionRu[a.street]??a.street:a.street} · {a.player??""} {ru?actionRu[a.kind]??a.kind:a.kind} {a.amount??""}</div>)}</div>}
   <div className="rl-board">
