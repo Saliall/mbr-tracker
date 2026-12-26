@@ -303,7 +303,7 @@ export default function App() {
             <strong>{t("No hands in this database yet.")}</strong>
             <p>{t("Choose your own permitted TXT or ZIP hand histories. Add tournament summaries for payouts and places. Already have a database? Use Databases → Open or Restore.")}</p>
           </section>}
-          <StageOverview key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
+          <StageOverview openReplay={openReplay} openReview={()=>navigate("Decision Review")} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={(stat?:string)=>{navigate("Player Profile");setProfileEntry(stat);}} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
           {researchFilters>0 && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}

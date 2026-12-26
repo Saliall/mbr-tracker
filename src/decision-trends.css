@@ -1,0 +1,37 @@
+.trend-panel,.trend-status {min-width:0; padding:9px 12px; font-size:12px; font-variant-numeric:tabular-nums}
+.trend-status,.trend-filter,.trend-compare,.trend-controls,.trend-lead,.trend-adjusted {display:flex; align-items:center; gap:8px}
+.trend-status,.trend-filter {flex-wrap:wrap; color:var(--wb-secondary)}
+.trend-line {display:grid; grid-template-columns:minmax(135px,1fr) max-content minmax(175px,1.3fr) auto; gap:14px; align-items:center}
+.trend-lead,.trend-adjusted {flex-direction:column; align-items:stretch; min-width:0; gap:3px}
+.trend-panel small,.trend-lead label,.trend-method {font-size:11px; color:var(--wb-secondary)}
+.trend-panel .trend-lead select {width:100%; min-width:0; max-width:225px; text-overflow:ellipsis}
+.trend-side,.trend-cell {font:inherit; color:var(--wb-text); border:1px solid var(--wb-rule); border-radius:4px; background:var(--wb-raised); padding:5px 9px; text-align:left; white-space:nowrap}
+.trend-side {display:grid; gap:3px; min-width:112px}
+.trend-side b,.trend-adjusted strong {font-size:14px; font-weight:620}
+.trend-side b,.trend-cell b {color:var(--wb-accent)}
+.trend-panel :is(.trend-side,.trend-cell):is(:hover,[aria-pressed=true]):enabled {border-color:var(--wb-accent);background:var(--wb-selected)}
+.trend-panel :is(.trend-side,.trend-cell):disabled {cursor:default; opacity:.65}
+.trend-adjusted {line-height:1.45; color:var(--wb-secondary)}
+.trend-adjusted strong {color:var(--wb-text)}
+.trend-detail {border-top:1px solid var(--wb-rule); margin-top:9px; padding-top:9px; display:grid; gap:8px; min-width:0}
+.trend-filter {gap:6px 16px; font-size:11px}
+.trend-method summary {cursor:pointer; color:var(--wb-accent)}
+.trend-detail p {margin:0; line-height:1.55}
+.trend-method p {margin-top:5px;max-width:100ch}
+.trend-table {max-height:225px; overflow:auto; min-width:0}
+.trend-table table {width:100%; font-size:12px}
+.trend-table .compact-grid :is(th,td) {text-align:right; padding:3px 8px; white-space:nowrap}
+.trend-table .compact-grid :is(th,td):first-child {text-align:left}
+.trend-table th {position:sticky; top:0; z-index:1; background:var(--wb-raised)}
+.trend-cell {padding:2px 6px; min-width:104px; text-align:right; background:transparent}
+.trend-panel .opportunity-hands {margin-top:9px}
+@media (max-width:1080px) {
+  .trend-line {grid-template-columns: minmax(125px,1fr) max-content auto; gap:6px 10px}
+  .trend-adjusted {grid-area:2/1/3/-1;flex-direction:row;align-items:baseline;gap:8px}
+  .trend-adjusted strong {font-size:12px}
+}
+@media (max-width:700px) {
+  .trend-line {grid-template-columns:minmax(120px,1fr) auto}
+  .trend-compare {grid-area:2/1/3/-1}
+  .trend-adjusted {grid-row:3; flex-wrap:wrap}
+}
