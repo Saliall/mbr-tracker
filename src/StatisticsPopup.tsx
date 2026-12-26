@@ -48,7 +48,10 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   const [metric,setMetric]=useState("hands");
   const cache=useRef(new Map<string,unknown>()).current;
   const panel=useRef<HTMLElement>(null);
-  useEffect(()=>{panel.current?.querySelector(".popup-scroll")?.scrollTo(0,0);},[family,pane,axis,local]);
+  useEffect(()=>{
+    panel.current?.querySelector(".popup-scroll")?.scrollTo(0,0);
+    panel.current?.scrollTo(0,0);
+  },[family,pane,axis,local]);
 
   useEffect(()=>{
     const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;

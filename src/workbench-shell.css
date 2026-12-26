@@ -174,3 +174,7 @@
 .study-profile .profile-detail-pane:has(.cbet-block) .cbet-controls label {display:grid;align-content:start}
 .study-profile .cbet-controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end}
 .study-profile .cbet-controls select {max-width:100%;min-width:0}
+/* Give the collapsed navigation an explicit, reachable label on laptops. */
+.wb-layout[data-nav-mode="rail"] .wb-nav-toggle{flex-direction:column;gap:3px;min-height:42px}
+.wb-layout[data-nav-mode="rail"] .wb-nav-toggle span{display:block;font-size:10px;color:var(--wb-secondary)}
+.wb-layout[data-nav-mode="full"] .wb-nav-link span{white-space:normal;overflow-wrap:anywhere}

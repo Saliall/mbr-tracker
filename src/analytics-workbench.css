@@ -162,3 +162,8 @@
 .first-archive p{max-width:68ch;line-height:1.55;font-size:14px;color:var(--wb-secondary,#c2c8ce)}
 .first-archive p:last-child{margin:20px 0 0}
 .first-archive .btn{margin-top:14px}
+.desktop-workspace .study-profile .profile-table{min-width:calc(145px + 66px * var(--study-cols,6))}
+.desktop-workspace .study-profile .profile-table .study-stat-col{width:clamp(145px,31%,190px)}
+.desktop-workspace .study-profile .profile-table thead th:first-child,
+.desktop-workspace .study-profile .profile-table tbody tr:not(.profile-group-header)>th:first-child{position:sticky;left:0;z-index:1;background:var(--wb-surface,#1c2025)}
+.desktop-workspace .study-profile .profile-table thead th:first-child{z-index:3;background:var(--wb-raised,#24292f)}

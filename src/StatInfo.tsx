@@ -83,15 +83,34 @@ export function StatTooltipLayer() {
   const [target,setTarget]=useState<HTMLElement|null>(null),tip=useRef<HTMLSpanElement>(null);
   useLayoutEffect(()=>{
     const find=(e:Event)=>e.target instanceof Element?e.target.closest<HTMLElement>("[data-stat-tooltip]"):null;
-    const enter=(e:Event)=>{const a=find(e);if(a?.dataset.statTooltip)setTarget(a);};
-    const leave=(e:Event)=>{const a=find(e),next=(e as MouseEvent).relatedTarget;if(a&&!(next instanceof Node&&a.contains(next)))setTarget(old=>old===a?null:old);};
-    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape")setTarget(null)};
+    let timer:number|undefined;
+    const clear=()=>{window.clearTimeout(timer);setTarget(null);};
+    const enter=(e:Event)=>{
+      const a=find(e);
+      if(!a?.dataset.statTooltip)return;
+      if(e.type==="focusin"){
+        if(a.matches(":focus-visible")){clear();setTarget(a);}
+        return;
+      }
+      const from=(e as PointerEvent).relatedTarget;
+      if(from instanceof Node&&a.contains(from))return;
+      window.clearTimeout(timer);
+      timer=window.setTimeout(()=>{if(a.isConnected&&a.matches(":hover"))setTarget(a);},420);
+    };
+    const leave=(e:Event)=>{
+      const a=find(e),next=(e as MouseEvent).relatedTarget;
+      if(a&&!(next instanceof Node&&a.contains(next))){
+        window.clearTimeout(timer);
+        setTarget(old=>old===a?null:old);
+      }
+    };
+    const esc=(e:KeyboardEvent)=>{if(e.key==="Escape")clear()};
     document.addEventListener("pointerover",enter);document.addEventListener("pointerout",leave);
     document.addEventListener("focusin",enter);document.addEventListener("focusout",leave);
     document.addEventListener("keydown",esc);
-    const clear=()=>setTarget(null);
+    document.addEventListener("pointerdown",clear,true);
     window.addEventListener("mbr-clear-tooltip",clear);
-    return ()=>{document.removeEventListener("pointerover",enter);document.removeEventListener("pointerout",leave);document.removeEventListener("focusin",enter);document.removeEventListener("focusout",leave);document.removeEventListener("keydown",esc);window.removeEventListener("mbr-clear-tooltip",clear)};
+    return ()=>{window.clearTimeout(timer);document.removeEventListener("pointerdown",clear,true);document.removeEventListener("pointerover",enter);document.removeEventListener("pointerout",leave);document.removeEventListener("focusin",enter);document.removeEventListener("focusout",leave);document.removeEventListener("keydown",esc);window.removeEventListener("mbr-clear-tooltip",clear)};
   },[]);
   useLayoutEffect(()=>{
     if(!target)return;

@@ -261,7 +261,7 @@ export function ProfileWorkspace({onFound,scope,setScope,onPin,stage,filters,ope
     <div className="panel analysis-toolbar">
       <label className="catalog-find"><Search size={16} aria-hidden="true"/>
         <input ref={input} type="search" value={search} onChange={e=>setSearch(e.target.value)}
-          aria-label={t("Find a statistic")} placeholder={t("Find a statistic")+" · RFI, 3-Bet, C-Bet"}
+          aria-label={t("Find a statistic")} placeholder={t("Find a statistic")+" · RFI, C-Bet"}
           onKeyDown={e=>{
             if(e.key==="Escape"&&search){e.preventDefault();setSearch("");}
             if(e.key==="Enter"&&!e.nativeEvent.isComposing&&search.trim()){

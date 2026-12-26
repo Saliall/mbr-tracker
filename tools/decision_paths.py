@@ -199,6 +199,9 @@ class Paths:
                       return [p.querySelector('.popup-content').innerText.length,Math.round(r.width),
                         p.querySelector('.popup-scroll').clientHeight,p.querySelector('[role=alert]')?.innerText,
                         Math.max(0,document.documentElement.scrollWidth-innerWidth),
+                        [...p.querySelectorAll('.popup-content .popup-table')].some(table=>
+                          table.getBoundingClientRect().right>p.querySelector('.popup-content').getBoundingClientRect().right+1),
+                        p.scrollWidth>p.clientWidth+1,
                         p.innerText.match(/Operation failed|Ошибка операции|Не удалось выполнить/)?.[0]]})()""")
                     print(stage,topic,result,flush=True)
                     assert result[0] and result[1]<=self.opts.width and result[2]>=80 and not any(result[3:]), (topic,result)

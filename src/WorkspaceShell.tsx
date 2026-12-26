@@ -93,7 +93,7 @@ export function WorkspaceShell({
           </div>)}
       </nav>
       <button type="button" className="wb-nav-toggle" aria-label={label} title={label} aria-expanded={!collapsed} onClick={toggle}>
-        <Toggle size={16}/><span>{label}</span>
+        <Toggle size={16}/><span>{collapsed?(ru?"Меню":"Menu"):label}</span>
       </button>
     </div>
     <main className="workspace-main wb-main" id="wb-main" tabIndex={-1}>

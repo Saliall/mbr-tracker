@@ -71,3 +71,14 @@
   .tactical-popup .popup-inspect{position:static}
   .tactical-popup .popup-tools{padding-block:5px}
 }
+
+/* Keep intrinsic table widths inside their own scrollports, including when
+   the inspector is pinned beside a wide response breakdown. */
+.tactical-popup :is(.popup-content,.cbet-block,.cbet-drill,.popup-inspect){grid-template-columns:minmax(0,1fr);min-width:0}
+.tactical-popup :is(.popup-content,.cbet-block)>*{min-width:0}
+.tactical-popup .popup-table thead th{white-space:normal;line-height:1.25;padding-block:5px}
+.tactical-popup .popup-inspect-actions{display:flex;flex-wrap:wrap;gap:4px}
+.tactical-popup .popup-inspect-actions .btn{white-space:normal;height:auto}
+.tactical-popup .popup-table tr>th:first-child{position:sticky;left:0;z-index:1;background:var(--wb-raised,#24292f)}
+.tactical-popup .popup-table tbody tr>th:first-child{background:var(--wb-surface,#1c2025)}
+@media(max-width:760px){.tactical-popup .popup-grid{grid-template-columns:minmax(0,1fr)}}
