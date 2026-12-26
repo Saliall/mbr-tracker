@@ -1,4 +1,5 @@
 import json,tempfile,unittest,sqlite3
+from contextlib import closing
 from pathlib import Path
 from strategy_lab import model, parse_action, validate, command, UNIT, blank
 
@@ -32,7 +33,7 @@ class Backend(unittest.TestCase):
    with self.assertRaises(ValueError):act('move',kind='folder',id=a,parent=b)
    act('export_file',path=str(archive));restored=command(db2,{'action':'import_file','path':str(archive),'parent':'root'})
    self.assertEqual(len(restored['ranges']),4);self.assertTrue(any(f['name']=='Rush' for f in restored['folders']));self.assertFalse(any(f['name']=='Imported library' for f in restored['folders']))
-   with sqlite3.connect(db2) as c:self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0],'ok');self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[])
+   with closing(sqlite3.connect(db2)) as c:self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0],'ok');self.assertEqual(c.execute('PRAGMA foreign_key_check').fetchall(),[])
    self.assertTrue(any(json.loads(command(db2,dict(action='get',id=r['id']))['text'])==d for r in restored['ranges']))
    before=act('list');bad=json.loads(archive.read_text());bad['ranges'][0]['text']='{}';archive.write_text(json.dumps(bad))
    with self.assertRaises(ValueError):act('import_file',path=str(archive))
