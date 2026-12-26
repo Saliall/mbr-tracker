@@ -88,3 +88,15 @@
 .rl-picker-current button:not(.btn):hover .rl-card{opacity:.55}
 .rl-picker .rl-quick-note{color:#ffd69a;font-size:12px}
 .rl-picker [role=alert]{color:#ffbcad}
+
+.rl-lib-destination{justify-content:space-between;min-height:30px;font-size:12px;color:#b9c9dd}
+.rl-lib-destination strong{color:#f3f6fa}
+.rl-lib-row button:first-child,.rl-lib-toolbar small,.rl-lib-status{overflow-wrap:anywhere;min-width:0}
+.rl-lib-row button small{display:block;margin-top:3px}
+.rl-lib-row .rl-load-now{color:#a7caff;flex:0 0 28px;justify-content:center}
+.rl-lib-row .rl-load-now:hover{color:white;background:#386298}
+.rl-lib-box .rl-lib-status{border-top:1px solid #39475a;padding-top:7px;line-height:1.35}
+.rl-lib-list>.rl-muted{padding:10px;font-size:12px}
+.rl-library .rl-lib-box{overflow:auto}
+.rl-lib-menu,.rl-lib-toolbar,.rl-lib-search,.rl-lib-status{flex-shrink:0}
+.rl-lib-list{min-height:76px}

@@ -156,7 +156,7 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
   if(root&&!root.contains(workspace.current))root.inert=true;
   const focusable=()=>Array.from(workspace.current?.querySelectorAll<HTMLElement>("button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex='0']")??[]).filter(el=>!!el.getClientRects().length);
   focusable()[0]?.focus({preventScroll:true});
-  const tab=(e:KeyboardEvent)=>{if(e.key!=="Tab")return;const popup=workspace.current?.querySelector<HTMLElement>(".rl-tool-shade,.rl-lib-box"),els=popup?Array.from(popup.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)")).filter(el=>!!el.getClientRects().length):focusable(),first=els[0],last=els[els.length-1];if(!first||!last)return;const at=document.activeElement;
+  const tab=(e:KeyboardEvent)=>{if(e.key!=="Tab")return;const popup=workspace.current?.querySelector<HTMLElement>(".rl-tool-shade")??(window.innerWidth<1250?workspace.current?.querySelector<HTMLElement>(".rl-lib-box"):null),els=popup?Array.from(popup.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)")).filter(el=>!!el.getClientRects().length):focusable(),first=els[0],last=els[els.length-1];if(!first||!last)return;const at=document.activeElement;
    if(e.shiftKey&&(at===first||!els.includes(at as HTMLElement))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(at===last||!els.includes(at as HTMLElement))){e.preventDefault();first.focus()}
   };window.addEventListener("keydown",tab,true);return()=>{window.removeEventListener("keydown",tab,true);if(root&&old!==undefined)root.inert=old;if(trigger?.isConnected)trigger.focus({preventScroll:true})};
  },[]);
@@ -186,7 +186,11 @@ export function RangeLab({context,close,initialRanges,onRangesChanged}:{context?
  const group=(title:string,rows:Cat[]|undefined,kind:string)=><div className="rl-stat-group"><h4>{title}<span>{tr("Combos · %","Комб. · %")}</span></h4>{rows?.length?[...rows].sort((a,b)=>categoryRank(a.name)-categoryRank(b.name)).map(x=>category(x,kind)):<small className="rl-muted">—</small>}</div>;
  return <section ref={workspace} className="rl-workspace" data-range-lab="ux-refinement" role="dialog" aria-modal="true" aria-label="Range Lab">
   <header className="rl-header"><div className="rl-heading"><strong>Range Lab</strong><small>{tr("Range & equity analysis","Анализ диапазонов и equity")}</small>{context&&<button className="rl-plain rl-snapshot-button" onClick={()=>setSnapshotOpen(!snapshotOpen)}>{tr("Replay","Реплеер")} · {ru?actionRu[context.street]??context.street:context.street} · {tr("Pot","Банк")} {context.pot} ▾</button>}</div>
-   <div className="rl-header-actions"><RangeLibrary ru={ru} text={ranges[active]} onLoad={assign} valid={!!dist&&dist.original_count>0}/>{close&&<button className="btn rl-back" onClick={close}>{context?tr("← Back to replayer","← В реплеер"):tr("← Tracker","← В трекер")}</button>}</div>
+   <div className="rl-header-actions"><RangeLibrary ru={ru} player={cn(active)} color={palette[active]} text={ranges[active]}
+     onLoad={text=>{
+       if(currentKey.current!==key)return false;
+       assign(text);setSelected("");setHighlight("");setHover("");setView("weights");return true;
+     }} valid={!!dist&&dist.original_count>0}/>{close&&<button className="btn rl-back" onClick={close}>{context?tr("← Back to replayer","← В реплеер"):tr("← Tracker","← В трекер")}</button>}</div>
   </header>
   {context&&snapshotOpen&&<div className="rl-popover rl-snapshot"><div className="rl-pop-head"><strong>{tr("Decision snapshot","Состояние решения")}</strong><button className="btn" onClick={()=>setSnapshotOpen(false)}>×</button></div><div className="rl-seats">{context.seats.map(s=><span key={s.name}>{s.name} {s.position??"—"} · {s.stack??"—"} {s.folded?tr("folded","фолд"):""}</span>)}</div><h4>{tr("Previous actions","Предыдущие действия")}</h4>{context.actions.map((a,i)=><div key={i}>{ru?actionRu[a.street]??a.street:a.street} · {a.player??""} {ru?actionRu[a.kind]??a.kind:a.kind} {a.amount??""}</div>)}</div>}
   <div className="rl-board">
