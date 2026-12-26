@@ -1,0 +1,131 @@
+"""Native Qt path check on an isolated, generated archive. Run after npm run build."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import traceback
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+
+
+class Paths:
+    def __init__(self, opts):
+        self.opts = opts
+        self.language = opts.language
+
+    def response(self, *args):
+        pass
+
+    def serialize(self, *args):
+        pass
+
+    def start(self, app, window, page, *args):
+        from PySide6.QtCore import QEventLoop, QTimer, QPoint, Qt
+        from PySide6.QtTest import QTest
+
+        window.resize(self.opts.width, 768)
+        window.activateWindow()
+
+        def run(js):
+            pending = QEventLoop()
+            values = []
+            def finish(value):
+                values.append(value)
+                pending.quit()
+            page.runJavaScript("JSON.stringify(("+js+"))", finish)
+            if not values:
+                QTimer.singleShot(5000, pending.quit)
+                pending.exec()
+            if not values:
+                raise TimeoutError("WebEngine unresponsive")
+            return json.loads(values[0]) if values[0] else None
+
+        def wait(js):
+            until = time.monotonic()+10
+            while time.monotonic()<until:
+                if value := run(js):
+                    return value
+                QTest.qWait(40)
+            raise AssertionError(js)
+
+        def get(selector):
+            return "document.querySelector("+json.dumps(selector)+")"
+
+        def click(selector):
+            point = wait("""(()=>{const e=%s;if(!e||e.disabled)return false;
+              e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+              const r=e.getBoundingClientRect(), x=Math.round(r.x+r.width/2), y=Math.round(r.y+r.height/2);
+              return e.contains(document.elementFromPoint(x,y))?[x,y]:false;})()""" % get(selector))
+            QTest.mouseClick(window.focusProxy() or window,Qt.MouseButton.LeftButton,
+                             Qt.KeyboardModifier.NoModifier,QPoint(*point))
+            QTest.qWait(90)
+
+        def check():
+            try:
+                wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
+                if not self.opts.baseline:
+                    wait(get('[data-trend="RFI"] [data-matched=true]')+"?.textContent.includes('50')")
+                    print("Overview", run(get(".trend-line")+".innerText"), flush=True)
+                    assert run("document.documentElement.scrollWidth<=innerWidth")
+                    if self.opts.capture:
+                        QTest.qWait(300)
+                        window.grab().save(str(self.opts.capture))
+                    click(".trend-controls button")
+                    assert run(get(".trend-table")+"?.querySelectorAll('tbody tr').length") == 2
+                    click('.trend-table tbody tr:first-child [data-period="1"]')
+                    wait(get(".opportunity-hands .profile-hand-list header")+"?.innerText.includes('60')")
+                    click(".opportunity-hands .profile-replay-start")
+                    wait(get('.ix-list-item[aria-current=true]')+"?.dataset.handId==='BR159'")
+                    click(".hr-neighbor:last-of-type")
+                    wait(get('.ix-list-item[aria-current=true]')+"?.dataset.handId==='BR158'")
+                    click(".floating-replay-title button:last-child")
+                    wait("!"+get(".floating-replayer"))
+                    assert run(get(".trend-table")+"?.isConnected")
+                click('[data-workspace="Sessions"]')
+                wait(get('.session-detail .stats')+"?.isConnected")
+                stat = '.session-detail [data-open-stat="RFI"]'
+                if self.opts.baseline:
+                    assert not run(get(stat))
+                    assert run(get('.session-detail .stats')+".textContent.includes('RFI')")
+                    print("Base: session frequency present without drilldown",flush=True)
+                else:
+                    click(stat)
+                    wait(get('.session-detail .profile-hand-list header')+"?.innerText.includes('160')")
+                    click('.opportunity-hands .profile-pages button:last-child')
+                    wait(get('.profile-hand-id')+"?.textContent==='BR60'")
+                    click('.opportunity-hands .profile-replay-start')
+                    wait(get('.ix-list-item[aria-current=true]')+"?.dataset.handId==='BR60'")
+                    click(".floating-replay-title button:last-child")
+                    click('.opportunity-hands [role=group] button:last-of-type')
+                    wait(get('.session-detail .profile-hand-list header')+"?.innerText.includes('80')")
+                    click('.wb-heading-context .workspace-stages button:last-child')
+                    wait("!"+get(".opportunity-hands"))
+                print("PASS", self.opts.language, self.opts.width,flush=True)
+                app.exit(0)
+            except Exception:
+                traceback.print_exc()
+                print(run("document.body.innerText.slice(0,1200)"),flush=True)
+                if self.opts.capture:
+                    window.grab().save(str(self.opts.capture))
+                app.exit(1)
+        QTimer.singleShot(250,check)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--language", choices=["ru","en"], default="ru")
+    parser.add_argument("--width", type=int, default=1366)
+    parser.add_argument("--capture", type=Path)
+    parser.add_argument("--baseline", action="store_true",help="Use with the original audit.3 dist")
+    options = parser.parse_args()
+    with tempfile.TemporaryDirectory() as work:
+        os.environ["LOCALAPPDATA"] = work
+        import desktop
+        from tests.test_decision_trends import composition_fixture
+        path = Path(work)/"mix.txt"
+        composition_fixture(path)
+        assert desktop.run("import",[path])[0] == {"rush":160}
+        raise SystemExit(desktop.main(soak=Paths(options)))
