@@ -44,11 +44,12 @@ def windows(c, q, args, size):
 
 def restrict(q, args, ids):
     if (not isinstance(ids, list) or not 1 <= len(ids) <= max(SIZES)*2
-            or any(not isinstance(i, str) or not i or len(i)>100 for i in ids)):
+            or any(not isinstance(i, str) or not i or len(i)>100 for i in ids)
+            or len(ids) != len(set(ids))):
         raise ValueError("Invalid tournament selection")
     # Drive the join from a short ID list, even for complex research predicates.
     q = q.replace(" FROM hands h JOIN players p ",
-                  " FROM json_each(?) w CROSS JOIN hands h ON h.tournament=w.value CROSS JOIN players p ", 1)
+                  " FROM json_each(?) w CROSS JOIN hands h INDEXED BY hands_by_tournament ON h.tournament=w.value CROSS JOIN players p ", 1)
     return q + " AND " + DATED, [json.dumps(ids), *args]
 
 
