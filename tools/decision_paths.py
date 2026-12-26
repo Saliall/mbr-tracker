@@ -66,14 +66,34 @@ class Paths:
         def check():
             try:
                 wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
+                print("Overview ready, ms",round(1000*(time.monotonic()-self.started)),flush=True)
                 if not self.opts.baseline:
                     wait(get('[data-trend="RFI"] [data-matched=true]')+"?.textContent.includes('50')")
+                    print("Comparison ready, ms",round(1000*(time.monotonic()-self.started)),flush=True)
                     print("Overview", run(get(".trend-line")+".innerText"), flush=True)
                     assert run("document.documentElement.scrollWidth<=innerWidth")
                     if self.opts.capture:
                         QTest.qWait(300)
                         window.grab().save(str(self.opts.capture))
-                    click(".trend-controls button")
+                    click(".trend-practice")
+                    hidden = '.hr-practice[data-concealed=true]'
+                    wait(get(hidden)+"?.isConnected")
+                    wait(get('.ix-list-item[aria-current=true]')+"?.dataset.handId==='BR160'")
+                    assert not run(get('.ix-list-primary strong,.ix-list-secondary .cards,.hr-events [data-event-kind=collect]'))
+                    assert not run(get('.hr-heading .btn.ml-auto'))
+                    # BR160 is a UTG fold. Try an open raise, then revisit the difference.
+                    click('[data-answer=yes]')
+                    wait(get('.hr-differences')+"?.textContent.includes('1')")
+                    wait(get('.hr-events [aria-current=step]')+"?.dataset.eventKind==='folds'")
+                    click(".hr-neighbor:last-of-type")
+                    wait(get('.ix-list-item[aria-current=true]')+"?.dataset.handId==='BR159'")
+                    wait(get(hidden)+"?.isConnected")
+                    click(".hr-differences")
+                    wait(get('.ix-list-item[aria-current=true]')+"?.dataset.handId==='BR160'")
+                    click('[data-answer=no]')
+                    wait("!"+get(".hr-differences"))
+                    click(".floating-replay-title button:last-child")
+                    click(".trend-controls button[aria-expanded]")
                     assert run(get(".trend-table")+"?.querySelectorAll('tbody tr').length") == 2
                     click('.trend-table tbody tr:first-child [data-period="1"]')
                     wait(get(".opportunity-hands .profile-hand-list header")+"?.innerText.includes('60')")
@@ -128,4 +148,6 @@ if __name__ == "__main__":
         path = Path(work)/"mix.txt"
         composition_fixture(path)
         assert desktop.run("import",[path])[0] == {"rush":160}
-        raise SystemExit(desktop.main(soak=Paths(options)))
+        gate = Paths(options)
+        gate.started = time.monotonic()
+        raise SystemExit(desktop.main(soak=gate))

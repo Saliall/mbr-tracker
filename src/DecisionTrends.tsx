@@ -1,8 +1,9 @@
-import {useState} from "react";
-import {ChevronDown, ChevronUp} from "lucide-react";
+import {useEffect, useRef, useState} from "react";
+import {ChevronDown, ChevronUp, ListRestart} from "lucide-react";
 import {fmt} from "./Analytics";
 import {type OpenReplay, useQuery} from "./Explorer";
-import {t, useLanguage} from "./i18n";
+import {call} from "./data";
+import {t, useLanguage, localError} from "./i18n";
 import {OpportunityHands} from "./OpportunityHands";
 import {frequency, STATS} from "./StatInfo";
 import "./decision-trends.css";
@@ -81,6 +82,31 @@ function Study({data,scope,openReplay,openReview,expanded,toggle,size,setSize}:P
     no_overlap:ru?"Пока мало повторов в одинаковых условиях.":"Too few repeated contexts in both groups.",
   };
   const groupOf=({side,context}:Pick)=>({ids:groups[side].ids,...(context?{cell:context.cell}:{})});
+  const [busy,working]=useState(false);
+  const [error,warn]=useState("");
+  const life=useRef<AbortController|undefined>(undefined);
+  useEffect(()=>{
+    warn(""); working(false);
+    return ()=>{life.current?.abort(); life.current=undefined;};
+  },[stat]);
+  async function practice(context?:Context){
+    if(life.current)return;
+    const controller=new AbortController();
+    life.current=controller; working(true); warn("");
+    const query={...scope,study_group:groupOf({side:1,context}),stat,page:true,stat_outcome:"opportunities",chips:false};
+    try {
+      const first=await call<{count:number;rows:{id:string;stage:string}[]}>("explore",query,controller.signal);
+      if(controller.signal.aborted)return;
+      if(!first.rows.length||first.count!==(context??row).counts[1][1]){
+        warn(ru?"Состав выборки изменился. Обновите сравнение.":"The sample has changed. Refresh the comparison.");
+        return;
+      }
+      openReplay(first.rows[0].id,first.rows[0].stage,{query,index:0,count:first.count,practiceStat:stat});
+    }catch(e){if(!controller.signal.aborted)warn(localError(e));}
+    finally{if(!controller.signal.aborted){working(false);life.current=undefined;}}
+  }
+  const allowPractice=reason!=="conditional"&&row.counts[1][1]>0;
+  const practiceLabel=ru?"Повторить решения из недавних турниров, не видя продолжения":"Revisit recent decisions with future actions hidden";
   const pp=ru?"п. п.":"pp";
   const title=ru?"Решения по турнирам":"Decisions by tournament";
   const dual=(pair:Pair<number>)=>pair.map(n=>fmt(n)).join(" → ");
@@ -110,11 +136,14 @@ function Study({data,scope,openReplay,openReview,expanded,toggle,size,setSize}:P
           <span>{reason&&reasonLabel[reason]}</span>}
       </div>
       <div className="trend-controls">
+        {allowPractice&&<button type="button" className="btn trend-practice" title={practiceLabel}
+          disabled={busy} onClick={()=>void practice()}><ListRestart size={15}/>{ru?"Практика":"Practice"}</button>}
         <button type="button" className="btn" aria-expanded={expanded} onClick={()=>toggle(!expanded)}>
           {ru?"По ситуациям":"Contexts"}{expanded?<ChevronUp size={14}/>:<ChevronDown size={14}/>}
         </button>
       </div>
     </div>
+    {error&&<p role="alert">{error}</p>}
     {expanded&&<div className="trend-detail">
       <div className="trend-filter">
         <label>{ru?"Турниров в группе, до":"Tournaments per group, up to"} <select className="btn" value={size} onChange={e=>setSize(Number(e.target.value))}>
@@ -129,11 +158,14 @@ function Study({data,scope,openReplay,openReview,expanded,toggle,size,setSize}:P
       {row.contexts.length>0&&<div className="trend-table">
         <table className="compact-grid"><thead><tr>
           <th>{ru?"Позиция · стек · игроки · лимит":"Seat · stack · players · buy-in"}</th>
-          <th>{period[0]}</th><th>{period[1]}</th><th>{ru?"Вес":"Weight"}</th>
+          <th>{period[0]}</th><th>{period[1]}</th><th>{ru?"Вес":"Weight"}</th>{allowPractice&&<th>{ru?"Практика":"Practice"}</th>}
         </tr></thead><tbody>
           {row.contexts.map(context=><tr key={JSON.stringify(context.cell)}>
             <td>{description(context.cell,ru)}</td>
             {sides.map(i=><td key={i}>{item(i,context)}</td>)}<td>{context.weight||"—"}</td>
+            {allowPractice&&<td><button type="button" className="link" disabled={busy||!context.counts[1][1]}
+              aria-label={practiceLabel+" · "+description(context.cell,ru)} onClick={()=>void practice(context)}>
+              {context.counts[1][1]?(ru?"Повторить":"Review"):"—"}</button></td>}
           </tr>)}
         </tbody></table>
       </div>}
@@ -142,6 +174,9 @@ function Study({data,scope,openReplay,openReview,expanded,toggle,size,setSize}:P
         {openReview&&<button className="link" onClick={openReview}>{ru?"Разбор Final по всем глобальным фильтрам":"Review Final with global filters"}</button>}
       </div>
       <details className="trend-method"><summary>{ru?"Как читать сравнение":"Reading this comparison"}</summary>
+        {allowPractice&&<p>{ru?
+          "Практика открывает все недавние возможности выбранного действия. Сначала решите сами. Отличия от сыгранной линии отмечаются до закрытия реплеера. Их можно пересмотреть без оценки правильности.":
+          "Practice opens all recent opportunities for this action. Choose first. Differences from your recorded decisions can be revisited until the replayer closes. They do not measure correctness."}</p>}
         <p>{ru?
           "Турнир попадает в одну группу по времени последней подходящей раздачи. Учитываются датированные руки текущей стадии и выборки. Если турниров мало, делим их пополам. Автовыбор отдаёт приоритет наибольшему общему весу среди доступных сравнений.":
           "Each tournament belongs to one group by its last matching hand. Only dated hands in the selected stage and filters count. Smaller archives are split in half. Auto prioritizes available comparisons with the largest shared weight."}</p>
