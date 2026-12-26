@@ -1,3 +1,4 @@
+import {StrategyEntry} from "./StrategyComparison";
 import {mergeResults,type Result} from "./popupTotals";
 import {leakCell,leakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
@@ -240,6 +241,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
               {nOpp>0&&nOpp<30&&<p className="pro-notice">{t("Small sample: fewer than 30 opportunities. Do not treat this frequency as a strategic trend.")}</p>}
               {selectedRows?.hands&&!nOpp?<p>{t("No eligible opportunities. This is not a 0% frequency.")}</p>:null}
             </>}
+            {!focusIsResult&&<StrategyEntry key={JSON.stringify([query,scoped,focusStat])} query={{...query,popup_scope:scoped,stat:focusStat}}/>}
             <div className="popup-inspect-actions">
               {!focusIsResult&&<button className="btn" disabled={!canDrill} onClick={()=>{setHits(true);setPane("history");}}>{t("Event hands")}</button>}
               <button className="btn primary" disabled={!canDrill} onClick={()=>{setHits(false);setPane("history");}}>{t(focusIsResult?"Hands":"Opportunity hands")}</button>
@@ -258,6 +260,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
           <History key={JSON.stringify(historyQuery)} query={historyQuery} openReplay={openReplay}/>
         </section>}
         {pane==="matrix"&&<section className="popup-matrix">
+          {!focusIsResult&&<StrategyEntry key={JSON.stringify([query,scoped,focusStat])} query={{...query,popup_scope:scoped,stat:focusStat}}/>}
           {matrix?.value?<StatMatrix data={matrix.value} leakQuery={{...query,popup_scope:scoped}} distribution={focusIsResult} onHand={h=>{setHand(h);setPane("history");}}/>:
             <p role={matrix?.error?"alert":"status"}>{matrix?.error??t("Loading opportunities…")}</p>}
         </section>}

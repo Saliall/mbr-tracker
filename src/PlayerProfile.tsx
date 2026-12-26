@@ -1,3 +1,4 @@
+import {StrategyEntry} from "./StrategyComparison";
 import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {leakCell,leakSource} from "./leakSource";
@@ -21,7 +22,8 @@ import {ProfileHands} from "./ProfileHands";
 import {CBetAnalytics} from "./CBetAnalytics";
 import "./PlayerProfile.css";
 
-export const smallSample=30;
+import {smallSample} from "./comparisonModel";
+export {smallSample};
 export const statName=(key:string)=>t(STATS[key]?.label??key);
 const rate=(h:number,o:number)=>frequency(o?100*h/o:null,1,"∅");
 const labelOf=(pick:ProfilePick)=> (pick.stat==="@sample"?t("Hands"):statName(pick.stat))+" · "+(pick.position??t("Total"));
@@ -87,6 +89,7 @@ function DetailMatrix({matrix,pick,cache,onChoose,onHover,holding,delayed=false}
     <span title={t("Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.")}>{fmt(d.known_hands)} / {fmt(d.seen)} {t("Known cards")}</span></div>
    <StatMatrix compact data={d} distribution={sampleMode(pick.stat)} onHand={onChoose} onHoverHand={onHover} selectedHand={holding} leakQuery={matrix}/>
    {!sampleMode(pick.stat)&&<div className="profile-matrix-legend"><span>{t("Action frequency")}</span><span>0%</span><i/><span>100%</span><span className="profile-no-observation">∅ {t("No known sample")}</span></div>}
+   {!delayed&&<StrategyEntry key={JSON.stringify(matrix)} query={matrix}/>}
   </>}
  </div>;
 }

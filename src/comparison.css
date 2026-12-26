@@ -1,0 +1,22 @@
+.uc-entry{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.uc-entry .btn{min-height:28px;flex:1;font-size:12px;padding:4px 8px;white-space:nowrap}
+.uc-entry .uc-direct{background:#274869;border:1px solid #4779ab;color:#dbecff}
+.uc-layout{display:grid;grid-template-columns:clamp(245px,23vw,360px) minmax(0,1fr);height:100%;min-height:0}
+.uc-layout .ut-side{border-right:1px solid #344256;gap:12px;padding:16px}
+.uc-def{display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.uc-def>*{flex-shrink:0}.uc-def h3{margin-top:5px}
+.uc-def .btn{white-space:normal;overflow-wrap:anywhere}
+.uc-check{padding-top:10px;border-top:1px solid #37465b;color:#b8cdea;font-size:13px}
+.uc-content{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;padding:15px 20px;min-height:0}
+.uc-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;min-height:0}
+.uc-pair>div{display:grid;grid-template-rows:36px minmax(0,1fr);gap:10px;container-type:size}
+.uc-grid{display:grid;grid-template:repeat(13,minmax(0,1fr))/repeat(13,minmax(0,1fr));width:100%;height:100%;max-height:117cqw;align-self:center;gap:2px}
+.uc-grid button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;gap:2px;min-width:0;min-height:0;font:600 clamp(11px,2.7cqw,15px)/1 Inter,sans-serif;letter-spacing:-.2px;color:#ecf2fb;border-radius:2px;border:1px solid #ffffff0f}
+.uc-grid button[data-no-sample=true]{color:#8ea0b5;opacity:.72}
+.uc-grid button[data-small=true]:after{content:"";position:absolute;top:2px;right:2px;width:4px;height:4px;background:#ffc574;border-radius:50%}
+.uc-grid button small{color:inherit;font-weight:450;font-size:clamp(10px,2.35cqw,13px)}
+.uc-grid button:hover,.uc-grid button[aria-pressed=true]{outline:2px solid #e6ecfa;outline-offset:-2px;opacity:1}
+.uc-choose{align-self:center;justify-self:center;max-width:260px;text-align:center}
+.uc-foot{display:grid;gap:6px;border-top:1px solid #394658;padding-top:10px}
+.uc-foot .ut-row{flex-wrap:wrap}
+@media(max-width:1140px){.uc-layout{grid-template-columns:242px minmax(0,1fr)}.uc-content{padding:10px}.uc-pair{gap:9px}.uc-grid{gap:1px;max-height:135cqw}.uc-foot .ut-row{font-size:12px}}
