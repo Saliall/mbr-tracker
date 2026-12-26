@@ -238,23 +238,22 @@ function Facts({stats,select,detail}:{stats:Snapshot['stats'];select:(v:Drill)=>
       </div></div>}
   </>;
 }
-export function ProfileWorkspace({stage,filters,openReplay,active=true,initialStat,search,setSearch,findRequest,openReport,openFinal}:{openFinal:(stat:string)=>void;openReport:(target:Destination)=>void;
+type ProfileScope={seats:string;position:string;depth:string};
+export function ProfileWorkspace({onFound,scope,setScope,onPin,stage,filters,openReplay,active=true,initialStat,search,setSearch,findRequest,openReport,openFinal}:{openFinal:(stat:string)=>void;openReport:(target:Destination)=>void;
   stage:string;filters:Filters;openReplay:OpenReplay;active?:boolean;initialStat?:string;
+  onFound:()=>void;scope:ProfileScope;setScope:(scope:ProfileScope)=>void;onPin:(id?:string)=>void;
   search:string;setSearch:(value:string)=>void;findRequest:number;
 }) {
   const input=useRef<HTMLInputElement>(null);
   const scopeRef=useRef<HTMLElement>(null);
   useEffect(()=>{
-    if(findRequest&&!initialStat){input.current?.focus();input.current?.select();}
-  },[findRequest]);
-  const [seats, setSeats] = useState('');
-  const [position, setPosition] = useState('');
-  const [depth,setDepth]=useState('');
+    if(active&&findRequest){input.current?.focus();input.current?.select();onFound();}
+  },[findRequest,active]);
+  const {seats,position,depth}=scope;
   const query = {...filters,stage,seats,profile_depth:depth,date_from:filters.date_from.replace(/-/g,'/'),date_to:filters.date_to.replace(/-/g,'/')};
   // An explicit global position determines this workspace too. A previously
   // selected local breakdown must not intersect it into a phantom empty sample.
   const activePosition=filters.position||position;
-  useEffect(()=>{if(filters.position)setPosition("");},[filters.position]);
   const chosen = activePosition ? [activePosition] : [];
   const response = useQuery<Snapshot>({...query,chosen,profile_only:true},0);
   const data = response?.value;
@@ -272,20 +271,20 @@ export function ProfileWorkspace({stage,filters,openReplay,active=true,initialSt
           }}/>
       </label>
       <label>{t("Seats")} <select className="btn" aria-label={t("Profile seats")} value={seats}
-        onChange={event=>{setSeats(event.target.value);setPosition('')}}>
+        onChange={event=>setScope({...scope,seats:event.target.value,position:''})}>
         <option value="">{t("All")}</option>{Array.from({length:stage==='rush'?4:8},(_,i)=><option key={i}>{i+2}</option>)}
       </select></label>
-      <label>{t("Position")} <select className="btn" aria-label={t("Profile position")} disabled={!!filters.position} title={filters.position?t("Set by the global position filter"):undefined} value={activePosition} onChange={event=>setPosition(event.target.value)}>
+      <label>{t("Profile position")} <select className="btn" aria-label={t("Profile position")} disabled={!!filters.position} title={filters.position?t("Set by the global position filter"):undefined} value={activePosition} onChange={event=>setScope({...scope,position:event.target.value})}>
         <option value="">{t("All positions")}</option>
         {[...new Set([...(data?.positions.map(row=>row.position)??[]),...(activePosition?[activePosition]:[])])].filter(Boolean).map(pos=><option key={pos}>{pos}</option>)}
       </select></label>
-      <label>{t("Profile stack band")} <select className="btn" aria-label={t("Profile stack band")} value={depth} onChange={event=>setDepth(event.target.value)}>
+      <label>{t("Profile stack band")} <select className="btn" aria-label={t("Profile stack band")} value={depth} onChange={event=>setScope({...scope,depth:event.target.value})}>
         <option value="">{t("All")}</option><option value="under10">&lt;10 BB</option><option value="mid10">10–&lt;20 BB</option>
         <option value="mid20">20–&lt;40 BB</option><option value="over40">40+ BB</option>
       </select></label>
     </div>
     {!data ? <p className="empty panel" role="status">{response?.error??t('Loading player profile…')}</p> : <>
-      <PlayerProfile openFinal={openFinal} filters={filters} openReport={openReport} search={search} setSearch={setSearch} initialStat={initialStat} key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
+      <PlayerProfile onPin={onPin} openFinal={openFinal} filters={filters} openReport={openReport} search={search} setSearch={setSearch} initialStat={initialStat} key={JSON.stringify([query,chosen])} data={data} stage={stage} chosen={chosen} query={{...query,chosen}} openReplay={openReplay} active={active}/>
     </>}
   </section>;
 }

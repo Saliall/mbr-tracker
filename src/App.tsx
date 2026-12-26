@@ -99,6 +99,7 @@ export default function App() {
   useEffect(()=>{document.documentElement.lang=lang},[lang]);
   const [page, go] = useState<Page>("Overview");
   const [leakTarget,setLeakTarget]=useState<string>();
+  const [profileScope,setProfileScope]=useState({seats:"",position:"",depth:""});
   const [profileEntry,setProfileEntry]=useState<string>();
   const [statSearch,searchFor]=useState("");
   const [findRequest,focusFind]=useState(0);
@@ -161,7 +162,6 @@ export default function App() {
   function navigate(next: Page) {
     go(next);
     setCatalogTarget(undefined);
-    setProfileEntry(undefined);
     setAnalysisFromReplay(false);
 
     open("");
@@ -197,17 +197,18 @@ export default function App() {
   function changeStage(next:Stage) {
     if(finalOnly && next==="rush")navigate("Overview");
     if(next===stage) return;
-    setProfileEntry(undefined);
+    setProfileEntry(undefined);setProfileScope({seats:"",position:"",depth:""});
     setStage(next);
   }
   function refreshArchive() {
     choose(undefined);
-    searchFor("");setProfileEntry(undefined);setCatalogTarget(undefined);
+    searchFor("");setProfileEntry(undefined);setProfileScope({seats:"",position:"",depth:""});setCatalogTarget(undefined);
     setAnalysisTarget(undefined);
     track(undefined);
     reload(value => value + 1);
   }
   function applyFilters(next: typeof initial) {
+    if(next.position)setProfileScope(s=>({...s,position:""}));
     update(next);
   }
   async function exportDiagnostics() {
@@ -341,7 +342,7 @@ export default function App() {
             <p>{lang==="ru"?"Уже есть база? В меню «База» сверху можно открыть её или восстановить резервную копию.":"Already have a database? Use the database menu above to open it or restore a backup."}</p>
           </section>}
           <StageOverview hasHands={hasHands} stageHasHands={!!data.totals[stage]} switchStage={()=>changeStage(stage==="rush"?"final":"rush")} initialFinance={catalogTarget==="finance"} openSession={()=>navigate("Sessions")} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
-            openPositions={(stat?:string)=>{searchFor("");if(stat){navigate("Player Profile");setProfileEntry(stat);}else findStat();}} openArchive={()=>navigate("Tournaments")}
+            openPositions={(stat?:string)=>{searchFor("");setProfileScope({seats:"",position:"",depth:""});if(stat){navigate("Player Profile");setProfileEntry(stat);}else findStat();}} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
           {researchFilters>0 && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
 
@@ -374,7 +375,8 @@ export default function App() {
         {showSource("Positions") && <div hidden={page!=="Positions"}>{desktop ? <PositionsStacks initialCross={catalogTarget==="cross"} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} openReplay={openReplay} />
           : <p className="empty panel">{t("Detailed position reports require the desktop app.")}</p>}</div>}
         {(showSource("Player Profile")||catalogTarget) && <div hidden={page!=="Player Profile"}>{desktop ? <ProfileWorkspace key={JSON.stringify([stage, refresh, data.database])}
-          stage={stage} filters={filters} openReplay={openReplay} initialStat={profileEntry} openFinal={stat=>{changeStage("final");setProfileEntry(stat);}} openReport={openReport} search={statSearch} setSearch={searchFor} findRequest={findRequest} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
+          stage={stage} filters={filters} openReplay={openReplay} initialStat={profileEntry} onPin={setProfileEntry}
+          scope={profileScope} setScope={setProfileScope} openFinal={stat=>{changeStage("final");setProfileEntry(stat);}} openReport={openReport} search={statSearch} setSearch={searchFor} findRequest={findRequest} onFound={()=>focusFind(0)} active={page==="Player Profile"} /> : <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}</div>}
         {(showSource("Tournaments") || showSource("Rush → Final")) && <div hidden={!(page === "Tournaments" || page === "Rush → Final")}>{desktop ?
           <TournamentWorkspace key={JSON.stringify([tournamentSource,filters.date_from,filters.date_to,filters.buyin,refresh,data.database])}
             mode={tournamentSource === "Tournaments" ? "index" : "flow"} filters={filters} openReplay={openReplay} />

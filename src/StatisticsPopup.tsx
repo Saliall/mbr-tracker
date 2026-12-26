@@ -48,6 +48,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   const [metric,setMetric]=useState("hands");
   const cache=useRef(new Map<string,unknown>()).current;
   const panel=useRef<HTMLElement>(null);
+  useEffect(()=>{panel.current?.querySelector(".popup-scroll")?.scrollTo(0,0);},[family,pane,axis,local]);
 
   useEffect(()=>{
     const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -129,10 +130,14 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
     return <label key={property}>{t(label)} <select className="btn popup-select" aria-label={t(label)} value={current}
       onChange={e=>{const next={...local};if(e.target.value)Object.assign(next,{[property]:e.target.value});else delete next[property];
         if(property==="street"&&!e.target.value)delete next.relative;
-        setLocal(next);setHand("");setPick({...pick,group:"total"});}}>
+        setLocal(next);resetBreakdown();}}>
       <option value="">{t("All")}</option>{items.map(([id,text])=><option key={id} value={id}>{t(text)}</option>)}
     </select></label>;
   };
+  function resetBreakdown(){
+    // A changed scope may remove the current row and its entire denominator.
+    setPane("tables");setHand("");setHits(false);setPick({...pick,group:"total"});
+  }
   function chooseFamily(id:string){
     const target=configs.find(x=>x.id===id);
     if(!target||target.id===family)return;
@@ -158,7 +163,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
           {configs.map(c=><option key={c.id} value={c.id}>{t(c.title)}</option>)}
         </select></label>
         <label>{t("Group by")} <select className="btn popup-select" aria-label={t("Popup breakdown")} value={axis}
-          onChange={e=>{setAxis(e.target.value as Axis);setHand("");setPick({...pick,group:"total"});}}>
+          onChange={e=>{setAxis(e.target.value as Axis);resetBreakdown();}}>
           {spec.axes.map(a=><option key={a} value={a}>{t(axes[a])}</option>)}
         </select></label>
         {chooser("position","Hero position",order.map(x=>[x,x]))}
@@ -169,7 +174,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
         {spec.controls.includes("pot")&&chooser("pot","Pot type", [["unraised","Unraised"],["single","Single-raised pot"],["threebet","3-bet pot"],["fourbet","4-bet pot"]])}
         {spec.controls.includes("relative")&&<>{chooser("street","Position street",[["flop","Flop"],["turn","Turn"],["river","River"]])}
           {local.street&&chooser("relative","Relative position",[["ip","In position (IP)"],["oop","Out of position (OOP)"]])}</>}
-        {Object.keys(local).length>0&&<button className="btn" onClick={()=>{setLocal({});setHand("");setPick({...pick,group:"total"});}}>{t("Reset popup filters")}</button>}
+        {Object.keys(local).length>0&&<button className="btn" onClick={()=>{setLocal({});resetBreakdown();}}>{t("Reset popup filters")}</button>}
       </div>
       {(local.relative||local.street)&&<p className="popup-note local-scope-explanation">{t(local.relative?"Hand-level filter: any Hero decision in this position on the selected street qualifies. For a particular action use Advanced hand filters or C-Bet analysis.":"Position street chooses the context for IP/OOP; by itself it does not require Hero to see that street.")}</p>}
       <p className="popup-note">{t(spec.note)} {axis==="aggressor"&&t("Groups reflect the aggressor at each decision; hands can appear in more than one group.")} {shoveAxis&&t("Only direct heads-up shove reactions are shown in this breakdown.")} {pressureAxis&&t("Table-wide stack band applies only to applying pressure, not direct shove reactions.")} {t("Local filters intersect your current archive filters.")}</p>

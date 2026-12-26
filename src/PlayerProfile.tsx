@@ -100,7 +100,7 @@ function OutcomeButtons({outcome,onChange}:{outcome:Outcome;onChange:(m:Outcome)
  return <div className="profile-outcomes" role="group" aria-label={t("Filter hand list")}><span className="profile-list-label">{t("Hand list")}</span>{([["hits","Event hands"],["opportunities","Opportunities"],["missed","Missed opportunities"]] as const).map(([id,label])=><button className="btn" key={id} aria-pressed={outcome===id} onClick={()=>onChange(id)}>{t(label)}</button>)}</div>;
 }
 
-export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,initialStat,search,setSearch,filters,openReport,openFinal}:{openFinal:(stat:string)=>void;filters:Filters;openReport:(page:Destination)=>void;search:string;setSearch:(s:string)=>void;initialStat?:string;data:Snapshot;stage:string;chosen:string[];query:ProfileQuery;openReplay:OpenReplay;active?:boolean}) {
+export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active=true,initialStat,search,setSearch,filters,openReport,openFinal}:{onPin:(id?:string)=>void;openFinal:(stat:string)=>void;filters:Filters;openReport:(page:Destination)=>void;search:string;setSearch:(s:string)=>void;initialStat?:string;data:Snapshot;stage:string;chosen:string[];query:ProfileQuery;openReplay:OpenReplay;active?:boolean}) {
  const [pinned,setPinned]=useState<ProfilePick|undefined>(()=>initialStat?{stat:initialStat}:undefined),[holding,setHolding]=useState(""),[outcome,setOutcome]=useState<Outcome>("hits");
  const [local,setLocal]=useState<ProfileQuery>({});
  const [advanced,setAdvanced]=useState<CBetMode>();
@@ -116,7 +116,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
   if(link==="matrix")pin({stat:"@sample"});
   else if(link==="hero"||link==="vs"||link==="missed"||link==="places"){
    setHover(undefined);clearTimeout(intent.current);showSpecial(link);
-   if(detailPane.current)detailPane.current.scrollTop=0;
+   revealDetail();
   }else openReport(link);
  }
  const [hover,setHover]=useState<Hover>();
@@ -146,8 +146,13 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
   window.addEventListener("keydown",key);document.addEventListener("pointerdown",outside,true);
   return ()=>{window.removeEventListener("keydown",key);document.removeEventListener("pointerdown",outside,true);};
  },[]);
- function pin(pick:ProfilePick,hand="",mode:Outcome="hits"){
+ function revealDetail(){
   if(detailPane.current)detailPane.current.scrollTop=0;
+  if(matchMedia("(max-width:820px)").matches)
+   requestAnimationFrame(()=>detailPane.current?.scrollIntoView({block:"start"}));
+ }
+ function pin(pick:ProfilePick,hand="",mode:Outcome="hits"){
+  onPin(pick.stat);revealDetail();
   showSpecial(undefined);clearTimeout(intent.current);clearGrace();clearHand();setPinned(pick);setHolding(hand);setOutcome(mode);setLocal({});setAdvanced(undefined);setPinnedHover("");setHover(undefined);setHoverHand("");
  }
  // A floating replay keeps its source workspace mounted. A fresh link from
@@ -155,7 +160,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
  // ordinary navigation back to the profile preserves the existing pin.
  const previousEntry=useRef(initialStat);
  useEffect(()=>{
-  if(initialStat&&initialStat!==previousEntry.current)pin({stat:initialStat});
+  if(initialStat&&initialStat!==previousEntry.current&&initialStat!==pinned?.stat)pin({stat:initialStat});
   previousEntry.current=initialStat;
  },[initialStat]);
  function preview(pick:ProfilePick,el:HTMLElement){
@@ -231,7 +236,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
        <td colSpan={columns.length+2}><button className="stat-name-link final-stat-link" data-stat-link={stat} data-final-stat={stat}
         onClick={()=>openFinal(stat)}>{statName(stat)}<span>{ru?"Открыть в Final →":"View in Final →"}</span></button></td>
       </tr>:<tr key={stat}><th scope="row"><button type="button" className="stat-name-link" data-stat-link={stat} data-exact={exactStat(search,stat,STATS[stat].label,statName(stat))}
-        data-stat-tooltip={frequencyHelp(stat,...(d.stats[stat]??[0,0]))} onClick={()=>pin({stat})}>{statName(stat)}</button></th><td>{cell(stat)}</td>{columns.map(pos=><td key={pos}>{group.positions?cell(stat,pos):"·"}</td>)}</tr>)}
+        data-stat-tooltip={frequencyHelp(stat,...(d.stats[stat]??[0,0]))} onClick={()=>pin({stat})}>{statName(stat)}</button></th><td>{cell(stat)}</td>{columns.map(pos=><td key={pos}>{cell(stat,pos)}</td>)}</tr>)}
     </tbody>)}
     {showAggression&&<tbody><tr tabIndex={-1} data-study-group="Aggression" className="profile-group-header"><th colSpan={columns.length+2}>{t("Aggression")}</th></tr><tr><td colSpan={columns.length+2}><Aggression query={query} cache={cache}/></td></tr></tbody>}
     {reportRows}
@@ -252,7 +257,7 @@ export function PlayerProfile({data:d,stage,chosen,query,openReplay,active=true,
       <div className="study-index-foot"><Pin size={14} aria-hidden="true"/><p>{ru?"Нажмите на название или процент, чтобы увидеть матрицу и раздачи. ∅ означает, что возможностей не было.":"Select a name or percentage to open the matrix and hands. ∅ means no opportunities."}</p></div>
       <button className="btn study-open-sample" onClick={()=>pin({stat:"@sample"})}><Layers3 size={15}/>{ru?"Матрица всех рук":"All starting hands"}</button>
     </div>:<>
-    <div className="profile-detail-head"><Pin size={15} aria-hidden="true"/><strong>{path(pinned)}</strong><button className="btn" onClick={()=>{setPinned(undefined);setHover(undefined);setPinnedHover("");}}><PinOff size={13} aria-hidden="true"/>{t("Close detail")}</button></div>
+    <div className="profile-detail-head"><Pin size={15} aria-hidden="true"/><strong>{path(pinned)}</strong><button className="btn" onClick={()=>{onPin(undefined);setPinned(undefined);setHover(undefined);setPinnedHover("");}}><PinOff size={13} aria-hidden="true"/>{t("Close detail")}</button></div>
     {!d.n?<p role="status" className="profile-empty-hands">{ru?"Нет раздач для этой выборки. Проверьте стадию, позицию и глубину стека или импортируйте историю.":"No hands in this sample. Check stage, position and stack depth or import hand histories."}</p>:<>
     <ContextControls key={labelOf(pinned)} pick={pinned} stage={stage} local={local} setLocal={v=>{setLocal(v);setHolding("");setPinnedHover("");}}/>
     {sampleMode(pinned.stat)&&<SampleResults query={matrix} cache={cache}/>}

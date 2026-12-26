@@ -96,9 +96,16 @@ class Paths:
             assert run("document.querySelectorAll('.popup-matrix [data-holding]').length") == 169
             click('.popup-matrix [data-holding="AA"]')
             wait(get('.popup-history')+"?.isConnected")
+            choose('.popup-tools label:nth-child(3) select','SB')
+            wait(get('.popup-nav button:first-child')+"?.ariaPressed==='true'")
+            assert not run("!!document.querySelector('.popup-history')")
             click('.popup-head-actions button:last-child')
             wait("document.activeElement.matches('[data-topic=opening]')")
             assert run(get(".catalog-find input")+".value==='RFI'")
+            for spelling in ("цбет флоп","c-бет флоп"):
+                search(spelling)
+                wait(get('[data-profile-cell="Flop cbet"][data-profile-cell-position="BTN"]')+"?.isConnected")
+                assert run(get('[data-profile-cell="Flop cbet"][data-profile-cell-position="BTN"]')+".textContent==='∅'")
             search("3-бет")
             wait(get('[data-stat-link="3bet"]')+"?.dataset.exact==='true'")
             QTest.keyClick(window.focusProxy() or window,Qt.Key.Key_Return)
@@ -138,11 +145,15 @@ class Paths:
             wait(get('.stack-scroll table')+"?.isConnected")
             click(".workspace-page>.catalog-back")
             search("RFI")
-            run("(()=>{const e=document.querySelector('.filter-position select');e.value='BTN';"
-                "e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()")
+            click('[data-stat-link="RFI"]')
+            choose('.pp-profile .analysis-toolbar select','5')
+            wait(get('[data-profile-stat="RFI"] .observed')+"?.isConnected")
+            choose('.filter-position select','BTN')
             click('.filter-actions button[type=submit]')
             wait(get('[data-profile-cell="RFI"][data-profile-cell-position="total"]')+"?.textContent.includes('80')")
             assert run(get(".catalog-find input")+".value==='RFI'")
+            assert run(get(".pp-profile .analysis-toolbar select")+".value==='5'")
+            wait(get('[data-profile-stat="RFI"] .observed')+"?.isConnected")
             click('.filter-actions button[type=button]')
             wait(get('[data-profile-cell="RFI"][data-profile-cell-position="total"]')+"?.textContent.includes('50')")
             click('[data-workspace="Overview"]')
@@ -165,10 +176,11 @@ class Paths:
             click('.wb-heading-context .workspace-stages button:first-child')
             click('[data-workspace="Overview"]')
 
+        def choose(selector,value):
+            run("""(()=>{const e=%s;e.value=%s;e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"""
+                % (get(selector),json.dumps(value)))
+
         def topics():
-            def choose(selector,value):
-                run("""(()=>{const e=%s;e.value=%s;e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"""
-                    % (get(selector),json.dumps(value)))
             click('.find-stat')
             wait(get('.study-topics')+"?.options.length===15")
             for stage in ("rush","final"):
