@@ -73,18 +73,21 @@ class Paths:
             try:
                 wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
                 print("Overview ready, ms",round(1000*(time.monotonic()-self.started)),flush=True)
-                if self.opts.timing_only and self.opts.baseline:
+                if self.opts.timing_only:
                     app.exit(0)
                     return
                 if not self.opts.baseline:
-                    wait(get('[data-trend="RFI"] [data-matched=true]')+"?.textContent.includes('50')")
-                    print("Comparison ready, ms",round(1000*(time.monotonic()-self.started)),flush=True)
-                    if self.opts.timing_only:
-                        app.exit(0)
-                        return
-                    print("Overview", run(get(".trend-line")+".innerText"), flush=True)
+                    assert not run(get(".trend-line"))
                     assert run("document.documentElement.scrollWidth<=innerWidth")
+                    wait(get('.finance-toggle')+"?.isConnected")
                     capture("")
+                    click(".finance-toggle")
+                    wait(get(".financial-results table")+"?.isConnected")
+                    click(".finance-toggle")
+                    click(".latest-session")
+                    wait(get(".session-detail .stats")+"?.isConnected")
+                    click('[data-workspace="Compare & practice"]')
+                    wait(get('[data-trend="RFI"] [data-matched=true]')+"?.textContent.includes('50')")
                     click(".trend-practice")
                     hidden = '.hr-practice[data-concealed=true]'
                     wait(get(hidden)+"?.isConnected")
@@ -139,7 +142,7 @@ class Paths:
                     wait(get('.session-detail .profile-hand-list header')+"?.innerText.includes('80')")
                     click('.wb-heading-context .workspace-stages button:last-child')
                     wait("!"+get(".opportunity-hands"))
-                    click('[data-workspace="Overview"]')
+                    click('[data-workspace="Compare & practice"]')
                     wait(get(".trend-panel")+"?.dataset.trend==='Call direct push'")
                     assert not run(get('.trend-adjusted[data-matched=true]'))
                     click(".trend-controls button[aria-expanded]")
@@ -157,7 +160,7 @@ class Paths:
                     click(".floating-replay-title button:last-child")
                     click(".trend-detail .trend-filter .link")
                     wait(get(".decision-review")+"?.isConnected")
-                    click('[data-workspace="Overview"]')
+                    click('[data-workspace="Compare & practice"]')
                     click('.wb-heading-context .workspace-stages button:first-child')
                     wait(get(".trend-panel")+"?.dataset.trend==='Open push'")
                     assert run(get("#trend-stat")+".value==='Open push'")

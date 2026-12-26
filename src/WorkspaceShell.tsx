@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import {
-  Activity, ArrowLeftRight, ChartNoAxesCombined, Clock3, Columns3,
+  Split, Activity, ArrowLeftRight, ChartNoAxesCombined, Clock3, Columns3,
   FlaskConical, Grid2X2, Layers3, PanelLeftClose, PanelLeftOpen,
   ScanSearch, Settings2, Spade, Target, Trophy, type LucideIcon,
 } from "lucide-react";
@@ -8,7 +8,7 @@ import { t, useLanguage } from "./i18n";
 
 export type Page = "Overview" | "Graphs" | "Sessions" | "Positions" | "Player Profile"
   | "Tournaments" | "Rush → Final" | "Hands" | "Decision Analysis" | "Decision Review"
-  | "Leak Tracker" | "Settings";
+  | "Compare & practice" | "Leak Tracker" | "Settings";
 type Group = "analysis" | "archive" | "study" | "system";
 type Entry = { page: Page; icon: LucideIcon; group: Group };
 const entries: Entry[] = [
@@ -20,6 +20,7 @@ const entries: Entry[] = [
   {page:"Sessions",icon:Clock3,group:"archive"},
   {page:"Tournaments",icon:Trophy,group:"archive"},
   {page:"Rush → Final",icon:ArrowLeftRight,group:"archive"},
+  {page:"Compare & practice",icon:Split,group:"study"},
   {page:"Leak Tracker",icon:Target,group:"study"},
   {page:"Decision Review",icon:ScanSearch,group:"study"},
   {page:"Decision Analysis",icon:FlaskConical,group:"study"},
@@ -27,10 +28,10 @@ const entries: Entry[] = [
 ];
 const groups: Record<Group, readonly [string,string]> = {
   analysis:["Аналитика","Analytics"], archive:["Архив","Archive"],
-  study:["Лаборатория","Lab"], system:["Приложение","Application"],
+  study:["Разбор игры","Study"], system:["Приложение","Application"],
 };
 const groupName=(group:Group,ru:boolean)=>groups[group][ru?0:1];
-const pageName=(page:Page)=>t(page==="Positions"?"Positions & Stacks":page);
+const pageName=(page:Page)=>t(page==="Positions"?"Positions & Stacks":page==="Player Profile"?"Statistics":page);
 const sectionFor=(page:Page)=>entries.find(row=>row.page===page)!.group;
 
 const compactViewport=()=>matchMedia("(max-width: 1039px)").matches;

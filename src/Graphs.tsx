@@ -1,12 +1,12 @@
-import {t} from "./i18n";
+import {ChevronDown, Clock3, ArrowRight} from "lucide-react";
+import {t,useLanguage} from "./i18n";
 import { useState } from "react";
 import { Chart, Metrics, Stats, fmt, seriesColors, resultTone } from "./Analytics";
-import { SelectionGraph, useQuery, type Snapshot, type OpenReplay } from "./Explorer";
+import { SelectionGraph, useQuery, type Snapshot } from "./Explorer";
 import {loadStackSpec, bandLabel, stackBasisLabel} from "./StackWorkspace";
 import type { Stage } from "./App";
-import {FinancialTable, financialScope, type FinancialReport} from "./Financial";
+import {FinancialTable, usd, roiValue, financialScope, type FinancialReport} from "./Financial";
 import {TournamentOverview} from "./Tournaments";
-import {DecisionTrends} from "./DecisionTrends";
 import {PinnedLeaks} from "./LeakTracker";
 import type { Filters, Report } from "./data";
 
@@ -56,32 +56,50 @@ function FinalRoster({filters}:{filters:Filters}) {
   </details>;
 }
 
-export function StageOverview({stage,filters,openPositions,openArchive,openLeak,showTournaments,openReplay,openReview,databaseId,hasHands}: {databaseId?:number;hasHands:boolean;openReplay:OpenReplay;openReview:()=>void;stage:Stage;filters:Filters;openPositions:(stat?:string)=>void;openArchive:()=>void;openLeak:(id:string)=>void;showTournaments:boolean}) {
+export function StageOverview({stage,filters,openPositions,openArchive,openLeak,showTournaments,openSession}: {
+  stage:Stage;filters:Filters;openPositions:(stat?:string)=>void;openArchive:()=>void;
+  openLeak:(id:string)=>void;showTournaments:boolean;openSession:()=>void;
+}) {
+  const ru=useLanguage()==="ru";
+  const [expanded,expand]=useState(false);
   const result = useQuery<Snapshot>({...handScope(stage,filters),breakdown:true},0);
   const snapshot = result?.value;
   const money = useQuery<FinancialReport>(financialScope(filters));
-  const results=<div className="overview-results">
-    <FinancialTable data={money?.value} error={money?.error}/>
-    {showTournaments&&<TournamentOverview stage={stage} filters={filters} openArchive={openArchive}/>}
+  const total=money?.value?.total;
+  const finance=<div className="overview-money">
+    <div className="overview-links">
+      <button className="finance-toggle" aria-expanded={expanded} aria-controls="overview-finances" onClick={()=>expand(!expanded)}>
+        {ru?"Финансы турниров":"Tournament finances"} <ChevronDown size={15}/>
+      </button>
+      {total?.count?<>
+        <span>{t("Profit")} <b className={resultTone(total.profit)}>{usd(total.profit,true)}</b></span>
+        <span data-metric="roi">ROI <b className={resultTone(total.roi)}>{roiValue(total.roi)}</b></span>
+        <small title={t("Confirmed financial results")}>{fmt(total.count)} / {fmt(money!.value!.known)} {t("tournaments")} · {ru?"по дате и бай-ину":"dates and buy-in only"}</small>
+      </>:<span className="money-empty">{money?.error?t("Operation failed"):!total?t("Loading report…"):money?.value?.known?
+         (ru?"Нет подтверждённых итогов. Проверьте Tournament Summary.":"No confirmed payouts. Check Tournament Summary files."):
+         (ru?"Для прибыли и ROI импортируйте Tournament Summary":"Import Tournament Summary files for profit and ROI")}</span>}
+      <button className="latest-session" title={t("Sessions use the full archive, independent of global hand filters.")} onClick={openSession}>
+        <Clock3 size={15}/>{ru?"Последняя сессия":"Latest session"}<ArrowRight size={14}/>
+      </button>
+    </div>
+    <div id="overview-finances" hidden={!expanded}>{expanded&&<FinancialTable data={money?.value} error={money?.error}/>}</div>
+  </div>;
+  const results=showTournaments&&<div className="overview-results">
+    <TournamentOverview stage={stage} filters={filters} openArchive={openArchive}/>
   </div>;
   const pinned=<PinnedLeaks stage={stage} open={openLeak}/>;
-  // Schedule both reads on first mount. A keyed comparison survives the
-  // loading → dashboard transition instead of starting another debounce cycle.
-  const trends=hasHands&&!result?.error&&snapshot?.n!==0&&<DecisionTrends key={JSON.stringify(filters)}
-    ready={!!snapshot} databaseId={databaseId} scope={handScope(stage,filters)} openReplay={openReplay}
-    openReview={stage==="final"?openReview:undefined}/>;
-  if (!snapshot) return <><p className="empty panel" role="status">{result?.error ?? t("Loading overview…")}</p>{trends}{results}</>;
-  if (!snapshot.graph.length) return <><Metrics stage={stage} data={snapshot} roi={money?.value?.total.roi??null}/>{pinned}{trends}<p className="empty panel">{t("Cumulative results are unavailable for this selection. Open Positions for recorded rows.")}</p>{results}</>;
+  if (!snapshot) return <><p className="empty panel" role="status">{result?.error ?? t("Loading overview…")}</p>{finance}{results}</>;
+  if (!snapshot.n) return <>{finance}<section className="panel empty">{t("No hands match the current filters.")} {ru?"Проверьте стадию и фильтры.":"Check the stage and filters."}</section>{pinned}{results}</>;
   const stats = Object.entries(snapshot.stats).map(([stat,[hits,opps]]) => ({stat,hits,opps}));
   // Existing presentation components use this subset of the report contract.
   const data: Pick<Report,"graph"|"summary"|"volume"|"stats"> = {
     graph: snapshot.graph, summary: snapshot.summary, volume: snapshot.volume, stats,
   };
   return <>
-    <Metrics stage={stage} data={data} nonShowdown={snapshot.breakdown?.non_showdown} roi={money?.value?.total.roi??null} />
+    <Metrics stage={stage} data={data} nonShowdown={snapshot.breakdown?.non_showdown} />
+    {finance}
     {pinned}
-    {trends}
-    <div className="dashboard archive-dashboard"><div className="overview-chart"><ArchiveChart stage={stage} filters={filters} full={snapshot}/></div><Stats data={data} stage={stage} open={()=>openPositions()} openStat={stat=>openPositions(stat)} leakQuery={handScope(stage,filters)}/></div>
+    <div className="dashboard archive-dashboard"><div className="overview-chart">{snapshot.graph.length?<ArchiveChart stage={stage} filters={filters} full={snapshot}/>:<p className="empty">{t("Cumulative results are unavailable for this selection. Open Positions for recorded rows.")}</p>}</div><Stats data={data} stage={stage} open={()=>openPositions()} openStat={stat=>openPositions(stat)} leakQuery={handScope(stage,filters)}/></div>
     <details className="overview-coverage"><summary>{t("Diagnostics")}{!!snapshot.summary.unresolved&&" · "+t("Partial or unresolved EV:")}</summary>{t("Net")} <span className={resultTone(snapshot.summary.chips)}>{fmt(snapshot.summary.chips, 0, true)}</span> {t("chips · EV")} <span className={resultTone(snapshot.summary.ev)}>{fmt(snapshot.summary.ev, 2, true)}</span> {t("chips · Partial or unresolved:")} {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)} · {t("Missing numerical EV")}: {fmt(snapshot.summary.missing_numeric??0)} · {t("Missing EV status")}: {fmt(snapshot.summary.missing_status??0)}</details>
     {results}
     {stage==="final"&&<FinalRoster filters={filters}/>}

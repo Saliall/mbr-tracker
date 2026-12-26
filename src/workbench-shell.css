@@ -122,3 +122,20 @@
 .wb-import-result details {border-top:1px solid var(--wb-rule);padding-top:8px;margin-top:3px}
 .wb-import-result summary {cursor:pointer;color:var(--wb-accent)}
 .wb-import-result details pre {margin:8px 0 0;padding:10px;overflow:auto;max-height:24vh;background:var(--wb-canvas);color:var(--wb-secondary)}
+
+/* Tournament money has a different scope from the stage-level BB strip. */
+.overview-links,.overview-links button {display:flex;align-items:center;gap:7px}
+.overview-links {flex-wrap:wrap;gap:4px 18px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--wb-secondary)}
+.overview-links button {min-height:32px;color:var(--wb-accent);font-weight:550}
+.overview-links button:hover {text-decoration:underline;text-underline-offset:3px}
+.overview-links button[aria-expanded=true] svg {transform:rotate(180deg)}
+.overview-links .latest-session {margin-left:auto}
+.overview-links small,.money-empty {font-size:12px;color:var(--wb-secondary)}
+.overview-links b {margin-left:4px}
+#overview-finances {margin-top:7px}
+.study-lead {padding-bottom:14px;border-bottom:1px solid var(--wb-rule);margin-bottom:14px}
+.study-lead h2 {font-size:17px;font-weight:600}
+.study-lead p,.trend-guide {font-size:13px;line-height:1.55;color:var(--wb-secondary);margin:5px 0 0}
+.wb-content .trend-panel {padding:18px}
+.trend-guide {margin-top:14px;max-width:95ch}
+.wb-nav-link[data-workspace="Compare & practice"] span {white-space:normal;line-height:1.15}

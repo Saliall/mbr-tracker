@@ -20,7 +20,7 @@ type Metric = Omit<Context,"cell"> & {
 };
 type Group = {ids:string[]; first:string|null; last:string|null};
 type Comparison = {groups:Pair<Group>; rows:Metric[]; limits:{cell:number;tournaments:number;weight:number;coverage:number}};
-type Props = {ready:boolean;databaseId?:number;scope:Record<string,unknown>; openReplay:OpenReplay; openReview?:()=>void};
+type Props = {databaseId?:number;scope:Record<string,unknown>; openReplay:OpenReplay; openReview?:()=>void};
 type Which = 0|1;
 type Pick = {side:Which; context?:Context};
 const sides:Which[]=[0,1];
@@ -55,9 +55,6 @@ export function DecisionTrends(props:Props) {
     resize(n);
     try {localStorage.setItem("mbr-compare-window",String(n));}catch{/* optional */}
   };
-  // The metrics above us replace a loading line. Keep controls out of the
-  // tab order until they occupy their final location.
-  if(!props.ready)return null;
   if(advanced&&!requested)return <div className="panel trend-status"><button className="link" onClick={()=>request(true)}>
     {ru?"Сравнить решения с учётом фильтров раздач":"Compare decisions with hand filters applied"}</button></div>;
   if(!data)return <div className="panel trend-status" role="status">{response?.error??(ru?"Сравниваем решения…":"Comparing decisions…")}</div>;
@@ -127,7 +124,7 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
   const allowPractice=reason!=="conditional"&&row.counts[1][1]>0;
   const practiceLabel=ru?"Повторить решения из недавних турниров, не видя продолжения":"Revisit recent decisions with future actions hidden";
   const pp=ru?"п. п.":"pp";
-  const title=ru?"Решения по турнирам":"Decisions by tournament";
+  const title=ru?"Показатель":"Statistic";
   const dual=(pair:Pair<number>)=>pair.map(n=>fmt(n)).join(" → ");
   const item=(side:Which,context?:Context)=>{
     const sample=(context??row).counts[side];
@@ -140,6 +137,11 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
     </button>;
   };
   return <section className="panel trend-panel" aria-label={title} data-trend={stat}>
+    <header className="study-lead">
+      <h2>{ru?"Как часто вы выбирали это действие?":"How often did you choose this action?"}</h2>
+      <p>{ru?"Сравните недавние турниры с предыдущими. Нажмите на процент, чтобы открыть раздачи.":"Compare recent tournaments with the previous group. Select a percentage to see the hands."}
+        {allowPractice&&(ru?" В практике вы решаете заново, пока результат скрыт.":" In practice, decide again with the result hidden.")}</p>
+    </header>
     <div className="trend-line">
       <div className="trend-lead">
         <label htmlFor="trend-stat">{title}</label>
@@ -151,7 +153,7 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
       </div>
       <div className="trend-compare">{item(0)}<span aria-hidden="true">→</span>{item(1)}</div>
       <div className="trend-adjusted" data-matched={!!a}>
-        {a?<><small>{ru?"С учётом состава ситуаций":"With the same mix of contexts"}</small>
+        {a?<><small>{ru?"В сопоставимых ситуациях":"With the same mix of situations"}</small>
           <strong>{frequency(a.rates[0])} → {frequency(a.rates[1])} · {delta(a.delta)} {pp}</strong></>:
           <span>{reason&&reasonLabel[reason]}</span>}
       </div>
@@ -163,6 +165,9 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
         </button>
       </div>
     </div>
+    {a&&<p className="trend-guide">{ru?
+      "Для сравнения берём одинаковые позиции, диапазоны стека, число игроков и бай-ин. Так видно, сохраняется ли разница при одинаковой доле каждой ситуации.":
+      "We match position, stack band, player count and buy-in to see whether the difference remains with the same mix of situations."}</p>}
     {error&&<p role="alert">{error}</p>}
     {expanded&&<div className="trend-detail">
       <div className="trend-filter">
@@ -174,11 +179,6 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
         <b>{description(mix.cell,ru)}</b>
         <span>{ru?"Доля всех возможностей":"Share of all opportunities"} <b>{mix.shares.map(v=>frequency(v)).join(" → ")}</b></span>
         <span>{ru?"Частота действия здесь":"Action rate here"} <b>{mix.counts.map(ratio).join(" → ")}</b></span>
-      </p>}
-      {row.weight>0&&<p>{ru?"В общих ситуациях":"In shared contexts"} · {sides.map(i=>fmt(row.covered[i])+"/"+fmt(row.counts[i][1])).join(" → ")} {ru?"возможностей":"opportunities"}
-        {" · "}{dual(row.matched_tournaments)} {ru?"турниров":"tournaments"} · {ru?"сумма весов":"total weight"} {fmt(row.weight)}.
-        {a&&<> {ru?"Если убрать один турнир":"Omitting any one tournament"} {delta(a.sensitivity[0])} … {delta(a.sensitivity[1])} {pp}.
-        {a.sensitivity[0]<0&&a.sensitivity[1]>0&&(ru?" Знак разницы меняется.":" The sign changes.")}</>}
       </p>}
       {row.contexts.length>0&&<div className="trend-table">
         <table className="compact-grid"><thead><tr>
@@ -195,10 +195,15 @@ function Study({data,scope,databaseId,openReplay,openReview,expanded,toggle,size
         </tbody></table>
       </div>}
       <div className="trend-filter">
-        <span>{ru?"Нажмите на частоту, чтобы открыть раздачи. Разница не доказывает ошибку.":"Select a frequency to see the hands. Differences do not prove a mistake."}</span>
+        <span>{ru?"Разница частот сама по себе не доказывает ошибку.":"A difference in frequency does not prove a mistake."}</span>
         {openReview&&<button className="link" onClick={openReview}>{ru?"Разбор Final по всем глобальным фильтрам":"Review Final with global filters"}</button>}
       </div>
       <details className="trend-method"><summary>{ru?"Как читать сравнение":"Reading this comparison"}</summary>
+      {row.weight>0&&<p>{ru?"В общих ситуациях":"In shared contexts"} · {sides.map(i=>fmt(row.covered[i])+"/"+fmt(row.counts[i][1])).join(" → ")} {ru?"возможностей":"opportunities"}
+        {" · "}{dual(row.matched_tournaments)} {ru?"турниров":"tournaments"} · {ru?"сумма весов":"total weight"} {fmt(row.weight)}.
+        {a&&<> {ru?"Если убрать один турнир":"Omitting any one tournament"} {delta(a.sensitivity[0])} … {delta(a.sensitivity[1])} {pp}.
+        {a.sensitivity[0]<0&&a.sensitivity[1]>0&&(ru?" Знак разницы меняется.":" The sign changes.")}</>}
+      </p>}
         {mix&&<p>{ru?
           "Выделена одна из общих ситуаций с наибольшим изменением доли среди всех возможностей. Рядом показана частота самого действия в этой ситуации.":
           "The highlighted shared context has one of the largest changes in share of all opportunities. The adjacent rate measures the action within that context."}</p>}

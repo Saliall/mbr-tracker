@@ -17,6 +17,7 @@ import { Hands, Replay } from "./Hands";
 import {FloatingReplay} from "./FloatingReplay";
 import { DecisionWorkbench } from "./DecisionWorkbench";
 import { DecisionReview } from "./DecisionReview";
+import {DecisionTrends} from "./DecisionTrends";
 import { FilterBar } from "./FilterBar";
 import { researchCount } from "./ResearchFilters";
 import { GraphWorkspace, handScope, StageOverview } from "./Graphs";
@@ -304,7 +305,7 @@ export default function App() {
             <strong>{t("No hands in this database yet.")}</strong>
             <p>{t("Choose your own permitted TXT or ZIP hand histories. Add tournament summaries for payouts and places. Already have a database? Use Databases → Open or Restore.")}</p>
           </section>}
-          <StageOverview databaseId={data.database_id} hasHands={!!data.totals[stage]} openReplay={openReplay} openReview={()=>navigate("Decision Review")} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
+          <StageOverview openSession={()=>navigate("Sessions")} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={(stat?:string)=>{navigate("Player Profile");setProfileEntry(stat);}} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
           {researchFilters>0 && <p className="analysis-note">{t("Tournament totals are not shown for hand-event or holding filters.")}</p>}
@@ -318,6 +319,12 @@ export default function App() {
           <summary>{t("Hands in this selection")}</summary>
           {inspectOverview&&<History key={JSON.stringify([stage,filters,refresh])} query={handScope(stage,filters)} openReplay={openReplay}/>}
         </details>}
+        {showSource("Compare & practice")&&<div hidden={page!=="Compare & practice"}>
+          {desktop?<DecisionTrends key={JSON.stringify([stage,refresh,data.database,filters])}
+            databaseId={data.database_id} scope={handScope(stage,filters)} openReplay={openReplay}
+            openReview={stage==="final"?()=>navigate("Decision Review"):undefined}/>:
+            <p className="empty panel">{t("Player Profile requires the desktop app.")}</p>}
+        </div>}
         {page === "Graphs" && (desktop ?
           <GraphWorkspace key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters} />
           : stage === "rush" && "summary" in data ? <div className="desktop-graph"><Chart data={data} /></div>
