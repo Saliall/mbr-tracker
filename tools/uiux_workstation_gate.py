@@ -18,7 +18,7 @@ from pathlib import Path
 
 PAGES = ("Overview", "Graphs", "Sessions", "Positions", "Player Profile",
          "Tournaments", "Rush → Final", "Hands", "Decision Analysis",
-         "Decision Review", "Leak Tracker", "Settings")
+         "Decision Review", "Leak Tracker", "Settings", "Compare & practice")
 JS_VISIBLE = """e=>!!e&&!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&(!e.closest('details:not([open])')||!!e.closest('summary'))"""
 QUERY = """(s)=>[...document.querySelectorAll(s)].find(%s)""" % JS_VISIBLE
 

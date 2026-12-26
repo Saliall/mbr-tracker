@@ -26,7 +26,7 @@ class Paths:
         from PySide6.QtCore import QEventLoop, QTimer, QPoint, Qt
         from PySide6.QtTest import QTest
 
-        window.resize(self.opts.width, 768)
+        window.resize(self.opts.width, self.opts.height)
         window.activateWindow()
 
         def run(js):
@@ -165,8 +165,59 @@ class Paths:
             click('.wb-heading-context .workspace-stages button:first-child')
             click('[data-workspace="Overview"]')
 
+        def topics():
+            def choose(selector,value):
+                run("""(()=>{const e=%s;e.value=%s;e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"""
+                    % (get(selector),json.dumps(value)))
+            click('.find-stat')
+            wait(get('.study-topics')+"?.options.length===15")
+            for stage in ("rush","final"):
+                if stage == "final":
+                    click('.wb-heading-context .workspace-stages button:last-child')
+                    wait(get('.study-topics')+"?.options.length===15")
+                ids=run("[...document.querySelector('.study-topics').options].map(o=>o.value).filter(Boolean)")
+                assert len(set(ids))==14
+                for n,topic in enumerate(ids):
+                    choose('.popup-tools select' if n else '.study-topics',topic)
+                    wait(get('.tactical-popup')+"?.dataset.popupFamily==="+json.dumps(topic))
+                    wait("!document.querySelector('.tactical-popup [role=status]')")
+                    QTest.qWait(120)
+                    result=run("""(()=>{const p=document.querySelector('.tactical-popup');
+                      const r=p.getBoundingClientRect();
+                      return [p.querySelector('.popup-content').innerText.length,Math.round(r.width),
+                        p.querySelector('.popup-scroll').clientHeight,p.querySelector('[role=alert]')?.innerText,
+                        Math.max(0,document.documentElement.scrollWidth-innerWidth),
+                        p.innerText.match(/Operation failed|Ошибка операции|Не удалось выполнить/)?.[0]]})()""")
+                    print(stage,topic,result,flush=True)
+                    assert result[0] and result[1]<=self.opts.width and result[2]>=80 and not any(result[3:]), (topic,result)
+                    if topic in ("push","cbet") and stage=="final":
+                        capture("-"+topic)
+                click('.popup-head-actions button:last-child')
+                wait("!"+get(".tactical-popup"))
+            print("PASS 28 topics",flush=True)
+
+        def empty():
+            wait(get('[data-first-archive]')+"?.isConnected")
+            QTest.qWait(1200)
+            capture("-empty")
+            click(".find-stat")
+            wait(get('[data-stat-link="RFI"]')+"?.isConnected")
+            click('[data-stat-link="RFI"]')
+            wait(get(".profile-empty-hands")+"?.isConnected")
+            assert not run(get(".profile-detail-pane .observed"))
+            capture("-no-hands")
+            click('[data-workspace="Compare & practice"]')
+            wait(get(".trend-status:not([role=alert])")+"?.isConnected")
+            assert not run(get(".trend-practice"))
+            print("PASS empty",flush=True)
+
         def check():
             try:
+                if self.opts.empty or self.opts.topics:
+                    wait(get(".workspace-page")+"?.isConnected")
+                    (empty if self.opts.empty else topics)()
+                    app.exit(0)
+                    return
                 wait(get('[data-open-stat="RFI"]')+"?.textContent.includes('50')")
                 print("Overview ready, ms",round(1000*(time.monotonic()-self.started)),flush=True)
                 if self.opts.timing_only:
@@ -277,6 +328,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--language", choices=["ru","en"], default="ru")
     parser.add_argument("--width", type=int, default=1366)
+    parser.add_argument("--height", type=int, default=768)
+    parser.add_argument("--topics",action="store_true")
+    parser.add_argument("--empty",action="store_true")
     parser.add_argument("--capture", type=Path)
     parser.add_argument("--timing-only", action="store_true")
     parser.add_argument("--baseline", action="store_true",help="Use with the original audit.3 dist")
@@ -284,25 +338,26 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         os.environ["LOCALAPPDATA"] = work
         import desktop
-        from tests.test_decision_trends import composition_fixture
-        path = Path(work)/"mix.txt"
-        composition_fixture(path)
-        assert desktop.run("import",[path])[0] == {"rush":160}
-        if not options.timing_only:
-            from tests.test_financial import summary
-            totals = []
-            for i in range(40):
-                entry = Path(work)/f"summary-{i}.txt"
-                entry.write_text(summary(100+i, nominal="2.50", cost="$1.25+$0.25+$1",
-                                         payout="$11" if i%4==0 else "$0"), encoding="utf-8")
-                totals.append(entry)
-            desktop.run("import",totals)
-            from tests.test_decision_state import archive, RUN
-            final = archive({"D":500,"S":100,"Hero":300},
-                            "D: folds\nS: raises 80 to 100 and is all-in\nHero: calls 80\n"+RUN,200)
-            path = Path(work)/"push.txt"
-            path.write_text(final.replace("BR9:", "BR2000:"), encoding="utf-8")
-            assert desktop.run("import",[path])[0] == {"final":1}
+        if not options.empty:
+            from tests.test_decision_trends import composition_fixture
+            path = Path(work)/"mix.txt"
+            composition_fixture(path)
+            assert desktop.run("import",[path])[0] == {"rush":160}
+            if not options.timing_only:
+                from tests.test_financial import summary
+                totals = []
+                for i in range(40):
+                    entry = Path(work)/f"summary-{i}.txt"
+                    entry.write_text(summary(100+i, nominal="2.50", cost="$1.25+$0.25+$1",
+                                             payout="$11" if i%4==0 else "$0"), encoding="utf-8")
+                    totals.append(entry)
+                desktop.run("import",totals)
+                from tests.test_decision_state import archive, RUN
+                final = archive({"D":500,"S":100,"Hero":300},
+                                "D: folds\nS: raises 80 to 100 and is all-in\nHero: calls 80\n"+RUN,200)
+                path = Path(work)/"push.txt"
+                path.write_text(final.replace("BR9:", "BR2000:"), encoding="utf-8")
+                assert desktop.run("import",[path])[0] == {"final":1}
         gate = Paths(options)
         gate.started = time.monotonic()
         raise SystemExit(desktop.main(soak=gate))
