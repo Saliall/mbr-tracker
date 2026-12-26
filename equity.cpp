@@ -120,3 +120,11 @@ API double exact_payout(int n,const int *hole,int bn,const int *board,int np,con
     return c.count?total/c.count:-1;
 }
 API int evaluate7(const int *cards){return rank7(cards);}
+
+// Range Lab uses the same ranked-state implementation for 5–7 cards.
+API int evaluate_n(int n,const int *cards){
+    if(n<5||n>7)return -1;
+    RankState state; bool used[52]{};
+    for(int i=0;i<n;++i){int c=cards[i]; if(c<0||c>=52||used[c])return -1; used[c]=true;state.add(c);}
+    return state.rank();
+}
