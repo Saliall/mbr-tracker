@@ -1,4 +1,4 @@
-import {exactHand,toggleCard,validSelection,type CardPickerKind} from "./rangeLabUI";
+import {exactHand,toggleCard,validSelection,matrixClasses as classes,type CardPickerKind} from "./rangeLabUI";
 import {RangeLibrary} from "./RangeLibrary";
 import {useEffect,useRef,useState} from "react";
 import {call,desktop} from "./data";
@@ -6,7 +6,6 @@ import {useLanguage} from "./i18n";
 import type {LabSnapshot} from "./rangeLabSnapshot";
 import "./range-lab.css";
 const ranks="AKQJT98765432", suits="cdhs", symbols:Record<string,string>={c:"♣",d:"♦",h:"♥",s:"♠"};
-const classes=Array.from(ranks,(a,i)=>Array.from(ranks,(b,j)=>i===j?a+b:i<j?a+b+"s":b+a+"o")).flat();
 const deck=Array.from(suits,s=>Array.from(ranks,r=>r+s)).flat();
 type Combo={combo:string;cls:string;weight:number;available:boolean;made:string|null;structure:string|null;tags:string[];kicker:string|null;kicker_type:string|null;straight_outs:string[];flush_outs:string[];contribution:string|null};
 type Cat={name:string;weight:number;percent:number|null};

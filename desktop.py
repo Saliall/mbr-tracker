@@ -20,7 +20,7 @@ from task_lane import Lane, Rejected
 UI_VERSION = '0.3.0-beta.1-ux.range-lab.4'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
-COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak', 'range_lab', 'range_lab_equity', 'range_lab_rank', 'range_library')
+COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak', 'range_lab', 'range_lab_equity', 'range_lab_rank', 'range_library', 'strategy_lab')
 
 
 def overview(c):
@@ -100,15 +100,21 @@ def cancellable_query(connection, cancelled):
 
 
 def mutates(kind, payload):
-    return kind == 'import' or (kind=='range_library' and payload.get('action') not in ('get',)) or (kind=='leak' and payload.get('action') in ('create','edit','archive','restore','delete')) or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
+    return kind == 'import' or (kind in ('range_library','strategy_lab') and payload.get('action') not in ('get','model','parse','export_data')) or (kind=='leak' and payload.get('action') in ('create','edit','archive','restore','delete')) or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
 
 
 def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, audit_import=False, archive_cache=None, import_context=None, import_cancel=lambda:False):
     """Execute one command on the worker thread. Qt is imported only by main()."""
     if kind not in COMMANDS:
         raise ValueError('Unknown command')
-    if archive_cache is not None and kind not in ("leak","range_library") and mutates(kind, payload):
+    if archive_cache is not None and kind not in ("leak","range_library","strategy_lab") and mutates(kind, payload):
         archive_cache.clear()
+    if kind == 'strategy_lab':
+        from strategy_lab import command
+        if payload.get('action') in ('range_library_list','range_library_get'):
+            from range_library import command as ranges
+            return ranges(store.db_path().parent/'range-library.sqlite3',{'action':'list' if payload['action']=='range_library_list' else 'get','id':payload.get('id')})
+        return command(store.db_path().parent/'strategy-library.sqlite3',payload)
     if kind == 'range_library':
         from range_library import command
         return command(store.db_path().parent/'range-library.sqlite3',payload)
@@ -532,13 +538,13 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 if not isinstance(tag, str) or not 1 <= len(tag) <= 100:
                     raise ValueError("Invalid analysis request token")
 
-            if kind=='range_library' and payload.get('action') in ('import_file','export_file'):
+            if kind in ('range_library','strategy_lab') and payload.get('action') in ('import_file','export_file'):
                 save=payload['action']=='export_file'
                 payload.pop('path',None)
                 choose=QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
                 title=self.text('Export range library','Экспорт диапазонов') if save else self.text('Import ranges','Импорт диапазонов')
-                filename='RangeLibrary.json' if save else ''
-                path,_=choose(window,title,filename,'Range library (*.json *.txt)' if not save else 'Range library (*.json)')
+                filename=('StrategyLibrary.json' if kind=='strategy_lab' else 'RangeLibrary.json') if save else ''
+                path,_=choose(window,title,filename,'Strategy (*.json)' if kind=='strategy_lab' else 'Range library (*.json *.txt)' if not save else 'Range library (*.json)')
                 if not path:
                     self.reply(key,'cancelled');return
                 payload['path']=path
@@ -782,5 +788,5 @@ def cli():
 if __name__ == '__main__':
     # The manual Windows test build must never auto-open the regular catalogue.
     if getattr(sys, 'frozen', False) and os.name == 'nt' and '-ux.' in UI_VERSION:
-        os.environ['LOCALAPPDATA'] = str(Path(os.environ['LOCALAPPDATA']) / ('MBRTrackerRangeLab' if 'range-lab' in UI_VERSION else 'MBRTrackerUX'))
+        os.environ['LOCALAPPDATA'] = str(Path(os.environ['LOCALAPPDATA']) / ('MBRTrackerRangeLab' if 'range-lab' in UI_VERSION or 'strategy-lab' in UI_VERSION else 'MBRTrackerUX'))
     sys.exit(cli())
