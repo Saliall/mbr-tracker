@@ -85,6 +85,22 @@ def state(port,expected):
     return wait(lambda:js(port,"document.querySelector('.update-settings')?.dataset.updateState")==expected)
 
 
+def checked(port,expected):
+    # The settings panel can be mounted before desktop's automatic check
+    # starts; exercise the real manual check button, not a stale UI snapshot.
+    def check_now():
+        status=js(port,"document.querySelector('.update-settings')?.dataset.updateState")
+        if status==expected:
+            return True
+        return js(port,"(() => {const b=document.querySelector('.update-buttons button'); if (!b || b.disabled) return false; b.click();return true;})()")
+    wait(check_now)
+    try:
+        state(port,expected)
+    except RuntimeError:
+        print("UPDATE STATE EXPECTED",expected,"OBSERVED",js(port,"document.querySelector('.update-settings')?.innerText"),flush=True)
+        raise
+
+
 def click(port,words):
     if not js(port,f"""(() => {{
       const b=[...document.querySelectorAll('.update-buttons button')].find(x=>x.textContent.includes({json.dumps(words)})&&!x.disabled);
@@ -236,7 +252,7 @@ def main(production,predecessor,output,legacy):
     for mode,expected in [("offline","error"),("current","current"),("busy","available"),("interrupted","available"),("corrupt","available")]:
         with install_fixture(output,mode,production,predecessor) as (exe,user,port,app,snapshot):
             settings(port)
-            state(port,expected)
+            checked(port,expected)
             if mode=="busy":
                 assert wait(lambda:(exe.parent/"busy.json").exists())
                 assert json.loads((exe.parent/"busy.json").read_bytes())=={"error":"busy"}
@@ -250,7 +266,7 @@ def main(production,predecessor,output,legacy):
     for mode,version in [("normal",UI_VERSION),("failed",FUTURE),("manual-rollback",UI_VERSION)]:
         with install_fixture(output,mode,production,predecessor,version) as (exe,user,port,app,snapshot):
             settings(port)
-            state(port,"current" if mode=="manual-rollback" else "available")
+            checked(port,"current" if mode=="manual-rollback" else "available")
             if mode=="normal":
                 assert js(port,"localStorage.setItem('dense','1'); localStorage.setItem('mbr-research-presets-v1','[{\"name\":\"update-check\",\"filters\":{}}]'); true")
                 screenshot(port,output/"update-settings.png")
