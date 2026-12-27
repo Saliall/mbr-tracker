@@ -31,3 +31,10 @@ assert.equal(equity(hero,royal,dr).tie,100);
 assert(Math.abs(equity(s.hero,flop,d).pct-89)<2);
 console.log('Filters, ties and weighted equity OK')
 `)
+const lab=fs.readFileSync('dist/labs.js','utf8');
+eval(fs.readFileSync('dist/poker.js','utf8')+lab.slice(lab.indexOf('const libraries='),lab.indexOf('function mixStyle'))+`
+for(let b of books)for(let k of matrix)for(let a of [0,1,2])for(let f of [0,17,50,77,100]){
+ let v=redistribute(b[k],a,f);assert.equal(v[a],f);assert(v.every(i=>i>=0&&i<=100));assert.equal(v.reduce((a,b)=>a+b),100);
+}
+assert.deepEqual(books[0].AQs,[65,35,0]);console.log('Mixed frequencies OK')
+`)

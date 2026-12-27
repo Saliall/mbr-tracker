@@ -66,3 +66,53 @@
   .labside .eqdet{margin-top:6px}
   .deck .card.big{font-size:.85rem}.deck>div{gap:2px}.deck{gap:6px}
 }
+.strategy{display:grid;grid-template-columns:1fr 2fr 1.16fr;gap:clamp(18px,2.4vw,36px);border-top:1px solid var(--line);padding-top:20px}
+.booklist,.mixgrid,.mixedit{min-width:0}
+.booklist button,.freqs button{display:flex;width:100%;align-items:center;gap:9px;border-radius:8px;font-size:.885rem;padding:13px 10px;color:#c1cbd2;border:1px solid transparent;text-align:left}
+.booklist button[aria-pressed=true]{color:var(--mint);background:#72f3cc10;border-color:#72f3cc2a}
+.booklist button:hover,.freqs button:hover,.fractions button:hover{background:#ffffff0b}
+.booklist p,.mixedit p,.feedback p{margin:16px 0}
+.rangelegend{gap:20px;justify-content:center;color:#c2cbd1;font-size:.82rem}
+.rangelegend span,.freq span{display:flex;align-items:center;gap:7px}
+.rangelegend span:before,.freq span:before{content:'';height:9px;width:9px;border-radius:3px;background:var(--clr)}
+.mixedit .labtitle{font-size:1.45rem}
+.freqs button{border-color:var(--line);margin:7px 0}
+.freqs button[aria-pressed=true]{border-color:var(--clr);color:white;background:color-mix(in srgb,var(--clr) 9%,transparent)}
+.freq b{color:var(--clr)}
+.mixbar{height:8px;border-radius:4px;margin:17px 0 25px}
+.frlabel{font-size:.92rem}#freq{width:100%;margin:16px 0}
+.fractions{display:flex;align-items:center;justify-content:space-between}
+.fractions button{font-size:.78rem;line-height:2;color:#b9c3c9;padding:0 4px;border-radius:5px}
+.trainer{display:grid;grid-template-columns:1.6fr 1fr;gap:36px;border-top:1px solid var(--line);padding:24px 12px 10px}
+.question{text-align:center}.trainingtop{font-size:.85rem}
+.drilldots{display:flex;gap:6px;margin-top:8px}
+.drilldots i{height:3px;flex:1;background:#ffffff13;border-radius:4px}
+.drilldots .current{background:var(--mint)}.drilldots .seen{background:#377c68}
+.hole{padding:42px 0;background:radial-gradient(ellipse at 50% 50%,#144a3c95,transparent 58%)}
+.hole .card.big{font-size:2.55rem;letter-spacing:-.08em;border-radius:10px;box-shadow:0 15px 25px #0007;transform:rotate(-9deg) translateX(4px)}
+.hole .card+.card{transform:rotate(8deg) translateX(-4px)}
+.question p,.feedback p{font-size:1rem;color:#bac2ca;line-height:1.55}.question p{margin:10px auto}
+.answers{justify-content:center;gap:12px;margin:24px auto 0}
+.answers button{border:1px solid var(--clr);color:var(--clr);background:color-mix(in srgb,var(--clr) 9%,transparent);flex:1;height:52px;font-weight:650;font-size:1.03rem;border-radius:10px}
+.answers button:hover:not(:disabled),.answers button[aria-pressed=true]{background:var(--clr);color:#0a0c0e;opacity:1}
+.feedback{display:flex;flex-direction:column;justify-content:center;padding:clamp(18px,2vw,30px)}
+.feedback>svg{color:var(--mint);margin-bottom:14px}.feedback h3{margin-top:8px}
+.feedback .mixbar{margin:15px 0 10px}.feedback .freq{margin-top:6px;font-size:.9rem}.feedback .btn{width:100%;min-height:44px}
+@media(max-width:1100px){
+  .strategy{grid-template-columns:1fr 1.65fr 1.1fr;gap:16px}
+  .booklist button{font-size:.8rem;padding:12px 6px}
+  .mixgrid .matrix button{aspect-ratio:1}.trainer{gap:16px;padding:20px 0}.feedback p{font-size:.91rem}
+}
+@media(max-width:940px){
+  .strategy{grid-template-columns:1.6fr 1fr}
+  .booklist{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+  .booklist button{justify-content:center}.booklist .labtitle,.booklist p{display:none}
+}
+@media(max-width:760px){
+  .strategy,.trainer{display:flex;flex-direction:column;gap:20px}.booklist button{font-size:.75rem;text-align:center;padding:8px 4px}.booklist svg{display:none}
+  .mixedit .labtitle{font-size:1.12rem}.rangelegend{font-size:.79rem}
+  .freqs{display:flex;gap:5px}.freqs button{display:grid;justify-items:center;justify-content:center;gap:5px;font-size:.8rem;padding:8px 0}
+  .freq span::before{display:none}
+  .trainer{padding:15px 0 0}.answers{gap:8px;margin-top:19px}.answers button{font-size:.93rem;height:46px}.hole{padding:30px 0}.hole .card.big{font-size:1.97rem}
+  .feedback>svg{width:34px;height:34px;margin-bottom:2px}.feedback p{margin:12px 0}
+}
