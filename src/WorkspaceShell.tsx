@@ -96,7 +96,7 @@ export function WorkspaceShell({
             </button>)}
           </div>)}
       </nav>
-      <button className="wb-nav-toggle wb-extra" title={more} aria-label={more} popoverTarget="wb-extra">
+      <button className="wb-nav-link wb-extra" title={more} aria-label={more} popoverTarget="wb-extra">
         <Ellipsis size={16}/><span>{more}</span>
       </button>
       <div id="wb-extra" popover="auto" onKeyDown={navKey}>

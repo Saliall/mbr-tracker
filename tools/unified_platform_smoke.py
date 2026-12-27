@@ -207,6 +207,7 @@ class Gate:
                 geometry('.uc-content')
                 segments('[data-view="actual"] [data-class="K3s"]',[.25])
                 segments('[data-view="target"] [data-class="Q7s"]',[.30])
+                geometry('.uc-pair h3')
                 snap('03-comparison')
                 click('.uc-diff')
                 wait(q('[data-view="delta"]'))
@@ -280,6 +281,8 @@ class Gate:
                 assert js(cells)==1
                 click('.popup-nav button:last-of-type')
                 wait(q('.popup-matrix .stat-matrix'))
+                geometry('.popup-matrix .stat-matrix')
+                snap('16-stat-matrix')
                 click('.popup-matrix .uc-direct')
                 wait(q('.ut-start')+'?.disabled===false')
                 click('.ut-back')
@@ -305,7 +308,7 @@ class Gate:
                 write('.rl-input textarea',BB,'HTMLTextAreaElement')
                 click('.rl-text-popup .rl-pop-head button')
                 click('.rl-playerbar .rl-player:first-child button')
-                wait(q('.rl-eq-row strong'))
+                wait(q('.rl-eq-row strong')+'&&!'+q('.rl-equity [role=status]'))
                 wait(q('.rl-matrix [data-blocked=true]'))
                 geometry('.rl-matrix')
                 snap('04-range-lab')
@@ -337,6 +340,9 @@ class Gate:
                     wait(q('.ut-reference'))
                     if i==0:
                         assert js(q('.ut-reference')+'.dataset.allowed')=='false'
+                        geometry('.ut-reference h3')
+                        geometry('.ut-next')
+                        assert js(q('.ut-ruler .mx-fill')+'.children.length>=2')
                         snap('08-feedback')
                     click('.ut-next')
                 wait(q('.ut-results'))
@@ -377,6 +383,13 @@ class Gate:
                 wait(q('.ut-results'))
                 click('.ut-back')
                 click('.ut-back')
+                for name in ('Decision Review', 'Decision Analysis'):
+                    click('.wb-extra')
+                    wait(q('#wb-extra:popover-open'))
+                    click(f'#wb-extra [data-workspace="{name}"]')
+                    wait(q(f'.workspace-page[data-page="{name}"]'))
+                    assert not js(q('#wb-extra:popover-open'))
+                    click('[data-workspace="Overview"]')
                 print('PASS unified platform',flush=True)
                 app.exit(0)
             except Exception:
