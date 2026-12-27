@@ -18,3 +18,4 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>
 );
 import "./feltarc/shell.css";
+import "./feltarc/analytics.css";

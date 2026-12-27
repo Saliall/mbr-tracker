@@ -5,7 +5,7 @@ import { Chart, Metrics, Stats, fmt, seriesColors, resultTone } from "./Analytic
 import { SelectionGraph, useQuery, type Snapshot } from "./Explorer";
 import {loadStackSpec, bandLabel, stackBasisLabel} from "./StackWorkspace";
 import type { Stage } from "./App";
-import {FinancialTable, usd, roiValue, financialScope, type FinancialReport} from "./Financial";
+import {financeScopeLabel, FinancialTable, usd, roiValue, financialScope, type FinancialReport} from "./Financial";
 import {TournamentOverview} from "./Tournaments";
 import {PinnedLeaks} from "./LeakTracker";
 import type { Filters, Report } from "./data";
@@ -22,22 +22,26 @@ function breakdownLines(data?:Snapshot) {
 }
 
 const emptyGraph: Pick<Report,"graph"|"summary">={graph:[],summary:{n:0,chips:0,ev:0,bb100:0,evbb100:0,unresolved:0}};
-function ArchiveChart({stage,filters,full}:{stage:Stage;filters:Filters;full?:Snapshot}) {
+function ArchiveChart({stage,filters,full,money}:{stage:Stage;filters:Filters;full?:Snapshot;money?:FinancialReport}) {
   const [chips,setChips]=useState(false),[range,setRange]=useState(0);
-  const local=!range&&!chips?full:undefined;
+  const [dollars,selectDollars]=useState(false);
+  const financial=dollars&&!!money?.total.count;
+  const local=financial||(!range&&!chips)?full:undefined;
+  const cash=financial&&money?{graph:money.graph.map(([n,c]):[number,number,number]=>[n,c/100,0]),summary:{...emptyGraph.summary,n:money.total.count}}:null;
   const reply=useQuery<Snapshot>(local?null:{...handScope(stage,filters),chips,graph_range:range,breakdown:true,graph_only:true});
   const data=local??reply?.value;
   return <>
     <div className="graph-workbench">
       <div className="workspace-stages" role="group" aria-label={t("Graph units")}>
-        <button aria-pressed={!chips} onClick={()=>setChips(false)}>BB</button>
-        <button aria-pressed={chips} onClick={()=>setChips(true)}>{t("Chips")}</button>
+        <button aria-pressed={!financial&&!chips} onClick={()=>{selectDollars(false);setChips(false)}}>BB</button>
+        <button aria-pressed={!financial&&chips} onClick={()=>{selectDollars(false);setChips(true)}}>{t("Chips")}</button>
+        {!!money?.total.count&&<button aria-pressed={financial} onClick={()=>selectDollars(true)} title={t(financeScopeLabel)}>USD</button>}
       </div>
-      {data && <span>{fmt(data.n)} {t("hands · Known-card all-in EV")}{data.breakdown?.counts.unknown? ` · ${fmt(data.breakdown.counts.unknown)} ${t("Unclassified").toLowerCase()}`:""}</span>}
+      {financial?<span>{fmt(money!.total.count)} · {t(financeScopeLabel)}</span>:data && <span>{fmt(data.n)} {t("hands · Known-card all-in EV")}{data.breakdown?.counts.unknown? ` · ${fmt(data.breakdown.counts.unknown)} ${t("Unclassified").toLowerCase()}`:""}</span>}
     </div>
     {reply?.error&&<p role="alert">{reply.error}</p>}
-    <Chart data={data??emptyGraph} units={chips?"chips":"BB"} extra={breakdownLines(data)}
-      range={range} onRange={setRange} pending={!data&&!reply?.error}/>
+    {cash?<Chart key="USD" data={cash} units="USD"/>:<Chart data={data??emptyGraph} units={chips?"chips":"BB"} extra={breakdownLines(data)}
+      range={range} onRange={setRange} pending={!data&&!reply?.error}/>}
   </>;
 }
 
@@ -73,8 +77,9 @@ export function StageOverview({hasHands,stageHasHands,switchStage,stage,filters,
         {ru?"Финансы турниров":"Tournament finances"} <ChevronDown size={15}/>
       </button>
       {total?.count?<>
-        <span>{t("Profit")} <b className={resultTone(total.profit)}>{usd(total.profit,true)}</b></span>
+        <span className="fa-finance-kpi">{t("Profit")} <b className={resultTone(total.profit)}>{usd(total.profit,true)}</b></span>
         <span data-metric="roi">ROI <b className={resultTone(total.roi)}>{roiValue(total.roi)}</b></span>
+        <span className="fa-average">{t("Profit / tournament")} <b className={resultTone(total.average)}>{usd(total.average,true)}</b></span>
         <small title={t("Confirmed financial results")}>{fmt(total.count)} / {fmt(money?.value?.known??0)} {t("tournaments")} · {ru?"по дате и бай-ину":"dates and buy-in only"}</small>
       </>:<span className="money-empty">{money?.error?t("Operation failed"):!total?t("Loading report…"):money?.value?.known?
          (ru?"Нет подтверждённых итогов. Проверьте Tournament Summary.":"No confirmed payouts. Check Tournament Summary files."):
@@ -106,7 +111,7 @@ export function StageOverview({hasHands,stageHasHands,switchStage,stage,filters,
     <Metrics stage={stage} data={data} nonShowdown={snapshot.breakdown?.non_showdown} />
     {finance}
     {pinned}
-    <div className="dashboard archive-dashboard"><div className="overview-chart">{snapshot.graph.length?<ArchiveChart stage={stage} filters={filters} full={snapshot}/>:<p className="empty">{t("Cumulative results are unavailable for this selection. Open Positions for recorded rows.")}</p>}</div><Stats data={data} stage={stage} open={()=>openPositions()} openStat={stat=>openPositions(stat)} leakQuery={handScope(stage,filters)}/></div>
+    <div className="dashboard archive-dashboard"><div className="overview-chart">{snapshot.graph.length?<ArchiveChart stage={stage} filters={filters} full={snapshot} money={money?.value}/>:<p className="empty">{t("Cumulative results are unavailable for this selection. Open Positions for recorded rows.")}</p>}</div><Stats data={data} stage={stage} open={()=>openPositions()} openStat={stat=>openPositions(stat)} leakQuery={handScope(stage,filters)}/></div>
     <details className="overview-coverage"><summary>{t("Diagnostics")}{!!snapshot.summary.unresolved&&" · "+t("Partial or unresolved EV:")}</summary>{t("Net")} <span className={resultTone(snapshot.summary.chips)}>{fmt(snapshot.summary.chips, 0, true)}</span> {t("chips · EV")} <span className={resultTone(snapshot.summary.ev)}>{fmt(snapshot.summary.ev, 2, true)}</span> {t("chips · Partial or unresolved:")} {fmt(snapshot.summary.unresolved ?? 0)} / {fmt(snapshot.n)} · {t("Missing numerical EV")}: {fmt(snapshot.summary.missing_numeric??0)} · {t("Missing EV status")}: {fmt(snapshot.summary.missing_status??0)}</details>
     {results}
     {stage==="final"&&<FinalRoster filters={filters}/>}

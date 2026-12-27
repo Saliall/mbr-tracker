@@ -104,6 +104,7 @@ function OutcomeButtons({outcome,onChange}:{outcome:Outcome;onChange:(m:Outcome)
 }
 
 export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active=true,initialStat,search,setSearch,filters,openReport,openFinal}:{onPin:(id?:string)=>void;openFinal:(stat:string)=>void;filters:Filters;openReport:(page:Destination)=>void;search:string;setSearch:(s:string)=>void;initialStat?:string;data:Snapshot;stage:string;chosen:string[];query:ProfileQuery;openReplay:OpenReplay;active?:boolean}) {
+ const [counts,showCounts]=useState(false);
  const [pinned,setPinned]=useState<ProfilePick|undefined>(()=>initialStat?{stat:initialStat}:undefined),[holding,setHolding]=useState(""),[outcome,setOutcome]=useState<Outcome>("hits");
  const [local,setLocal]=useState<ProfileQuery>({});
  const [advanced,setAdvanced]=useState<CBetMode>();
@@ -191,7 +192,10 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
   return <button type="button" {...leakCell(leakSource(stat,request,[hits,opps],pos))} className={"profile-value"+(opps?"":" quiet")+(pinned?.stat===stat&&pinned.position===pos?" selected":"")}
    data-profile-cell={stat} data-profile-cell-position={pos??"total"} aria-label={statName(stat)+" · "+(pos??t("Total"))+" · "+rate(hits,opps)+" · "+hits+"/"+opps}
    data-stat-tooltip={frequencyHelp(stat,hits,opps)} onPointerEnter={e=>preview(pick,e.currentTarget)} onPointerLeave={leave} onFocus={e=>preview(pick,e.currentTarget)} onBlur={leave}
-   onClick={()=>pin(pick)}>{d.n?rate(hits,opps):"—"}</button>;
+   onClick={()=>pin(pick)} data-observed={opps>0}>
+    {d.n?counts&&opps?<span className="fa-ratio">{fmt(hits)} / {fmt(opps)}</span>:rate(hits,opps):"—"}
+    {opps>0&&<i className="fa-frequency" aria-hidden="true" style={{width:(100*hits/opps)+"%"}}/>}
+   </button>;
  }
  const matrix=pinned?cellRequest(query,pinned,local):undefined;
  const previewMatrix=hover?cellRequest(query,hover.pick):undefined;
@@ -236,6 +240,7 @@ export function PlayerProfile({onPin,data:d,stage,chosen,query,openReplay,active
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})} onPointerEnter={e=>preview({stat:"@sample"},e.currentTarget)} onPointerLeave={leave}>{t("Hands")} <b>{fmt(d.n)}</b></button>
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>BB/100 <b className={resultTone(d.summary.bb100)}>{!d.n||d.summary.bb100==null?"—":fmt(d.summary.bb100,2,true)}</b></button>
     <button className="profile-summary-value" onClick={()=>pin({stat:"@sample"})}>EV BB/100 <b className={resultTone(d.summary.evbb100)}>{!d.n||d.summary.evbb100==null?"—":fmt(d.summary.evbb100,2,true)}</b></button>
+    <button className="fa-count" aria-pressed={counts} title={ru?"События / возможности":"Hits / opportunities"} onClick={()=>showCounts(!counts)}>{counts?"%":"n/N"}</button>
     <select className="btn study-topics" value="" aria-label={ru?"Таблицы по ситуациям":"Situation tables"} onChange={e=>showTopic(e.target.value)}>
       <option value="" disabled>{ru?"По ситуациям":"By situation"}</option>
       {templates.map(spec=><option key={spec.id} value={spec.id}>{t(spec.title)}</option>)}

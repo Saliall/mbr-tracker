@@ -3,7 +3,7 @@ import {frequency} from "./StatInfo";
 import "./analytics-workbench.css";
 import {t,locale,getLanguage} from "./i18n";
 import {Explain, STATS, frequencyHelp} from "./StatInfo";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import {
   Maximize2,
   Minimize2,
@@ -21,7 +21,7 @@ export const fmt = (v: number | null | undefined, d = 0, sign = false) =>
   });
 export const resultTone = (value: number | null | undefined) =>
   value == null || !Number.isFinite(value) || value === 0 ? "" : value > 0 ? "positive" : "negative";
-export const seriesColors={net:"#37d89b",ev:"#ff9c45",showdown:"#6aaaff",nonShowdown:"#ff656d"};
+export const seriesColors={net:"#72f3cc",ev:"#ffb76d",showdown:"#80abff",nonShowdown:"#ff7082"};
 // Shared whole-selection outcome rate, preserving the existing denominator.
 export const outcomeRate = (hands:number, points?:number[]) =>
   hands>0&&points?.length?100*points[points.length-1]/hands:null;
@@ -154,6 +154,9 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
   const [hidden,setHidden]=useState<string[]>(()=>{
     try {const v=JSON.parse(localStorage.getItem("mbr-graph-hidden-v1")??"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string"):[];} catch{return [];}
   });
+  const fillId=useId();
+  const [anchor,pin]=useState<{graph:typeof data.graph;idx:number}|null>(null);
+  const ru=getLanguage()==="ru";
   const monetary=units==="USD";
   const net=monetary||!comparison&&!hidden.includes("net"), ev=!monetary&&!comparison&&!hidden.includes("ev");
   const legendIds=[...(comparison?[]:["net","ev"]),...extra.map(line=>line.id??line.name)];
@@ -215,12 +218,18 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
     return target-pts[a-1][0]<=pts[a][0]-target?a-1:a;
   }
   const at=pts[position]??null;
+  const base=anchor?.graph===pts?pts[anchor.idx]:undefined;
+  function setOrigin(index:number){
+    pin(base||index<0?null:{graph:pts,idx:index});
+  }
   const ticks = Math.min(span, w < 500 ? 4 : 6);
   return (
     <div className={"panel chart " + (full ? "expanded" : "")}>
       <div className="panelhead">
         <h2>{t(monetary?"Tournament profit (USD)":"Performance")}</h2>
         <div className="grow" />
+        {base?<button className="fa-pin" onClick={()=>pin(null)}>{ru?"От":"From"} {fmt(base[0])} ×</button>:
+          pts.length>1&&<span className="fa-hint">{ru?"Клик · сравнить точки":"Click to compare points"}</span>}
         {onRange&&!!range&&<small className="muted">{t("Chart window only; the hand list keeps the full filtered sample.")}</small>}
         {onRange&&<label className="selectbox">
           <select
@@ -263,7 +272,15 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
         tabIndex={pts.length>1?0:undefined}
         role="group" aria-label={getLanguage()==="ru"?"График. Стрелки вправо и влево: значения по раздачам.":"Chart. Use left and right arrows to inspect data points."}
         onFocus={()=>{if(pts.length>1)setHover(pts.length-1);}} onBlur={()=>setHover(null)}
-        onKeyDown={e=>{if(pts.length<2)return;const next=e.key==="Home"?0:e.key==="End"?pts.length-1:e.key==="ArrowLeft"?Math.max(0,position-1):e.key==="ArrowRight"?Math.min(pts.length-1,position+1):undefined;if(next!==undefined){e.preventDefault();setHover(next);}else if(e.key==="Escape")setHover(null);}}
+        onClick={e=>{if(pts.length>1){
+          const box=e.currentTarget.getBoundingClientRect();
+          const i=nearest(start+span*Math.max(0,Math.min(1,(e.clientX-box.left)/Math.max(1,box.width))));
+          setHover(i);setOrigin(i);
+        }}}
+        onKeyDown={e=>{if(pts.length<2)return;
+          if(e.key==="Enter"||e.key===" "){e.preventDefault();setOrigin(position);return}
+          if(e.key==="Escape")pin(null);
+          const next=e.key==="Home"?0:e.key==="End"?pts.length-1:e.key==="ArrowLeft"?Math.max(0,position-1):e.key==="ArrowRight"?Math.min(pts.length-1,position+1):undefined;if(next!==undefined){e.preventDefault();setHover(next);}else if(e.key==="Escape")setHover(null);}}
         onPointerMove={e=>{if(pts.length>1){const r=e.currentTarget.getBoundingClientRect();setHover(nearest(start+span*Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width)))));}}}
         onPointerLeave={e=>{if(document.activeElement!==e.currentTarget)setHover(null);}}
       >
@@ -292,6 +309,10 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
           >
+            {net&&<><defs><linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
+              <stop stopColor={seriesColors.net} stopOpacity=".17"/><stop offset="1" stopColor={seriesColors.net} stopOpacity=".008"/>
+            </linearGradient></defs>
+            <path d={path(1)+" L100,100 L0,100 Z"} fill={"url(#"+fillId+")"} stroke="none"/></>}
             {[2, 1].map(
               (i) =>
                 (i === 1 ? net : ev && evAvailable) && (
@@ -314,6 +335,7 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
             {pending?t("Loading graph…"):t(monetary?"No confirmed financial results":"No hands in this selection")}
           </div>
         )}
+        {base&&<div className="fa-origin" style={{left:x(base[0])+"%"}}/>}
         {at && pts.length > 1 && (
           <div className="cross" style={{ left: x(at[0]) + "%" }}>
             <div
@@ -324,7 +346,12 @@ export function Chart({ data, units = "BB", extra=[], range, onRange, pending=fa
               {net && (
                 <div className={monetary?resultTone(at[1]):"positive"}>{t(monetary?"Profit":"Net")} {fmt(at[1], 2, true)} {units}</div>
               )}
-              {ev && <div style={{color:graphColors[2]}}>EV {fmt(at[2], 2, true)} {units}</div>}
+              {ev && evAvailable && <div style={{color:graphColors[2]}}>EV {fmt(at[2], 2, true)} {units}</div>}
+              {base&&<div className="fa-change">Δ {fmt(at[0]-base[0],0,true)} {t(monetary?"tournaments":"hands")}
+                {net&&<div>{t(monetary?"Profit":"Net")} {fmt(at[1]-base[1],2,true)} {units}</div>}
+                {ev&&evAvailable&&<div>EV {fmt(at[2]!-base[2]!,2,true)} {units}</div>}
+                {visible.map(line=><div key={line.name}>{t(line.name)} {fmt(line.points[position+offset]-line.points[anchor!.idx+offset],2,true)}</div>)}
+              </div>}
               {visible.map(line=><div key={line.name} style={{color:line.color}}>{t(line.name)} {fmt(line.points[position+offset],2,true)} {units}</div>)}
             </div>
             {[1, 2].map(
@@ -349,9 +376,11 @@ const names: Record<string, string> = {
 };
 const percent = (s: Stat) => (s.opps ? (100 * s.hits) / s.opps : 0);
 export function Stats({ data, open, openStat, stage="rush",leakQuery }: { data: Pick<Report, "stats" | "summary">; open?: () => void; openStat?:(stat:string)=>void;stage?:string;leakQuery?:object }) {
+  const [counts,showCounts]=useState(false);
   const entries = new Map(data.stats.map(x=>[x.stat,x]));
-  return <section className="panel stats">
-    <div className="panelhead"><h2>{t("Key stats")}</h2>{open&&<button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button>}</div>
+  return <section className="panel stats" data-counts={counts}>
+    <div className="panelhead"><h2>{t("Key stats")}</h2><button className="fa-count" onClick={()=>showCounts(!counts)} aria-pressed={counts}
+    title={getLanguage()==="ru"?"События / возможности":"Hits / opportunities"}>{counts?"%":"n/N"}</button>{open&&<button className="link ml-auto" onClick={open}>{t("View all")} <ArrowUpRight size={15}/></button>}</div>
     <div className="stat-summary-grid">
       {[["Preflop",stage==="rush"?["VPIP","PFR","RFI","Open push","3bet","Cold call","Steal","Fold vs Steal"]:["VPIP","PFR","RFI","Open push","Rejam","Call direct push","Call direct push · Cover","Call direct push · Covered"]],
         ["Postflop",stage==="final"?["Flop cbet","Turn cbet","River cbet","Check raise"]:["Flop cbet","Fold vs flop cbet","Flop donk","Check raise"]],
@@ -362,10 +391,11 @@ export function Stats({ data, open, openStat, stage="rush",leakQuery }: { data: 
             return <div className="stat-summary-row" key={key}>
               {openStat?<span className="stat-drill-name">{t(STATS[key]?.label??key)}</span>:
                 <Explain label={t(STATS[key]?.label??key)} help={frequencyHelp(key,row?.hits??0,row?.opps??0)}/>}
+              {row?.opps?<i className="fa-gauge" aria-hidden="true"><i style={{width:percent(row)+"%"}}/></i>:<i/>}
               {openStat?<button type="button" className="stat-drill-value" data-open-stat={key}
                 aria-label={t(STATS[key]?.label??key)+" · "+(row?.opps?frequency(percent(row)):data.summary.n?"∅":"—")+" · "+t("Stat Detail")}
                 data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}
-                disabled={!row?.opps&&!leakQuery} onClick={()=>openStat(key)}><strong>{row?.opps?frequency(percent(row)):data.summary.n?"∅":"—"}</strong><ArrowUpRight size={12} aria-hidden="true"/></button>
+                disabled={!row?.opps&&!leakQuery} onClick={()=>openStat(key)}><strong>{counts&&row?.opps?fmt(row.hits)+"/"+fmt(row.opps):row?.opps?frequency(percent(row)):data.summary.n?"∅":"—"}</strong><ArrowUpRight size={12} aria-hidden="true"/></button>
                 :<strong tabIndex={0} data-stat-tooltip={frequencyHelp(key,row?.hits??0,row?.opps??0)} {...leakCell(leakSource(key,leakQuery,[row?.hits??0,row?.opps??0]))}>{row?.opps?frequency(percent(row)):data.summary.n?"∅":"—"}</strong>}
 
             </div>;

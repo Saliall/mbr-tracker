@@ -11,7 +11,7 @@
   border-radius:inherit;
   z-index:-1;
 }
-.mx-fill > span { flex:none; background:#286dab }
+.mx-fill > span { flex:none; background:#226f5f }
 .mx-fill > [data-blocked=true],.night-matrix button[data-blocked=full] {
   background:repeating-linear-gradient(45deg,#524d65 0 4px,#313a4b 4px 8px);
 }
@@ -22,13 +22,13 @@
 :is(.uc-grid,.sl-matrix,.rl-matrix,.night-matrix) button:is(:hover,:focus-visible) {
   outline:2px solid #ecf8ff;outline-offset:-2px;z-index:2;
 }
-.sl-matrix button,.uc-grid button,.night-matrix.stat-matrix[data-matrix-kind=frequency] button.observed {background:#202d40}
-.sl-matrix button[data-state=empty] {background:#182335;border:1px dashed #35435a}
+.sl-matrix button,.uc-grid button,.night-matrix.stat-matrix[data-matrix-kind=frequency] button.observed {background:#21272b}
+.sl-matrix button[data-state=empty] {background:#161b1f;border:1px dashed #31393f}
 .night-matrix.stat-matrix button.unobserved {border-color:transparent;color:#788ba3;background:#101926}
 .night-matrix.stat-matrix button[data-frequency="0"] {border-color:#52657e}
 .uc-grid button[data-no-sample=true]:not(:has(.mx-fill)) {color:#8193ab;background:#131e30}
 .uc-grid button[data-no-sample=true]:has(.mx-fill) small {color:#d4ddeb}
 .uc-grid button[data-unassigned=true] {border:1px dashed #8a8396}
 .profile-matrix-legend i {display:flex;gap:2px}
-.profile-matrix-legend i b {flex:1;background:#202d40}
-.profile-matrix-legend i b:before {display:block;content:"";height:100%;background:#286dab;width:var(--sample)}
+.profile-matrix-legend i b {flex:1;background:#21272b}
+.profile-matrix-legend i b:before {display:block;content:"";height:100%;background:#226f5f;width:var(--sample)}
