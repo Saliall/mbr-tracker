@@ -17,6 +17,11 @@ export function RangeLibrary({ru,text,onLoad,valid,player,color}:{ru:boolean;pla
  async function action(payload:object,select=true){setBusy(true);setError("");setConfirm(false);
  try{const r=await call<Listing|"cancelled">("range_library",payload);if(r==="cancelled")return;setData(r);if(menu&&!r.folders.some(x=>x.id===menu.id)&&!r.ranges.some(x=>x.id===menu.id))setMenu(null);if(select&&r.created){setQuery("");setMenu(null);if(r.folders.some(x=>x.id===r.created)){setAt(r.created);setExpanded(v=>new Set([...v,at,r.created!]));setChosen(undefined)}else{setChosen(r.created);const e=r.ranges.find(x=>x.id===r.created);if(e){setAt(e.folder);setExpanded(v=>new Set([...v,e.folder]));setName(e.name)}}}else{if(!r.folders.some(x=>x.id===at))setAt("root");if(chosen&&!r.ranges.some(x=>x.id===chosen))setChosen(undefined)}}catch(e){setError(msg(e))}finally{setBusy(false)}}
  useEffect(()=>{if(open)void action({action:"list",legacy:legacy()},false)},[open]);
+ useEffect(()=>{
+   let stale=false;
+   void call<Listing>("range_library",{action:"list"}).then(r=>{if(!stale)setData(previous=>previous??r)},()=>{});
+   return ()=>{stale=true};
+ },[]);
  useEffect(()=>{if(!open)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!document.querySelector(".rl-workspace .rl-tool-shade,.rl-workspace .rl-snapshot")){
    e.preventDefault();
    if(menu){setMenu(null);setConfirm(false)}else setOpen(false)
@@ -53,6 +58,13 @@ export function RangeLibrary({ru,text,onLoad,valid,player,color}:{ru:boolean;pla
  const filtered=entries.filter(r=>(r.name+" "+path(r.folder)).toLowerCase().includes(query.trim().toLowerCase()));
  return <div className="rl-library">
  <button className="btn" aria-expanded={open} onClick={()=>{setOpen(!open);setMenu(null)}}>{open?"▾":"▸"} {tr("Range library","Библиотека")}</button>
+ {!!entries.length&&<select className="btn rl-quick-load" disabled={busy} aria-label={tr("Load saved range","Открыть сохранённый диапазон")}
+   value={loaded?.player===player&&loaded.text===text?loaded.id:""}
+   onChange={e=>{const r=entries.find(x=>x.id===e.target.value);if(r)void load(r)}}>
+   <option value="" disabled>{tr("Saved","Сохранённые")} → {player}</option>
+   {entries.map(r=><option key={r.id} value={r.id}>{r.name} · {path(r.folder)}</option>)}
+ </select>}
+ {!open&&error&&<small role="alert">{error}</small>}
  {open&&<div className="rl-lib-box">
  <div className="rl-pop-head"><strong>{tr("Saved ranges","Сохранённые диапазоны")}</strong><button className="btn" aria-label={tr("Close library","Закрыть библиотеку")} onClick={()=>{setOpen(false);setMenu(null)}}>×</button></div>
  <div className="rl-lib-toolbar rl-lib-destination"><span><i className="rl-player-mark" style={{background:color}}/>{tr("Load into","Загрузить в")} <strong>{player}</strong></span>

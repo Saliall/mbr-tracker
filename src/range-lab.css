@@ -100,3 +100,16 @@
 .rl-library .rl-lib-box{overflow:auto}
 .rl-lib-menu,.rl-lib-toolbar,.rl-lib-search,.rl-lib-status{flex-shrink:0}
 .rl-lib-list{min-height:76px}
+
+.rl-workspace [hidden]{display:none!important}
+.rl-detail .rl-empty-board{display:grid;align-content:center;justify-content:stretch;gap:10px;padding:4% 8%;text-align:center;height:100%;min-height:260px}
+.rl-detail .rl-empty-board .btn{min-height:34px}
+.rl-category span:before{content:"+";display:inline-block;width:16px;color:#bbcfdf}
+.rl-category[aria-pressed=true] span:before{content:"✓";color:#88f6d2}
+.rl-continue,.rl-line,.rl-locked{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px;flex-shrink:0}
+.rl-line,.rl-locked{border-top:1px solid #435469;padding-top:5px;color:#a6e4ff;justify-content:space-between}
+.rl-line span{color:#ffcb86}
+.rl-continue .btn,.rl-line .btn{font-size:12px;padding:4px 6px}
+.rl-continue .primary{flex:1}
+.rl-library .rl-quick-load{max-width:clamp(145px,19vw,335px);margin-left:5px}
+.rl-workspace[data-filtered=true] .rl-matrix button{cursor:zoom-in}

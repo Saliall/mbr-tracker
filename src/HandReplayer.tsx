@@ -288,7 +288,7 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
             {frame.event.amount !== null && " · " + amount(frame.event.amount)}
           </div>
           <div className="hr-events" ref={list} aria-label={t("Replay steps")}>
-            {(reportStat?data.frames.slice(0,index+1):data.frames).map((f, i) => {
+            {data.frames.map((f, i) => {
               const {kind, player, amount: delta} = f.event;
               const selected = i === index;
               return (

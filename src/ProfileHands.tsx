@@ -29,7 +29,7 @@ export function ProfileHands({matrix,holding,outcome,cache,openReplay,preview=fa
  const ru=useLanguage()==="ru";
  const [hidden,hide]=useState(false);
  const toggleLabel=hidden?(ru?"Показать действия и результаты":"Show actions and results"):(ru?"Скрыть действия и результаты":"Hide actions and results");
- const request={...historyRequest(matrix,holding,outcome,offset),cohort:!preview&&!hidden};
+ const request={...historyRequest(matrix,holding,outcome,offset),cohort:!preview};
  const response=usePopupQuery<HandPage>("explore",request,cache,preview?170:0);
  const page=response?.value;
  return <section className={"profile-hand-list"+(preview?" profile-preview-list":"")} data-profile-holding={holding} data-profile-outcome={outcome}>

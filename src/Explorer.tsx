@@ -75,7 +75,7 @@ export function History({query,openReplay,holding}:{query:object;holding?:string
   const [previousHolding,trackHolding]=useState(holding);
   if(previousHolding!==holding){trackHolding(holding);move(0);show("");}
   const scoped=holding?{...query,popup_scope:{...(query as {popup_scope?:object}).popup_scope,holding}}:query;
-  const request={...scoped,...advanced,seats:scopedSeats||advanced.seats,action:advanced.street?advanced.action:"",cohort:!masked&&(review||"cbet_filter" in query||"popup_scope" in query),page:true,offset,sort,descending,chips,search};
+  const request={...scoped,...advanced,seats:scopedSeats||advanced.seats,action:advanced.street?advanced.action:"",cohort:(review||"cbet_filter" in query||"popup_scope" in query),page:true,offset,sort,descending,chips,search};
   const localCount=Object.values(advanced).filter(Boolean).length;
   const impossibleBounds=[["net_min","net_max"],["ev_min","ev_max"],["delta_min","delta_max"]]
     .some(([lo,hi])=>advanced[lo]&&advanced[hi]&&Number(advanced[lo])>Number(advanced[hi]));
