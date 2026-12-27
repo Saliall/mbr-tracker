@@ -105,6 +105,9 @@ def seed_recovery(fixture):
 def exercise(app, window, page, destination, version, retained):
     from PySide6.QtCore import QTimer
 
+    def trace(message):
+        with open(destination+'.trace','a',encoding='utf-8') as f:
+            print(message,file=f)
     started = perf_counter()
     timer = QTimer(window)
     timer.setInterval(45)
@@ -113,6 +116,7 @@ def exercise(app, window, page, destination, version, retained):
     saved = False
 
     def stop():
+        trace(f'watchdog phase={phase}/{len(scripts)} saved={saved} busy={busy} visible={window.isVisible()} modal={bool(app.activeModalWidget())}')
         if not saved:
             timer.stop()
             Path(destination).write_text(json.dumps(dict(error="Qt scenario timeout", phase=phase)), encoding="utf-8")
@@ -123,6 +127,7 @@ def exercise(app, window, page, destination, version, retained):
         busy = False
         if not value:
             return
+        trace(f'phase {phase} ok')
         phase += 1
         if phase != len(scripts):
             return
@@ -131,7 +136,9 @@ def exercise(app, window, page, destination, version, retained):
                       imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, research_round_trip=True, profile_popup_round_trip=True, language_switched=True, integrated_labs_verified=("integrated-labs" in version), scenario_seconds=round(perf_counter()-started, 3))
         Path(destination).write_text(json.dumps(result), encoding="utf-8")
         saved = True
-        window.close()
+        trace('result written; requesting window close')
+        accepted=window.close()
+        trace(f'close returned {accepted}')
 
     scripts = [
         """(() => {
