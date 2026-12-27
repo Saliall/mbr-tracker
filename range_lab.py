@@ -73,7 +73,16 @@ def parse(text):
 def export(weights):
     parts=[]
     def item(key,w):
-        return key if w==1 else f'{key}:{w*100:.17g}'
+        if w==1:return key
+        # The strategy exchange format has six decimals in *percent*. Recover
+        # such decimals only if parsing them gives the identical binary weight.
+        units=round(w*100_000_000)
+        if (units/1_000_000)/100==w:
+            whole,frac=divmod(units,1_000_000)
+            pct=(f'{whole}.{frac:06d}'.rstrip('0').rstrip('.'))
+        else:
+            pct=f'{w*100:.17g}'
+        return f'{key}:{pct}'
     for cls,pairs in BY_CLASS.items():
         vals=[weights[p] for p in pairs]
         # Uniform classes compact; nonuniform classes explicit, no zero overrides necessary.

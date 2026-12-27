@@ -57,3 +57,10 @@ export function changeSlot(current:string[],index:number,next:string,blocked:str
 }
 
 export const matrixClasses=Array.from("AKQJT98765432",(a,i)=>Array.from("AKQJT98765432",(b,j)=>i===j?a+b:i<j?a+b+"s":b+a+"o")).flat();
+
+// If this binary weight came from a Strategy Lab unit, recover its exact decimal
+// only after checking that parsing it returns the identical Range Lab number.
+export function rangePercent(weight:number) {
+ const u=Math.round(weight*100_000_000),percent=u/1_000_000;
+ return String(percent/100===weight?percent:weight*100);
+}

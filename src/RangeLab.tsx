@@ -1,5 +1,5 @@
 import {Undo2,Redo2} from "lucide-react";
-import {cardInput,changeSlot,categoryRank,historyFor,editRange,stepRange,strokeWeight,exactHand,toggleCard,validSelection,matrixClasses as classes,type CardPickerKind} from "./rangeLabUI";
+import {rangePercent,cardInput,changeSlot,categoryRank,historyFor,editRange,stepRange,strokeWeight,exactHand,toggleCard,validSelection,matrixClasses as classes,type CardPickerKind} from "./rangeLabUI";
 import {RangeLibrary} from "./RangeLibrary";
 import {useEffect,useRef,useState} from "react";
 import {call,desktop} from "./data";
@@ -21,18 +21,19 @@ const local=(error:string,ru:boolean)=>{const s=error.replace(/^Error: /,"");ret
 const cards=(s:string)=>s.trim().split(/[,\s]+/).filter(Boolean);
 const fmt=(x:number|null|undefined,d=2)=>x==null?"—":x.toFixed(d);
 function Card({card}:{card:string}){return <span className={"rl-card suit-"+card[1]}>{card[0]}{symbols[card[1]]}</span>}
-export function RangeLab({context,close,initialRanges,onRangesChanged,sourceAction}:{sourceAction?:string;context?:LabSnapshot;close?:()=>void;initialRanges?:string[];onRangesChanged?:(r:string[])=>void}){
+export type ReplayRangeDraft={text:string;label?:string}[];
+export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,sourceAction}:{replayDraft?:ReplayRangeDraft;onReplayDraft?:(draft:ReplayRangeDraft)=>void;sourceAction?:string;context?:LabSnapshot;close?:()=>void;initialRanges?:string[]}){
  const ru=useLanguage()==="ru", tr=(e:string,r:string)=>ru?r:e, n=(s:string)=>ru?names[s]??s:en(s);
  const initialOpponents=context?.seats.filter(s=>s.name!=="Hero"&&!s.folded)??[];
- const [edits,setEdits]=useState(()=>(initialRanges??[context?.hero.length===2?context.hero.join(""):"",...Array(Math.max(1,initialOpponents.length)).fill("")]).map(historyFor));
+ const [edits,setEdits]=useState(()=>(replayDraft?.map(p=>p.text)??initialRanges??[context?.hero.length===2?context.hero.join(""):"",...Array(Math.max(1,initialOpponents.length)).fill("")]).map(historyFor));
  const ranges=edits.map(h=>h.text);
  const textEditing=useRef(false);
- const [labels,setLabels]=useState(()=>[context?.seats.find(s=>s.name==="Hero")?.position?"Hero · "+context.seats.find(s=>s.name==="Hero")!.position:"Hero",...initialOpponents.map(s=>s.position??s.name)]);
+ const [labels,setLabels]=useState(()=>(replayDraft?.map(p=>p.label))??[context?.seats.find(s=>s.name==="Hero")?.position?"Hero · "+context.seats.find(s=>s.name==="Hero")!.position:"Hero",...initialOpponents.map(s=>s.position??s.name)]);
  const [active,setActive]=useState(()=>!sourceAction&&exactHand(ranges[0]).length&&ranges[1]===""?1:0),[board,setBoard]=useState(context?.board.join(" ")??""),[dead,setDead]=useState("");
  const [brush,setBrush]=useState(100),[mode,setMode]=useState<"paint"|"erase">("paint"),[picked,setSelected]=useState(""),[peek,setPeek]=useState(""),[highlight,setHighlight]=useState("");
  const [criterion,setCriterion]=useState("chen"),[rankOpponent,setRankOpponent]=useState(1),[rankBusy,setRankBusy]=useState(false),[percent,setPercent]=useState(15),[samples,setSamples]=useState(20000),[picker,setPicker]=useState<CardPickerKind|null>(null);
  const [draft,setDraft]=useState<string[]>([]),[cardText,setCardText]=useState(""),[inspector,setInspector]=useState(false),[advanced,setAdvanced]=useState(false),[textOpen,setTextOpen]=useState(false),[statsTab,setStatsTab]=useState<"main"|"detail">("main"),[hover,setHover]=useState(""),[matchesOpen,setMatchesOpen]=useState(false),[snapshotOpen,setSnapshotOpen]=useState(false);
- useEffect(()=>{onRangesChanged?.([...ranges])},[edits]);
+ useEffect(()=>{onReplayDraft?.(edits.map((p,i)=>({text:p.text,label:labels[i]})))},[edits,labels]);
  const [d,setD]=useState<{key:string;data?:Dist;error?:string}>(),[eq,setEq]=useState<{key:string;data?:Eq;error?:string;preview?:boolean}>(),[busy,setBusy]=useState(false);
  const [auto,setAuto]=useState(true),[view,setView]=useState<"weights"|"equity"|"category">("weights");
  const controller=useRef<AbortController|null>(null);
@@ -108,7 +109,7 @@ export function RangeLab({context,close,initialRanges,onRangesChanged,sourceActi
  }
  function paint(cs:string[],value:number,rows=source,continuation=false){if(!rows)return false;const groups=new Set(cs);
   const next=rows.map(c=>({...c,weight:groups.has(c.cls)||groups.has(c.combo)?value:c.weight})),
-  text=next.filter(c=>c.weight>0).map(c=>c.combo+(c.weight===1?"":":"+String(c.weight*100))).join(",");
+  text=next.filter(c=>c.weight>0).map(c=>c.combo+(c.weight===1?"":":"+rangePercent(c.weight))).join(",");
   if(!rows.some((c,i)=>c.weight!==next[i].weight))return false;
   optimistic.current={key:payloadKey(text),combos:next};
   change(text,active,continuation);return true;
