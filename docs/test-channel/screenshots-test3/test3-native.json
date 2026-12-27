@@ -1,0 +1,26 @@
+{
+  "checks": [
+    "three distinct archived hands and independent web pages",
+    "three independent native HWNDs and tracker",
+    "independent timeline values",
+    "desktop-replay-1 correct visible board only",
+    "desktop-replay-1 known Hero cards",
+    "desktop-replay-2 correct visible board only",
+    "desktop-replay-2 known Hero cards",
+    "return preserves all timeline states",
+    "single preflop card strip",
+    "flop selection automatically commits",
+    "turn auto commits",
+    "river auto commits",
+    "immediate river replacement",
+    "global reset removes cards, categories, range and delayed equity",
+    "undo restores the exact filtered workspace",
+    "observed actual in-flight equity before reset",
+    "cancelled multiway equity never repopulates reset workspace",
+    "tracker navigation active with 3 native replayers",
+    "closing one leaves the others intact",
+    "closing tracker shuts all native windows cleanly"
+  ],
+  "seconds": 20.906999999999982,
+  "platform": "nt"
+}
