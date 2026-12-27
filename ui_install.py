@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 
-from ui_updates import UpdateError, file_digest, key
+from ui_updates import UpdateError, file_digest, compatible_versions
 
 
 def area_for(target):
@@ -63,7 +63,7 @@ def prepare(target,payload,old,new,digest):
     """Call only after user confirmation and after stopping new app requests."""
     target=Path(target).absolute()
     work=area_for(target)
-    if not key(old) or not key(new) or old==new or target.suffix.lower()!=".exe" or target.is_symlink():
+    if not compatible_versions(old,new) or old==new or target.suffix.lower()!=".exe" or target.is_symlink():
         raise UpdateError("metadata")
     work.mkdir(exist_ok=True)
     if work.is_symlink() or (work/"pending.json").exists():
@@ -90,7 +90,7 @@ def transaction(work):
     name=p.get("target")
     if (not isinstance(name,str) or not name.lower().endswith(".exe") or
         any(x in name for x in ('/', '\\', ':', '\x00')) or
-        area_for(work.parent/name)!=work or not key(p.get("old")) or not key(p.get("new"))):
+        area_for(work.parent/name)!=work or not compatible_versions(p.get("old"),p.get("new"))):
         raise UpdateError("journal")
     if not all(isinstance(p.get(k),str) and re.fullmatch(pattern,p[k])
                for k,pattern in (("token",r"[0-9a-f]{32}"),("old_sha",r"[0-9a-f]{64}"),("new_sha",r"[0-9a-f]{64}"))):

@@ -41,7 +41,7 @@ export default function UpdateSettings(){
     integrity:l("The file failed verification and was not installed.","Файл не прошёл проверку. Установка не началась."),
     space:l("Not enough disk space for the update and backup.","Недостаточно места для обновления и резервной копии."),
     permission:l("Cannot write beside the EXE. Move the app to a folder you can edit.","Нет доступа к папке EXE. Переместите приложение в папку, где можно записывать файлы."),
-    metadata:l("No compatible, verifiable Alpha release.","Нет совместимого релиза Alpha с контрольной суммой."),
+    metadata:l("No compatible, verifiable release.","Нет совместимого релиза с контрольной суммой."),
     not_ready:l("Download and verify the update first.","Сначала скачайте обновление и дождитесь проверки."),
     disabled:l("Updates require the packaged Windows EXE.","Обновления доступны в собранном Windows EXE."),
   };
@@ -53,8 +53,8 @@ export default function UpdateSettings(){
     }catch{setFault("unknown");}
   }
   const status:Record<string,string>={
-    checking:l("Checking the Alpha channel…","Проверяю канал Alpha…"),
-    current:l("No newer Alpha version.","Новой версии Alpha нет."),
+    checking:l("Checking for updates…","Проверяю обновления…"),
+    current:l("No newer version on this channel.","Новой версии в этом канале нет."),
     downloading:l("Downloading and verifying…","Скачиваю и проверяю…"),
     ready:l("Verified. Ready to install.","Файл проверен. Можно установить."),
     installing:l("Preparing restart. Keep this window open.","Готовлю перезапуск. Не закрывайте окно."),
@@ -64,7 +64,7 @@ export default function UpdateSettings(){
     <Download />
     <div>
       <h2>{l("Application updates","Обновления приложения")}</h2>
-      <p>{l("Current","Текущая")}: {value?.current??engine.ui} · {l("Channel","Канал")}: {value?.channel==="Manual"?l("Manual","Вручную"):(value?.channel??"…")}
+      <p>{l("Current","Текущая")}: {value?.current??engine.ui} · {l("Channel","Канал")}: {value?.channel==="Manual"?l("Manual","Вручную"):(value?.channel==="Test"?l("Test","Тестовый"):(value?.channel??"…"))}
         {value?.available&&" · "+l("Available","Доступна")+": "+value.available}</p>
       {value?.enabled===false&&<p>{value.channel==="Manual"?errors.manual_channel:errors.disabled}</p>}
       {statusFault&&<div className="update-status-error" role="alert">

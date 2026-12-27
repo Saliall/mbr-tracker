@@ -1,4 +1,4 @@
-"""Public GitHub Alpha feed, scoped to the Qt/Windows product."""
+"""Public GitHub feeds, scoped to separate Qt/Windows release channels."""
 from dataclasses import dataclass
 import hashlib
 from http.client import HTTPException
@@ -15,9 +15,12 @@ REPO = "Saliall/mbr-tracker"
 EXE = "MBRTrackerUI.exe"
 PREFIX = "mbr-ui-v"
 FEED = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
+TEST_FEED = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 MAX_ASSET = 600 * 1024**2
 HOSTS = {"api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
-CHANNELS = {"alpha": re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)(?:\.([1-9][0-9]*))?")}
+CHANNELS = {"alpha": re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)(?:\.([1-9][0-9]*))?"),
+            "test": re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.([1-9][0-9]*)-test\.([1-9][0-9]*)")}
+RELEASE_NAMES = {"alpha": (PREFIX, EXE), "test": ("mbr-ui-test-v", "MBRTrackerTest.exe")}
 
 
 class UpdateError(RuntimeError):
@@ -39,31 +42,46 @@ def key(version, channel="alpha"):
     return tuple(int(x or 0) for x in m.groups()) if m else None
 
 
+def channel_for(version):
+    return next((channel for channel in CHANNELS if key(version, channel) is not None), None)
+
+
+def compatible_versions(old, new):
+    channel = channel_for(old)
+    return channel is not None and channel == channel_for(new)
+
+
+def asset_url(version, channel):
+    prefix, name = RELEASE_NAMES[channel]
+    return f"https://github.com/{REPO}/releases/download/{prefix}{version}/{name}"
+
+
 def select_release(data, current, channel="alpha"):
     cv = key(current,channel)
     if cv is None or not isinstance(data,list):
         raise UpdateError("metadata")
     choices = []
+    prefix, exe = RELEASE_NAMES[channel]
     for row in data:
         if not isinstance(row,dict) or row.get("draft") is not False or row.get("prerelease") is not True:
             continue
         tag = row.get("tag_name")
-        if not isinstance(tag,str) or not tag.startswith(PREFIX):
+        if not isinstance(tag,str) or not tag.startswith(prefix):
             continue
-        version = tag[len(PREFIX):]
+        version = tag[len(prefix):]
         v = key(version,channel)
         if not v or v<=cv:
             continue
         assets = row.get("assets")
         if not isinstance(assets,list):
             continue
-        matching = [a for a in assets if isinstance(a,dict) and a.get("name")==EXE]
+        matching = [a for a in assets if isinstance(a,dict) and a.get("name")==exe]
         if len(matching)!=1:
             continue
         asset=matching[0]
         size=asset.get("size")
         digest=asset.get("digest")
-        expected=f"https://github.com/{REPO}/releases/download/{tag}/{EXE}"
+        expected=asset_url(version,channel)
         if (asset.get("browser_download_url")!=expected or type(size) is not int or
             not 2 <= size <= MAX_ASSET or asset.get("state")!="uploaded" or
             not isinstance(digest,str) or not re.fullmatch(r"sha256:[0-9a-f]{64}",digest)):
@@ -93,21 +111,23 @@ class StrictRedirect(HTTPRedirectHandler):
 
 def open_https(url):
     # Metadata cannot be redirected from the GitHub API to a different source.
-    hosts={"api.github.com"} if url==FEED else HOSTS-{"api.github.com"}
+    metadata=url in (FEED,TEST_FEED)
+    hosts={"api.github.com"} if metadata else HOSTS-{"api.github.com"}
     if not trusted_url(url,hosts):
         raise UpdateError("source")
     headers={"User-Agent":"MBRTrackerUI-Alpha-Updater",
-             "Accept":"application/vnd.github+json" if url==FEED else "application/octet-stream"}
+             "Accept":"application/vnd.github+json" if metadata else "application/octet-stream"}
     return build_opener(StrictRedirect(hosts)).open(Request(url,headers=headers),timeout=10)
 
 
-def check(current, *, opener=open_https):
+def check(current, *, opener=open_https, channel="alpha"):
     try:
-        with opener(FEED) as response:
-            data=response.read(1024**2+1)
-        if len(data)>1024**2:
+        limit=4*1024**2 if channel=="test" else 1024**2
+        with opener(TEST_FEED if channel=="test" else FEED) as response:
+            data=response.read(limit+1)
+        if len(data)>limit:
             raise UpdateError("metadata")
-        return select_release(json.loads(data),current)
+        return select_release(json.loads(data),current,channel)
     except (OSError,HTTPException) as exc:
         # Even a public API can be offline, rate-limited, or become private.
         raise UpdateError("network") from exc
@@ -120,10 +140,10 @@ def file_digest(path):
         return hashlib.file_digest(f,"sha256").hexdigest()
 
 
-def download(release, directory, emit=lambda event:None, *, opener=open_https, cancelled=lambda:False):
-    if (not key(release.version) or not re.fullmatch(r"[a-f0-9]{64}",release.digest) or
+def download(release, directory, emit=lambda event:None, *, opener=open_https, cancelled=lambda:False, channel="alpha"):
+    if (not key(release.version,channel) or not re.fullmatch(r"[a-f0-9]{64}",release.digest) or
         not 2<=release.size<=MAX_ASSET or
-        release.url!=f"https://github.com/{REPO}/releases/download/{PREFIX}{release.version}/{EXE}"):
+        release.url!=asset_url(release.version,channel)):
         raise UpdateError("metadata")
     directory=Path(directory)
     temporary=None
