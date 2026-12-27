@@ -113,3 +113,61 @@
   .events .group button{padding:0 4px;font-size:.765rem}.transport input{width:35%}
 }
 @media(max-width:390px){.handrow svg{display:none}.ptitle .note{border:none;padding:3px}.handrow .cards+.cards .card{font-size:.58rem}.metrics>div{padding-left:6px}.metrics small{font-size:.675rem}.matrix button{font-size:2.88cqw}}
+/* A complete study step should fit on a 768p notebook. */
+@media(min-width:961px) and (max-height:820px){
+  :root{--bar:68px}
+  .tabs>*{height:56px}
+  #panel{padding:18px 26px}
+  .ptop{margin-bottom:13px;min-height:32px}
+  .ptop h3{font-size:1.43rem}
+  .metrics{padding:15px 0}
+  .metrics strong{font-size:1.38rem}
+  .block{padding:12px 16px}
+  .coach{padding:11px 26px}
+  .labtop{padding:9px 0}
+  .labcols,.strategy{margin-top:12px}
+  .labcols .matrix button,.mixgrid .matrix button{aspect-ratio:1.39}
+  .labcols .matrix,.mixgrid .matrix{max-width:480px}
+  .labtitle,.labcols .labtitle{margin-bottom:8px}
+  .labside .hint,.labcols .hint{font-size:.77rem;margin-top:8px}
+  .labcols .eqhead strong{font-size:1.65rem}
+  .labside .editor{padding-top:10px;margin-top:10px}
+  .labside .choices{margin-top:8px;max-height:94px}
+  .catlist button{padding:8px 0}
+  .strategy{padding-top:14px}
+  .mini-grid{max-width:384px}
+  .mini-grid .matrix button{aspect-ratio:1.35}
+  .chart:has(.mini-grid){padding-block:10px}.mini-grid{margin-top:8px}
+}
+@media(min-width:961px) and (max-width:1250px){
+  .labcols .matrix button,.mixgrid .matrix button{aspect-ratio:1.09}
+}
+@media(max-width:760px){
+  .tabs{position:sticky;top:calc(var(--bar) - 1px);z-index:5;background:#0f1316f7;border-radius:15px 15px 0 0}
+  .tabs>*{font-size:clamp(.65rem,2.77vw,.8rem);min-width:0;gap:6px;line-height:1.1}
+  .tabs button:nth-child(4){flex:1.15}
+  .tabs button:nth-child(5){flex:.85}
+  .matrix button{font-size:clamp(.545rem,3.21cqw,.87rem);letter-spacing:-.07em}
+  .booklist button{display:flex;flex-direction:column;gap:2px;line-height:1.32}
+  .booklist button span{font-size:.77rem}
+  .group button,.answers button{min-height:35px}
+  .eventlog{scroll-padding-block:0}
+  .labtop .group,.field button,.deck button,.subbtn,.handrow,.matrix button,.group button,.qa summary,.transport button,.answers button,.coach button,.freq,input[type=range]{scroll-margin-top:78px}
+  #studio{scroll-margin-top:1px}
+  .labtitle{margin-bottom:9px}
+}
+@media(max-width:355px){
+  .tabs button span{font-size:.62rem}
+  .tabs{padding-inline:1px}
+  .labtop .card{font-size:.66rem}
+  .labtop .group button{font-size:.72rem;padding:0 6px}
+  .metrics small{font-size:.66rem}
+  .seat{min-width:55px;padding:4px 3px}
+  .card.big,.blank{font-size:.71rem}
+  .seat .card{font-size:.68rem}
+  .seat{font-size:.71rem}
+  .handrow .cards+.cards .card{width:1.9em}
+  .weightline{gap:4px}
+  .ptop .note{font-size:.7rem;flex-shrink:0}
+  .ptop h3{font-size:1.08rem}
+}

@@ -116,3 +116,6 @@
   .trainer{padding:15px 0 0}.answers{gap:8px;margin-top:19px}.answers button{font-size:.93rem;height:46px}.hole{padding:30px 0}.hole .card.big{font-size:1.97rem}
   .feedback>svg{width:34px;height:34px;margin-bottom:2px}.feedback p{margin:12px 0}
 }
+.booklist button{gap:5px;flex-wrap:wrap}
+.booklist button i{font-style:normal}.booklist button svg{margin-right:3px}
+@media(max-width:760px){.booklist button i{display:none}.booklist button{gap:2px}}

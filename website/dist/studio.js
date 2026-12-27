@@ -9,7 +9,7 @@ const card=(i,large=false)=>`<span aria-label="${face(i)}" class="card s${i%4} $
 const hand=(ids,large=false)=>`<span class="cards">${ids.map(i=>card(i,large)).join('')}</span>`;
 const levels=()=>[tr('Префлоп','Preflop'),tr('Флоп','Flop'),tr('Тёрн','Turn'),tr('Ривер','River'),tr('Вскрытие','Showdown')];
 const made=()=>lang==='ru'?['Старшая карта','Пара','Две пары','Тройка','Стрит','Флеш','Фулл-хаус','Каре','Стрит-флеш']:['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Quads','Straight flush'];
-const spots=()=>[tr('Обзор сессий','Session overview'),tr('Повтор раздачи','Hand replay'),tr('Диапазон BTN','BTN range'),tr('Защита блайнда','Blind defence'),tr('Решение на BB','Play the big blind')];
+const spots=()=>[tr('Обзор сессий','Session overview'),tr('Повтор раздачи','Hand replay'),tr('Диапазон BTN','BTN range'),tr('Защита блайнда','Blind defence'),tr('Решение на BB','Big blind drill')];
 const coaches=()=>lang==='ru'?[
  'Выберите раздачу из списка или найдите стартовую руку в матрице.',
  'Проиграйте раздачу по улицам. Перенесите карты и открытый борд в Range Lab.',
@@ -48,7 +48,8 @@ function grid(action,config){
 }
 function chart(data){
   let a=data.line,hi=Math.max(...a),lo=Math.min(...a),dif=hi-lo||1;
-  let points=a.map((v,i)=>[632*i/(a.length-1),9+178*(hi-v)/dif]);
+  let points=[[0,9+178*hi/dif]];
+  data.days.forEach((xs,day)=>xs.forEach((v,j)=>points.push([632*(day+(j+1)/xs.length)/days,9+178*(hi-data.series[day]-v)/dif])));
   let d=points.map(([x,y])=>x.toFixed(1)+' '+y.toFixed(1)).join('L');
   return `<div class="plot">
     <div class="axis">${[hi,(hi+lo)/2,lo].map(v=>`<span>${money(Math.round(v)).replace('+','')}</span>`).join('')}</div>
@@ -76,7 +77,7 @@ function graphEvents(){
 }
 function tracker(){
   const d=stats(days);
-  const items=[[tr('Раздачи','Hands'),fmt(d.n,0)],[tr('Чистый результат','Net profit'),money(d.profit)],['ROI',signed(d.roi)+'%'],['VPIP',pc(d.vp)],['PFR',pc(d.pfr)],['3-Bet',pc(d.three)]];
+  const items=[[tr('Раздачи','Hands'),fmt(d.n,0)],[tr('Прибыль','Net profit'),money(d.profit)],['ROI',signed(d.roi)+'%'],['VPIP',pc(d.vp)],['PFR',pc(d.pfr)],['3-Bet',pc(d.three)]];
   const mx=Math.max(...Object.values(d.keys));
   const options=sample.includes(spot)?sample:[spot,...sample.slice(0,4)];
   return `<div class="metrics">${items.map(([t,v],i)=>`<div><small>${t}</small><strong class="${i===1||i===2?d.profit>=0?'up':'negative':''}">${v}</strong></div>`).join('')}</div>
@@ -108,19 +109,19 @@ function replayer(){
       <input type="range" min="0" max="${states.length-1}" value="${step}" id="scrub" aria-label="${tr('Событие','Event')}"><small>${step+1} / ${states.length}</small>
     </div></div>
     <div class="events block">${group([0,1,2,3],Math.min(s.street,3),'street',i=>levels()[i])}
-      <div class="eventlog">${states.map((f,i)=>`<button data-do="event" data-value="${i}" aria-current="${step===i}" ${i>step?'class="future"':''}>${eventLabel(f)}</button>`).join('')}</div>
+      <div class="eventlog">${states.map((f,i)=>`<button data-do="event" data-value="${i}" aria-current="${step===i}" ${i>step?'class="future"':''}>${i===states.length-1&&!up?levels()[4]:eventLabel(f)}</button>`).join('')}</div>
       <div class="readout"><small>${levels()[s.street]}</small><b>${eventLabel(s)}</b>${up?`<span>Hero · ${made()[Math.floor(score(spot.hero.concat(spot.board))/BASE)]} · ${signed(sampleResult(spot))} BB</span>`:''}</div>
     </div></div>`
 }
 function stop(){if(timer)clearInterval(timer);timer=null}
 function replayFrame(){
   if(step>=timeline(spot).length-1)stop();
-  const old=$('#scrub');let focus=document.activeElement?.dataset.do;
+  const old=$('#scrub');let focus=document.activeElement?.dataset.do, focusValue=document.activeElement?.dataset.value;
   if(old){old.replaceWith(document.createElement('span'));$('#panel .replayer').outerHTML=replayer();$('#scrub').replaceWith(old);old.value=step}
   else render();
   const active=$('.eventlog [aria-current=true]'),l=$('.eventlog');
   if(active)l.scrollTop=active.offsetTop-l.clientHeight/2+17;
-  if(focus)$('#panel [data-do="'+focus+'"]')?.focus({preventScroll:true})
+  if(focus)$$('#panel [data-do]').find(b=>b.dataset.do===focus&&b.dataset.value===focusValue)?.focus({preventScroll:true})
 }
 function review(s){stop();spot=s;step=0;syncSpot();go(1)}
 function go(to,scroll=true){

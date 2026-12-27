@@ -2,14 +2,14 @@
 let lab,dist,editing=0,strategyKey,book=0,act=0,drill;
 const rr=()=>lab.board.slice(0,lab.n);
 function resetRange(n=3){
-  lab={hero:spot.hero.slice(),board:spot.board.slice(),n,filters:[],weights:newWeights(),key:'KQs',weight:75};
+  lab={hero:spot.hero.slice(),board:spot.board.slice(),n,filters:[],weights:newWeights(),key:'KQs',weight:100};
 }
 function syncSpot(){resetRange();syncStrategy()}
 function syncStrategy(){
   book=0;strategyKey=handKey(...lab.hero);act=0;startDrill()
 }
 const category=k=>k==='fd'?tr('Флеш-дро','Flush draw'):k==='sd'?tr('Стрит-дро','Straight draw'):made()[+k[1]];
-const roleLabel=()=>tr('Ваши карты','Your cards');
+
 function selectCards(array,offset){
   return `<div class="cards">${array.map((c,i)=>`<button data-do="pick" data-value="${i+offset}" aria-label="${tr('Заменить','Change')} ${face(c)}">${card(c)}</button>`).join('')}</div>`
 }
@@ -34,6 +34,7 @@ function rangeView(){
   dist=distribution(lab.hero,rr(),lab.weights,lab.filters);
   let eq=equity(lab.hero,rr(),dist),sel=dist.by[lab.key],h=eq?.pct||0;
   const list=Object.keys(dist.cats).sort((a,b)=>a.localeCompare(b));
+  if(!sel.choices.length&&dist.items.length){lab.key=handKey(...dist.items[0].pair);sel=dist.by[lab.key];lab.weight=lab.weights[dist.items[0].id]}
   const pct=dist.total/((dist.pool.length-1)*dist.pool.length/2)*100;
   const atStreet=levels()[lab.n-2];
   return `<div class="labtop">
@@ -133,7 +134,7 @@ function strategyView(){
   const m=books[book][strategyKey];
   return `<div class="strategy">
     <div class="booklist"><div class="labtitle"><b>${tr('Библиотека','Library')}</b></div>
-      ${libraries.map((l,i)=>`<button data-do="book" data-value="${i}" aria-pressed="${i===book}">${ico('layers',17)}${l}</button>`).join('')}
+      ${libraries.map((l,i)=>`<button data-do="book" data-value="${i}" aria-pressed="${i===book}">${ico('layers',17)}${l.split(' · ').map(part=>'<span>'+part+'</span>').join(' <i>·</i> ')}</button>`).join('')}
       <p class="hint">${tr('Учебные стратегии. Изменения действуют до перезагрузки.','Example strategies. Changes last until the page reloads.')}</p>
     </div>
     <div class="mixgrid"><div class="labtitle"><b>${libraries[book]}</b><small>${tr('Префлоп','Preflop')}</small></div>
@@ -146,8 +147,8 @@ function strategyView(){
       <label class="frlabel" for="freq">${tr('Частота','Frequency')} · ${actionNames()[act]}</label>
       <input id="freq" type="range" min="0" max="100" step="1" style="accent-color:${colors[act]}" value="${m[act]}">
       <div class="fractions">${[0,25,50,75,100].map(n=>`<button data-do="set" data-value="${n}">${n}%</button>`).join('')}</div>
-      <p class="hint">${tr('Остаток распределяется между другими действиями пропорционально их весу.','The remaining frequency is split in proportion to the other two weights.')}</p>
-      <button class="subbtn" data-do="default">${ico('undo',15)}${tr('Восстановить','Restore')} ${strategyKey}</button>
+      <p class="hint">${tr('При изменении частоты остальные веса пересчитываются до суммы 100%.','The other weights adjust to keep the total at 100%.')}</p>
+      <button class="subbtn" data-do="default">${ico('undo',15)}${tr('Вернуть микс','Restore')} ${strategyKey}</button>
     </div>
   </div>`
 }

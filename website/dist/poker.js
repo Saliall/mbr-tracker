@@ -77,7 +77,7 @@ function spotFor(k){
 }
 // 5-handed BB vs BTN. Each change in chips has an equal opposite entry in the pot.
 function timeline(spot){
-  let stacks=[25,25,25,25,25],pot=0,street=0,out=[],states=[],active=0;
+  let stacks=[25,25,25,25,25],pot=0,street=0,out=[],states=[];
   const pay=(i,v)=>{stacks[i]-=v;pot+=v};
   const save=(i,key,amt='')=>{states.push({stacks:stacks.slice(),out:out.slice(),i,key,amt,pot,street})};
   const act=(i,key,v=0)=>{pay(i,v);if(key==='fold')out.push(i);save(i,key,v||'')};
@@ -96,7 +96,7 @@ function timeline(spot){
 function sampleResult(spot){return +(timeline(spot).at(-1).stacks[4]-25).toFixed(1)}
 // A deterministic synthetic ledger, independent of the desktop archive.
 function records(){
-  let r=randomSeed(1955),arr=[],cash=0,pre=0,three=0;
+  let r=randomSeed(1955),arr=[];
   for(let d=0;d<90;d++){
     let day={d,intra:[],hands:0,profit:0,vpip:0,pfr:0,three:0,opp:0,keys:{}};
     const tournaments=23+Math.floor(r()*22);
@@ -125,7 +125,7 @@ function stats(days){
     for(let k in row.keys)keys[k]=(keys[k]||0)+row.keys[k];
     line.push(...row.intra.map(v=>series.at(-1)+v));series.push(series.at(-1)+row.profit)
   }
-  return {keys,series,line,n:sum('hands'),profit:sum('profit'),roi:100*sum('profit')/sum('buyins'),vp:100*sum('vpip')/sum('hands'),pfr:100*sum('pfr')/sum('hands'),three:100*sum('three')/sum('opp')}
+  return {keys,series,line,days:rows.map(r=>r.intra),n:sum('hands'),profit:sum('profit'),roi:100*sum('profit')/sum('buyins'),vp:100*sum('vpip')/sum('hands'),pfr:100*sum('pfr')/sum('hands'),three:100*sum('three')/sum('opp')}
 }
 function strength(k){
   let a=ranks.indexOf(k[0]),b=ranks.indexOf(k[1]);
