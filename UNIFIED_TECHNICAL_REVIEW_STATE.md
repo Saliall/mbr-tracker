@@ -27,4 +27,11 @@
 - Итоговый исполняемый кандидат 7f3b43e77aa30acc4525ca74adda850f75edbf47; [Windows CI](https://github.com/Saliall/mbr-tracker/actions/runs/52058713920) запущен. Документация после сборочного SHA не меняет код.
 - На объединённом коде нативный Linux Qt: unified platform PASS; trainer race, fold, sizes PASS; context, matrix, transfer PASS; 200 spots/200 answers через WebChannel, SQLite, JS PASS; замедленное реальное открытие библиотеки PASS 5,068 с. tsc/Vite, Node 62, Python targeted 53 PASS.
 - Стабильная ветка 85c64315, integrated-labs 9c0934e, astra-unified-platform c33d61c не изменены; astra-final-ux развивается независимо. Изменений CSS нет.
-- Windows финального кандидата: результат ожидается.
+- Windows финального кандидата: SUCCESS, все этапы CI завершены, артефакт опубликован.
+
+## Итоговая независимая техническая приёмка
+
+- Шесть направлений завершены, шесть полных Markdown-отчётов сохранены в docs/unified-technical-review. Все существенные изменения объединены только в технической ветке; визуальная ветка не объединялась.
+- Build source 7f3b43e77aa30acc4525ca74adda850f75edbf47; [Windows job](https://github.com/Saliall/mbr-tracker/actions/runs/52058713920/job/160966480415) SUCCESS: TypeScript, Vite, 60 UI +2 transport JS, 39 прежних целевых unittest и 12 новых pytest, native Windows Qt trainer race/fold/sizes, transfer, slow library, unified platform, context, matrix, large session (200/200) PASS. Упакованный EXE: реальные встроенные ресурсы, WebChannel, 66 фаз, 4,906 с, штатное закрытие. Исходный timeout воспроизведён на старом EXE без искусственной задержки; защита архива не отключалась.
+- [Windows x64 ZIP](https://github.com/Saliall/mbr-tracker/actions/runs/52058713920/artifacts/17955592219), 226542688 bytes, GitHub artifact SHA256 7e135db6605af932789557ffabb5d7aca7b1530a715d8ad4065a815dfff92b0b; EXE MBRTrackerTechnicalReview.exe SHA256 8a0163a48236c55c36dd974f47c70f303719d7dc289f08ed6829980dd5d74f54. Версия в интерфейсе оставлена 0.3.0-beta.1-ux.integrated-labs.1; точный идентификатор — SHA и имя отдельного EXE. [Синтетическое доказательство фаз](https://github.com/Saliall/mbr-tracker/actions/runs/52058713920/artifacts/17956065379). Артефакты доступны до 2027-02-25, может требоваться GitHub login.
+- Ограничения: доказательства на синтетике и Windows hosted runner, не пользовательское железо, не бессрочная гарантия отсутствия ошибок. Математическое ядро ранее проверенное не аудировано заново; нет слияния со стабильной или development/astra-final-ux.
