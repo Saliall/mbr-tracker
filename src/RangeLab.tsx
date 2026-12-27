@@ -1,7 +1,7 @@
 import {filtered,compatible,matches,passing,freeze,type Line} from "./continuation";
 import { MatrixFill } from "./MatrixFill";
 import {Undo2,Redo2} from "lucide-react";
-import {rangePercent,cardInput,changeSlot,categoryRank,historyFor,editRange,stepRange,strokeWeight,exactHand,toggleCard,validSelection,matrixClasses as classes,type CardPickerKind} from "./rangeLabUI";
+import {rangePercent,cardInput,changeSlot,categoryRank,historyFor,editRange,stepRange,strokeWeight,exactHand,toggleCard,validSelection,completedPick,matrixClasses as classes,type CardPickerKind} from "./rangeLabUI";
 import {RangeLibrary} from "./RangeLibrary";
 import {useEffect,useRef,useState} from "react";
 import {call,desktop} from "./data";
@@ -44,6 +44,24 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
  const drag=useRef<{combos:Combo[];classes:Set<string>;value:number;changed:boolean}|null>(null);
  const [line,setLine]=useState<Line>();
  const [all,setAll]=useState(false);
+ const [undoReset,setUndoReset]=useState<{edits:typeof edits;labels:typeof labels;active:number;board:string;dead:string;line:Line|undefined;all:boolean;view:typeof view;highlight:string;picked:string;peek:string;rankOpponent:number}|null>(null);
+ const generation=useRef(0), [epoch,setEpoch]=useState(0), rankController=useRef<AbortController|null>(null);
+ const [anchor,setAnchor]=useState({left:8,top:100});
+ function invalidate(){
+   generation.current++;setEpoch(generation.current);stop();rankController.current?.abort();setRankBusy(false);
+   optimistic.current=undefined;drag.current=null;cache.current.clear();setD(undefined);setEq(undefined);
+   setPicker(null);setInspector(false);setTextOpen(false);setMatchesOpen(false);setSnapshotOpen(false);setHover("");
+ }
+ function resetWorkspace(){
+   setUndoReset({edits,labels,active,board,dead,line,all,view,highlight,picked,peek,rankOpponent});
+   invalidate();setEdits([historyFor(""),historyFor("")]);setLabels(["Hero"]);setActive(0);
+   setBoard("");setDead("");setLine(undefined);setAll(false);setView("weights");setHighlight("");setSelected("");setPeek("");setRankOpponent(1);
+ }
+ function restoreWorkspace(){
+   if(!undoReset)return;
+   invalidate();const u=undoReset;setEdits(u.edits);setLabels(u.labels);setActive(u.active);setBoard(u.board);setDead(u.dead);
+   setLine(u.line);setAll(u.all);setView(u.view);setHighlight(u.highlight);setSelected(u.picked);setPeek(u.peek);setRankOpponent(u.rankOpponent);setUndoReset(null);
+ }
  const contextKey=JSON.stringify([ranges,dead]);
  const live=line&&compatible(line,cards(board),contextKey);
  const locked=live&&line.enabled&&line.player===active;
@@ -58,7 +76,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
  const comboEquity=new Map(result?.players[active]?.combos.map(c=>[c.combo,c])??[]);
  const displayCells:Dist["classes"]=dist?.classes??{};
  if(!dist&&source)for(const c of source){const t=displayCells[c.cls]??={original:0,available:0,legal:0};t.original+=c.weight;if(c.available){t.available+=c.weight;t.legal++}}
- useEffect(()=>{const c=new AbortController();const timer=setTimeout(()=>void call<Dist>("range_lab",JSON.parse(key),c.signal).then(data=>{if(!c.signal.aborted)setD({key,data})},error=>{if(!c.signal.aborted)setD({key,error:String(error)})}),60);return()=>{clearTimeout(timer);c.abort()}},[key]);
+ useEffect(()=>{const c=new AbortController();const g=generation.current;const timer=setTimeout(()=>void call<Dist>("range_lab",JSON.parse(key),c.signal).then(data=>{if(!c.signal.aborted&&generation.current===g)setD({key,data})},error=>{if(!c.signal.aborted&&generation.current===g)setD({key,error:String(error)})}),60);return()=>{clearTimeout(timer);c.abort()}},[key,epoch]);
  function stop(){seq.current++;controller.current?.abort();setBusy(false)}
  const validInput=ranges.every(r=>r.trim())&&[0,3,4,5].includes(cards(board).length)&&Number.isInteger(samples)&&samples>=1000&&samples<=200000;
  async function request(amount:number,id:number):Promise<Eq|undefined>{
@@ -81,7 +99,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
      if(first?.method==="Monte Carlo"&&samples>5000&&seq.current===id)refine=setTimeout(()=>{if(seq.current===id)void request(samples,id)},250);
    },140);
    return()=>{clearTimeout(timer);if(refine)clearTimeout(refine);if(seq.current===id){seq.current++;controller.current?.abort()}}
- },[equityKey,auto]);
+ },[equityKey,auto,epoch]);
  function change(text:string,index=active,continuation=false){
    setEdits(v=>v.map((h,i)=>i===index?editRange(h,text,continuation):h));
  }
@@ -124,12 +142,15 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
   change(text,active,continuation);return true;
  }
  async function run(){stop();const id=++seq.current;void request(samples,id)}
- async function setTop(){setRankBusy(true);try{const opposing=rankOpponent===active?ranges.find((_,i)=>i!==active)??"":ranges[rankOpponent]??"";const value=await call<string>("range_lab_rank",{criterion,percent,opponent:opposing,token:"rank-"+Date.now()});if(currentKey.current===key)assign(value);}catch(e){setD({key,error:String(e)})}finally{setRankBusy(false)}}
- async function compact(){try{const value=await call<string>("range_lab",{action:"normalize",range:ranges[active]});if(currentKey.current===key)assign(value)}catch(e){setD({key,error:String(e)})}}
+ async function setTop(){const g=generation.current;rankController.current?.abort();const ctrl=new AbortController();rankController.current=ctrl;setRankBusy(true);try{const opposing=rankOpponent===active?ranges.find((_,i)=>i!==active)??"":ranges[rankOpponent]??"";const value=await call<string>("range_lab_rank",{criterion,percent,opponent:opposing,token:"rank-"+Date.now()},ctrl.signal);if(generation.current===g&&currentKey.current===key)assign(value);}catch(e){if(!ctrl.signal.aborted&&generation.current===g)setD({key,error:String(e)})}finally{if(generation.current===g)setRankBusy(false)}}
+ async function compact(){const g=generation.current;try{const value=await call<string>("range_lab",{action:"normalize",range:ranges[active]});if(generation.current===g&&currentKey.current===key)assign(value)}catch(e){if(generation.current===g)setD({key,error:String(e)})}}
  const hero=exactHand(ranges[0]??"");
  const pickerBlocked=picker==="hero"?[...cards(board),...cards(dead),...ranges.slice(1).flatMap(exactHand)]:picker==="board"?[...cards(dead),...ranges.flatMap(exactHand)]:[...cards(board),...ranges.flatMap(exactHand)];
  const [slot,setSlot]=useState<number|null>(null);
  function openPicker(kind:CardPickerKind,element?:EventTarget){
+   const target=element instanceof HTMLElement?element.closest(".rl-cardstrip"):null;
+   const box=target?.getBoundingClientRect();
+   setAnchor({left:Math.max(8,Math.min(box?.left??8,innerWidth-460)),top:Math.min(box?.bottom??100,innerHeight-280)+4});
    const cs=kind==="hero"?hero:cards(kind==="board"?board:dead);
    const index=element instanceof HTMLElement&&element.parentElement?.classList.contains("rl-cardstrip")
      ?Array.from(element.parentElement.children).indexOf(element):-1;
@@ -157,7 +178,11 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
    if(slot!==null&&!draft.includes(c)){
      const updated=changeSlot(draft,slot,c,pickerBlocked);
      if(updated!==draft)applyCards(updated);
-   }else stage(toggleCard(draft,c,pickerBlocked,picker==="hero"?2:picker==="board"?5:52));
+   }else {
+     const next=toggleCard(draft,c,pickerBlocked,picker==="hero"?2:picker==="board"?5:52);
+     if(next.length>draft.length&&completedPick(picker!,next))applyCards(next);
+     else stage(next);
+   }
  }
  const effectiveHighlight=highlight||hover,displayView=hover&&!highlight?"category":view;
  const workspace=useRef<HTMLElement|null>(null);
@@ -215,9 +240,9 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
  const group=(title:string,rows:Cat[]|undefined,kind:string)=><div className="rl-stat-group"><h4>{title}<span>{tr("Combos · %","Комб. · %")}</span></h4>{rows?.length?[...rows].sort((a,b)=>categoryRank(a.name)-categoryRank(b.name)).map(x=>category(x,kind)):<small className="rl-muted">—</small>}</div>;
  return <section ref={workspace} className="rl-workspace" data-filtered={!!locked} data-range-lab="ux-refinement" role="dialog" aria-modal="true" aria-label="Range Lab">
   <header className="rl-header"><div className="rl-heading"><strong>Range Lab</strong>{context&&<button className="rl-plain rl-snapshot-button" onClick={()=>setSnapshotOpen(!snapshotOpen)}>{tr("Replay","Реплеер")} · {ru?actionRu[context.street]??context.street:context.street} · {tr("Pot","Банк")} {context.pot} ▾</button>}</div>
-   <div className="rl-header-actions"><RangeLibrary ru={ru} player={cn(active)} color={palette[active]} text={ranges[active]}
+   <div className="rl-header-actions"><button className="btn rl-reset" onClick={resetWorkspace}>{tr("Reset all","Сбросить всё")}</button>{undoReset&&<button className="btn" onClick={restoreWorkspace}>{tr("Undo reset","Отменить сброс")}</button>}<RangeLibrary ru={ru} player={cn(active)} color={palette[active]} text={ranges[active]}
      onLoad={text=>{
-       if(currentKey.current!==key)return false;
+       if(currentKey.current!==key||generation.current!==epoch)return false;
        assign(text);setSelected("");setHighlight("");setHover("");setView("weights");return true;
      }} valid={!!dist&&dist.original_count>0}/>{close&&<button className="btn rl-back" onClick={close}>{sourceAction?"← Strategy Lab":context?tr("← Back to replayer","← В реплеер"):tr("← Tracker","← В трекер")}</button>}</div>
   </header>
@@ -225,7 +250,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
   <div className="rl-board">
    <div className="rl-cardgroup"><div className="rl-cardgroup-label">Hero <small>{hero.length?tr("Hand","Рука"):ranges[0].trim()?tr("Range","Диапазон"):tr("Optional","Не задана")}</small></div><button className="rl-cardstrip" aria-label={tr("Hero cards","Карты Hero")} title={tr("Click a card to replace it","Нажмите карту для быстрой замены")} onClick={e=>openPicker("hero",e.target)}>{[0,1].map(i=>hero[i]?<Card key={i} card={hero[i]}/>:<span className="rl-slot" key={i}>+</span>)}</button></div>
    <div className="rl-cardgroup rl-boardgroup"><div className="rl-cardgroup-label">{tr("Board","Борд")} <small>{currentStreet}</small></div><button className="rl-cardstrip" aria-label={tr("Board cards","Карты борда")} title={tr("Click a card to replace it","Нажмите карту для быстрой замены")} onClick={e=>openPicker("board",e.target)}>{Array.from({length:5},(_,i)=>cards(board)[i]?<Card key={i} card={cards(board)[i]}/>:<span className={"rl-slot "+(i===3?"rl-turn":i===4?"rl-river":"")} key={i}>{i===3?"T":i===4?"R":"+"}</span>)}</button></div>
-   <div className="rl-cardgroup rl-deadgroup"><div className="rl-cardgroup-label">{tr("Dead cards","Мёртвые карты")} <small>{cards(dead).length}</small></div><button className="rl-cardstrip" aria-label={tr("Dead cards","Мёртвые карты")} onClick={()=>openPicker("dead")}>{cards(dead).slice(0,4).map(c=><Card key={c} card={c}/>)}{cards(dead).length>4&&<span>+{cards(dead).length-4}</span>}<span className="rl-slot">+</span></button></div>
+   <div className="rl-cardgroup rl-deadgroup"><div className="rl-cardgroup-label">{tr("Dead cards","Мёртвые карты")} <small>{cards(dead).length}</small></div><button className="rl-cardstrip" aria-label={tr("Dead cards","Мёртвые карты")} onClick={e=>openPicker("dead",e.target)}>{cards(dead).slice(0,4).map(c=><Card key={c} card={c}/>)}{cards(dead).length>4&&<span>+{cards(dead).length-4}</span>}<span className="rl-slot">+</span></button></div>
    <div className="rl-playerbar" aria-label={tr("Participants","Участники")}>{ranges.map((_,i)=><span key={i} className="rl-player"><button className="btn" aria-pressed={i===active} onClick={()=>{setActive(i);setSelected("");setHover("");setHighlight("");if(view==="category")setView("weights");drag.current=null}} title={title(i)}><i style={{background:palette[i]}}/>{cn(i)}</button>{i>=2&&<button className="rl-remove" title={tr("Remove player","Убрать игрока")} onClick={()=>{setLine(undefined);setEdits(v=>v.filter((_,j)=>i!==j));setLabels(v=>v.filter((_,j)=>i!==j));setActive(a=>a===i?0:a>i?a-1:a);setRankOpponent(a=>a===i?0:a>i?a-1:a)}}>×</button>}</span>)}{ranges.length<9&&<button className="btn" aria-label={tr("Add player","Добавить игрока")} onClick={()=>{setEdits(v=>[...v,historyFor("")]);setLabels(v=>Array.from({length:ranges.length+1},(_,i)=>v[i]??playerName(i)));setActive(ranges.length)}}>+</button>}</div>
   </div>
   <div className="rl-columns">
@@ -262,12 +287,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
    <section className="rl-detail">
     <div className="rl-panel-heading"><h3>{board?tr("Board distribution","Попадание в борд"):tr("Hand vs range","Рука против диапазона")}</h3><span>{cn(active)}</span></div>
     <div className="rl-tabs" hidden={!board}><button className="btn" aria-pressed={statsTab==="main"} onClick={()=>setStatsTab("main")}>{tr("Made & draws","Руки и дро")}</button><button className="btn" aria-pressed={statsTab==="detail"} onClick={()=>setStatsTab("detail")}>{tr("Details","Подробности")}</button></div>
-    <div className="rl-stat-scroll">{!cards(board).length?<div className="rl-empty-board">
-      <QuickCards key={JSON.stringify([ranges[0],dead])} ru={ru} hero={hero} ranges={ranges} dead={cards(dead)}
-        onHand={cs=>{change(cs.join(""),0);if(active===0)setActive(1);clearPick()}}
-        onFlop={cs=>{setBoard(cs.join(" "));clearPick()}}/>
-      <button className="btn primary" disabled={!validInput||!desktop} onClick={()=>void run()}>{tr("Calculate preflop equity","Рассчитать эквити префлопа")}</button>
-      </div>:statsTab==="main"?<>{group(tr("Made hands","Готовые руки"),dist?.made,"made")}{dist?.structures.some(x=>["top_pair","middle_pair","bottom_pair","overpair","underpair","set"].includes(x.name))&&<div className="rl-pair-quick">{group(tr("Key structures","Основные структуры"),dist.structures.filter(x=>["top_pair","middle_pair","bottom_pair","overpair","underpair","set"].includes(x.name)),"structure")}</div>}{group(tr("Draws · overlapping","Дро · пересекаются"),dist?.draws,"draw")}</>:<>{group(tr("Pair / trips structure","Структура пар / трипсов"),dist?.structures,"structure")}{group(tr("Kickers (one pair)","Кикеры (одна пара)"),dist?.kickers,"kicker")}{group(tr("Best-five contribution","Участие карманных карт"),dist?.contributions,"contribution")}</>}</div>
+    <div className="rl-stat-scroll">{!cards(board).length?<div className="rl-empty-board"><small className="rl-muted">{tr("Choose a flop in the top bar to see made hands and draws.","Выберите флоп в верхней панели для анализа готовых рук и дро.")}</small></div>:statsTab==="main"?<>{group(tr("Made hands","Готовые руки"),dist?.made,"made")}{dist?.structures.some(x=>["top_pair","middle_pair","bottom_pair","overpair","underpair","set"].includes(x.name))&&<div className="rl-pair-quick">{group(tr("Key structures","Основные структуры"),dist.structures.filter(x=>["top_pair","middle_pair","bottom_pair","overpair","underpair","set"].includes(x.name)),"structure")}</div>}{group(tr("Draws · overlapping","Дро · пересекаются"),dist?.draws,"draw")}</>:<>{group(tr("Pair / trips structure","Структура пар / трипсов"),dist?.structures,"structure")}{group(tr("Kickers (one pair)","Кикеры (одна пара)"),dist?.kickers,"kicker")}{group(tr("Best-five contribution","Участие карманных карт"),dist?.contributions,"contribution")}</>}</div>
     {cards(board).length>=3&&(canAppend||highlight)&&<div className="rl-continue">
       <select className="btn" value={all?"all":"any"} onChange={e=>setAll(e.target.value==="all")} aria-label={tr("Combine filters","Объединение категорий")}>
         <option value="any">{tr("Any (OR)","Любая (ИЛИ)")}</option><option value="all">{tr("All (AND)","Все (И)")}</option>
@@ -309,7 +329,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
      <div className="rl-eq-guide"><div><i className="rl-key-fill"/>{tr("Selected weight","Вес диапазона")}</div><div><i className="rl-key-block"/>{tr("Blocked cards","Блокеры")}</div><div><i className="rl-key-category"/>{tr("Category match","Попадание в категорию")}</div></div>
    </section>
   </div>
-  {picker&&<div className="rl-tool-shade" onMouseDown={e=>{if(e.target===e.currentTarget)setPicker(null)}}><div role="dialog" className="rl-popover rl-picker" aria-label={tr("Choose cards","Выбор карт")}>
+  {picker&&<div className="rl-tool-shade rl-picker-layer" onMouseDown={e=>{if(e.target===e.currentTarget)setPicker(null)}}><div role="dialog" style={{left:anchor.left,top:anchor.top}} className="rl-popover rl-picker" aria-label={tr("Choose cards","Выбор карт")}>
    <div className="rl-pop-head"><strong>{picker==="board"?tr("Board","Борд"):picker==="hero"?"Hero":tr("Dead cards","Мёртвые карты")}</strong><button className="btn" onClick={()=>setPicker(null)}>×</button></div>
    <div className="rl-picker-current">
     {draft.map((c,i)=><button key={i} title={tr("Remove card","Убрать карту")} data-target={slot===i}
@@ -340,29 +360,3 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
  </section>
 }
 
-// Complete a hand or flop atomically. Partial selections never enter a calculation.
-function QuickCards({ru,hero,ranges,dead,onHand,onFlop}:{
- ru:boolean;hero:string[];ranges:string[];dead:string[];onHand:(cs:string[])=>void;onFlop:(cs:string[])=>void;
-}){
- const [flop,setFlop]=useState(!!ranges[0].trim());
- const [pending,setPending]=useState<string[]>([]);
- const blocked=[...dead,...ranges.slice(flop?0:1).flatMap(exactHand)];
- function pick(card:string){
-   const next=toggleCard(pending,card,blocked,flop?3:2);
-   if(next.length===(flop?3:2)){
-     if(flop)onFlop(next);else onHand(next);
-     setPending([]);
-   }else setPending(next);
- }
- return <>
-   <div className="rl-tabs">
-    <button className="btn" aria-pressed={!flop} onClick={()=>{setFlop(false);setPending([])}}>Hero · {hero.map(c=>c[0]+symbols[c[1]]).join(" ")||(ru?"две карты":"two cards")}</button>
-    <button className="btn" aria-pressed={flop} onClick={()=>{setFlop(true);setPending([])}}>{ru?"Флоп":"Flop"}</button>
-   </div>
-   <div className="rl-quick-cards">{deck.map(c=><button type="button" key={c} aria-label={c}
-     aria-pressed={pending.includes(c)} disabled={blocked.includes(c)} onClick={()=>pick(c)}><Card card={c}/></button>)}</div>
-   <div className="rl-draft">{pending.length?<button className="btn" onClick={()=>setPending([])}>{pending.map(c=>c[0]+symbols[c[1]]).join(" ")} ×</button>:
-    !flop&&!hero.length&&ranges[0].trim()?(ru?"Рука заменит диапазон игрока 1":"A hand replaces Player 1’s range"):
-    flop?(ru?"Выберите три карты флопа":"Choose three flop cards"):(ru?"Выберите две карты Hero":"Choose two Hero cards")}</div>
- </>;
-}

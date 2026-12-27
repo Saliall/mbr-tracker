@@ -122,3 +122,12 @@
 .rl-quick-cards button[aria-pressed=true] .rl-card{background:#ffcf74;color:#162539;box-shadow:inset 0 0 0 2px #f4ae59}
 .rl-draft{min-height:26px;color:#b8cddd}
 @media (max-height:820px){.rl-quick-cards{grid-template-rows:repeat(13,clamp(21px,calc((100vh - 395px)/13),32px))}}
+
+/* One card control strip, with a compact anchored picker. */
+.rl-picker-layer{background:transparent;display:block;padding:0}
+.rl-picker-layer .rl-picker{position:absolute;width:min(450px,calc(100vw - 16px));padding:8px;gap:6px;max-height:calc(100vh - 130px)}
+.rl-picker-layer .rl-deck{gap:2px}
+.rl-picker-layer .rl-deck .rl-card{height:30px;font-size:13px}
+.rl-picker-layer .rl-pop-head{padding-bottom:4px}
+.rl-detail .rl-empty-board{min-height:0;text-align:left;padding:10px 4px}
+.rl-reset{border-color:#b88461!important;color:#ffd9bc!important}

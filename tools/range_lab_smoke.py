@@ -90,8 +90,11 @@ class Gate:
         def picker(kind,selection):
             click('.rl-'+('boardgroup' if kind=='board' else 'deadgroup' if kind=='dead' else 'cardgroup')+' .rl-cardstrip')
             wait(q('.rl-picker'));textbtn('.rl-picker .rl-controls button',tr('Clear','Очистить'))
-            for c in selection:click(f'.rl-deck button[aria-label="{c}"]')
-            click('.rl-picker .rl-controls button:last-of-type')
+            if kind=='board' and len(selection)>3:
+                write('.rl-picker input', ' '.join(selection))
+            else:
+                for c in selection:click(f'.rl-deck button[aria-label="{c}"]')
+            if run(q('.rl-picker')+'!==null'):click('.rl-picker .rl-controls button:last-of-type')
         def eq(n=2):wait(f"document.querySelectorAll('.rl-eq-row strong').length==={n}&&!document.querySelector('.rl-equity [role=status]') && !!document.querySelector('.rl-eq-status .rl-live') && (document.querySelector('.rl-equity').dataset.equityMethod==='exact'||document.querySelector('.rl-equity').dataset.equityIterations==='20000')")
         def layout():
             assert run("(()=>{const root=document.querySelector('.rl-workspace'),matrix=document.querySelector('.rl-matrix').getBoundingClientRect(),editor=document.querySelector('.rl-editor').getBoundingClientRect(),right=document.querySelector('.rl-equity').getBoundingClientRect();return root.scrollHeight<=root.clientHeight+1&&matrix.width>300&&document.querySelector('.rl-header').getBoundingClientRect().height<=49&&getComputedStyle(document.querySelector('.rl-panel-heading h3')).display!=='none'&&matrix.bottom<=editor.bottom&&matrix.top>=editor.top&&right.right<=innerWidth+1&&right.bottom<=innerHeight+1})()"),run("Array.from(document.querySelectorAll('.rl-workspace,.rl-matrix,.rl-editor,.rl-equity')).map(e=>[e.className,e.getBoundingClientRect().toJSON(),e.scrollHeight,e.clientHeight])")
@@ -199,7 +202,7 @@ class Gate:
                 run("(()=>{const e=document.querySelector('.rl-combos input[aria-label=\"KhAh weight\"],.rl-combos input[aria-label=\"AhKh weight\"]');e.dispatchEvent(new FocusEvent('focusout',{bubbles:true}));return true})()")
                 wait("Array.from(document.querySelectorAll('.rl-combos input')).some(e=>e.value==='35')");click('.rl-inspector .rl-pop-head button');eq();hot('KeyZ');assert read_range()==BTN;hot('KeyY');eq()
                 click('.rl-boardgroup .rl-cardstrip .rl-card:nth-child(3)');wait(q('.rl-picker'));snap('07-board-picker-1366x768');click('.rl-deck button[aria-label="5c"]');wait("!document.querySelector('.rl-picker')");assert run(q('.rl-boardgroup')+".textContent.includes('5♣')");picker('board',BOARD.split());eq();click('.rl-boardgroup .rl-cardstrip');wait(q('.rl-picker'))
-                click('.rl-deck button[aria-label="2d"]');click('.rl-picker .rl-controls button:last-of-type');eq();assert run(q('.rl-boardgroup')+".textContent.includes("+json.dumps(tr('Turn','Тёрн'))+")")
+                click('.rl-deck button[aria-label="2d"]');wait("!document.querySelector('.rl-picker')");eq();assert run(q('.rl-boardgroup')+".textContent.includes("+json.dumps(tr('Turn','Тёрн'))+")")
                 picker('board',BOARD.split());eq()
                 click('.rl-library>button');wait("Array.from(document.querySelectorAll('.rl-lib-list button')).some(b=>b.textContent.includes('Rush'))")
                 run("(()=>{Array.from(document.querySelectorAll('.rl-lib-list button')).find(b=>b.textContent.includes('Rush')).click();return true})()")

@@ -527,7 +527,7 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
             """(() => {if(!document.querySelector('.rl-eq-row strong'))return false;document.querySelector('.rl-matrix [aria-label="QQ"]').click();return true})()""",
             """(() => {if(Number(document.querySelector('.rl-totals b')?.textContent)!==12)return false;document.querySelector('.rl-boardgroup .rl-cardstrip').click();return true})()""",
             *[f"(() => {{const b=document.querySelector('.rl-deck [aria-label={json.dumps(card)}]');if(!b||b.disabled)return false;b.click();return true}})()" for card in ("Kh","8s","2c")],
-            """(() => {const b=document.querySelector('.rl-picker .primary');if(!b||b.disabled)return false;b.click();return true})()""",
+            """(() => {return !document.querySelector('.rl-picker')&&document.querySelectorAll('.rl-boardgroup .rl-card').length===3})()""",
             """(() => {const b=document.querySelector('[data-category="made:pair"]');if(!b||!document.querySelector('.rl-eq-row strong'))return false;b.click();return true})()""",
             """(() => {const b=document.querySelector('.rl-apply-filter');if(!b||b.disabled)return false;b.click();return true})()""",
             """(() => {const b=document.querySelector('.rl-toggle-filter');if(!b||Number(document.querySelector('.rl-totals b')?.textContent)!==6||!document.querySelector('.rl-eq-row strong'))return false;b.click();return true})()""",

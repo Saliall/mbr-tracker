@@ -64,3 +64,8 @@ export function rangePercent(weight:number) {
  const u=Math.round(weight*100_000_000),percent=u/1_000_000;
  return String(percent/100===weight?percent:weight*100);
 }
+
+// Dead cards have no fixed target count: the explicit Apply completes that draft.
+export function completedPick(kind:CardPickerKind,cs:string[]){
+ return kind!=="dead"&&cs.length>0&&validSelection(kind,cs);
+}

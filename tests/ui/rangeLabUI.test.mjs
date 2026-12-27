@@ -53,3 +53,13 @@ test('slot replacement preserves street order, refuses duplicates and dead cards
  for(const c of ['2d','9h','Ks'])assert.equal(changeSlot(board,3,c,['Ks']),board);
  assert.equal(validSelection('board',cardInput('Jh9h4c!')),false);
 });
+
+test("card selection closes only on completion of fixed-size choices", async()=>{
+ const {completedPick}=await import("../../src/rangeLabUI.ts");
+ assert.equal(completedPick("hero",["As"]),false);
+ assert.equal(completedPick("hero",["As","Kd"]),true);
+ assert.equal(completedPick("board",["As","Kd"]),false);
+ assert.equal(completedPick("board",["As","Kd","2c"]),true);
+ assert.equal(completedPick("board",["As","Kd","2c","Js"]),true);
+ assert.equal(completedPick("dead",["As"]),false);
+});

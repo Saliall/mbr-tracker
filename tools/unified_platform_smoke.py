@@ -325,7 +325,7 @@ class Gate:
                 click('.rl-boardgroup .rl-cardstrip')
                 for c in BOARD.split():
                     click(f'.rl-deck button[aria-label="{c}"]')
-                click('.rl-picker .rl-controls button:last-of-type')
+                wait("!document.querySelector('.rl-picker')")
                 click('.rl-playerbar .rl-player:nth-child(2) button')
                 click('.rl-top button:last-child')
                 write('.rl-input textarea',BB,'HTMLTextAreaElement')
