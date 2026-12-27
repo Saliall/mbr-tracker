@@ -17,3 +17,4 @@ createRoot(document.getElementById("root")!).render(
     {replay?<NativeReplay start={replay}/>:<App />}
   </StrictMode>
 );
+import "./feltarc/shell.css";

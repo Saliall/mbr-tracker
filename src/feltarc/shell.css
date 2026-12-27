@@ -1,0 +1,49 @@
+.fa-deck{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;background:var(--wb-chrome);border-bottom:1px solid var(--wb-rule);padding:0 var(--inset)}
+.fa-deck nav,.fa-deck nav button{display:flex;align-self:stretch}
+.fa-deck nav button{align-items:center;gap:8px;justify-content:center;position:relative;font-size:clamp(12px,.94vw,16px);font-weight:525;color:var(--wb-secondary);padding:0 clamp(9px,1.15vw,24px)}
+.fa-deck nav button svg{stroke-width:1.55}
+.fa-deck nav button:hover{color:white;background:#ffffff06}
+.fa-deck nav button[aria-current]{background:linear-gradient(0deg,#72f3cc10,transparent 71%);color:var(--fa-key)}
+.fa-deck nav button[aria-current]:after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--fa-key)}
+body .workbench .workspace-title.wb-heading{min-height:46px;gap:18px;padding:8px var(--inset) 2px;border:0}
+body .workbench .workspace-filters.study-filters{background:none;border-top:0;padding:7px var(--inset) 10px;border-bottom:1px solid var(--wb-rule)}
+body .workbench :is(.wb-actions,.workspace-stages,.workspace-filters) button{font-weight:500;letter-spacing:-.01em}
+body .workspace-title .wb-heading-context{flex:1}
+body .wb-sidebar .wb-brand{height:54px;min-height:54px}
+body .wb-sidebar .wb-navigation{padding-top:16px;gap:clamp(13px,2.1vh,28px)}
+body .wb-sidebar .fa-jump,body .wb-sidebar .fa-resume{
+ display:flex;align-items:center;margin:8px 10px 0;width:calc(100% - 20px);height:32px;min-height:32px;
+ color:var(--wb-muted);border:1px solid var(--wb-rule);font-size:12px;gap:8px
+}
+body .wb-sidebar .fa-resume{margin:0 10px 5px;border-style:dashed}
+body .fa-jump kbd{font:500 10px var(--wb-type);margin-left:auto;color:var(--wb-muted)}
+[data-nav-mode=rail] .fa-jump kbd{display:none}
+body .fa-palette{margin:10vh auto auto;width:min(510px,83vw);border:1px solid var(--wb-divider);border-radius:11px;color:var(--wb-text);background:var(--wb-surface);box-shadow:0 24px 70px #000b;padding:0}
+.fa-palette::backdrop{background:#010405ac}
+body .fa-palette input{font-size:16px;width:100%;height:55px;outline:none;border:none;background:none;border-bottom:1px solid #ffffff20;padding:0 20px}
+.fa-palette section{max-height:53vh;overflow:auto;padding:7px}
+.fa-palette section button,.fa-palette section p{display:flex;width:100%;gap:10px;align-items:center;padding:11px 15px;border-radius:6px;color:var(--wb-secondary);font-size:14px}
+.fa-palette section button svg:nth-child(2){margin-left:auto}
+.fa-palette section button:hover{background:var(--wb-raised)}
+.fa-palette section button[data-current=true]{background:var(--wb-selected);color:var(--fa-key)}
+@media(max-height:805px){
+ body .wb-sidebar .wb-navigation{gap:10px;padding-block:10px 4px}
+ body .wb-sidebar .wb-nav-link{height:30px}
+ body .wb-sidebar .wb-brand,.fa-deck{min-height:47px;height:47px}
+ body .workbench .workspace-title.wb-heading{padding-block:5px 0;min-height:38px}
+ body .wb-content{padding-top:10px}
+}
+@media(max-width:1240px){
+ .fa-deck nav button{gap:6px;padding:0 9px}
+ .fa-deck .wb-actions .find-stat :is(kbd,span){display:none}
+}
+@media(max-width:970px){
+ .fa-deck .wb-actions .btn.primary{font-size:0;gap:0}
+ .fa-deck nav button{font-size:11px}
+}
+@media(max-width:840px){
+ .fa-deck nav button{width:39px}
+ .fa-deck nav button span{display:none}
+ .fa-deck .wb-actions{gap:5px}
+}
+@media(max-width:540px){.fa-deck{flex-wrap:wrap;height:auto}.fa-deck nav button{height:39px}}
