@@ -49,3 +49,71 @@
 @media(min-width:975px) {
   .desktop-workspace [data-page=Overview] .metrics.performance-strip {grid-template-columns:repeat(6,minmax(0,1fr))}
 }
+
+/* Contiguous work surfaces for ranges, strategy and practice. */
+:is(.sl-workspace,.rl-workspace,dialog.study-layer) {
+  font-family:"Inter Variable",Inter,sans-serif;
+  background:var(--wb-canvas);color:var(--wb-text);
+}
+:is(.sl-workspace,.rl-workspace,.ut-root) :is(.sl-header,.rl-header,.ut-header) {
+  background:var(--wb-chrome);border-color:var(--wb-rule);
+}
+:is(.sl-header,.rl-header,.ut-header) strong {letter-spacing:-.03em}
+:is(.sl-workspace,.rl-workspace,.ut-root) :is(.btn,input,select) {border-radius:4px}
+:is(.sl-workspace,.rl-workspace,.ut-root) .btn:not(.primary):not([aria-pressed=true]):not(:hover) {
+  background:var(--wb-raised);border-color:var(--wb-divider);color:var(--wb-text)
+}
+:is(.sl-workspace,.rl-workspace,.ut-root) .btn.primary:not(:hover) {
+  background:var(--wb-accent);color:var(--wb-accent-ink);border-color:transparent;font-weight:650;
+}
+:is(.sl-workspace,.rl-workspace,.ut-root) :is(button,input,select,summary):focus-visible {
+  outline:2px solid var(--wb-focus); outline-offset:-2px;
+}
+:is(.sl-workspace,.rl-workspace,.ut-root) :is(input,select) {accent-color:var(--wb-accent)}
+.sl-workspace .sl-columns,.rl-workspace .rl-columns {gap:1px;padding:0;background:var(--wb-rule)}
+:is(.sl-columns,.rl-columns)>section {background:var(--wb-surface);border:0;border-radius:0;padding:10px}
+.sl-columns .sl-editor,.rl-columns .rl-editor {background:var(--wb-canvas)}
+.sl-columns .sl-archive,.rl-workspace .rl-board {background:var(--wb-chrome)}
+.sl-columns .sl-pane-head h3,.rl-columns .rl-panel-heading h3 {font-size:14px;font-weight:620}
+.sl-columns .sl-tree-row {min-height:30px}
+.sl-archive .sl-tree-node[data-folder][aria-pressed=true] {color:var(--wb-accent);background:transparent}
+.sl-archive .sl-tree-node[data-strategy][aria-pressed=true] {box-shadow:inset 3px 0 var(--wb-accent);background:var(--wb-selected);color:white}
+.sl-archive .sl-tree-node[data-strategy] {padding-left:8px;line-height:1.55}
+.sl-archive .sl-tree-node small {display:block;color:var(--wb-muted)}
+.sl-archive .sl-dots:not(:focus-visible) {color:var(--wb-muted)}
+.sl-tree-row:hover,.sl-actions .sl-mix label:focus-within {background:var(--wb-raised)}
+.sl-actions .sl-action-row {border:0;border-bottom:1px solid var(--wb-rule);border-radius:0;background:transparent}
+.sl-actions .sl-action-row:is(.sl-active,:hover) {background:var(--wb-selected)}
+.sl-actions .sl-action-row,.sl-actions .sl-unassigned {padding-inline:6px;font-size:12px}
+.sl-actions .sl-inline-bar {border:none;border-radius:2px;background:#0e1725}
+.sl-actions .sl-selected-head {margin-top:10px;border-bottom:0}
+.sl-actions .sl-mix input {font-variant-numeric:tabular-nums}
+.sl-actions .sl-to-range,.sl-archive .sl-train-folder {color:var(--wb-accent);min-height:32px}
+.rl-workspace .rl-board {border-bottom:1px solid var(--wb-rule);gap:20px}
+.rl-workspace .rl-cardstrip:hover .rl-slot {border-color:var(--wb-accent);color:white}
+.rl-columns .rl-key-fill {background:#286dab}
+.rl-columns .rl-key-category {background:#956916}
+.rl-equity .rl-eq-guide {display:flex;flex-wrap:wrap;gap:6px 12px}
+.rl-equity .rl-eq-row strong {font-variant-numeric:tabular-nums;font-weight:680}
+.rl-empty-board {display:grid;place-items:center;min-height:180px;height:100%}
+.rl-workspace .rl-matrix button[aria-pressed=false] {color:#96aac2}
+.rl-workspace .rl-matrix button[data-selected=true] {outline:2px solid #fff;outline-offset:-2px}
+.rl-workspace .rl-matrix button:not(:has(small:not(:empty))) small {display:none}
+.ut-root :is(.ut-side,.uc-def,.ut-select) {background:var(--wb-surface)}
+.ut-root .ut-center {background:var(--wb-canvas)}
+.ut-root .uc-def summary {color:var(--wb-accent);cursor:pointer}
+.ut-root .uc-def details p {margin-top:7px}
+.uc-up {color:#59debe}.uc-down {color:#ffb16e}
+.uc-pair>div .ut-row {justify-content:start;gap:14px}
+.uc-pair .uc-diff {margin-left:auto}
+.uc-pair>div .ut-row b {font-size:18px;font-weight:600}
+.uc-pair>div:first-child .ut-row b {color:#8bc4ff}
+.uc-pair>div:has([data-view=target]) .ut-row b {color:#6be0cc}
+.uc-foot .ut-row {font-variant-numeric:tabular-nums;color:#cad9e8}
+.uc-foot .ut-row b {color:white}
+@media(max-width:1150px) {
+  :is(.sl-columns,.rl-columns)>section {padding:6px}
+  .sl-actions .sl-action-row,.sl-actions .sl-unassigned {font-size:11px;padding-inline:3px}
+  .uc-pair>div .ut-row {gap:6px}
+  .uc-pair>div .ut-row b {font-size:15px}
+}

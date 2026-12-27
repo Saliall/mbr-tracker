@@ -41,7 +41,7 @@ def fixtures(path):
     steps = ['K2s','K3s','K4s','K5s','K6s']
     for i, hand in enumerate(steps):
         for key in sl.model()[hand]:
-            doc['combos'][key] = {'raise':i*25000000,'fold':(4-i)*25000000}
+            doc['combos'][key] = {a:n*25000000 for a,n in [('raise',i),('fold',4-i)] if n}
     for key in sl.model()['Q7s']:
         doc['combos'][key] = {'raise':30000000,'call':50000000,'fold':20000000}
     for key in sl.model()['32s']:
