@@ -1,3 +1,4 @@
+import {Results,type Cohort} from "./Cohort";
 import {leakCell,leakSource,type LeakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {t,formatMessage,localError,useLanguage} from "./i18n";
@@ -16,7 +17,7 @@ import {FinanceCoverage, financeScopeLabel, type FinancialReport} from "./Financ
 export type GraphBreakdown={showdown:number[];non_showdown:number[];unknown:number[];counts:Record<string,number>};
 type Row = {counts:Record<string,[number,number]>; position:string; facts:Record<string,number>; n:number; chips:number|null; ev:number|null; rate:number|null; adjusted:number|null; unresolved:number};
 export type Snapshot = {positions:Row[]; n:number; stats:Record<string,[number,number]>; summary:Report["summary"]; volume:number[]; trend:Point[] | null; rates_ready?:boolean; graph:Point[]; lines:Record<string,number[]>;breakdown?:GraphBreakdown|null;line_counts?:Record<string,number>};
-type Page = {count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number; effective_bb:number|null; cards:string[]; board:string[]}[]};
+type Page = {cohort?:Cohort;count:number; rows:{id:string; tournament:string; stage:string; played:string; position:string; seats:number; net:number; ev:number; ev_status:string; bb:number; effective_bb:number|null; cards:string[]; board:string[]}[]};
 const num = (x:number|null|undefined) => x == null ? '—' : fmt(x, Number.isInteger(x)?0:2);
 export function useQuery<T>(request:object|null,delay=100) {
   const key=JSON.stringify(request);
@@ -58,7 +59,7 @@ const historyChoices:Record<string,[string,string[]]> = {
 };
 const historyNumbers:Record<string,string>={net_min:"Net min",net_max:"Net max",ev_min:"EV min",ev_max:"EV max",delta_min:"Net minus EV min",delta_max:"Net minus EV max"};
 
-export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}) {
+export function History({query,openReplay,holding}:{query:object;holding?:string;openReplay?:OpenReplay}) {
   const ru=useLanguage()==="ru";
   const review=!!reportStat(query)&&!!openReplay;
   const [disclosed,disclose]=useState(true);
@@ -71,7 +72,10 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
   const [chips,setChips]=useState(()=>localStorage.getItem("mbr-history-units")==="chips");
   const [advanced,setAdvanced]=useState<Record<string,string>>({});
   const scopedSeats=(query as {seats?:string}).seats;
-  const request={...query,...advanced,seats:scopedSeats||advanced.seats,action:advanced.street?advanced.action:"",page:true,offset,sort,descending,chips,search};
+  const [previousHolding,trackHolding]=useState(holding);
+  if(previousHolding!==holding){trackHolding(holding);move(0);show("");}
+  const scoped=holding?{...query,popup_scope:{...(query as {popup_scope?:object}).popup_scope,holding}}:query;
+  const request={...scoped,...advanced,seats:scopedSeats||advanced.seats,action:advanced.street?advanced.action:"",cohort:!masked&&(review||"cbet_filter" in query||"popup_scope" in query),page:true,offset,sort,descending,chips,search};
   const localCount=Object.values(advanced).filter(Boolean).length;
   const impossibleBounds=[["net_min","net_max"],["ev_min","ev_max"],["delta_min","delta_max"]]
     .some(([lo,hi])=>advanced[lo]&&advanced[hi]&&Number(advanced[lo])>Number(advanced[hi]));
@@ -82,6 +86,7 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
   const reset=(n=0)=>{show("");move(n);};
   const amount=(x:number|null,bb:number)=>x==null?null:chips?x:bb?x/bb:null;
   return <div className="archive-history">
+    {!masked&&d?.cohort&&<Results data={d.cohort}/>}
     <div className="analysis-toolbar">
       <strong>{t("Hands ·")} {num(d?.count)}</strong><span>{d?.count?offset+1:0}–{offset+(d?.rows.length??0)}</span>
       <input type="search" className="btn" aria-label={t("Search hands")} placeholder={t("Hand ID, cards, position…")} value={search}

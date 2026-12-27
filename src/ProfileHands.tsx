@@ -1,3 +1,4 @@
+import {Results,type Cohort} from "./Cohort";
 import {useState} from "react";
 import {Cards} from "./HandReplayer";
 import {Eye,EyeOff,SquarePlay} from "lucide-react";
@@ -9,7 +10,7 @@ import {historyRequest,type Outcome,type ProfileQuery} from "./profileInteractio
 
 type Action=[number,string,string,number];
 type CompactRow={id:string;stage:string;position:string;cards:string[];board:string[];net:number|null;bb:number;actions:Action[];roster:Record<string,string|null>};
-type HandPage={count:number;rows:CompactRow[]};
+type HandPage={cohort?:Cohort;count:number;rows:CompactRow[]};
 const names:Record<string,[string,string]>={folds:["F","Folds"],checks:["X","Checks"],calls:["C","Calls"],bets:["B","Bets"],raises:["R","Raises"],return:["↩","Uncalled bet returned"]};
 const roundNames=["Preflop","Flop","Turn","River"];
 function StreetActions({row,street}:{row:CompactRow;street:number}){
@@ -28,13 +29,14 @@ export function ProfileHands({matrix,holding,outcome,cache,openReplay,preview=fa
  const ru=useLanguage()==="ru";
  const [hidden,hide]=useState(false);
  const toggleLabel=hidden?(ru?"Показать действия и результаты":"Show actions and results"):(ru?"Скрыть действия и результаты":"Hide actions and results");
- const request=historyRequest(matrix,holding,outcome,offset);
+ const request={...historyRequest(matrix,holding,outcome,offset),cohort:!preview&&!hidden};
  const response=usePopupQuery<HandPage>("explore",request,cache,preview?170:0);
  const page=response?.value;
  return <section className={"profile-hand-list"+(preview?" profile-preview-list":"")} data-profile-holding={holding} data-profile-outcome={outcome}>
   <header><b>{holding||t("All")} · {t("Hands")} {page?fmt(page.count):"…"}</b>{!preview&&matrix.stat!=="@sample"?<button className="btn profile-visibility" aria-label={toggleLabel} title={toggleLabel} aria-pressed={hidden} onClick={()=>hide(!hidden)}>{hidden?<EyeOff size={14}/>:<Eye size={14}/>}</button>:<small>{t("Actions · BB")}</small>}{preview&&onPin&&<button className="btn" onClick={onPin}>{t("Pin hands")}</button>}
    {!preview&&<span className="profile-pages"><button className="btn" aria-label={t("Previous page")} disabled={!offset} onClick={()=>setOffset(Math.max(0,offset-100))}>‹</button><span>{page?.count?offset+1:0}–{offset+(page?.rows.length??0)}</span><button className="btn" aria-label={t("Next page")} disabled={!page||offset+100>=page.count} onClick={()=>setOffset(offset+100)}>›</button></span>}
   </header>
+  {!hidden&&page?.cohort&&<Results data={page.cohort}/>}
   {!page?<p role={response?.error?"alert":"status"}>{response?.error??t("Loading hands…")}</p>:!page.count?<div className="profile-empty-hands" role="status"><p>{t(matrix.stat==="@sample"?"No recorded hands match this selection.":outcome==="opportunities"?"No opportunities":outcome==="missed"?"No missed opportunities in this selection.":"No recorded actions in this selection.")}</p>
    {matrix.stat!=="@sample"&&outcome!=="opportunities"&&onShowOpportunities&&<button type="button" className="btn" onClick={onShowOpportunities}>{t("Show all opportunities")}</button>}</div>:
    <div className="profile-hand-scroll">{page.rows.slice(0,preview?5:100).map((row,i)=><div className="profile-hand" key={row.id} onDoubleClick={()=>openReplay(row.id,row.stage,{query:request,index:offset+i,count:page.count,concealReport:hidden})}>

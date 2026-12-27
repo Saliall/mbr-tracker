@@ -112,22 +112,56 @@ def hand_filters(q, args, f):
             args.append(value)
     return q,args
 
+def selection_results(c, q, args, stat, outcome, compare):
+    """Apply the ledger before pagination. Count decisions, settle each hand once."""
+    from cbet_stats import contribute, finish, sample
+    fields = "SELECT h.id,h.net,h.ev,h.bb,h.ev_status"
+    current, eligible = sample(), sample()
+    hits = opportunities = 0
+    if stat:
+        sql = ("SELECT b.net,b.ev,b.bb,b.ev_status,sum(x.hits),sum(x.opps) FROM (" +
+               fields + q + ") b JOIN stats x ON x.hand_id=b.id AND x.name='Hero' "
+               "AND x.stat=? AND x.opps>0 GROUP BY b.id")
+        for net, ev, bb, status, n, d in c.execute(sql, [*args, stat]):
+            hits += n
+            opportunities += d
+            if compare:
+                contribute(eligible, net, ev, bb, status)
+            if outcome == "opportunities" or (n > 0 if outcome == "hits" else d > n):
+                contribute(current, net, ev, bb, status)
+    else:
+        for _, net, ev, bb, status in c.execute(fields + q, args):
+            contribute(current, net, ev, bb, status)
+    finish(current)
+    finish(eligible)
+    return dict(current=current, eligible=eligible if compare else None,
+                hits=hits, opportunities=opportunities, outcome=outcome if stat else None)
+
+
 def page(c, q, args, f):
     args = list(args)
-    if f.get('stat'):
-        outcome = f.get('stat_outcome', 'hits' if f.get('hits') else 'opportunities')
-        predicates = {'hits':'x.hits>0', 'opportunities':'x.opps>0', 'missed':'x.opps>x.hits'}
-        if not isinstance(outcome,str) or outcome not in predicates:
-            raise ValueError('Invalid statistic outcome')
-        q += (" AND EXISTS (SELECT 1 FROM stats x WHERE x.hand_id=h.id AND x.name='Hero'"
-              f' AND x.stat=? AND {predicates[outcome]})')
-        args.append(f['stat'])
     if search := f.get('search'):
         if not isinstance(search,str) or len(search)>80:
             raise ValueError('Invalid hand search')
         q += " AND (instr(lower(h.id),?) OR instr(lower(p.cards),?) OR instr(lower(p.position),?))"
         args.extend([search.strip().lower()]*3)
     q,args=hand_filters(q,args,f)
+    outcome = None
+    if f.get('stat'):
+        outcome = f.get('stat_outcome', 'hits' if f.get('hits') else 'opportunities')
+        predicates = {'hits':'x.hits>0', 'opportunities':'x.opps>0', 'missed':'x.opps>x.hits'}
+        if not isinstance(outcome,str) or outcome not in predicates:
+            raise ValueError('Invalid statistic outcome')
+    compare = f.get('summary_only') is True
+    cohort = None
+    if compare or f.get('cohort') is True:
+        cohort = selection_results(c, q, args, f.get('stat'), outcome, compare)
+        if compare:
+            return cohort
+    if f.get('stat'):
+        q += (" AND EXISTS (SELECT 1 FROM stats x WHERE x.hand_id=h.id AND x.name='Hero'"
+              f' AND x.stat=? AND {predicates[outcome]})')
+        args.append(f['stat'])
     sql = """SELECT h.id,h.played,h.stage,h.tournament,p.position,h.net,h.ev,h.bb,h.ev_status,
              p.effective_bb,p.cards,h.board,(SELECT count(*) FROM players WHERE hand_id=h.id) seats"""
     if f.get('compact_history') is True:
@@ -177,7 +211,7 @@ def page(c, q, args, f):
             item['actions']=json.loads(item['actions'] or '[]')
             item['roster']=json.loads(item['roster'] or '{}')
         decoded.append(item)
-    return dict(count=count, rows=decoded)
+    return dict(count=count, rows=decoded, **({'cohort': cohort} if cohort else {}))
 
 
 def profile_projection(positions, stats, chosen):
@@ -354,7 +388,7 @@ def explore(c, f):
     if chosen:
         part += ' AND p.position IN (' + ','.join('?' for _ in chosen) + ')'
         params.extend(chosen)
-    if f.get('page'):
+    if f.get('page') or f.get('summary_only') is True:
         return page(c, part, params, f)
     if f.get("cbet_analysis") is not None:
         return cbet_report(c,part,params,f["cbet_analysis"])

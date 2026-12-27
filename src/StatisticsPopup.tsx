@@ -1,3 +1,4 @@
+import {Results,type Cohort} from "./Cohort";
 import {StrategyEntry} from "./StrategyComparison";
 import {mergeResults,type Result} from "./popupTotals";
 import {leakCell,leakSource} from "./leakSource";
@@ -32,6 +33,7 @@ function ranks(axis:Axis,group:string){
   return group==="total"?-1000:n===-1&&axis!=="seats"?1000:n;
 }
 export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start:PopupStart;stage:string;data:Snapshot;query:Record<string,unknown>;openReplay:OpenReplay;close:()=>void}) {
+  const ru=useLanguage()==="ru";
   const configs=templatesFor(stage);
   const [family,setFamily]=useState(start.family);
   const spec=configs.find(x=>x.id===family)??configs[0];
@@ -127,6 +129,10 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   if(pick.group!=="total"&&selectedAxis!=="total"){scoped[selectedAxis]=pick.group;if(!focusIsResult&&axis==="aggressor")scoped.context_stat=focusStat;}
   if(focusIsResult&&bucket)scoped.result=bucket;
   const selection={...query,popup_scope:scoped,...(focusIsResult?{}:{stat:focusStat,hits})};
+  const totals=usePopupQuery<Cohort>("explore",pane==="tables"&&!focusIsResult&&canDrill?
+    {...selection,hits:true,summary_only:true}:null,cache,100);
+  const blind=spec.id==="blind";
+  const blocks=blind?[{kind:"rates" as const,title:"Facing a direct first-in open",stats:keys}]:spec.blocks;
   const matrix=usePopupQuery<StatData>("night_stat_detail",pane==="matrix"&&canDrill?
     {...query,popup_scope:scoped,stat:focusStat}:null,cache);
   const historyQuery={...selection,popup_scope:{...scoped,...(hand?{holding:hand}:{})}};
@@ -182,11 +188,11 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
         {Object.keys(local).length>0&&<button className="btn" onClick={()=>{setLocal({});resetBreakdown();}}>{t("Reset popup filters")}</button>}
       </div>
       {(local.relative||local.street)&&<p className="popup-note local-scope-explanation">{t(local.relative?"Hand-level filter: any Hero decision in this position on the selected street qualifies. For a particular action use Advanced hand filters or C-Bet analysis.":"Position street chooses the context for IP/OOP; by itself it does not require Hero to see that street.")}</p>}
-      <p className="popup-note">{t(spec.note)} {axis==="aggressor"&&t("Groups reflect the aggressor at each decision; hands can appear in more than one group.")} {shoveAxis&&t("Only direct heads-up shove reactions are shown in this breakdown.")} {pressureAxis&&t("Table-wide stack band applies only to applying pressure, not direct shove reactions.")} {t("Local filters intersect your current archive filters.")}</p>
+      <details className="popup-note"><summary>{ru?"Условия выборки":"Sample criteria"}</summary>{t(spec.note)} {axis==="aggressor"&&t("Groups reflect the aggressor at each decision; hands can appear in more than one group.")} {shoveAxis&&t("Only direct heads-up shove reactions are shown in this breakdown.")} {pressureAxis&&t("Table-wide stack band applies only to applying pressure, not direct shove reactions.")} {t("Local filters intersect your current archive filters.")}</details>
       <div className="popup-nav" role="group" aria-label={t("Popup views")}>
         {(["tables","history","matrix"] as const).map((view,i)=><button type="button" key={view} className="btn"
           aria-pressed={pane===view} disabled={view!=="tables"&&!canDrill} onClick={()=>{setPane(view);setHand("");}}>{t(["Comparison","Hands","Matrix"][i])}</button>)}
-        <span>{focusLabel} · {rowLabel(pick.group)}</span>
+        <span>{pane==="matrix"&&(focusIsResult?(ru?"Состав · ":"Composition · "):(ru?"Частота · ":"Frequency · "))}{focusLabel} · {rowLabel(pick.group)}</span>
       </div>
       <div className="popup-scroll">
         {pane==="tables"&&spec.blocks.map(b=>b.kind==="cbet"?<CBetAnalytics initialStreet={family===start.family?searchStreet(start.stat??""):undefined} key={b.mode} mode={b.mode} query={{...query,popup_scope:scope}} cache={cache} openReplay={openReplay}/>:null)}
@@ -195,11 +201,13 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
             {!keys.length&&!resultOn&&<p>{t("No metrics in this family for the selected street.")}</p>}
             {keys.length>0&&(!freq?<p role="status">{report?.error??t("Loading opportunities…")}</p>:
               !freq.total.hands?<p>{t("No hands match the current filters.")}</p>:
-              spec.blocks.flatMap(block=>block.kind!=="rates"||!block.stats.some(stat=>keys.includes(stat))?[]:[<section key={block.title}>
+              blocks.flatMap(block=>block.kind!=="rates"||!block.stats.some(stat=>keys.includes(stat))?[]:[<section key={block.title}>
                 <h3>{t(block.title)}</h3>
                 <div className="popup-table"><table><thead><tr><th scope="col">{t(axes[axis])}</th><th scope="col">{t("Hands")}</th>
-                  {block.stats.filter(stat=>keys.includes(stat)).map(id=><th key={id} scope="col">{statTitle(id)}</th>)}</tr></thead>
-                <tbody>{groups.map(group=><tr key={group} data-total={group==="total"}><th scope="row">{rowLabel(group)}</th><td>{fmt(freq[group].hands)}</td>
+                  {block.stats.filter(stat=>keys.includes(stat)).map(id=><th key={id} scope="col">{blind&&id==="Rejam"?(ru?"↳ в т.ч. репуш":"↳ incl. rejam"):statTitle(id)}{blind&&id==="3bet"&&<small> · {ru?"рейз доступен":"raise legal"}</small>}</th>)}</tr></thead>
+                <tbody>{groups.map(group=><tr key={group} data-actionable="true" onClick={e=>{
+                  if(!(e.target as Element).closest("button"))focused(block.stats.includes(focusStat)?focusStat:block.stats.find(id=>keys.includes(id))!,group);
+                }} data-total={group==="total"}><th scope="row">{rowLabel(group)}</th><td>{fmt(freq[group].hands)}</td>
                   {block.stats.filter(stat=>keys.includes(stat)).map(stat=>{
                     const [h,o]=freq[group].stats[stat]??[0,0];
                     const cellScope:PopupScope={...scope};
@@ -208,7 +216,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
                     return <td key={stat}><button type="button" {...leakCell(leakSource(stat,cellQuery,[h,o],group==="total"?undefined:rowLabel(group)))} aria-pressed={focusStat===stat&&pick.group===group}
                       aria-label={`${statTitle(stat)} · ${rowLabel(group)} · ${compactRate(h,o)} · ${h}/${o}`} data-stat-tooltip={frequencyHelp(stat,h,o)}
                       onClick={()=>focused(stat,group)}>
-                      <strong>{compactRate(h,o)}</strong>
+                      <strong>{compactRate(h,o)}</strong>{blind&&<small>{fmt(h)}/{fmt(o)}</small>}
                     </button></td>;
                   })}</tr>)}</tbody></table></div>
               </section>]))}
@@ -232,12 +240,9 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
           <section className="popup-inspect" aria-label={t("Selected statistic")}>
             <h3>{focusLabel} <span>· {rowLabel(pick.group)}</span></h3>
             {focusIsResult?<p>{t("This cell shows a result for a set of hands, not a decision frequency.")}</p>:<>
-              <div className="ix-frequency"><b>{selectedRows?.hands?compactRate(nHits,nOpp):"—"}</b><span>{t("Frequency")}</span></div>
-              <details className="ix-sample-details"><summary>{t("Events / opportunities")}</summary><div className="popup-metrics">
-                <span><b>{selectedRows?.hands?fmt(nHits):"—"}</b>{t("Events")}</span>
-                <span><b>{selectedRows?.hands?fmt(nOpp):"—"}</b>{t("Opportunities")}</span>
-              </div></details>
-              <p>{frequencyHelp(focusStat,nHits,nOpp).split("\n")[0]}</p>
+              <div className="ix-frequency"><b>{selectedRows?.hands?compactRate(nHits,nOpp):"—"}</b><span>{fmt(nHits)} / {fmt(nOpp)} · {t("Events / opportunities")}</span></div>
+              {totals?.value?<Results data={totals.value}/>:totals?.error&&<p role="alert">{totals.error}</p>}
+              <details className="ix-sample-details"><summary>{ru?"Определение":"Definition"}</summary>{frequencyHelp(focusStat,nHits,nOpp)}</details>
               {nOpp>0&&nOpp<30&&<p className="pro-notice">{t("Small sample: fewer than 30 opportunities. Do not treat this frequency as a strategic trend.")}</p>}
               {selectedRows?.hands&&!nOpp?<p>{t("No eligible opportunities. This is not a 0% frequency.")}</p>:null}
             </>}
@@ -262,7 +267,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
         {pane==="matrix"&&<section className="popup-matrix">
           {matrix?.value?<ReportMatrix data={matrix.value} label={focusLabel+" · "+rowLabel(pick.group)}
             distribution={focusIsResult} query={{...query,popup_scope:scoped}}
-            onHand={h=>{setHand(h);setPane("history");}}>
+            onHand={h=>{setHand(h);setHits(!!matrix.value?.classes[h]?.hits);setPane("history");}}>
             {!focusIsResult&&<StrategyEntry key={JSON.stringify([query,scoped,focusStat])} query={{...query,popup_scope:scoped,stat:focusStat}}/>}
           </ReportMatrix>:
             <p role={matrix?.error?"alert":"status"}>{matrix?.error??t("Loading opportunities…")}</p>}

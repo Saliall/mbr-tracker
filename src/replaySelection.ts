@@ -35,6 +35,10 @@ export function reviewStat(s?:ReplaySelection){
  return reportStat(s.query);
 }
 export function reportStat(query:object){
- const stat=(query as {stat?:unknown}).stat;
+ const {stat,cbet_filter:filter}=query as {stat?:unknown;cbet_filter?:{street:number;mode:string}};
+ if(filter&&filter.street>=1&&filter.street<=3){
+   if(filter.street===1&&filter.mode==="hero")return "Flop cbet";
+   return ["","Flop","Turn","River"][filter.street]+" · C-Bet";
+ }
  return typeof stat==="string"&&stat&&stat!=="@sample"?stat:undefined;
 }

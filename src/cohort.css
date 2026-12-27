@@ -1,0 +1,11 @@
+.scope-results,.scope-strip{font-variant-numeric:tabular-nums;overflow:auto;flex:none}
+.scope-results table{width:100%;border-collapse:collapse;font-size:12px}
+.scope-results :is(td,th){text-align:right;padding:5px 3px;border-bottom:1px solid #36485a}
+.scope-results th:first-child{text-align:left}
+.scope-results thead,.scope-results small{color:#acbfd1}
+.scope-results tbody tr:first-child,.scope-strip b{color:#96ddff}
+.scope-strip{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap;padding:6px 9px;background:#172b3b;font-size:13px}
+.popup-table tr[data-actionable=true]{cursor:pointer}
+.popup-table tr[data-actionable=true]:hover{background:#294459}
+.popup-table button small{display:block;color:#b8cddd}
+.popup-inspect:has(.scope-results){min-width:0}
