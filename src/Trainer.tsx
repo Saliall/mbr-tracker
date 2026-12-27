@@ -1,9 +1,9 @@
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {useLanguage} from "./i18n";
 import {archivePath,StudyLayer,study,readStrategy} from "./StudyLayer";
 import {matrixClasses} from "./rangeLabUI";
 import {aggregate,type Strategy,type ComboModel} from "./strategyModel";
-import {deal,folderIds,makePool,type Archive,type Config,type Question,type Session} from "./trainerModel";
+import {deal,foldFilter,folderIds,makePool,snapshotConfig,type Archive,type Config,type Question,type Session} from "./trainerModel";
 import {Results,Table} from "./TrainingTable";
 
 type Index={sets:{name:string;config:Config}[];history:{id:string;name:string;created:number;count:number}[];total:number};
@@ -17,6 +17,8 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
  const [pastTitle,setPastTitle]=useState(""),[name,setName]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("root");
  const [session,setSession]=useState<Session>(),[questions,setQuestions]=useState<Question[]>([]);
  const [saving,setSaving]=useState(false),[unsaved,setUnsaved]=useState(false),[run,setRun]=useState(0);
+ const historyEpoch=useRef(0);
+ useEffect(()=>()=>{historyEpoch.current++},[]);
  const active=Object.keys(config.weights);
  const selected=JSON.stringify(active);
  const fail=(e:unknown)=>setError(String(e).replace(/^Error: /,""));
@@ -46,8 +48,6 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
        const s=await readStrategy(id);
        if(!live)return;
        setDocs(old=>({...old,[id]:s}));
-       const fold=s.actions.find(a=>/^(fold|фолд)$/i.test(a.name.trim()));
-       if(fold)setConfig(old=>old.folds[id]===""||s.actions.some(a=>a.id===old.folds[id])?old:{...old,folds:{...old.folds,[id]:fold.id}});
      }
    }
    void load().catch(fail);return ()=>{live=false};
@@ -61,8 +61,17 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
  const completed=useMemo(()=>new Map(Object.entries(docs).map(([id,s])=>[id,aggregate(s).full])),[docs]);
  const visible=folderIds(archive,filter).filter(id=>entry(id)!.name.toLowerCase().includes(search.trim().toLowerCase()));
  const title=pastTitle||name.trim()||entry(active[0])?.name||tr("Practice","Тренировка");
+ async function openHistory(row:Index["history"][number]){
+   const ticket=++historyEpoch.current;
+   try{
+     const snapshot=await study<Session>("study_session",{id:row.id});
+     if(ticket!==historyEpoch.current)return;
+     setPastTitle(row.name);setQuestions([]);setSession(snapshot);setError("");setNotice("");
+   }catch(e){if(ticket===historyEpoch.current)fail(e)}
+ }
  function start(){
    if(!ready)return;
+   historyEpoch.current++;
    const qs=Array.from({length:config.count},()=>deal(pools,config.rng));
    const spots=Object.fromEntries([...new Set(qs.map(q=>q.id))].map(id=>{
      const {actions,context}=docs[id];return [id,{actions,context,name:entry(id)!.name}];
@@ -83,13 +92,13 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
    const data={...session,spots:Object.fromEntries(Object.entries(session.spots).filter(([id])=>used.has(id)))};
    setSession(data);void save(data);
  }
- function reset(){setPastTitle("");setSession(undefined);setError("");setNotice("");setUnsaved(false)}
+ function reset(){historyEpoch.current++;setPastTitle("");setSession(undefined);setError("");setNotice("");setUnsaved(false)}
  const playing=!!questions.length;
  function goBack(){if(saving)return;if(playing)finish();else if(session)reset();else close()}
  const existing=index.sets.some(s=>s.name===name.trim());
  async function editSet(remove:boolean){
    try{
-    setIndex(await study<Index>(remove?"study_remove":"study_set",{name:name.trim(),config,offset:page*25}));
+    setIndex(await study<Index>(remove?"study_remove":"study_set",{name:name.trim(),config:remove?config:snapshotConfig(config,docs),offset:page*25}));
     if(remove)setName("");
     setNotice(remove?tr("Removed","Набор удалён"):tr("Saved locally","Набор сохранён"));
    }catch(e){fail(e)}
@@ -116,7 +125,7 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
        <div className="ut-row"><button className="btn ut-save" disabled={!name.trim()||!ready} onClick={()=>void editSet(false)}>{existing?tr("Update drill","Обновить набор"):tr("Save drill","Сохранить набор")}</button>
        {existing&&<button className="btn" onClick={()=>void editSet(true)}>{tr("Delete","Удалить")}</button>}</div>
        <div className="ut-row"><h3>{tr("History","История")} · {index.total}</h3><div className="ut-pages"><button className="btn" disabled={!page} onClick={()=>setPage(page-1)}>‹</button><button className="btn" disabled={index.total<=(page+1)*25} onClick={()=>setPage(page+1)}>›</button></div></div>
-       <div className="ut-scroll ut-history">{index.history.map(row=><button key={row.id} onClick={()=>void study<Session>("study_session",{id:row.id}).then(s=>{setPastTitle(row.name);setSession(s);setError("");setNotice("")}).catch(fail)}>{row.name}<small>{new Date(row.created*1000).toLocaleString(ru?"ru":"en")} · {row.count}</small></button>)}</div>
+       <div className="ut-scroll ut-history">{index.history.map(row=><button key={row.id} onClick={()=>void openHistory(row)}>{row.name}<small>{new Date(row.created*1000).toLocaleString(ru?"ru":"en")} · {row.count}</small></button>)}</div>
      </section>
      <section className="ut-side ut-select">
        <div className="ut-row"><h2>{tr("Situations","Игровые ситуации")} · {active.length}</h2><button className="btn" onClick={()=>update({weights:{}})}>{tr("Clear","Сбросить выбор")}</button></div>
@@ -127,10 +136,10 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
        {!visible.length&&<p>{archive.ranges.length?tr("No matches","Нет совпадений"):tr("Create a strategy in Strategy Lab first.","Создайте стратегию в Strategy Lab.")}</p>}</div>
        <div className="ut-row"><h3>{tr("Dealing weights","Частота появления")}</h3><small>{tr("Relative weights · 1–1000","Относительные веса · 1–1000")}</small></div>
        <div className="ut-scroll ut-weight-list">{active.map(id=>{
-        const s=docs[id],pool=byPool.get(id),n=pool?.rows.length;
+        const s=docs[id],pool=byPool.get(id),n=pool?.rows.length,fold=s?foldFilter(id,s,config):undefined;
         return <div key={id} className="ut-weight"><div><b>{entry(id)?.name??tr("Deleted strategy","Стратегия удалена")}</b>
          {s&&<small className={n?"":"ut-warn"}>{n} / {completed.get(id)} {tr("eligible / complete combos","в игре / заполнено")}</small>}
-         {s&&config.skipFolds&&<label>Fold <select value={config.folds[id]??""} onChange={e=>update({folds:{...config.folds,[id]:e.target.value}})}><option value="">{tr("None","Не исключать")}</option>{s.actions.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}</div>
+         {s&&config.skipFolds&&<label>Fold <select value={fold?.id??""} onChange={e=>update({folds:{...config.folds,[id]:e.target.value}})}>{fold?.missing&&<option value={fold.id} disabled>{tr("Action removed — choose again","Действие удалено — выберите другое")}</option>}<option value="">{tr("None","Не исключать")}</option>{s.actions.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}</div>
          <input type="number" aria-label={tr("Weight","Вес")+" "+entry(id)?.name} min={1} max={1000} value={config.weights[id]||""} onChange={e=>update({weights:{...config.weights,[id]:+e.target.value}})}/>
          <span>{total?(100*config.weights[id]/total).toFixed(1)+"%":"—"}</span><button className="btn" aria-label={tr("Remove","Убрать")+" "+entry(id)?.name} onClick={()=>pick([id],false)}>×</button></div>
        })}</div>
