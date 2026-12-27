@@ -63,8 +63,18 @@ def hook(app,page,bridge,normal):
                 time.sleep(8)
             return run_import(kind,*args,**kwargs)
         desktop.run=delayed_import
-        bridge.send(json.dumps([8765,"import",{}]))
-        QTimer.singleShot(1000,lambda:bridge.send(json.dumps([9876,"ui_update",{"action":"install"}])))
+        # Do not start a hidden import before the main UI's initial report.
+        # That races startup and Settings fails to mount, unrelated to the
+        # installer busy guard. Wait for the real Settings surface first.
+        def when_ready(ready):
+            if not ready:
+                QTimer.singleShot(100,probe)
+                return
+            bridge.send(json.dumps([8765,"import",{}]))
+            QTimer.singleShot(1000,lambda:bridge.send(json.dumps([9876,"ui_update",{"action":"install"}])))
+        def probe():
+            page.runJavaScript("!!document.querySelector('.update-settings')",when_ready)
+        QTimer.singleShot(100,probe)
 
 def with_fixture(*args,**kwargs):
     return oldmain(*args,**kwargs,integration=hook)

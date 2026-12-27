@@ -76,9 +76,13 @@ def js(port,expr):
 
 
 def settings(port):
-    wait(lambda:js(port,"!!document.querySelector('[data-workspace=Settings]')"))
-    js(port,"document.querySelector('[data-workspace=Settings]').click()")
-    wait(lambda:js(port,"!!document.querySelector('.update-settings')"))
+    def enter():
+        return js(port,"(()=>{if(document.querySelector('.update-settings'))return true;const button=document.querySelector('[data-workspace=Settings]');if(button&&!button.disabled)button.click();return false})()")
+    try:
+        wait(enter)
+    except RuntimeError:
+        print("SETTINGS NOT MOUNTED",js(port,"document.body?.innerText.slice(0,1200)"),flush=True)
+        raise
 
 
 def state(port,expected):
