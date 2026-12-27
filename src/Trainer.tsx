@@ -4,6 +4,7 @@ import {archivePath,StudyLayer,study,readStrategy} from "./StudyLayer";
 import {matrixClasses} from "./rangeLabUI";
 import {aggregate,type Strategy,type ComboModel} from "./strategyModel";
 import {deal,foldFilter,folderIds,makePool,snapshotConfig,type Archive,type Config,type Question,type Session} from "./trainerModel";
+import {persistSession} from "./studyPersistence";
 import {Results,Table} from "./TrainingTable";
 
 type Index={sets:{name:string;config:Config}[];history:{id:string;name:string;created:number;count:number}[];total:number};
@@ -81,7 +82,7 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
  async function save(s:Session){
    setSaving(true);setError("");
    try{
-     await study("study_finish",{name:title,data:s});
+     await persistSession(study,title,s);
      setPage(0);setRun(x=>x+1);setUnsaved(false);
    }catch(e){setUnsaved(true);fail(e)}finally{setSaving(false)}
  }
