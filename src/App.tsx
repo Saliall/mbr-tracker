@@ -18,6 +18,7 @@ import { report, status as overview, positions, initial, desktop, call, onProgre
   type Progress, type Report, type DesktopWorkspace } from "./data";
 import { Metrics, Stats, Chart, fmt } from "./Analytics";
 import { Hands, Replay } from "./Hands";
+import {nativeReplayEnabled,openNativeReplay} from "./NativeReplay";
 import {FloatingReplay} from "./FloatingReplay";
 import { DecisionWorkbench } from "./DecisionWorkbench";
 import { DecisionReview } from "./DecisionReview";
@@ -187,10 +188,14 @@ export default function App() {
     window.addEventListener("keydown",key);
     return ()=>window.removeEventListener("keydown",key);
   },[lab,selected,popup,task,receipt,message]);
-  function openReplay(id:string, handStage:string, selection?:ReplaySelection) {
+  function openReplay(id:string, handStage:string, selection?:ReplaySelection,moment?:{action:number;street:string}) {
     void handStage;
     window.dispatchEvent(new Event("mbr-clear-tooltip"));
-    choose({id,from:page,selection});
+    if(nativeReplayEnabled()&&data?.database_id!=null){
+      void openNativeReplay({id,from:page,selection,moment,databaseId:Number(data.database_id)}).catch(e=>notify(localError(e)));
+      open("");return;
+    }
+    choose({id,from:page,selection,moment});
     setAnalysisFromReplay(false);
     open("");
   }
@@ -407,7 +412,7 @@ export default function App() {
           <DecisionWorkbench key={refresh} initial={analysisTarget} />
         </>}
         {showSource("Decision Review") && <div hidden={page!=="Decision Review"}><DecisionReview key={JSON.stringify([refresh,filters])} filters={filters} analyze={(id,action)=>{setStage("final");setAnalysisTarget({id,action});go("Decision Analysis");}}
-          replay={(id,action,street,selection)=>{choose({id,from:"Decision Review",moment:{action,street},selection});setAnalysisFromReplay(false);}} /></div>}
+          replay={(id,action,street,selection)=>openReplay(id,"final",selection,{action,street})} /></div>}
         {page==="Settings"&&<WorkspaceSettings data={data} compact={compact} setCompact={()=>{
           const next=!compact;try{localStorage.setItem("dense",next?"1":"0");}catch{/* Session only. */}density(next);
         }} importer={importer} refreshArchive={refreshArchive} exportDiagnostics={exportDiagnostics} busy={!!task||importing}/>}

@@ -103,7 +103,7 @@ def mutates(kind, payload):
     return kind == 'import' or (kind in ('range_library','strategy_lab') and payload.get('action') not in ('get','model','parse','export_data')) or (kind=='leak' and payload.get('action') in ('create','edit','archive','restore','delete')) or (kind == 'database' and payload.get('action') not in ('list', 'page', 'recovery_list'))
 
 
-def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, audit_import=False, archive_cache=None, import_context=None, import_cancel=lambda:False):
+def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, audit_import=False, archive_cache=None, import_context=None, import_cancel=lambda:False, archive_id=None):
     """Execute one command on the worker thread. Qt is imported only by main()."""
     if kind not in COMMANDS:
         raise ValueError('Unknown command')
@@ -141,21 +141,21 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
         from night_bulk import list_saved, result_page, scan
         if kind == 'night_bulk':
             return scan(payload, cancelled=cancelled, report=report)
-        return result_page(payload) if kind == 'night_bulk_page' else list_saved()
+        return result_page(payload, archive_id=archive_id) if kind == 'night_bulk_page' else list_saved()
     if kind == 'night_review':
         from night_review import fetch_page, review
-        with databases.session(lease_timeout=.35) as manager, closing(manager.connect(migrate=False)) as c:
+        with databases.session(lease_timeout=.35) as manager, closing(manager.connect(archive_id,migrate=False)) as c:
             cancellable_query(c, cancelled)
             c.execute('BEGIN')
-            frozen = fetch_page(c, payload, database_id=manager.get()["id"])
+            frozen = fetch_page(c, payload, database_id=manager.get(archive_id)["id"])
         return review(frozen, payload, cancelled=cancelled, report=report)
     if kind in ('night_equity', 'night_analyze'):
         from night_archive import equity_reason, load_prefix
         from night_ranges import equity
-        with databases.session(lease_timeout=.35) as manager, closing(manager.connect(migrate=False)) as c:
+        with databases.session(lease_timeout=.35) as manager, closing(manager.connect(archive_id,migrate=False)) as c:
             cancellable_query(c, cancelled)
             c.execute('BEGIN')
-            state = load_prefix(c, payload, database_id=manager.get()["id"])
+            state = load_prefix(c, payload, database_id=manager.get(archive_id)["id"])
         if kind == 'night_analyze':
             from night_analyzer import analyze
             return analyze(state, complete=payload["complete"], config=payload["profile"],
@@ -173,23 +173,23 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
         return {'tag': release['tag_name']} if release else None
     if kind == 'database':
         return databases.command(payload, report=report, lease_timeout=.35)
-    with databases.session(lease_timeout=.35) as manager, closing(manager.connect(migrate=False)) as c:
+    with databases.session(lease_timeout=.35) as manager, closing(manager.connect(archive_id,migrate=False)) as c:
         if kind != 'status':
             prepare(c, report)
         if kind != 'import':
             cancellable_query(c, cancelled)
         if kind == 'status':
             # Reported before any recalculation so the UI can show pending work.
-            return dict(overview(c), database=manager.get()['name'],database_id=manager.get()['id'])
+            return dict(overview(c), database=manager.get(archive_id)['name'],database_id=manager.get(archive_id)['id'])
         if kind == 'leak':
             from leak_tracker import command
             c.execute('BEGIN')
-            return command(c,manager.db,manager.get(),payload,cache=archive_cache,cancelled=cancelled)
+            return command(c,manager.db,manager.get(archive_id),payload,cache=archive_cache,cancelled=cancelled)
         if kind == 'import':
             databases.summary.cache_clear()
             # store.import_paths recalculates first and reports isolated per-file errors.
             if import_context is not None:
-                db=manager.get()
+                db=manager.get(archive_id)
                 import_context.update(path=db['path'],name=db['name'])
             substantial=import_context is not None and sum(Path(p).stat().st_size for p in payload if Path(p).is_file())>=256*1024
             return store.import_paths(c,payload,progress=report,detailed=audit_import,
@@ -214,18 +214,18 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
                 return activity(c, payload)
             if kind in ('night_candidates', 'night_context', 'night_table', 'night_model'):
                 from night_archive import route
-                return route(c, kind, payload, database_id=manager.get()["id"])
+                return route(c, kind, payload, database_id=manager.get(archive_id)["id"])
             if kind == 'explore':
                 from explorer import explore
                 return explore(c, payload)
             filters = {k:v for k,v in payload.items() if k not in ('ui_shell','shell_lite')}
             return dict(snapshot(c, filters, ui_shell=payload.get('ui_shell') is True,
-                                 shell_lite=payload.get('shell_lite') is True),database=manager.get()['name'],database_id=manager.get()['id'])
+                                 shell_lite=payload.get('shell_lite') is True),database=manager.get(archive_id)['name'],database_id=manager.get(archive_id)['id'])
 
         if archive_cache is not None and (kind in ('night_stat_detail','report') or
                 kind=='explore' and not payload.get('raw') and (not payload.get('transitions') or payload.get('transitions_summary'))):
             # Real path plus connection-observed revision; never share snapshots across bases.
-            return archive_cache.get(manager.get()['path'],kind,payload,read,cancelled)
+            return archive_cache.get(manager.get(archive_id)['path'],kind,payload,read,cancelled)
         return read()
 
 
@@ -270,7 +270,7 @@ def asset():
 
 
 def main(smoke=None, soak=None, update_token=None, integration=None):
-    from PySide6.QtCore import QObject, Signal, Slot, QUrl, QTimer
+    from PySide6.QtCore import QObject, Signal, Slot, QUrl, QTimer, Qt
     from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
     from PySide6.QtWebEngineWidgets import QWebEngineView
     from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript, QWebEngineProfile
@@ -357,12 +357,13 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     from archive_cache import ArchiveCache
     archive_cache=ArchiveCache()
     normal = Lane(12, "mbr-database")
-    analysis = Lane(2, "mbr-analysis")
+    analysis = Lane(8, "mbr-analysis")
     preview = Lane(4, "mbr-import-read")
     import_context={}
     deferred_preview={}
     import_cancel=threading.Event()
 
+    replay_windows = {}
     class Window(QWebEngineView):
         def closeEvent(self, event):
             smoke_trace(f'window close request writes={normal.metrics()["writes"]} installing={bridge.installing}')
@@ -374,6 +375,8 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                     "A database operation is still running. Close again once it has finished.",
                     "Операция с базой ещё выполняется. Дождитесь её завершения и снова закройте окно."))
             else:
+                for child in list(replay_windows.values()):
+                    child.close()
                 super().closeEvent(event)
 
     window = Window()
@@ -382,7 +385,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
 
     class Page(QWebEnginePage):
         def acceptNavigationRequest(self, target, navigation, main_frame):
-            return target == url
+            return target == getattr(self, "allowed_url", url)
 
     class Bridge(QObject):
         result = Signal(str)
@@ -400,6 +403,9 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
 
         @Slot(str)
         def send(self, message):
+            self.dispatch(message)
+
+        def dispatch(self, message, owner=None, archive_id=None):
             key = None
             try:
                 if len(message) > 1024 * 1024:
@@ -411,6 +417,11 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                     payload = {}
                 if not isinstance(payload, dict) and not (kind == 'replay' and isinstance(payload, str)):
                     raise ValueError("Invalid request payload")
+                if kind == 'open_replay_window' and owner is None:
+                    if self.installing: raise Rejected('An update is being installed.')
+                    open_replay(payload)
+                    self.reply(key, True)
+                    return
                 if kind == 'ui_locale':
                     language = payload.get('language')
                     if language in ('ru', 'en'):
@@ -439,11 +450,12 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 if probation and kind!='status' and (area_for(executable)/'pending.json').exists():
                     if mutates(kind,payload) or kind=='night_bulk':
                         raise Rejected(self.text("An update is being installed.", "Сейчас устанавливается обновление."))
-                    QTimer.singleShot(180,lambda: self.send(message))
+                    QTimer.singleShot(180,lambda: self.dispatch(message,owner,archive_id) if owner is None or owner.serial in replay_windows else None)
                     return
                 if kind not in COMMANDS and kind != 'diagnostics':
                     raise ValueError("Unknown command")
                 if self.importing:
+                    if owner is not None: raise Rejected(self.text('Unavailable during import.','Недоступно во время импорта.'))
                     if kind not in PREVIEW_COMMANDS:
                         raise Rejected(self.text("Unavailable during import.","Недоступно во время импорта."))
                     if not import_context.get('path'):
@@ -459,7 +471,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                     preview.submit(key, lambda cancelled:read_import_snapshot(context,kind,payload,cancelled),
                                    lambda value,error,*_:self.reply(key,value,error))
                     return
-                self.admit(key, kind, payload)
+                self.admit(key, kind, payload, owner, archive_id)
             except (ValueError, TypeError, Rejected) as exc:
                 if type(key) is int:
                     self.reply(key, error=str(exc))
@@ -532,7 +544,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
             import_context.clear()
             self.reply(key,result,error)
 
-        def admit(self, key, kind, payload):
+        def admit(self, key, kind, payload, owner=None, archive_id=None):
             tag = None
             if kind in ('night_equity', 'night_analyze', 'night_review', 'night_bulk', 'range_lab_equity', 'range_lab_rank'):
                 tag = payload.get("token")
@@ -545,7 +557,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 choose=QFileDialog.getSaveFileName if save else QFileDialog.getOpenFileName
                 title=self.text('Export range library','Экспорт диапазонов') if save else self.text('Import ranges','Импорт диапазонов')
                 filename=('StrategyLibrary.json' if kind=='strategy_lab' else 'RangeLibrary.json') if save else ''
-                path,_=choose(window,title,filename,'Strategy (*.json)' if kind=='strategy_lab' else 'Range library (*.json *.txt)' if not save else 'Range library (*.json)')
+                path,_=choose(owner or window,title,filename,'Strategy (*.json)' if kind=='strategy_lab' else 'Range library (*.json *.txt)' if not save else 'Range library (*.json)')
                 if not path:
                     self.reply(key,'cancelled');return
                 payload['path']=path
@@ -627,7 +639,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 else run(kind, payload, emit, cancelled, audit_import=kind=='import',
                          archive_cache=archive_cache if tag is None else None,
                          import_context=import_context if kind=='import' else None,
-                         import_cancel=import_cancel.is_set), finished,
+                         import_cancel=import_cancel.is_set, archive_id=archive_id), finished,
                 mutates=kind == 'diagnostics' or mutates(kind, payload), tag=tag)
             except Rejected:
                 if kind=='import':self.importing=False
@@ -647,6 +659,124 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 work=area_for(executable)
                 write_json(work/f"ready-{update_token}.json",{"version":UI_VERSION,"token":update_token})
         bridge.healthy.connect(mark_ready)
+
+    # Each window has its own WebChannel and client request space. The delegates
+    # translate request IDs into negative process-wide IDs; main uses positive IDs.
+    # Shared writer/analysis lanes and updater retain one application-wide guard.
+    from itertools import count
+    window_ids = count(1)
+    child_requests = count(-1, -1)
+
+    class ReplayBridge(QObject):
+        result = Signal(str)
+        progress = Signal(str)
+
+        def __init__(self, view, archive_id):
+            super().__init__(view)
+            self.view, self.archive_id = view, archive_id
+            self.pending = {}
+            self.local = {}
+            bridge.result.connect(self.receive)
+
+        @Slot(str)
+        def receive(self, message):
+            reply = json.loads(message)
+            request = self.pending.pop(reply[0], None)
+            if request is not None:
+                self.local.pop(request, None)
+                reply[0] = request
+                self.result.emit(json.dumps(reply, ensure_ascii=False))
+
+        @Slot(str)
+        def send(self, message):
+            key = None
+            try:
+                if len(message) > 1024 * 1024:
+                    raise ValueError('Request is too large')
+                key, kind, payload = json.loads(message)
+                if type(key) is not int or key <= 0 or key in self.local:
+                    raise ValueError('Invalid request ID')
+                if kind == 'close_replay_window':
+                    QTimer.singleShot(0,self.view.close)
+                    return
+                if kind == 'ui_locale':
+                    return
+                if kind not in {'cancel_request','night_cancel','replay','explore','night_bulk_page','night_candidates','night_context','night_model','night_equity','night_analyze','night_range','range_lab','range_lab_rank','range_lab_equity','range_library'}:
+                    raise ValueError('Unavailable in replay window')
+                if kind == 'cancel_request':
+                    payload = {'request':self.local.get((payload or {}).get('request'), 0)}
+                if kind in {'night_cancel','night_equity','night_analyze','range_lab_equity','range_lab_rank'} and isinstance(payload,dict) and isinstance(payload.get('token'),str):
+                    payload={**payload,'token':str(self.view.serial)+':'+payload['token']}
+                remote = next(child_requests)
+                self.local[key],self.pending[remote]=remote,key
+                bridge.dispatch(json.dumps([remote,kind,payload]), self.view, self.archive_id)
+            except (TypeError, ValueError) as error:
+                if type(key) is int:
+                    self.result.emit(json.dumps([key,None,str(error)]))
+
+        def dispose(self):
+            bridge.result.disconnect(self.receive)
+            pending=list(self.pending)
+            self.pending.clear()
+            self.local.clear()
+            for remote in pending:
+                deferred_preview.pop(remote,None)
+                normal.cancel(key=remote)
+                analysis.cancel(key=remote)
+                preview.cancel(key=remote)
+
+    class ReplayWindow(QWebEngineView):
+        def closeEvent(self,event):
+            if normal.metrics()['writes'] and self.delegate.pending:
+                event.ignore()
+                QMessageBox.information(self,'MBR Tracker',bridge.text('A database operation is still running.','Операция с базой ещё выполняется.'))
+                return
+            self.delegate.dispose()
+            replay_windows.pop(self.serial,None)
+            super().closeEvent(event)
+
+    def inject(page, code):
+        script=QWebEngineScript()
+        script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+        script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+        script.setSourceCode(code)
+        page.scripts().insert(script)
+
+    def open_replay(payload):
+        if not isinstance(payload.get('id'),str) or not payload['id'].startswith('BR') or not payload['id'][2:].isdigit() or type(payload.get('databaseId')) is not int:
+            raise ValueError('Invalid replay window context')
+        serial=next(window_ids)
+        child=ReplayWindow()
+        child.serial=serial
+        child.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        child.setWindowModality(Qt.WindowModality.NonModal)
+        child_page=Page(web_profile,child)
+        child_url=QUrl(url)
+        child_url.setFragment('desktop-replay-'+str(serial))
+        child_page.allowed_url=child_url
+        child.setPage(child_page)
+        child.delegate=ReplayBridge(child,payload['databaseId'])
+        child.channel=QWebChannel(child_page)
+        child.channel.registerObject('tracker',child.delegate)
+        child_page.setWebChannel(child.channel)
+        inject(child_page,'window.mbrReplayStart='+json.dumps(payload,ensure_ascii=True)+';')
+        child.titleChanged.connect(child.setWindowTitle)
+        usable=window.screen().availableGeometry()
+        width,height=min(1120,usable.width()-32),min(700,usable.height()-64)
+        child.setMinimumSize(min(600,width),min(420,height))
+        child.resize(width,height)
+        shift=28*((serial-1)%5)
+        child.move(usable.x()+min(shift+12,max(0,usable.width()-width-16)),usable.y()+min(shift+32,max(0,usable.height()-height-32)))
+        replay_windows[serial]=child
+        child.load(child_url)
+        child.show()
+        child.raise_()
+        child.activateWindow()
+
+    # Existing historical single-document smoke/soak suites exercise their old
+    # inline path; the separate packaged native-window gate uses normal startup.
+    if not (smoke or soak or integration):
+        inject(page,'window.mbrNativeReplay=true;')
 
     channel = QWebChannel(page)
     channel.registerObject('tracker', bridge)
@@ -705,6 +835,10 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
         # next process opens the same profile.
         from shiboken6 import delete
         if not (smoke or soak):
+            for child in list(replay_windows.values()):
+                child.close()
+            from PySide6.QtCore import QCoreApplication, QEvent
+            QCoreApplication.sendPostedEvents(None,QEvent.Type.DeferredDelete)
             delete(window)
             delete(web_profile)
         lock.close()

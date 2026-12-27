@@ -42,9 +42,9 @@ def digest(value):
     return sha256(canonical(value).encode()).hexdigest()
 
 
-def scope():
+def scope(archive_id=None):
     with db.session(lease_timeout=.35) as manager:
-        selected=manager.get()
+        selected=manager.get(archive_id)
         return selected["id"], Path(selected["path"]).absolute()
 
 
@@ -203,8 +203,8 @@ def list_saved():
         return [dict(metadata(r),config=json.loads(r["config"])) for r in records]
 
 
-def result_page(payload):
-    archive_id,path=scope()
+def result_page(payload, *, archive_id=None):
+    archive_id,path=scope(archive_id)
     db_key=identity(archive_id,path)
     offset=payload.get("offset",0)
     if type(offset) is not int or not 0<=offset<=10000000:
