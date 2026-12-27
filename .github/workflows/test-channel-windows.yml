@@ -192,7 +192,7 @@ jobs:
           expected=$(tr -d '[:space:]' < release/MBRTrackerTest.exe.sha256)
           size=$(stat -c '%s' release/MBRTrackerTest.exe)
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/MBRTrackerTest.exe"
-          curl --retry 4 --retry-all-errors --fail --silent --show-error --location "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=30" -o public-feed.json
+          curl --retry 4 --retry-all-errors --fail --silent --show-error --location "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100" -o public-feed.json
           jq -e --arg tag "$tag" --arg digest "sha256:$expected" --arg url "$url" --argjson size "$size" 'any(.[]; .tag_name==$tag and .draft==false and .prerelease==true and any(.assets[]; .name=="MBRTrackerTest.exe" and .digest==$digest and .browser_download_url==$url and .size==$size and .state=="uploaded"))' public-feed.json
           curl --fail --silent --show-error --location --retry 3 "$url" -o anonymous-download.exe
           echo "$expected  anonymous-download.exe" | sha256sum --check
