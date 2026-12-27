@@ -4,6 +4,7 @@ from contextlib import closing
 from itertools import combinations
 from night_stats import detail
 from store import connect, import_paths
+from strategy_lab import model as strategy_model
 from tests.test_decision_state import archive
 
 DECK = [rank + suit for rank in '23456789TJQKA' for suit in 'cdhs']
@@ -19,7 +20,7 @@ def row(i, cards, hit):
 
 
 def test_all_1326_raw_hands_to_scoped_physical_ledger(tmp_path):
-    raws, expected, labels = [], {}, defaultdict(Counter)
+    raws, expected, labels, members = [], {}, defaultdict(Counter), defaultdict(set)
     for i, (a, b) in enumerate(combinations(DECK, 2)):
         reps = 1 + (i % 3 == 0)  # intentionally unequal physical exposures
         hits = 0
@@ -29,6 +30,7 @@ def test_all_1326_raw_hands_to_scoped_physical_ledger(tmp_path):
             raws.append(row(len(raws), f'[{b} {a}]' if i % 2 else f'[{a} {b}]', hit))
         expected[a + b] = [hits, reps]
         hand_class = b[0] + a[0] + ('' if a[0] == b[0] else 's' if a[1] == b[1] else 'o')
+        members[hand_class].add(a + b)
         labels[hand_class].update(hits=hits, opportunities=reps, hands=reps)
     # A missing suit/pair must never be guessed from later text, even when it matches a known key.
     unknowns = [row(len(raws), '[Ah]', False),
@@ -43,6 +45,8 @@ def test_all_1326_raw_hands_to_scoped_physical_ledger(tmp_path):
         d = detail(db, q)
         assert set(d['classes']) == set(labels) and len(labels) == 169
         assert d['classes'] == labels
+        assert {k:set(v) for k,v in strategy_model().items()} == members
+        assert all(len(v) == (6 if len(k)==2 else 4 if k.endswith('s') else 12) for k,v in members.items())
         assert len(expected) == 1326 and d['physical'] == expected
         assert d['known_hands'] == d['known_opps'] == len(raws)
         assert d['seen'] == d['opportunities'] == len(raws) + 2
