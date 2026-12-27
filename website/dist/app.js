@@ -136,11 +136,3 @@ document.addEventListener('click',e=>{
 function inside(el,e){const r=el.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom}
 function init(){chrome();narrative();render()}
 let page=0;
-function render(){
-  $('#studio').innerHTML=`<div class="console"><div class="tabs">${modules.map((m,i)=>`<button data-tab="${i}" aria-pressed="${page===i}">${ico(glyphs[i],20)}${m}</button>`).join('')}</div><div id="panel"><h3>${modules[page]}</h3></div></div>`;
-}
-$('#studio').addEventListener('click',e=>{
-  const tab=e.target.closest('[data-tab]');
-  if(tab){page=+tab.dataset.tab;render();toStudio()}
-});
-init();
