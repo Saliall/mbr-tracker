@@ -1,1 +1,32 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Проверка среды</title><style>body{background:#08090b;color:#eee;font:18px system-ui;min-height:96vh;display:grid;place-items:center}</style><main><h1>Покер после сессии</h1><p>Автономная сборка · <output>HTML</output></p></main><script>document.querySelector("output").textContent="JavaScript работает"</script></html>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060809">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Feltarc — разбор покерных раздач, диапазоны, стратегии и тренировки после сессии.">
+  <title>Feltarc — Покерная аналитика</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a id="skip" href="#studio">К демо</a>
+  <header id="head"></header>
+  <main>
+    <section id="home">
+      <div id="space" aria-hidden="true">
+        <canvas id="sky"></canvas>
+        <div class="sculpt"><img alt="" fetchpriority="high" src="assets/prism.webp" width="1280" height="1280"></div>
+        <canvas id="front"></canvas>
+      </div>
+      <div class="wrap hero" id="hero"></div>
+    </section>
+    <section class="wrap" id="studio"></section>
+    <div id="story"></div>
+  </main>
+  <footer id="footer"></footer>
+  <dialog id="modal"></dialog>
+</body>
+</html>
