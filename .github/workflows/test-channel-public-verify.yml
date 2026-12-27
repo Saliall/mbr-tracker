@@ -1,0 +1,44 @@
+name: MBR Tracker · Public test channel verification
+on:
+  push:
+    branches: [development/test-channel-public-verify]
+    paths: ['.github/workflows/test-channel-public-verify.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the exact production update transport (no token)
+        env:
+          GH_TOKEN: ''
+          GITHUB_TOKEN: ''
+        run: |
+          python - <<'PY'
+          import tempfile, time
+          import ui_updates as u
+          old='0.3.0-beta.1-test.1'
+          expected='0.3.0-beta.1-test.2'
+          digest='dc7b904abbfadb022fec935e4179ab18d3945cd15e053fdbdcc1e1fb83d2fb83'
+          release = None
+          for i in range(8):
+              try:
+                  release = u.check(old, channel='test')
+              except u.UpdateError as e:
+                  print('Try',i,e,flush=True)
+              if release is not None and release.version == expected and release.digest == digest:
+                  break
+              print('Anonymous feed not ready',i,release,flush=True)
+              time.sleep(20)
+          else:
+              raise RuntimeError('No matching public feed entry after cache propagation window')
+          print('ANONYMOUS_FEED_EXACT', release.version, release.size, release.digest, flush=True)
+          with tempfile.TemporaryDirectory() as d:
+              p = u.download(release,d,channel='test')
+              assert u.file_digest(p)==digest
+              assert p.stat().st_size==release.size
+              print('ANONYMOUS_PRODUCTION_DOWNLOAD_EXACT',p.stat().st_size,u.file_digest(p),flush=True)
+          PY
