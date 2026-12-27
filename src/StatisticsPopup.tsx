@@ -3,7 +3,7 @@ import {mergeResults,type Result} from "./popupTotals";
 import {leakCell,leakSource} from "./leakSource";
 import {frequency} from "./StatInfo";
 import {useEffect,useRef,useState} from "react";
-import {t} from "./i18n";
+import {t,useLanguage} from "./i18n";
 import {Pin, Maximize2, X} from "lucide-react";
 import {usePopupQuery} from "./popupQuery";
 import {searchStreet} from "./statSearch";
@@ -230,7 +230,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
             </section>}
           </div>
           <section className="popup-inspect" aria-label={t("Selected statistic")}>
-            <small className="ix-kicker">{t("Selected statistic")}</small><h3>{focusLabel} <span>· {rowLabel(pick.group)}</span></h3>
+            <h3>{focusLabel} <span>· {rowLabel(pick.group)}</span></h3>
             {focusIsResult?<p>{t("This cell shows a result for a set of hands, not a decision frequency.")}</p>:<>
               <div className="ix-frequency"><b>{selectedRows?.hands?compactRate(nHits,nOpp):"—"}</b><span>{t("Frequency")}</span></div>
               <details className="ix-sample-details"><summary>{t("Events / opportunities")}</summary><div className="popup-metrics">
@@ -260,11 +260,51 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
           <History key={JSON.stringify(historyQuery)} query={historyQuery} openReplay={openReplay}/>
         </section>}
         {pane==="matrix"&&<section className="popup-matrix">
-          {!focusIsResult&&<StrategyEntry key={JSON.stringify([query,scoped,focusStat])} query={{...query,popup_scope:scoped,stat:focusStat}}/>}
-          {matrix?.value?<StatMatrix data={matrix.value} leakQuery={{...query,popup_scope:scoped}} distribution={focusIsResult} onHand={h=>{setHand(h);setPane("history");}}/>:
+          {matrix?.value?<ReportMatrix data={matrix.value} label={focusLabel+" · "+rowLabel(pick.group)}
+            distribution={focusIsResult} query={{...query,popup_scope:scoped}}
+            onHand={h=>{setHand(h);setPane("history");}}>
+            {!focusIsResult&&<StrategyEntry key={JSON.stringify([query,scoped,focusStat])} query={{...query,popup_scope:scoped,stat:focusStat}}/>}
+          </ReportMatrix>:
             <p role={matrix?.error?"alert":"status"}>{matrix?.error??t("Loading opportunities…")}</p>}
         </section>}
       </div>
     </section>
   </div>;
+}
+
+// Keep hover updates local to the matrix. Distribution views only show counts.
+function ReportMatrix({data,label,distribution,query,onHand,children}:{
+  data:StatData;label:string;distribution:boolean;query:object;onHand:(h:string)=>void;children:React.ReactNode;
+}) {
+  const ru=useLanguage()==="ru";
+  const [hand,setHand]=useState("");
+  const row=hand?data.classes[hand]:undefined;
+  const sample=hand?row:data;
+  const missing=!sample||!!hand&&!(distribution?row?.hands:row?.opportunities);
+  const inspect=(e:React.SyntheticEvent)=>{
+    if(e.target instanceof Element)setHand(e.target.closest<HTMLElement>("[data-holding]")?.dataset.holding??"");
+  };
+  return <>
+    <div onPointerOver={inspect} onFocus={inspect} onPointerLeave={()=>setHand("")} onBlur={()=>setHand("")}>
+      <StatMatrix compact data={data} leakQuery={query} distribution={distribution} onHand={onHand}/>
+    </div>
+    <div className="popup-matrix-info">
+      <h2>{label}</h2>
+      <div className="ix-frequency"><b>{hand||t("Total")}</b>
+        <b>{missing?"∅":distribution?fmt(row?.hands??data.known_hands):compactRate(sample.hits,sample.opportunities)}</b>
+      </div>
+      {missing&&<p>{t("No known sample")}</p>}
+      {!distribution&&<>
+        {!missing&&<p>{t("Events / opportunities")}　{fmt(sample.hits)} / {fmt(sample.opportunities)}</p>}
+        <div className="mx-guide">{[0,25,50,75,100].map(n=><span key={n}><i style={{width:n+"%"}}/>{n}%</span>)}</div>
+        <p>{ru?"Тёмные клетки — нет наблюдений. Контур без заливки — 0%.":"Dark cells have no observations. An empty outlined cell is 0%."}</p>
+      </>}
+      <p>{ru?"Наведите на руку для проверки выборки. Нажмите, чтобы открыть раздачи.":"Hover to inspect the sample. Click to see hands."}</p>
+      {children}
+      <details><summary>{t("Diagnostics")}{data.known_hands<data.seen&&" · "+t("Incomplete data")}</summary>
+        <p>{t("Hands")} {data.known_hands}/{data.seen} · {t("Opportunities")} {data.known_opps}/{data.opportunities}</p>
+        <p>{t("Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.")}</p>
+      </details>
+    </div>
+  </>;
 }

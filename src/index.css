@@ -833,7 +833,7 @@ pre {
     --side: 70px;
   }
   aside span,
-  h3,
+  aside h3,
   .lock,
   .profile > svg,
   .fold {

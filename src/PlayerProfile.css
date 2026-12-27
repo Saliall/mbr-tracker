@@ -212,7 +212,7 @@
 .profile-matrix-box .stat-matrix button{min-width:0;padding:0;min-height:19px;aspect-ratio:1.2;border-radius:2px;font-size:10px;line-height:1;text-align:center;}
 .profile-matrix-box .stat-matrix button[aria-pressed=true]{outline:2px solid #e8edf5;outline-offset:-2px;z-index:1;}
 .profile-matrix-legend{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);margin:3px 0;}
-.profile-matrix-legend i{width:90px;height:6px;background:linear-gradient(90deg,#202c3c,#2dd4bf);}
+.profile-matrix-legend i{width:90px;height:6px;}
 .profile-no-observation{margin-left:auto;}
 .profile-pinned-matrix{position:relative;}
 .profile-hand-popover{position:absolute;top:100%;right:0;width:100%;z-index:8;background:#111b26;border:1px solid #486778;border-radius:5px;box-shadow:0 6px 18px #0009;}

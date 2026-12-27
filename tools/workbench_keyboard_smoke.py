@@ -93,9 +93,15 @@ class Shell:
                 wait("!!document.querySelector('.wb-nav-link')")
                 assert (
                     js("document.querySelectorAll('nav button[data-workspace]').length")
-                    == 12
+                    == 14
                 )
-                checks.append("twelve destinations")
+                assert not js("document.querySelector('nav [data-workspace^=Decision]') !== null")
+                click(".wb-extra")
+                wait("!!document.querySelector('#wb-extra:popover-open')")
+                assert js("document.querySelectorAll('#wb-extra [data-workspace]').length") == 2
+                key(Qt.Key.Key_Escape)
+                wait("!document.querySelector('#wb-extra:popover-open')")
+                checks.append("14 primary and 2 secondary destinations")
                 mode = "document.querySelector('.wb-layout').dataset.navMode"
                 wait(f"{mode} === 'full'")
                 w.resize(980, 740)

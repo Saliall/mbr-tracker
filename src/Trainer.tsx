@@ -122,11 +122,11 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
         {index.sets.map(row=><button key={row.name} aria-pressed={name===row.name} onClick={()=>{setName(row.name);update(row.config);setSearch("");setFilter("root")}}>{row.name} <small>{row.config.count}</small></button>)}
         {!index.sets.length&&<p>{tr("Save a selection to reuse these settings.","Сохраните набор, чтобы вернуться к этим настройкам.")}</p>}
        </div>
-       <input className="ut-name" placeholder={tr("Drill name","Название набора")} maxLength={100} value={name} onChange={e=>{setName(e.target.value);setNotice("")}}/>
+       <input className="ut-name" aria-label={tr("Drill name","Название набора")} placeholder={tr("Drill name","Название набора")} maxLength={100} value={name} onChange={e=>{setName(e.target.value);setNotice("")}}/>
        <div className="ut-row"><button className="btn ut-save" disabled={!name.trim()||!ready} onClick={()=>void editSet(false)}>{existing?tr("Update drill","Обновить набор"):tr("Save drill","Сохранить набор")}</button>
        {existing&&<button className="btn" onClick={()=>void editSet(true)}>{tr("Delete","Удалить")}</button>}</div>
-       <div className="ut-row"><h3>{tr("History","История")} · {index.total}</h3><div className="ut-pages"><button className="btn" disabled={!page} onClick={()=>setPage(page-1)}>‹</button><button className="btn" disabled={index.total<=(page+1)*25} onClick={()=>setPage(page+1)}>›</button></div></div>
-       <div className="ut-scroll ut-history">{index.history.map(row=><button key={row.id} onClick={()=>void openHistory(row)}>{row.name}<small>{new Date(row.created*1000).toLocaleString(ru?"ru":"en")} · {row.count}</small></button>)}</div>
+       <div className="ut-row"><h3>{tr("History","История")} · {index.total}</h3><div className="ut-pages" hidden={page===0&&index.total<=25}><button className="btn" disabled={!page} onClick={()=>setPage(page-1)}>‹</button><button className="btn" disabled={index.total<=(page+1)*25} onClick={()=>setPage(page+1)}>›</button></div></div>
+       <div className="ut-scroll ut-history">{index.history.map(row=><button key={row.id} onClick={()=>void openHistory(row)}>{row.name}<small>{new Date(row.created*1000).toLocaleString(ru?"ru":"en",{dateStyle:"short",timeStyle:"short"})} · {tr("Hands","Раздач")} {row.count}</small></button>)}</div>
      </section>
      <section className="ut-side ut-select">
        <div className="ut-row"><h2>{tr("Situations","Игровые ситуации")} · {active.length}</h2><button className="btn" onClick={()=>update({weights:{}})}>{tr("Clear","Сбросить выбор")}</button></div>
@@ -148,8 +148,8 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
      </section>
      <section className="ut-side ut-options">
        <div className="ut-row ut-options-hands"><h3>{tr("Starting hands","Стартовые руки")}</h3><small>{config.hands.length||169} / 169</small><button className="btn" disabled={!config.hands.length} onClick={()=>update({hands:[]})}>{tr("Select all","Все руки")}</button></div>
-       <div className="ut-grid">{matrixClasses.map(h=><button key={h} aria-pressed={config.hands.includes(h)} data-lit={config.hands.includes(h)} onClick={()=>update({hands:config.hands.includes(h)?config.hands.filter(x=>x!==h):[...config.hands,h]})}>{h}</button>)}</div>
-       <small>{tr("Select specific classes or leave all enabled.","Выберите отдельные руки или оставьте все 169.")}</small>
+       <div className="ut-grid" title={tr("Clear the selection to use all hands","Пустой выбор включает все руки")}>{matrixClasses.map(h=><button key={h} aria-pressed={config.hands.includes(h)} data-lit={config.hands.includes(h)} onClick={()=>update({hands:config.hands.includes(h)?config.hands.filter(x=>x!==h):[...config.hands,h]})}>{h}</button>)}</div>
+
        <label><input type="checkbox" className="ut-fold" checked={config.skipFolds} onChange={e=>update({skipFolds:e.target.checked})}/>{tr("Exclude 100% folds","Исключить чистые фолды")}</label>
        <label><input type="checkbox" className="ut-use-rng" checked={config.rng} onChange={e=>update({rng:e.target.checked})}/>{tr("Match an RNG interval","Играть по RNG")}</label>
        <label className="ut-row">{tr("Hands per session","Раздач за тренировку")}<input type="number" min={1} max={200} value={config.count||""} onChange={e=>update({count:+e.target.value})}/></label>

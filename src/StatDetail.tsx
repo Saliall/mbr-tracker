@@ -1,3 +1,4 @@
+import { MatrixFill } from "./MatrixFill";
 import {leakCell,leakSource} from "./leakSource";
 import {matrixTarget} from "./profileNavigation";
 import {frequency} from "./StatInfo";
@@ -65,7 +66,8 @@ export function StatMatrix({data,distribution=false,onHand,onHoverHand,leakQuery
               const next=matrixTarget(e.key,index,e.ctrlKey||e.metaKey);if(next===undefined)return;
               e.preventDefault();e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
             }} onClick={()=>{focus(key);if(observed&&onHand)onHand(key);}}
-            data-frequency={!distribution&&n!==null?n:undefined} style={!distribution&&n!==null?{"--frequency":n} as React.CSSProperties:undefined}>{key}
+            data-frequency={!distribution&&n!==null?n:undefined} style={!distribution&&n!==null?{"--frequency":n} as React.CSSProperties:undefined}>
+            {!distribution&&n!==null&&<MatrixFill parts={[{fraction:n/100}]}/>}{key}
           </button>;
         })}
       </div>

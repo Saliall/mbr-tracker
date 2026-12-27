@@ -13,7 +13,7 @@ import traceback
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tests.test_decision_state import archive
-from tools.range_lab_smoke import HAND
+from tools.range_lab_smoke import BB, BOARD, HAND
 import strategy_lab as sl
 
 
@@ -38,6 +38,14 @@ def fixtures(path):
     for key in sl.KEYS:
         doc['combos'][key] = ({'raise':60000000,'fold':25000000,'allin':15000000} if key in mix else
                               {'raise':sl.UNIT} if key in weights else {'fold':sl.UNIT})
+    steps = ['K2s','K3s','K4s','K5s','K6s']
+    for i, hand in enumerate(steps):
+        for key in sl.model()[hand]:
+            doc['combos'][key] = {a:n*25000000 for a,n in [('raise',i),('fold',4-i)] if n}
+    for key in sl.model()['Q7s']:
+        doc['combos'][key] = {'raise':30000000,'call':50000000,'fold':20000000}
+    for key in sl.model()['32s']:
+        doc['combos'].pop(key, None)
     doc['combos']['KhAh'] = {'raise':55123456,'allin':44876544}
     rid = save('range_save', folder=opens, name='BTN · Open 25 BB', text=json.dumps(doc))
     second = sl.blank()
@@ -48,16 +56,25 @@ def fixtures(path):
     for h, keys in sl.model().items():
         if h in ('72o','83o','92o','43o','32s'):
             continue
-        for _ in range(34 if h in ('AA','AKs','A5s','KQo','JTs','KJo','87s') else rng.randint(1,8)):
+        for j in range(4 if h in steps else 34 if h in ('AA','AKs','A5s','KQo','JTs','KJo','87s') else rng.randint(1,8)):
             k = rng.choice(keys)
             p = 0.6 if k in mix else .95 if k in weights else .04
-            hit = rng.random() < p
+            hit = j < steps.index(h) if h in steps else rng.random() < p
             play = "UTG: folds\nCO: folds\n" + (
                 "Hero: raises 20 to 40\nSB: folds\nBB: folds\nUncalled bet (20) returned to Hero" if hit else
                 "Hero: folds\nSB: folds")
             row = archive(dict.fromkeys(['Hero','SB','BB','UTG','CO'],500),play,50 if hit else 30,
                           winner="Hero" if hit else "BB",size=5,hero=f"[{k[:2]} {k[2:]}]")
             raw.append(row)
+    deck = sorted(sl.KEYS)
+    for i in range(480):
+        k = rng.choice(deck)
+        play = "UTG: folds\nCO: folds\nBTN: raises 20 to 40\nSB: folds\n"
+        hit = rng.random() < (.33 if k in weights else .04)
+        play += ("Hero: raises 80 to 120\nBTN: folds\nUncalled bet (80) returned to Hero" if hit else
+                 "Hero: folds\nUncalled bet (20) returned to BTN")
+        raw.append(archive(dict.fromkeys(['BTN','SB','Hero','UTG','CO'],500),play,90 if hit else 50,
+                           winner="Hero" if hit else "BTN",size=5,hero=f"[{k[:2]} {k[2:]}]"))
     rng.shuffle(raw)
     for i, row in enumerate(raw):
         date = datetime(2026,12,24)+timedelta(seconds=i*45)
@@ -66,13 +83,23 @@ def fixtures(path):
     path.write_text('\n'.join(raw), encoding='utf8')
     counts,errors = desktop.run('import',[path])
     assert not errors and counts['rush']==len(raw), (counts,errors[:2])
+    from tests.test_financial import summary
+    summaries = []
+    for i in range(60):
+        entry = path.with_name(f"summary-{i}.txt")
+        nominal,cost,payout = [('1','$0.5+$0.08+$0.42','$4.50'),('2.50','$1.25+$0.25+$1','$12'),
+                               ('5','$2+$0.25+$2.75','$19')][i%3]
+        entry.write_text(summary(300+i, nominal=nominal, cost=cost, payout=payout if i%4==0 else '$0'),encoding='utf8')
+        summaries.append(entry)
+    assert not desktop.run('import',summaries)[1]
     return rid
 
 
 class Gate:
     language='ru'
 
-    def __init__(self, rid, out):
+    def __init__(self, rid, out, width=1366, height=768):
+        self.size = width, height
         self.rid, self.out = rid, out
 
     def response(self, *args):
@@ -82,9 +109,9 @@ class Gate:
         pass
 
     def start(self,app,window,page,*args):
-        from PySide6.QtCore import QEventLoop,QTimer
+        from PySide6.QtCore import QEventLoop,QTimer,Qt
         from PySide6.QtTest import QTest
-        window.resize(1366,768)
+        window.resize(*self.size)
 
         def js(code):
             loop=QEventLoop()
@@ -126,7 +153,7 @@ class Gate:
             if self.out:
                 self.out.mkdir(parents=True,exist_ok=True)
                 pix=window.grab()
-                assert pix.width()==1366 and pix.height()==768
+                assert (pix.width(), pix.height()) == self.size
                 assert pix.save(str(self.out/(name+'.png')))
             print('CHECK',name,flush=True)
 
@@ -134,17 +161,40 @@ class Gate:
             el=q(selector)
             assert js("(()=>{const e="+el+",r=e.getBoundingClientRect();return e.scrollWidth<=e.clientWidth+2&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.width>0})()"),selector
 
+        def segments(selector, expected):
+            widths=js("""(()=>{const el="""+q(selector)+""".querySelector('.mx-fill');
+             return el?[...el.children].map(c=>c.getBoundingClientRect().width/el.getBoundingClientRect().width):[]})()""")
+            assert len(widths)==len(expected) and all(abs(x-y)<.002 for x,y in zip(widths,expected)), (selector,widths)
+
         def check():
             try:
                 wait(q('[data-workspace="Strategy Lab"]'))
                 QTest.qWait(650)
+                wait(q('.overview-links [data-metric="roi"]'))
                 snap('01-overview')
+                assert not js(q('.wb-navigation [data-workspace^="Decision"]'))
+                click('.wb-extra')
+                wait(q('#wb-extra:popover-open'))
+                snap('12-navigation')
+                click('.wb-extra')
+                click('.finance-toggle')
+                wait(q('.financial-results tfoot'))
+                snap('13-finances')
+                click('.finance-toggle')
                 assert js(q('.wb-navigation')+'.scrollHeight<='+q('.wb-navigation')+'.clientHeight+1')
                 click('[data-workspace="Player Profile"]')
                 cell='[data-profile-cell="RFI"][data-profile-cell-position="BTN"]'
                 click(cell)
                 wait(q('.profile-pinned-matrix .uc-open'))
                 wait(q('.profile-hand-pane .profile-replay-start'))
+                colors=set()
+                for n in (0,25,50,75,100):
+                    sel=f'.profile-pinned-matrix [data-frequency="{n}"]'
+                    segments(sel,[n/100] if n else [])
+                    if n:
+                        colors.add(js('getComputedStyle('+q(sel+' .mx-fill span')+').backgroundColor'))
+                assert len(colors)==1
+                wait(q('.profile-pinned-matrix .unobserved'))
                 snap('02-statistics')
                 click('.profile-pinned-matrix .uc-open')
                 write('.uc-strategy',self.rid,'HTMLSelectElement','change')
@@ -155,9 +205,13 @@ class Gate:
                 wait(q('.uc-direct'))
                 click('.uc-grid [data-class="AKs"]')
                 geometry('.uc-content')
+                segments('[data-view="actual"] [data-class="K3s"]',[.25])
+                segments('[data-view="target"] [data-class="Q7s"]',[.30])
+                geometry('.uc-pair h3')
                 snap('03-comparison')
                 click('.uc-diff')
                 wait(q('[data-view="delta"]'))
+                snap('14-differences')
                 click('.uc-train-one')
                 wait(q('.ut-start')+'?.disabled===false')
                 assert js(q('.ut-grid [data-lit=true]')+".textContent==='AKs'")
@@ -227,6 +281,13 @@ class Gate:
                 assert js(cells)==1
                 click('.popup-nav button:last-of-type')
                 wait(q('.popup-matrix .stat-matrix'))
+                geometry('.popup-matrix .stat-matrix')
+                snap('16-stat-matrix')
+                for hand, label in [('32s','∅'), ('K2s','0'), ('K3s','25')]:
+                    js(q(f'.popup-matrix [data-holding="{hand}"]')+'.focus()')
+                    wait(q('.popup-matrix-info .ix-frequency')+'.innerText.includes('+json.dumps(hand)+')')
+                    assert js(q('.popup-matrix-info .ix-frequency b:last-child')+'.innerText').startswith(label)
+
                 click('.popup-matrix .uc-direct')
                 wait(q('.ut-start')+'?.disabled===false')
                 click('.ut-back')
@@ -234,11 +295,34 @@ class Gate:
                 click('[data-workspace="Strategy Lab"]')
                 click('[data-strategy="'+self.rid+'"]')
                 wait(q('.sl-matrix [data-exception=true]'))
+                segments('.sl-matrix [aria-label="Q7s"]',[.20,.50,.30])
+                geometry('.sl-matrix')
                 snap('05-strategy-lab')
+                window.setFocus()
+                QTest.keyClick(window.focusProxy() or window, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+                wait("document.activeElement.matches('.sl-search')")
+                write('.sl-search','Open 25')
+                assert js("document.querySelectorAll('.sl-tree [data-strategy]').length") == 1
+                write('.sl-search','')
                 click('.sl-to-range')
                 wait(q('.rl-matrix [aria-label="AKs"][aria-pressed=true]'))
                 weight=js(q('.rl-matrix [aria-label="AKs"]')+".style.getPropertyValue('--weight')")
                 assert abs(float(weight)-(3+.55123456)/4)<1e-8,weight
+                for i in range(1,5):
+                    segments(f'.rl-matrix [aria-label="K{i+2}s"]',[i/4])
+                click('.rl-boardgroup .rl-cardstrip')
+                for c in BOARD.split():
+                    click(f'.rl-deck button[aria-label="{c}"]')
+                click('.rl-picker .rl-controls button:last-of-type')
+                click('.rl-playerbar .rl-player:nth-child(2) button')
+                click('.rl-top button:last-child')
+                write('.rl-input textarea',BB,'HTMLTextAreaElement')
+                click('.rl-text-popup .rl-pop-head button')
+                click('.rl-playerbar .rl-player:first-child button')
+                wait(q('.rl-eq-row strong')+'&&!'+q('.rl-equity [role=status]'))
+                wait(q('.rl-matrix [data-blocked=true]'))
+                geometry('.rl-matrix')
+                segments('.rl-matrix [aria-label="JJ"]',[.5,.5])
                 snap('04-range-lab')
                 click('.rl-back')
                 click('.sl-train-folder')
@@ -268,6 +352,9 @@ class Gate:
                     wait(q('.ut-reference'))
                     if i==0:
                         assert js(q('.ut-reference')+'.dataset.allowed')=='false'
+                        geometry('.ut-reference h3')
+                        geometry('.ut-next')
+                        assert js(q('.ut-ruler .mx-fill')+'.children.length>=2')
                         snap('08-feedback')
                     click('.ut-next')
                 wait(q('.ut-results'))
@@ -279,6 +366,8 @@ class Gate:
                 click('.ut-retry')
                 assert js(q('.ut-rng')+'.textContent')==roll and js(q('.ut-hole')+'.textContent')==combo
                 click('.ut-back')
+                wait(q('.ut-history button'))
+                snap('15-history')
                 click('.ut-history button')
                 wait(q('.ut-results'))
                 click('.ut-back')
@@ -306,6 +395,13 @@ class Gate:
                 wait(q('.ut-results'))
                 click('.ut-back')
                 click('.ut-back')
+                for name in ('Decision Review', 'Decision Analysis'):
+                    click('.wb-extra')
+                    wait(q('#wb-extra:popover-open'))
+                    click(f'#wb-extra [data-workspace="{name}"]')
+                    wait(q(f'.workspace-page[data-page="{name}"]'))
+                    assert not js(q('#wb-extra:popover-open'))
+                    click('[data-workspace="Overview"]')
                 print('PASS unified platform',flush=True)
                 app.exit(0)
             except Exception:
@@ -319,9 +415,11 @@ class Gate:
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--screenshots',type=Path)
+    parser.add_argument('--width',type=int,default=1366)
+    parser.add_argument('--height',type=int,default=768)
     options=parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         os.environ['LOCALAPPDATA']=work
         import desktop
         key=fixtures(Path(work)/'fixture.txt')
-        raise SystemExit(desktop.main(soak=Gate(key,options.screenshots)))
+        raise SystemExit(desktop.main(soak=Gate(key,options.screenshots,options.width,options.height)))
