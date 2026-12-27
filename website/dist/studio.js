@@ -1,7 +1,7 @@
 'use strict';
 let days=30,showMatrix=false,spot=sample[0],step=0,timer=null;
 const money=x=>(x<0?'−':x>0?'+':'')+'$'+Math.abs(x);
-const fmt=(x,n=1)=>Number(x).toLocaleString(lang==='ru'?'ru-RU':'en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+const fmt=(x,n=1)=>Number(Number(x).toFixed(7)).toLocaleString(lang==='ru'?'ru-RU':'en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
 const pc=x=>fmt(x)+'%';
 const signed=x=>(x>0?'+':'')+fmt(x);
 const keyNow=()=>handKey(...spot.hero);
@@ -11,7 +11,7 @@ const levels=()=>[tr('Префлоп','Preflop'),tr('Флоп','Flop'),tr('Тё�
 const made=()=>lang==='ru'?['Старшая карта','Пара','Две пары','Тройка','Стрит','Флеш','Фулл-хаус','Каре','Стрит-флеш']:['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Quads','Straight flush'];
 const spots=()=>[tr('Обзор сессий','Session overview'),tr('Повтор раздачи','Hand replay'),tr('Диапазон BTN','BTN range'),tr('Защита блайнда','Blind defence'),tr('Решение на BB','Play the big blind')];
 const coaches=()=>lang==='ru'?[
- 'Выберите раздачу справа или найдите стартовую руку в матрице.',
+ 'Выберите раздачу из списка или найдите стартовую руку в матрице.',
  'Проиграйте раздачу по улицам. Перенесите карты и открытый борд в Range Lab.',
  'Задайте веса рук соперника и оставьте только нужные попадания в борд.',
  'Вернитесь к префлопу. Задайте частоты для своей руки и проверьте себя в тренажёре.',
@@ -125,7 +125,7 @@ function replayFrame(){
 function review(s){stop();spot=s;step=0;syncSpot();go(1)}
 function go(to,scroll=true){
   stop();page=to;render();if(page===1)replayFrame();
-  if(scroll)toStudio()
+  if(!reduced.matches)$('#panel').animate([{opacity:.42,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:280,easing:'ease-out'});if(scroll)toStudio()
 }
 function info(){
   openDialog(`<div class="eyebrow">Feltarc</div><h3>${tr('Как устроено демо','About this demo')}</h3>
