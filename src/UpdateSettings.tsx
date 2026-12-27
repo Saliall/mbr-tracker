@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 import {Download, RefreshCw} from "lucide-react";
 import {call, desktop, engine} from "./data";
 import {useLanguage} from "./i18n";
+import {pollUpdateStatus} from "./updateStatus";
 
 type UpdateState={current:string;channel:string;enabled:boolean;available?:string;notes?:string;
   state:string;error?:string;received:number;total:number;rollback?:string;last?:string};
@@ -14,8 +15,9 @@ export default function UpdateSettings(){
   const [statusFault,setStatusFault]=useState(false),[retry,setRetry]=useState(0);
   const state=value?.state??"idle";
   const busy=["checking","downloading","installing"].includes(state);
-  // A read-only manual channel has no jobs to monitor. Keep the desktop
-  // bridge idle; while an update runs, allow only one status read in flight.
+  // Test startup can check after Settings has already mounted. Observe idle
+  // until the automatic check starts; manual/Alpha behavior stays unchanged.
+  // Allow only one status read in flight.
   useEffect(()=>{
     if(!desktop)return;
     const abort=new AbortController();
@@ -26,7 +28,7 @@ export default function UpdateSettings(){
         if(abort.signal.aborted)return;
         if(!result.current)throw Error("status");
         setValue(result);setStatusFault(false);
-        if(busy&&["checking","downloading","installing"].includes(result.state))
+        if(pollUpdateStatus(result,busy))
           timer=window.setTimeout(refresh,750);
       }catch{if(!abort.signal.aborted)setStatusFault(true);}
     };
