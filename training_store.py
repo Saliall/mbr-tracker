@@ -115,7 +115,7 @@ def execute(c, p):
         r = c.execute('SELECT r.id,r.name,r.text,l.metadata,l.actions FROM training_links_v1 l '
                       'JOIN ranges r ON r.id=l.strategy WHERE l.scope=?', (scope,)).fetchone()
         return (dict(id=r['id'], name=r['name'], actions=json.loads(r['actions']),
-                     stale=signature(r['text']) != r['metadata']) if r else None)
+                     context=json.loads(r['metadata'])[1], stale=signature(r['text']) != r['metadata']) if r else None)
     elif action != 'study_index':
         raise ValueError('Invalid training command')
     offset = int(p.get('offset', 0))

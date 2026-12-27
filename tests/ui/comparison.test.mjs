@@ -7,7 +7,7 @@ test("manual scopes include all effective conditions and preserve nested filters
  assert.equal(scopeKey(q),scopeKey({stage:"rush",stat:"RFI",popup_scope:{depth:"mid10",seats:"5",position:"BTN"}}));
  for(const k of ["position","depth","seats","opener","direct","sizing","aggressor"])assert.notEqual(scopeKey(q),scopeKey({...q,popup_scope:{...q.popup_scope,[k]:"other"}}));
  assert.notEqual(scopeKey(q),scopeKey({...q,research:{a:1}}));
- assert.deepEqual(conflicts(q,{hero:"BB",players:"4",stage:"Final",stack:"20 BB"}),["hero","stage","players","stack"]);
+ assert.deepEqual(conflicts(q,{hero:"BB",players:"4",stage:"Final",stack:"20 BB",opponents:"UTG 25 BB, CO 25 BB, BTN 25 BB"}),["hero","stage","players","stack"]);
  assert.deepEqual(conflicts(q,{stack:"10 BB"}),[]);
  assert.deepEqual(conflicts(q,{}),[]);
  assert.equal(conditions({...q,min_bb:"12"}).low,12);

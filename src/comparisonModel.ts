@@ -10,25 +10,7 @@ export function scopeKey(query:Situation){
  return JSON.stringify(query,(_,v)=>v&&typeof v==="object"&&!Array.isArray(v)
    ?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
 }
-const bands:Record<string,[number,number]>={under10:[0,10],mid10:[10,20],mid20:[20,40],over40:[40,Infinity]};
-export function conditions(q:Situation){
- const p=(q.popup_scope??{}) as Situation;
- const stack=[q.profile_depth,p.depth].map(d=>bands[String(d)]).filter(Boolean);
- const low=Math.max(Number(q.min_bb||0),...stack.map(b=>b[0]));
- const high=Math.min(Number(q.max_bb||Infinity),...stack.map(b=>b[1]));
- const hero=String(p.position||q.position||(Array.isArray(q.chosen)&&q.chosen.length===1?q.chosen[0]:""));
- return {hero,stage:String(q.stage||""),players:String(p.seats||q.seats||""),low,high};
-}
-export function conflicts(q:Situation,c:Strategy["context"]){
- const {hero,players,stage,low,high}=conditions(q),bad:string[]=[];
- const pos=c.hero?.trim().toUpperCase(),s=c.stage?.trim().toLowerCase();
- if(hero&&pos&&pos!==hero.toUpperCase())bad.push("hero");
- if(stage&&s&&s!==stage)bad.push("stage");
- if(players&&c.players&&players!==c.players.trim())bad.push("players");
- const value=c.stack?.trim().match(/^(\d+(?:[.,]\d+)?)\s*(?:bb|бб)$/i);
- if(value&&(+value[1].replace(",",".")<low||+value[1].replace(",",".")>=high))bad.push("stack");
- return bad;
-}
+export {conditions,conflicts} from "./situationContext.ts";
 // Weight the comparator by the exact *observed* opportunities, never a uniform
 // class approximation when suit-specific decisions have unequal exposure.
 export function compare(keys:string[],physical:Physical,s:Strategy|undefined,actions:string[]){
