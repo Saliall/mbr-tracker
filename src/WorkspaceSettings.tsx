@@ -1,6 +1,6 @@
 import { Database, Download, FileInput, Globe2, Info, Layers, RefreshCw } from "lucide-react";
 import { type ReactNode } from "react";
-import UpdateSettings from "./UpdateSettings";
+
 import { desktop,engine,type DesktopWorkspace } from "./data";
 import { t,setLanguage,useLanguage,type Language } from "./i18n";
 import { fmt } from "./Analytics";
@@ -11,6 +11,10 @@ type Props={data:DesktopWorkspace;compact:boolean;setCompact:()=>void;refreshArc
 export function WorkspaceSettings({data,compact,setCompact,refreshArchive,importer,exportDiagnostics,busy}:Props){
   const lang=useLanguage(),ru=lang==="ru";
   return <section className="settings wb-settings">
+    <section className="fa-about"><small>Design edition · Windows x64</small>
+      <h2><i className="fa-signet"/>Feltarc</h2>
+      <p>{ru?"Отдельный локальный профиль. Автообновления отключены.":"Independent local profile. Automatic updates are disabled."}</p>
+    </section>
     <section className="wb-setting-section">
       <h2 className="wb-section-heading">{ru?"Интерфейс":"Interface"}</h2>
       <div className="wb-setting-row"><Globe2/><label htmlFor="wb-language">{t("Language")}</label>
@@ -37,7 +41,7 @@ export function WorkspaceSettings({data,compact,setCompact,refreshArchive,import
     </section>
     <section className="wb-setting-section">
       <h2 className="wb-section-heading">{ru?"Версия и обслуживание":"Version and maintenance"}</h2>
-      <UpdateSettings/>
+      
       {desktop&&<div className="wb-setting-row"><Info/><div><h3>{t("Local diagnostics")}</h3>
         <p>{t("Export bounded application timings and error categories. Nothing is sent online.")}</p></div>
         <button className="btn wb-row-control" disabled={busy} onClick={exportDiagnostics}>{t("Export diagnostics")}</button></div>}

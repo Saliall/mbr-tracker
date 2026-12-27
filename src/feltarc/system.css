@@ -1,0 +1,77 @@
+/* One palette at the document boundary, including the native replay portals. */
+:root,html body .desktop-workspace.workbench:not(.is-replayer),html body .desktop-workspace.is-replayer {
+ --wb-canvas:#080a0c;--wb-chrome:#0c0f12;--wb-surface:#101316;--wb-raised:#191d21;
+ --wb-rule:#282d31;--wb-divider:#353b40;--wb-control-line:#41484e;--wb-field-line:#59636a;
+ --wb-text:#f5f7f8;--wb-secondary:#c8cdd2;--wb-muted:#9da6ae;--wb-accent:#72f3cc;
+ --wb-selected:#15342e;--wb-focus:#92f7dd;--wb-gain:#73e8c1;--wb-loss:#ff828c;
+ --wb-warn:#f5bc7e;--wb-accent-ink:#06241b;--wb-hover:#232a2e;--wb-row-alt:#14181b;
+ --wb-radius:7px;--wb-small-radius:4px;--wb-popover-shadow:0 12px 48px #0009,0 1px 5px #0006;
+ --fa-step:4px;--fa-gap:clamp(10px,1vw,18px);--fa-time:140ms;--fa-ease:cubic-bezier(.2,.8,.25,1);
+ --fa-ink:#060809;--fa-key:#72f3cc;--fa-chart-ev:#ffbb74;--fa-blue:#82afff;
+ --radius:7px;--total:#22292b;--line:var(--wb-rule);--mint:var(--wb-gain);
+}
+html,body,#root {background:var(--wb-canvas);color:var(--wb-text)}
+body,button,input,textarea,select{font-family:var(--wb-type);font-variant-numeric:tabular-nums}
+*{scrollbar-color:#3a4247 transparent}
+::selection{background:#275f53;color:white}
+html body :where(a,summary,button,input,select,[tabindex]):focus-visible{outline:2px solid var(--wb-focus);outline-offset:1px}
+body :is(.btn,.icon,select,button,input,textarea){transition-duration:var(--fa-time);transition-timing-function:var(--fa-ease)}
+body button:enabled:active{filter:brightness(.91)}
+body .desktop-workspace.workbench .btn.primary,body .btn.primary{
+ background:var(--fa-key);color:var(--fa-ink);border:1px solid #9af4d9;font-weight:625;
+ box-shadow:inset 0 1px #fff3;border-radius:6px
+}
+body .desktop-workspace .btn.primary:enabled:hover{background:#a2ffe4;color:#051712}
+body .panel,body .desktop-workspace .panel{border-color:var(--wb-rule);border-radius:var(--wb-radius)}
+body .overlay,body .db-overlay{background:#010405b8}
+body :is(.modal,.db-modal,[popover],.wb-notice){box-shadow:var(--wb-popover-shadow);border-color:var(--wb-divider)}
+body :where(.modal,.db-modal,[popover]:popover-open,.wb-notice,.workspace-page){animation:fa-open .16s var(--fa-ease)}
+@keyframes fa-open{from{opacity:.55}to{opacity:1}}
+body :is(.wb-sidebar,.fa-top) .wb-brand-mark, .fa-signet{
+ width:31px;height:34px;background:transparent url(./mark.svg) center/contain no-repeat;border-radius:0;display:block
+}
+body :is(.wb-sidebar,.fa-top) .wb-wordmark{font-size:23px;font-weight:665;letter-spacing:-.065em}
+body .wb-sidebar .wb-brand{gap:7px;padding-left:17px}
+body .wb-sidebar .wb-nav-link[aria-current=page]{color:#a7fbe1;background:#122e28}
+body .wb-sidebar .wb-nav-link[aria-current=page]::before{height:55%;margin:auto;width:2px}
+body .wb-sidebar .wb-nav-link{border-radius:5px;font-weight:490}
+body .wb-group-title{font-size:10px;font-weight:550;color:#899198}
+body .wb-heading-text h1{font-weight:620;letter-spacing:-.045em}
+body .wb-heading .find-stat{background:#111519;border-color:#30363b}
+body .desktop-workspace .fa-first.first-archive{
+ padding:0;margin:0;display:block;background:var(--fa-ink);border:1px solid var(--wb-rule);border-radius:12px;overflow:hidden
+}
+.fa-entrance{min-height:clamp(330px,60vh,780px);display:flex;align-items:center;position:relative;overflow:hidden;isolation:isolate}
+.fa-refraction{position:absolute;inset:0 0 0 43%;background:url(./prism.webp) center/contain no-repeat;z-index:-1;mix-blend-mode:screen;pointer-events:none}
+.fa-refraction i{position:absolute;inset:34% 1%;border:1px solid #87ebd024;transform:rotate(-26deg);border-radius:100%}
+.fa-refraction i:nth-child(2){inset:32% -6%;transform:rotate(-30deg);opacity:.5}
+.fa-refraction i:nth-child(3){inset:38% -3%;transform:rotate(-20deg);opacity:.4}
+.fa-refraction i:first-child:before{content:"";position:absolute;left:8%;top:21%;height:4px;width:4px;background:#d1fff1;border-radius:50%;box-shadow:0 0 12px #58faca;animation:fa-light 4s ease-in-out infinite}
+@keyframes fa-light{50%{opacity:.22}}
+.fa-intro{margin:4.5% 0 4.5% 6%;width:43%}
+.fa-intro small,.fa-about small{display:flex;align-items:center;gap:12px;font-size:10px;text-transform:uppercase;letter-spacing:.15em;font-weight:550;color:#a6e2d0}
+.fa-intro small::before{content:"";width:28px;height:1px;background:#72f3cc90}
+body .fa-first .fa-intro h2{color:#f7f8fa;font-size:clamp(46px,5.25vw,100px);font-weight:610;line-height:1.04;letter-spacing:-.064em;margin:.32em 0}
+.fa-intro h2 em{font-style:normal;color:var(--fa-key)}
+body .fa-first .fa-intro p{font-size:clamp(14px,1.08vw,21px);line-height:1.57;color:#b1b8bf;max-width:29em;margin:0 0 1.65em}
+.fa-intro>div{display:flex;gap:9px;flex-wrap:wrap}
+body .fa-first .fa-intro button{height:39px;font-size:13px;padding:0 15px}
+.fa-start{display:grid;grid-template-columns:repeat(3,1fr);background:var(--wb-chrome);border-top:1px solid var(--wb-rule)}
+.fa-start button{display:flex;align-items:center;gap:16px;text-align:left;padding:clamp(16px,2.1vw,44px);font-size:16px;font-weight:580;letter-spacing:-.025em}
+.fa-start button+button{border-left:1px solid var(--wb-rule)}
+.fa-start button:hover{background:#141a1c}
+.fa-start small{display:block;color:var(--wb-muted);font-size:13px;font-weight:420;letter-spacing:0;margin-top:3px}
+.fa-start svg{color:var(--fa-key);stroke-width:1.5}
+.fa-start svg:last-child{margin-left:auto;width:16px;color:var(--wb-muted)}
+.fa-start button:hover svg:last-child{color:var(--fa-key)}
+.fa-about{padding:24px 32px;background:var(--fa-ink) url(./prism.webp) 98% center/auto 145% no-repeat;border:1px solid var(--wb-rule);border-radius:8px}
+.fa-about h2{font-size:32px;letter-spacing:-.06em;display:flex;align-items:center;gap:9px}
+.fa-about p{max-width:63%;color:var(--wb-secondary);margin:7px 0}
+body .workbench .import-strip{background:#10231f;border:1px solid #255847;border-radius:6px;color:#c3efdf}
+body .workbench .import-strip .spin{color:var(--fa-key)}
+@media(max-width:940px){.fa-intro{width:53%}.fa-refraction{left:52%}.fa-start button{gap:8px;font-size:14px}.fa-start small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+}
+.fa-refraction{mask-image:radial-gradient(ellipse 66% 80%,black 60%,transparent 100%);background-color:var(--fa-ink);background-blend-mode:screen;mix-blend-mode:normal}
+.fa-about{background-blend-mode:screen}

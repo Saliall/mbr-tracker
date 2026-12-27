@@ -1,3 +1,4 @@
+import {Identity} from "./feltarc/Brand";
 import { useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import {
   Ellipsis, BookOpen, TableProperties, Split, Activity, ArrowLeftRight, ChartNoAxesCombined, Clock3, Columns3,
@@ -80,9 +81,8 @@ export function WorkspaceShell({
   return <div className="wb-layout" data-nav-mode={collapsed?"rail":"full"}>
     <a className="wb-skip" href="#wb-main" onClick={e=>{e.preventDefault();document.getElementById("wb-main")?.focus();}}>{ru?"К содержимому":"Skip to content"}</a>
     <div className="wb-sidebar">
-      <button className="wb-brand" onClick={()=>navigate("Overview")} aria-label={t("MBR Tracker home")} title="MBR Tracker">
-        <span className="wb-brand-mark" aria-hidden="true"><Spade size={20} fill="currentColor"/></span>
-        <span className="wb-wordmark"><strong>MBR</strong> Tracker</span>
+      <button className="wb-brand" onClick={()=>navigate("Overview")} aria-label={ru?"Feltarc · Обзор":"Feltarc · Overview"} title="Feltarc">
+        <Identity/>
       </button>
       <nav className="wb-navigation" aria-label={t("Workspace")} onKeyDown={navKey}>
         {(Object.keys(groups) as Group[]).map(group=>

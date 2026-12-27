@@ -1,3 +1,4 @@
+import {FirstArchive} from "./feltarc/Brand";
 import {Trainer} from "./Trainer";
 import {createPortal} from "react-dom";
 import {StrategyLab} from "./StrategyLab";
@@ -346,12 +347,7 @@ export default function App() {
           {lang==="ru"?"← Назад к статистике":"← Back to statistics"}
         </button>}
         {page === "Overview" && (desktop ? <>
-          {!hasHands && !importing && <section className="panel first-archive" data-first-archive="true">
-            <h2>{t("No hands in this database yet.")}</h2>
-            <p>{lang==="ru"?"Выберите историю раздач PokerCraft в TXT или ZIP. Для расчёта прибыли, ROI и мест добавьте файлы Tournament Summary.":"Choose PokerCraft hand histories in TXT or ZIP. Include Tournament Summary files for profit, ROI and places."}</p>
-            <button className="btn primary" disabled={!!task} onClick={()=>execute("import")}><Upload size={15}/>{lang==="ru"?"Выбрать файлы":"Choose files"}</button>
-            <p>{lang==="ru"?"Уже есть база? В меню «База» сверху можно открыть её или восстановить резервную копию.":"Already have a database? Use the database menu above to open it or restore a backup."}</p>
-          </section>}
+          {!hasHands && !importing && <FirstArchive navigate={navigate} busy={!!task} importFiles={()=>execute("import")}/>}
           <StageOverview hasHands={hasHands} stageHasHands={!!data.totals[stage]} switchStage={()=>changeStage(stage==="rush"?"final":"rush")} initialFinance={catalogTarget==="finance"} openSession={()=>navigate("Sessions")} key={JSON.stringify([stage, refresh, data.database])} stage={stage} filters={filters}
             openPositions={(stat?:string)=>{searchFor("");setProfileScope({seats:"",position:"",depth:""});if(stat){navigate("Player Profile");setProfileEntry(stat);}else findStat();}} openArchive={()=>navigate("Tournaments")}
             openLeak={id=>{setLeakTarget(id);navigate("Leak Tracker")}} showTournaments={!researchFilters} />
@@ -454,7 +450,7 @@ export default function App() {
         </div>
       </Modal>}
       {message && (
-        <Modal title="MBR Tracker" close={() => notify("")}>
+        <Modal title="Feltarc" close={() => notify("")}>
           <pre>{message}</pre>
         </Modal>
       )}
