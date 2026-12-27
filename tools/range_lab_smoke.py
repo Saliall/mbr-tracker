@@ -101,6 +101,41 @@ class Gate:
                 QTest.qWait(350);pix=window.grab();assert pix.save(str(self.args.screenshots/(n+'.png')));print('CAPTURE',n,pix.width(),pix.height(),flush=True)
         def check():
             try:
+                if self.args.transfer_only:
+                    # Same frame and five named seats; no choice depends on future outcomes.
+                    click('[data-workspace="Hands"]');click('.history-grid .replay-shortcut')
+                    click('.hr-streets button:first-child')
+                    before=run(q('.hr-controls input[type=range]')+'.value')
+                    cursor=q('.ix-list-item[aria-current="true"]')
+                    origin=run(cursor+".getAttribute('data-hand-id')")
+                    click('.hr-lab')
+                    labels="Array.from(document.querySelectorAll('.rl-player>button:first-child'),b=>b.textContent.trim())"
+                    original=run(labels)
+                    assert len(original)==5,original
+                    tab(3);distinct='AKs:29,AsKs:0.000001,AcKc:0';text_range(distinct)
+                    click('.rl-player:nth-child(3) .rl-remove');wanted=original[:2]+original[3:]
+                    assert run(labels)==wanted
+                    click('.rl-back');assert run(q('.hr-controls input[type=range]')+'.value')==before
+                    assert run(cursor+".getAttribute('data-hand-id')")==origin
+                    click('.hr-lab');actual=run(labels)
+                    tab(2);restored=read_range()
+                    click('.rl-snapshot-button');wait(q('.rl-snapshot'))
+                    from PySide6.QtCore import Qt
+                    QTest.keyClick(window.focusProxy() or window,Qt.Key.Key_Escape)
+                    QTest.qWait(250)
+                    kept=run("!!document.querySelector('.rl-overlay')&&!document.querySelector('.rl-snapshot')")
+                    print('decision return:', actual, 'expected:',wanted,'range:', restored, 'Esc stayed in lab:',kept,flush=True)
+                    if run("!!document.querySelector('.rl-overlay')"):click('.rl-back')
+                    # Other street must not inherit the edited preflop opponent range.
+                    click('.hr-streets button:nth-child(2)');click('.hr-lab');tab(1)
+                    assert read_range()=='' and len(run(labels))==2
+                    assert run(q('.rl-boardgroup')+".textContent.includes('J♥')")
+                    click('.rl-back');click('.ix-list-item:not([aria-current="true"])')
+                    click('.hr-streets button:first-child');click('.hr-lab');tab(3)
+                    assert read_range()=='' and run(labels)==original
+                    assert kept and wanted==actual and restored==distinct
+                    print('PASS Qt transfer: hand/decision/seat isolation; exact source and Escape',flush=True)
+                    app.exit(0);return
                 wait(q('[data-workspace="Range Lab"]'));click('[data-workspace="Range Lab"]');wait("document.querySelectorAll('.rl-matrix button').length===169")
                 layout()
                 # Real card picker: two fixed Hero cards and three flop cards.
@@ -176,14 +211,14 @@ class Gate:
         QTimer.singleShot(500,check)
 
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument('--width',type=int,default=1366);p.add_argument('--height',type=int,default=768);p.add_argument('--language',choices=['ru','en'],default='ru');p.add_argument('--screenshots',type=Path);args=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--transfer-only',action='store_true');p.add_argument('--width',type=int,default=1366);p.add_argument('--height',type=int,default=768);p.add_argument('--language',choices=['ru','en'],default='ru');p.add_argument('--screenshots',type=Path);args=p.parse_args()
     if args.screenshots:args.screenshots.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
         os.environ['LOCALAPPDATA']=work
         import desktop,store
         from range_library import command
-        f=Path(work)/'fixture.txt';f.write_text(HAND,encoding='utf-8')
-        assert desktop.run('import',[f])[0]=={'rush':1}
+        f=Path(work)/'fixture.txt';f.write_text(HAND+('\n'+HAND.replace('991001','991002') if args.transfer_only else ''),encoding='utf-8')
+        assert desktop.run('import',[f])[0]=={'rush':2 if args.transfer_only else 1}
         db=store.db_path().parent/'range-library.sqlite3'
         folder=lambda p,n:command(db,{'action':'folder_create','parent':p,'name':n})['created']
         save=lambda p,n,t:command(db,{'action':'range_save','folder':p,'name':n,'text':t})
