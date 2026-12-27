@@ -1,6 +1,6 @@
 """Reproduce trainer/history race and an obsolete fold mapping with synthetic Qt data.
 
-No rendering mocks. Run: python tools/review_trainer_smoke.py [race|fold]
+No rendering mocks. Run: python tools/review_trainer_smoke.py [race|fold|sizes]
 """
 import json
 import os
@@ -23,6 +23,10 @@ def seed():
 
     doc = blank()
     doc["combos"] = {model()["AA"][0]: {"call": UNIT}}
+    if sys.argv[1:] == ["sizes"]:
+        doc["context"] = dict(sizes="Open 2.5 BB")
+    if sys.argv[1:] == ["fold"]:
+        doc["combos"][model()["KK"][0]] = {"fold": UNIT}
     rid = run("range_save", name="Live spot", text=json.dumps(doc))["created"]
     old = "previous-spot"
     run("study_finish", name="Past session", data=dict(
@@ -41,7 +45,12 @@ def seed():
 class Gate:
     language = "en"
 
-    def response(self, *_): pass
+    def __init__(self):
+        self.strategy_replies = 0
+
+    def response(self, kind, *_):
+        if kind == "strategy_lab":
+            self.strategy_replies += 1
     def serialize(self, *_): pass
 
     def start(self, app, window, page, *_):
@@ -85,14 +94,23 @@ class Gate:
                     e.dispatchEvent(new Event('change',{bubbles:true}));return true})()""")
                     click(".ut-start")
                     wait("document.querySelector('.ut-play h2')?.textContent === 'Live spot'")
+                elif sys.argv[1:] == ["sizes"]:
+                    click(".ut-pick input")
+                    click(".ut-start")
+                    wait("document.querySelector('.ut-board')?.textContent.includes('Open 2.5 BB')")
                 else:
                     click(".ut-pick input")
                     wait("document.querySelector('.ut-start')?.disabled === false")
                     # Both clicks happen before returning control to Qt WebChannel.
                     # The historic session response arrives AFTER the new round starts.
+                    replies_after_setup = self.strategy_replies
                     js("""(()=>{document.querySelector('.ut-history button').click();
                     document.querySelector('.ut-start').click();return true})()""")
-                    QTest.qWait(750)
+                    deadline = time.monotonic() + 8
+                    while self.strategy_replies == replies_after_setup and time.monotonic() < deadline:
+                        QTest.qWait(20)
+                    assert self.strategy_replies > replies_after_setup, "history reply did not reach Qt"
+                    QTest.qWait(200)  # deliver the native reply and consume its JS microtasks
                     wait("document.querySelector('.ut-play h2')?.textContent === 'Live spot'")
                     assert js("document.querySelector('.ut-play [data-answer=call]').disabled") is False
                     click("[data-answer=call]")

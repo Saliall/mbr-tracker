@@ -10,7 +10,7 @@ const cards=(q:Question)=>[q.combo.slice(2),q.combo.slice(0,2)];
 const rate=(v:number,n:number)=>n?(100*v/n).toFixed(1)+"%":"—";
 function Board({q,spot}:{q:Question;spot:Spot}){
  const ru=useLanguage()==="ru",c=spot.context;
- const table=!!(c.hero||c.stack||c.opponents||c.players||c.previous);
+ const table=!!(c.hero||c.stack||c.opponents||c.players||c.previous||c.sizes);
  const seats=(c.opponents??"").split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
  const seatsOnTable=seats.slice(0,8);
  return <div className="ut-board">

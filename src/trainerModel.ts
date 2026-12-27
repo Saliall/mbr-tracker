@@ -25,6 +25,12 @@ export function foldFilter(id:string,strategy:Pick<Strategy,"actions">,config:Co
  const action=explicit?config.folds[id]:strategy.actions.find(a=>/^(fold|фолд)$/i.test(a.name?.trim()??""))?.id??"";
  return {id:action,missing:!!action&&!strategy.actions.some(a=>a.id===action)};
 }
+// Persist the resolved action ID, not its mutable display name, in a reusable drill.
+export function snapshotConfig(config:Config,docs:Record<string,Strategy>):Config{
+ const folds={...config.folds};
+ for(const id of Object.keys(config.weights))if(docs[id])folds[id]=foldFilter(id,docs[id],config).id;
+ return {...config,folds};
+}
 export function makePool(id:string,strategy:Strategy,model:ComboModel,config:Config):Pool {
  const rows:Pool["rows"]=[];
  const mapped=config.skipFolds?foldFilter(id,strategy,config):undefined;

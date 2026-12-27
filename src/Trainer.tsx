@@ -3,7 +3,7 @@ import {useLanguage} from "./i18n";
 import {archivePath,StudyLayer,study,readStrategy} from "./StudyLayer";
 import {matrixClasses} from "./rangeLabUI";
 import {aggregate,type Strategy,type ComboModel} from "./strategyModel";
-import {deal,foldFilter,folderIds,makePool,type Archive,type Config,type Question,type Session} from "./trainerModel";
+import {deal,foldFilter,folderIds,makePool,snapshotConfig,type Archive,type Config,type Question,type Session} from "./trainerModel";
 import {Results,Table} from "./TrainingTable";
 
 type Index={sets:{name:string;config:Config}[];history:{id:string;name:string;created:number;count:number}[];total:number};
@@ -98,7 +98,7 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
  const existing=index.sets.some(s=>s.name===name.trim());
  async function editSet(remove:boolean){
    try{
-    setIndex(await study<Index>(remove?"study_remove":"study_set",{name:name.trim(),config,offset:page*25}));
+    setIndex(await study<Index>(remove?"study_remove":"study_set",{name:name.trim(),config:remove?config:snapshotConfig(config,docs),offset:page*25}));
     if(remove)setName("");
     setNotice(remove?tr("Removed","Набор удалён"):tr("Saved locally","Набор сохранён"));
    }catch(e){fail(e)}
