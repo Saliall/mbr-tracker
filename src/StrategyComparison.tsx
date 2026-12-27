@@ -9,6 +9,7 @@ import type {Archive} from "./trainerModel";
 import type {ComboModel,Strategy} from "./strategyModel";
 import type {StatData} from "./StatDetail";
 import {compare,conditions,conflicts,scopeKey,smallSample,supported,type Physical,type Situation} from "./comparisonModel";
+import {displayCell,type View} from "./comparisonCell";
 import "./comparison.css";
 
 type Link={id:string;name:string;actions:string[];stale:boolean};
@@ -26,19 +27,18 @@ function sourceText(query:Situation,ru:boolean){
   Object.keys(query.research??{}).length?(ru?"Доп. фильтры":"Advanced filters"):""
  ].filter(Boolean).join(" · ");
 }
-function Grid({cells,mode,hand,pick}:{cells:Record<string,Cell>;mode:"actual"|"target"|"delta";hand:string;pick:(h:string)=>void}){
+function Grid({cells,mode,comparable,hand,pick}:{cells:Record<string,Cell>;mode:View;comparable:boolean;hand:string;pick:(h:string)=>void}){
  const ru=useLanguage()==="ru";
  return <div className="uc-grid" data-view={mode}>{matrixClasses.map(h=>{
-   const c=cells[h],matched=c.covered>0;
-   const v=mode==="actual"?(matched?c.matchedHits/c.covered:c.actual):mode==="target"?(c.n?c.target:c.full):c.delta;
-   const n=mode==="actual"&&!matched?c.n:c.covered;
+   const c=cells[h];
+   const {value:v,n,hits,reference}=displayCell(c,mode,comparable);
    const small=n>0&&n<smallSample;
    const value=v===null?(!c.n&&mode!=="target"?"∅":"—"):mode==="delta"?gap(v):v>0&&v<.005?"<1":Math.round(v*100)+"";
    const hue=mode==="delta"?v!==null&&v<0?"206 145 79":"71 177 164":mode==="actual"?"76 139 223":"99 168 160";
    const strength=v===null?0:(mode==="delta"?Math.min(1,Math.abs(v)*2):v)*.7+.12;
    return <button key={h} data-class={h} aria-pressed={h===hand} data-small={small} data-no-sample={!n}
     style={{backgroundColor:"rgb("+hue+" / "+strength+")"}} onClick={()=>pick(h)}
-    title={h+" · "+c.hits+"/"+c.n+" · "+(ru?"Сопоставлено":"Matched")+" "+c.covered+" · "+fmt(c.target)}>
+    title={h+" · "+(comparable?(ru?"Сопоставлено ":"Matched "):"")+hits+"/"+n+(comparable?" · "+(ru?"Всего ":"All ")+c.hits+"/"+c.n+" · "+(ru?"Эталон ":"Reference ")+fmt(reference):"")}>
     {h}<small>{value}</small></button>
  })}</div>
 }
@@ -131,17 +131,17 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
    </section>
    <div className="uc-content">
     <div className="uc-pair">
-     <div><div className="ut-row"><h3>{tr("Actual","Факт")} · %</h3><b>{comparable?fmt(all.covered?all.matchedHits/all.covered:null):fmt(all.actual)}</b></div>
-      <Grid cells={calculated.cells} mode="actual" hand={hand} pick={pick}/></div>
+     <div><div className="ut-row"><h3>{tr("Actual","Факт")} · %</h3><b>{fmt(displayCell(all,"actual",comparable).value)}</b></div>
+      <Grid cells={calculated.cells} comparable={comparable} mode="actual" hand={hand} pick={pick}/></div>
      <div><div className="ut-row"><h3>{diff?tr("Actual − target · pp","Факт − эталон · п. п."):tr("Reference","Эталон")+" · %"}</h3>
-      <b>{diff?gap(all.delta):fmt(all.target)}</b><button className="btn uc-diff" disabled={!comparable} onClick={()=>setDiff(!diff)}>{diff?tr("Reference","Эталон"):tr("Difference","Разница")}</button></div>
-      {comparable?<Grid cells={calculated.cells} mode={diff?"delta":"target"} hand={hand} pick={pick}/>:
+      <b>{diff?gap(all.delta):fmt(displayCell(all,"target",comparable).value)}</b><button className="btn uc-diff" disabled={!comparable} onClick={()=>setDiff(!diff)}>{diff?tr("Reference","Эталон"):tr("Difference","Разница")}</button></div>
+      {comparable?<Grid cells={calculated.cells} comparable={comparable} mode={diff?"delta":"target"} hand={hand} pick={pick}/>:
        <p className="uc-choose">{tr("Choose a strategy, map its actions and verify the situation.","Выберите стратегию, отметьте действия и сверьте условия решения.")}</p>}</div>
     </div>
     <div className="uc-foot">
      <div className="ut-row"><h2>{hand}</h2><span>{tr("All","Всего")} {cell.hits}/{cell.n}</span>
       <span>{tr("Matched","Сопоставлено")} {cell.matchedHits}/{cell.covered}</span>
-      <span>{tr("Reference","Эталон")} {fmt(cell.target)}</span>
+      <span>{tr("Reference","Эталон")} {fmt(displayCell(cell,"target",comparable).value)}</span>
       <b>{tr("Gap","Разница")} {gap(cell.delta)} {tr("pp","п. п.")}</b>
       <span>{tr("Coverage","Покрытие")} {all.covered}/{source.data.opportunities}</span>
      </div>
