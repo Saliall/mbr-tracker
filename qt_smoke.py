@@ -146,7 +146,19 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
             Path(destination).write_text(json.dumps(dict(error="Window refused close", phase=phase)), encoding="utf-8")
             app.exit(3)
             return
-        result = dict(version=version, window_loaded=True, webchannel=True,
+        from contextlib import closing
+        import sqlite3
+        import store
+        if paint_index is not None:
+            with closing(sqlite3.connect(store.db_path().parent / 'strategy-library.sqlite3')) as db:
+                row = db.execute("SELECT text FROM ranges WHERE name=?", ('Packaged smoke',)).fetchone()
+            expected = json.loads(row[0])['combos'] if row else {}
+            if not guard_checked or len(expected)!=6 or any(k[0]!='A' or k[2]!='A' or v!={'raise':100000000} for k,v in expected.items()):
+                Path(destination).write_text(json.dumps(dict(error="Guarded strategy edit not persisted",phase=phase)),encoding="utf-8")
+                app.exit(3)
+                return
+        result = dict(version=version, pending_write_close_refused=guard_checked, trainer_history_verified=paint_index is not None,
+                      phase_count=len(scripts), normal_close_accepted=True, window_loaded=True, webchannel=True,
                       imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, research_round_trip=True, profile_popup_round_trip=True, language_switched=True, integrated_labs_verified=("integrated-labs" in version), scenario_seconds=round(perf_counter()-started, 3))
         Path(destination).write_text(json.dumps(result), encoding="utf-8")
         saved = True
@@ -207,7 +219,10 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
             if(document.querySelector('.workspace-database')?.title!=='Recovered smoke' ||
                 document.querySelector('.floating-replayer')) return false;
             [...document.querySelectorAll('.workspace-stages button')].find(x=>x.textContent.trim()==='Final').click();
-            document.querySelector('nav button[title="Decision Analysis"]').click(); return true;
+            document.querySelector('.wb-extra').click();
+            const tool=document.querySelector('#wb-extra:popover-open [data-workspace="Decision Analysis"]');
+            if(!tool||!tool.offsetWidth)return false;
+            tool.click(); return true;
         })()""",
         """(() => {
             const field=document.querySelector('[aria-label="Archived Final hand"]');
@@ -241,7 +256,10 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
         })()""",
         """(() => {
             if(!document.querySelector('.night-workbench [role="alert"]')?.textContent.includes('Cancelled')) return false;
-            document.querySelector('nav button[data-workspace="Decision Review"]').click(); return true;
+            document.querySelector('.wb-extra').click();
+            const tool=document.querySelector('#wb-extra:popover-open [data-workspace="Decision Review"]');
+            if(!tool||!tool.offsetWidth)return false;
+            tool.click(); return true;
         })()""",
         """(() => {
             const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Scan full archive');
@@ -267,7 +285,10 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
         })()""",
         """(() => {
             if(!document.querySelector('.night-workbench')?.textContent.includes('50.00%'))return false;
-            document.querySelector('nav button[data-workspace="Decision Review"]').click();return true;
+            document.querySelector('.wb-extra').click();
+            const tool=document.querySelector('#wb-extra:popover-open [data-workspace="Decision Review"]');
+            if(!tool||!tool.offsetWidth)return false;
+            tool.click();return true;
         })()""",
         """(() => {
             const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Scan full archive');
@@ -305,7 +326,10 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
         """(() => {
             if(document.querySelector('[aria-label="Board"]')?.querySelectorAll('.card').length!==5)return false;
             document.querySelector('[aria-label="Close replayer"]').click();
-            document.querySelector('nav button[data-workspace="Decision Review"]').click();return true;
+            document.querySelector('.wb-extra').click();
+            const tool=document.querySelector('#wb-extra:popover-open [data-workspace="Decision Review"]');
+            if(!tool||!tool.offsetWidth)return false;
+            tool.click();return true;
         })()""",
         """(() => {
             const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Find saved reviews');
@@ -490,6 +514,9 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
         """Boolean(document.querySelector('[data-workspace="Settings"]')?.textContent.includes('Настройки'))""",
     ]
 
+    paint_index = None
+    hold = None
+    guard_checked = False
     if "integrated-labs" in version:
         scripts += [
             """(() => {const b=document.querySelector('[data-workspace="Range Lab"]');if(!b)return false;b.click();return true})()""",
@@ -499,12 +526,70 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
             """(() => {const b=[...document.querySelectorAll('.sl-create button')].find(x=>x.textContent.trim()==='+ Стратегия');if(!b||b.disabled)return false;b.click();return true})()""",
             """(() => {const e=document.querySelector('.sl-create-form input');if(!e)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'Packaged smoke');e.dispatchEvent(new Event('input',{bubbles:true}));return true})()""",
             """(() => {const b=document.querySelector('.sl-create-form button.primary');if(!b||b.disabled)return false;b.click();return true})()""",
-            """(() => {const w=document.querySelector('.sl-workspace');if(w?.querySelector('.sl-current h3')?.textContent!=='Packaged smoke'||w.querySelectorAll('.sl-matrix button').length!==169||!w.querySelector('.sl-tree-node[data-strategy]'))return false;w.querySelector('.sl-header-actions button:last-child').click();return true})()""",
+            """(() => {const w=document.querySelector('.sl-workspace');if(w?.querySelector('.sl-current h3')?.textContent!=='Packaged smoke'||w.querySelectorAll('.sl-matrix button').length!==169||!w.querySelector('.sl-tree-node[data-strategy]'))return false;return true})()""",
+        ]
+        # Fixture writer below owns a RESERVED lock on this disposable strategy
+        # DB. Paint a real class, then explicitly save it from the real editor.
+        paint_index = len(scripts)
+        scripts += [
+            """(() => {const e=document.querySelector('.sl-matrix [aria-label="AA"]');if(!e||e.dataset.state!=='empty')return false;e.click();return true})()""",
+            """(() => {const e=document.querySelector('.sl-matrix [aria-label="AA"]');if(e?.dataset.state!=='full')return false;document.querySelector('.sl-header-actions button').click();return true})()""",
+            """(() => {const w=document.querySelector('.sl-workspace');if(w?.querySelector('.sl-save-state')?.textContent!=='Сохранено локально')return false;w.querySelector('.sl-train').click();return true})()""",
+            """(() => {const start=document.querySelector('.ut-start'), e=document.querySelector('.ut-options input[type="number"]');if(!start||start.disabled||!e)return false;
+              Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'1');e.dispatchEvent(new Event('input',{bubbles:true}));return true})()""",
+            """(() => {const b=document.querySelector('.ut-start');if(!b||b.disabled||document.querySelector('.ut-options input[type="number"]').value!=='1')return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.ut-play [data-answer="fold"]');if(!b||b.disabled||document.querySelectorAll('.ut-play .ut-hole .card').length!==2)return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.ut-next');if(!b||!document.querySelector('.ut-reference[data-allowed="false"]')||!document.querySelector('.ut-choices [data-answer="raise"] small')?.textContent.startsWith('100%'))return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.ut-retry');if(!b||b.disabled||b.closest('[inert]')||!document.querySelector('.ut-summary')?.textContent.includes('0 / 1'))return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.ut-play [data-answer="raise"]');if(!b||b.disabled)return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.ut-next');if(!b||!document.querySelector('.ut-reference[data-allowed="true"]'))return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.ut-back');if(!b||b.disabled||!document.querySelector('.ut-summary')?.textContent.includes('1 / 1'))return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.ut-history button');if(!b||!document.querySelector('.ut-setup'))return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.ut-back');if(!b||b.disabled||!document.querySelector('.ut-results .ut-result-choice'))return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.ut-back');if(!b||!document.querySelector('.ut-setup'))return false;b.click();return true})()""",
+            """(() => {const w=document.querySelector('.sl-workspace');if(!w||w.inert||document.querySelector('.ut-setup'))return false;w.querySelector('.sl-header-actions button:last-child').click();return true})()""",
             """!document.querySelector('.sl-workspace') && !document.querySelector('.rl-workspace')""",
         ]
 
+    def exercise_close_guard():
+        # This is the normal production window and its real modal. Only the
+        # independent lock and the simulated OK click belong to the smoke test.
+        from PySide6.QtWidgets import QMessageBox
+        nonlocal hold, guard_checked
+        assert hold is not None
+        timer.stop()
+        messages = []
+        def dismiss():
+            modal = app.activeModalWidget()
+            if isinstance(modal, QMessageBox):
+                messages.append(modal.text())
+                modal.accept()
+        QTimer.singleShot(0, dismiss)
+        try:
+            refused = not window.close()
+        finally:
+            hold.rollback()
+            hold.close()
+            hold = None
+        guard_checked = refused and window.isVisible() and any(
+            "Операция с базой" in msg or "database operation is still running" in msg for msg in messages)
+        trace(f'close while real archive write pending: refused={refused} modal={bool(messages)} guard={guard_checked}')
+        if not guard_checked:
+            Path(destination).write_text(json.dumps(dict(error="Close/write guard failed",phase=phase)),encoding="utf-8")
+            app.exit(3)
+            return
+        timer.start()
+
     def tick():
-        nonlocal busy
+        nonlocal busy, hold
+        if not busy and phase == paint_index and not hold:
+            import sqlite3
+            import store
+            hold = sqlite3.connect(store.db_path().parent / "strategy-library.sqlite3", timeout=0)
+            hold.execute("BEGIN IMMEDIATE")
+        if hold and phase > paint_index and writes_pending():
+            exercise_close_guard()
+            return
         if phase == len(scripts):
             finish()
             return
