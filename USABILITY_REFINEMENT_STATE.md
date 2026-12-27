@@ -14,7 +14,8 @@
 - 683 pytest и 16 вложенных проверок, 6 тестов адаптера, 64 Node, tsc, сборка интерфейса, Ruff и локализация. Контрольные equity на ривере 0 и 2/3.
 - Qt WebEngine, русский интерфейс. `python tools/usability_smoke.py` прошёл 1024×768, 1366×768 и 1920×1080. 18 PNG в `docs/usability-refinement/screenshots`. На тестовом диапазоне equity 37,17% → 32,83%, отключение восстановило исходное значение. Дополнительно прошли 28 тем, 17 отчётов, пустой архив, матрицы, Range Lab, возврат из реплеера и задержка открытия библиотеки.
 - `python tools/usability_scale.py` проверяет 75 000 синтетических строк SQLite из пяти шаблонов. Сайзинг 364 → TT 11, Net BB +910 → +27,50. При 74 636 возможностях BB против BTN сводка заняла ~2,2 с, страница TT со сводкой ~4,3 с. Это нагрузочная проверка запросов, без моделирования импорта реального архива.
-- Windows x64 собирается из d45cf6671fd5e0984284d4b5ba620d29edbc58a8. Отдельный профиль %LOCALAPPDATA%/MBRTrackerUsability, канал Manual. Выпусков и публикации обновлений нет. Далее сверить артефакт и отчёт GitHub Actions 52094373857.
+- Windows x64 собирается из d45cf6671fd5e0984284d4b5ba620d29edbc58a8. Отдельный профиль %LOCALAPPDATA%/MBRTrackerUsability, канал Manual. Выпусков и публикации обновлений нет. [GitHub Actions 52094373857](https://github.com/Saliall/mbr-tracker/actions/runs/52094373857) прошёл. 83 целевых pytest Windows. Упакованный EXE прошёл 92 этапа, включая WebChannel, импорт, просмотр до ривера, префлоп, фильтр 12 → 6 → 12 и штатное закрытие. Зависания не было.
+- [Windows x64](https://github.com/Saliall/mbr-tracker/actions/runs/52094373857/artifacts/17970047498) и [отчёт EXE](https://github.com/Saliall/mbr-tracker/actions/runs/52094373857/artifacts/17970456820) доступны до 25.02.2027. SHA-256 MBRTrackerUsability.exe `5ebcc47c46cc1904ca63b26dc781947de474794f61498159f46336547080992d`. После сборки добавлены лишь PNG, этот файл и отдельная нагрузочная проверка.
 
 ## Ограничения
 
