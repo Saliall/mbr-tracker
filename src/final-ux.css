@@ -1,0 +1,51 @@
+/* Desktop navigation. Secondary tools stay mounted for direct replay links. */
+.wb-sidebar .wb-brand-mark {background:#62e1c0;color:#09222b;border-radius:6px}
+.wb-sidebar .wb-wordmark {letter-spacing:-.03em}
+.wb-sidebar .wb-brand,.workbench .workspace-title.wb-heading {height:auto;min-height:56px}
+.wb-sidebar .wb-navigation {gap:clamp(9px,1.8vh,22px)}
+.wb-sidebar .wb-nav-link {height:clamp(31px,4.35vh,40px);font-size:clamp(12px,.93vw,14px)}
+.wb-sidebar .wb-group-title {letter-spacing:.11em}
+.wb-sidebar .wb-nav-link[aria-current=page]::before {width:3px;top:4px;bottom:4px}
+.wb-sidebar .wb-extra {margin-bottom:2px}
+#wb-extra {
+  position:fixed;inset:auto auto 80px 8px;margin:0;
+  background:var(--wb-raised);color:var(--wb-text);padding:5px;width:210px;
+  border:1px solid var(--wb-divider);box-shadow:0 10px 24px #02091688;border-radius:6px;
+}
+#wb-extra button:hover {background:var(--wb-selected)}
+.wb-sidebar :is(button:focus-visible,summary:focus-visible) {outline:2px solid var(--wb-focus);outline-offset:-2px}
+@media(max-height:740px) {
+  .wb-sidebar .wb-navigation {gap:6px}
+  .wb-sidebar .wb-nav-link {height:29px}
+}
+/* Overview. Keep the tournament scope apart from hand results. */
+.desktop-workspace [data-page=Overview] .performance-strip>.metric.strip-value {
+  display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:4px 6px;
+  min-height:0;padding:12px 14px;cursor:help;
+}
+.desktop-workspace .performance-strip>.strip-value>div:first-child {grid-column:1/-1}
+.desktop-workspace .performance-strip>.strip-value .value {margin:0;letter-spacing:-.025em}
+.desktop-workspace .performance-strip>.strip-value small {white-space:nowrap;line-height:1.15}
+.desktop-workspace .performance-strip>.strip-value:hover {background:var(--wb-raised)}
+.desktop-workspace .performance-strip>.strip-value .spark {opacity:0}
+.desktop-workspace .performance-strip>.strip-value:hover .spark {opacity:1;bottom:auto;top:10px;width:28px}
+.desktop-workspace .overview-money {background:var(--wb-chrome);padding:3px 12px;border-left:3px solid var(--wb-accent)}
+.desktop-workspace .overview-links b {font-weight:650;font-size:15px}
+.desktop-workspace .financial-results .compact-grid :is(td,th) {font-variant-numeric:tabular-nums;padding:8px 12px}
+.desktop-workspace .financial-results .compact-grid tfoot {background:var(--wb-raised);font-weight:650}
+.desktop-workspace .financial-results .compact-grid tbody tr:hover {background:var(--wb-selected)}
+.desktop-workspace .archive-dashboard .chart .gridline {border-top-style:solid}
+.desktop-workspace .archive-dashboard .chart .gridline:not(.chart-origin) {border-color:#263447}
+.desktop-workspace .archive-dashboard .chart .legend button:hover {background:var(--wb-raised)}
+.desktop-workspace .study-profile .profile-table tbody tr:not(.profile-group-header):hover td {background:var(--wb-raised)}
+.desktop-workspace .study-profile .profile-group-header th {color:#b4d7f6;background:var(--wb-raised);letter-spacing:.025em}
+.desktop-workspace .study-profile .profile-table .profile-value.selected {box-shadow:inset 3px 0 var(--wb-accent);background:var(--wb-selected)}
+.desktop-workspace .profile-matrix-box .profile-matrix-legend {flex-wrap:wrap;font-size:11px;gap:3px 6px}
+.desktop-workspace .profile-matrix-legend i {width:66px;height:10px}
+@media(max-width:1300px) {
+  .desktop-workspace [data-page=Overview] .performance-strip>.metric.strip-value {padding:9px;display:block}
+  .desktop-workspace .performance-strip>.strip-value .value {margin:4px 0 2px}
+}
+@media(min-width:975px) {
+  .desktop-workspace [data-page=Overview] .metrics.performance-strip {grid-template-columns:repeat(6,minmax(0,1fr))}
+}

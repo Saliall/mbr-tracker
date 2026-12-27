@@ -15,25 +15,25 @@
 :root,
 .desktop-workspace.workbench:not(.is-replayer) {
   color-scheme: dark;
-  --wb-canvas: #111316;
-  --wb-chrome: #16191d;
-  --wb-surface: #1c2025;
-  --wb-raised: #24292f;
-  --wb-rule: #30363e;
-  --wb-divider: #434a54;
-  --wb-control-line: #535c68;
-  --wb-field-line: #687383; /* at least 3:1 against canvas, surface and raised */
-  --wb-text: #f0f2f4;
-  --wb-secondary: #c2c8ce;
-  --wb-muted: #9ba4ae;
-  --wb-accent: #95aaff;
-  --wb-selected: #293349;
-  --wb-focus: #a7b9ff;
-  --wb-gain: #62d8aa;
-  --wb-loss: #ff8290;
-  --wb-warn: #e8bd73;
-  --wb-accent-ink: #11182a;
-  --wb-hover: #2b3038;
+  --wb-canvas: #0c121c;
+  --wb-chrome: #101926;
+  --wb-surface: #151f2e;
+  --wb-raised: #1e2c40;
+  --wb-rule: #29394f;
+  --wb-divider: #394d66;
+  --wb-control-line: #4b617c;
+  --wb-field-line: #617894; /* at least 3:1 against canvas, surface and raised */
+  --wb-text: #f1f6fc;
+  --wb-secondary: #c4d1e2;
+  --wb-muted: #98acc4;
+  --wb-accent: #81c0ff;
+  --wb-selected: #1e3b59;
+  --wb-focus: #a8d8ff;
+  --wb-gain: #55dfbc;
+  --wb-loss: #ff8890;
+  --wb-warn: #f2c176;
+  --wb-accent-ink: #0a192a;
+  --wb-hover: #26384d;
   --wb-row-alt: #1e2228;
   --wb-radius: 5px;
   --wb-small-radius: 3px;
