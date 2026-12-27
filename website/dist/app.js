@@ -25,7 +25,7 @@ function chrome(){
   document.documentElement.lang=lang;
   document.title=tr('Feltarc — Покерная аналитика','Feltarc — Poker analysis software');
   $('#skip').textContent=tr('К демо','Skip to demo');
-  $('#head').innerHTML=`<div class="wrap bar">${logo()}<nav id="nav"><a href="#studio">${tr('Платформа','Platform')}</a><a href="#local">${tr('Приватность','Privacy')}</a><a href="#road">${tr('Планы','Roadmap')}</a><a href="#faq">FAQ</a></nav><div class="right">${language()}<a class="btn small snow" href="${release}" data-action="download">${ico('download',16)}${tr('Скачать','Download')}</a><button data-action="menu" id="burger" aria-controls="nav" aria-expanded="false" aria-label="${tr('Меню','Menu')}">${ico('menu',22)}</button></div></div>`;
+  $('#head').innerHTML=`<div class="wrap bar">${logo()}<nav id="nav"><a href="#studio">${tr('Платформа','Platform')}</a><a href="#case">${tr('Разбор','Hand study')}</a><a href="#local">${tr('Приватность','Privacy')}</a><a href="#road">${tr('Планы','Roadmap')}</a><a href="#faq">FAQ</a></nav><div class="right">${language()}<a class="btn small snow" href="${release}" data-action="download">${ico('download',16)}${tr('Скачать','Download')}</a><button data-action="menu" id="burger" aria-controls="nav" aria-expanded="false" aria-label="${tr('Меню','Menu')}">${ico('menu',22)}</button></div></div>`;
   $('#hero').innerHTML=`<div class="pitch">
     <div class="eyebrow">${tr('Покерная аналитика','Poker analytics')}</div>
     <h1>${tr('Ваша игра','Your game')}<br><span>${tr('в деталях','in focus')}</span><b>.</b></h1>
@@ -134,5 +134,5 @@ document.addEventListener('click',e=>{
   if(a==='close'||(e.target===modal&&!inside(modal,e)))modal.close();
 });
 function inside(el,e){const r=el.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom}
-function init(){chrome();narrative();render()}
+function init(){chrome();narrative();render();caseView()}
 let page=0;

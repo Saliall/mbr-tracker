@@ -185,3 +185,17 @@ function equity(hero,board,dist){
   }
   return {pct:100*(win+tie/2)/n,tie:100*tie/n,exact:board.length>=4}
 }
+// Fixed-hand comparison for the editorial case study only.
+// Count unordered boards once. Known hole cards of BOTH players are dead.
+function knownEquity(hero,other,board){
+  let win=0,tie=0,loss=0;
+  let left=deck.filter(card=>![...hero,...other,...board].includes(card));
+  function run(at,b){
+    if(b.length<5){for(let i=at;i<left.length;i++)run(i+1,b.concat(left[i]));return}
+    const diff=score(hero.concat(b))-score(other.concat(b));
+    if(diff===0)tie++;else if(diff>0)win++;else loss++
+  }
+  run(0,board);
+  const count=win+tie+loss;
+  return {win,tie,loss,count,pct:100*(win+.5*tie)/count}
+}

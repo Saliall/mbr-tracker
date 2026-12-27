@@ -163,3 +163,42 @@ html{overflow-anchor:none}
 @media(min-width:761px) and (max-width:890px){.hero .btn{padding:0 10px;gap:6px}.hero .actions{gap:7px}.hero .pitch p{max-width:20.8em}}
 @media(min-width:761px) and (max-height:820px){.hero{min-height:clamp(525px,73svh,620px);padding:50px 0}}
 @media(min-width:761px) and (max-height:700px){.sculpt{width:min(43vw,500px)}}
+.case{margin-top:clamp(72px,8vw,130px);background:radial-gradient(ellipse at 75% 48%,#1046372b,transparent 58%);border-block:1px solid var(--line);position:relative}
+.caseinner{display:grid;grid-template-columns:45% 51%;justify-content:space-between;align-items:center;padding:clamp(64px,6.6vw,112px) 0}
+.casecopy p{color:#b5bfc2;font-size:clamp(1rem,1.36vw,1.22rem);max-width:26em;line-height:1.55;min-height:6.25em;text-wrap:pretty}
+.duel,.caseactions,.caseactions button,.dialcenter,.boardcase,.casevisual{display:flex;align-items:center}
+.duel{gap:14px;margin:32px 0 23px}.duel .card{font-size:1.02rem}.duel>b{font-weight:500;letter-spacing:-.03em;color:#ff9ba7;padding-left:17px;border-left:1px solid #fff3}
+.duel>span:not(.cards){font: .85rem var(--mono);color:var(--soft)}
+.caseactions{gap:24px;flex-wrap:wrap;margin-top:22px}
+.caseactions button{gap:9px;font-size:.94rem;color:var(--mint);padding:10px 0}
+.caseactions button:hover{color:white}
+.casevisual{flex-direction:column;min-width:0}
+.dial{width:100%;max-width:630px;position:relative;background:radial-gradient(ellipse,#39ffc712 4%,transparent 65%)}
+.dial>svg{width:100%;overflow:visible}
+.dial svg g:last-of-type{filter:drop-shadow(0 0 9px #5effc73d)}
+.dialcenter{position:absolute;inset:30% 0 auto;flex-direction:column}
+.dialcenter small{color:#afc5bf;font-size:clamp(.84rem,1.12vw,1.14rem)}
+.dialcenter strong{font-size:clamp(3.9rem,6.2vw,6.45rem);line-height:1.14;letter-spacing:-.08em;color:#f5fff9;margin:6px 0 18px;font-variant-numeric:tabular-nums}
+.dial.beat .dialcenter strong{color:#ff9ca7}
+.boardcase{gap:5px}
+.case .boardcase .card.big,.case .boardcase .blank{font-size:clamp(.88rem,1.35vw,1.28rem)}
+.casevisual .group{background:#121c1ac9;margin-top:2px;box-shadow:0 12px 30px #0005}
+.casevisual .group button{min-width:90px;min-height:38px;font-size:.94rem}
+.casevisual .group [aria-pressed=true]{color:var(--mint);background:#243933}
+.casevisual>small{font-size:.8rem;color:var(--soft);margin-top:16px}
+@keyframes ray{from{opacity:.12;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:no-preference){
+ .dial path[stroke^="url"]{transform-origin:300px 267px;animation:ray .32s ease-out var(--a) both}
+ .casecopy p,.dialcenter strong,.boardcase{animation:slide .32s ease-out}
+}
+@media(max-width:940px){.caseactions{gap:8px 18px}.caseactions button{font-size:.8rem}.dialcenter strong{font-size:3.3rem}}
+@media(max-width:760px){
+  .caseinner{display:flex;flex-direction:column;padding:64px 0;gap:12px}
+  .casecopy{display:contents}.casecopy h2,.duel{margin:5px 0 10px}.casecopy h2{text-align:center;font-size:clamp(2.4rem,9vw,3rem)}
+  .casevisual{width:100%;max-width:450px;order:2}.casecopy p{order:3;margin-top:14px;text-align:center;min-height:7.8em;font-size:1rem}
+  .caseactions{order:4;justify-content:center;margin-top:0;gap:14px}.caseactions button{font-size:.85rem;gap:5px}
+  .casevisual .group button{min-width:75px}
+  .dialcenter strong{font-size:clamp(2.75rem,13.2vw,4.2rem);margin:2px 0 10px}
+  .case .boardcase .card.big,.case .boardcase .blank{font-size:clamp(.73rem,3.8vw,1.15rem)}
+  .duel{gap:11px}.duel .card{font-size:.94rem}
+}

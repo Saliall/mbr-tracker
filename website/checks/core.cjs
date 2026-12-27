@@ -38,3 +38,8 @@ for(let b of books)for(let k of matrix)for(let a of [0,1,2])for(let f of [0,17,5
 }
 assert.deepEqual(books[0].AQs,[65,35,0]);console.log('Mixed frequencies OK')
 `)
+eval(fs.readFileSync('dist/poker.js','utf8')+`
+const ex=sample[0],cases=[3,4,5].map(n=>knownEquity(ex.hero,ex.villain,ex.board.slice(0,n)));
+assert.deepEqual(cases.map(o=>[o.win,o.tie,o.loss]),[[912,12,66],[42,0,2],[0,0,1]]);
+console.log('Known cards: 990 / 44 / 1 boards OK')
+`)
