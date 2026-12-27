@@ -213,8 +213,18 @@ jobs:
           expected=$(tr -d '[:space:]' < release/MBRTrackerTest.exe.sha256)
           size=$(stat -c '%s' release/MBRTrackerTest.exe)
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/MBRTrackerTest.exe"
-          curl --retry 4 --retry-all-errors --fail --silent --show-error --location "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100" -o public-feed.json
-          jq -e --arg tag "$tag" --arg digest "sha256:$expected" --arg url "$url" --argjson size "$size" 'any(.[]; .tag_name==$tag and .draft==false and .prerelease==true and any(.assets[]; .name=="MBRTrackerTest.exe" and .digest==$digest and .browser_download_url==$url and .size==$size and .state=="uploaded"))' public-feed.json
+          # Public release list can lag successful publication. Retry the
+          # actual unauthenticated feed; never replace the immutable tag.
+          ready=0
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if curl --retry 4 --retry-all-errors --fail --silent --show-error --location "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100" -o public-feed.json && jq -e --arg tag "$tag" --arg digest "sha256:$expected" --arg url "$url" --argjson size "$size" 'any(.[]; .tag_name==$tag and .draft==false and .prerelease==true and any(.assets[]; .name=="MBRTrackerTest.exe" and .digest==$digest and .browser_download_url==$url and .size==$size and .state=="uploaded"))' public-feed.json; then
+              ready=1
+              break
+            fi
+            echo "Public feed not propagated (attempt $attempt); waiting 20 seconds."
+            sleep 20
+          done
+          test "$ready" = 1
           curl --fail --silent --show-error --location --retry 3 "$url" -o anonymous-download.exe
           echo "$expected  anonymous-download.exe" | sha256sum --check
           echo "Anonymous feed and executable verified: $url"
