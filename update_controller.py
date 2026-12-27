@@ -10,7 +10,7 @@ import ui_updates as updates
 class Controller:
     def __init__(self,current,exe=None):
         self.current=current
-        self.public_alpha=updates.key(current) is not None
+        self.channel=updates.channel_for(current)
         self.exe=Path(exe).absolute() if exe else None
         self.directory=install.area_for(self.exe) if self.exe else None
         self._lock=threading.RLock()
@@ -25,17 +25,17 @@ class Controller:
         with self._lock:
             backup=install.read_json(self.directory/"previous.json") if self.directory else {}
             result=install.read_json(self.directory/"result.json") if self.directory else {}
-            return {"current":self.current,"channel":"Alpha" if self.public_alpha else "Manual",
-                    "enabled":self.exe is not None and self.public_alpha,
+            return {"current":self.current,"channel":{"alpha":"Alpha","test":"Test"}.get(self.channel,"Manual"),
+                    "enabled":self.exe is not None and self.channel is not None,
                     "available":self.release.version if self.release else None,
                     "notes":self.release.notes if self.release else "",
                     "state":self.status,"error":self.error,**self.progress,
-                    "rollback":backup.get("version") if self.public_alpha and updates.key(backup.get("version")) else None,
+                    "rollback":backup.get("version") if self.channel and updates.key(backup.get("version"),self.channel) else None,
                     "last":result.get("state")}
 
     def _begin(self,status,operation):
         with self._lock:
-            if not self.public_alpha:
+            if not self.channel:
                 raise updates.UpdateError("manual_channel")
             if not self.exe:
                 raise updates.UpdateError("disabled")
@@ -56,7 +56,7 @@ class Controller:
     def check(self):
         def run():
             try:
-                release=updates.check(self.current)
+                release=updates.check(self.current,channel=self.channel)
             except Exception:
                 with self._lock:
                     self.release=self.downloaded=None
@@ -69,7 +69,7 @@ class Controller:
         self._begin("checking",run)
 
     def download(self):
-        if not self.public_alpha:
+        if not self.channel:
             raise updates.UpdateError("manual_channel")
         with self._lock:
             release=self.release
@@ -84,7 +84,7 @@ class Controller:
         def run():
             if shutil.disk_usage(self.exe.parent).free < release.size+2*self.exe.stat().st_size+32*1024**2:
                 raise updates.UpdateError("space")
-            downloaded=updates.download(release,self.directory,emit,cancelled=self.stopped.is_set)
+            downloaded=updates.download(release,self.directory,emit,cancelled=self.stopped.is_set,channel=self.channel)
             with self._lock:
                 self.downloaded=downloaded
                 self.status="ready"
@@ -101,7 +101,7 @@ class Controller:
                     version=previous.get("version")
                     digest=previous.get("sha")
                     prior=self.directory/"previous.exe"
-                    if not updates.key(version) or not prior.is_file() or updates.file_digest(prior)!=digest:
+                    if not updates.key(version,self.channel) or not prior.is_file() or updates.file_digest(prior)!=digest:
                         raise updates.UpdateError("integrity")
                     download=self.directory/"rollback-candidate.exe"
                     if shutil.disk_usage(self.directory).free<prior.stat().st_size+32*1024**2:

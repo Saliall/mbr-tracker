@@ -147,3 +147,43 @@ def test_patch_alpha_order_is_numeric_without_cross_channel():
     assert u.key("0.3.0-alpha.14.01") is None
     assert u.key("0.3.0-beta.14.1") is None
     assert u.select_release([release("0.3.0-alpha.14.1")],"0.3.0-alpha.14").version=="0.3.0-alpha.14.1"
+
+
+def test_isolated_test_channel_and_numeric_order(tmp_path):
+    from update_controller import Controller
+    from ui_install import area_for, prepare, run_transaction, read_json
+    def trial(version):
+        row = release(version, name="MBRTrackerTest.exe")
+        row["tag_name"]="mbr-ui-test-v"+version
+        row["assets"][0]["browser_download_url"]=u.asset_url(version,"test")
+        return row
+    v1="0.3.0-beta.1-test.1"
+    v2="0.3.0-beta.1-test.2"
+    v10="0.3.0-beta.1-test.10"
+    rows=[trial(v2),release("9.0.0-alpha.100"),trial(v10),release(v10)]
+    assert u.key(v2) is None
+    assert u.channel_for(v1)=="test"
+    assert u.channel_for("0.3.0-beta.1-ux.integrated-labs.1") is None
+    assert u.select_release(rows,v1,"test").version==v10
+    assert u.select_release(rows,"0.3.0-alpha.1").version=="9.0.0-alpha.100"
+    assert u.select_release(rows[1:2],v1,"test") is None
+    import json
+    def opener(url):
+        assert url==u.TEST_FEED
+        return BytesIO(json.dumps(rows).encode())
+    candidate=u.check(v1,channel="test",opener=opener)
+    exe=tmp_path/"MBRTrackerTest.exe"
+    exe.write_bytes(b"MZprevious")
+    controller=Controller(v1,exe)
+    assert controller.snapshot()["channel"]=="Test"
+    assert controller.snapshot()["enabled"]
+    assert Controller("0.3.0-beta.1-ux.integrated-labs.1",exe).snapshot()["channel"]=="Manual"
+    work=area_for(exe)
+    payload=u.download(candidate,work,channel="test",opener=lambda _:BytesIO(b"MZtest"))
+    with pytest.raises(u.UpdateError,match="metadata"):
+        prepare(exe,payload,"0.3.0-alpha.1",v10,candidate.digest)
+    prepare(exe,payload,v1,v10,candidate.digest)
+    assert run_transaction(work,lambda p,v,t:p.read_bytes()==b"MZtest" and v==v10)
+    assert read_json(work/"previous.json")["version"]==v1
+    assert Controller(v10,exe).snapshot()["rollback"]==v1
+    assert Controller("0.3.0-alpha.1",exe).snapshot()["rollback"] is None
