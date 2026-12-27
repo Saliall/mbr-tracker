@@ -12,7 +12,8 @@ import {CBetAnalytics} from "./CBetAnalytics";
 import {fmt} from "./Analytics";
 import {frequencyHelp} from "./StatInfo";
 import {History,type OpenReplay,type Snapshot} from "./Explorer";
-import {StatMatrix, type StatData} from "./StatDetail";
+import {ReportMatrix} from "./ReportMatrix";
+import {type StatData} from "./StatDetail";
 import {templatesFor,rateKeys,statisticRegistry,type Axis,type PopupScope} from "./popupConfig";
 import "./statistics-popup.css";
 
@@ -135,7 +136,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
   const blocks=blind?[{kind:"rates" as const,title:"Facing a direct first-in open",stats:keys}]:spec.blocks;
   const matrix=usePopupQuery<StatData>("night_stat_detail",pane==="matrix"&&canDrill?
     {...query,popup_scope:scoped,stat:focusStat}:null,cache);
-  const historyQuery={...selection,popup_scope:{...scoped,...(hand?{holding:hand}:{})}};
+  const historyQuery={...selection,popup_scope:scoped};
   const chooser=(property:keyof PopupScope,label:string,items:readonly (readonly [string,string])[])=>{
     const current=String(local[property]??"");
     return <label key={property}>{t(label)} <select className="btn popup-select" aria-label={t(label)} value={current}
@@ -191,7 +192,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
       <details className="popup-note"><summary>{ru?"Условия выборки":"Sample criteria"}</summary>{t(spec.note)} {axis==="aggressor"&&t("Groups reflect the aggressor at each decision; hands can appear in more than one group.")} {shoveAxis&&t("Only direct heads-up shove reactions are shown in this breakdown.")} {pressureAxis&&t("Table-wide stack band applies only to applying pressure, not direct shove reactions.")} {t("Local filters intersect your current archive filters.")}</details>
       <div className="popup-nav" role="group" aria-label={t("Popup views")}>
         {(["tables","history","matrix"] as const).map((view,i)=><button type="button" key={view} className="btn"
-          aria-pressed={pane===view} disabled={view!=="tables"&&!canDrill} onClick={()=>{setPane(view);setHand("");}}>{t(["Comparison","Hands","Matrix"][i])}</button>)}
+          aria-pressed={pane===view} disabled={view!=="tables"&&!canDrill} onClick={()=>{setPane(view);if(view==="tables")setHand("");}}>{t(["Comparison","Hands","Matrix"][i])}</button>)}
         <span>{pane==="matrix"&&(focusIsResult?(ru?"Состав · ":"Composition · "):(ru?"Частота · ":"Frequency · "))}{focusLabel} · {rowLabel(pick.group)}</span>
       </div>
       <div className="popup-scroll">
@@ -241,7 +242,7 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
             <h3>{focusLabel} <span>· {rowLabel(pick.group)}</span></h3>
             {focusIsResult?<p>{t("This cell shows a result for a set of hands, not a decision frequency.")}</p>:<>
               <div className="ix-frequency"><b>{selectedRows?.hands?compactRate(nHits,nOpp):"—"}</b><span>{fmt(nHits)} / {fmt(nOpp)} · {t("Events / opportunities")}</span></div>
-              {totals?.value?<Results data={totals.value}/>:totals?.error&&<p role="alert">{totals.error}</p>}
+              {totals?.value?<Results data={totals.value}/>:totals?.error?<p role="alert">{totals.error}</p>:canDrill&&<small role="status">{t("Loading hands…")}</small>}
               <details className="ix-sample-details"><summary>{ru?"Определение":"Definition"}</summary>{frequencyHelp(focusStat,nHits,nOpp)}</details>
               {nOpp>0&&nOpp<30&&<p className="pro-notice">{t("Small sample: fewer than 30 opportunities. Do not treat this frequency as a strategic trend.")}</p>}
               {selectedRows?.hands&&!nOpp?<p>{t("No eligible opportunities. This is not a 0% frequency.")}</p>:null}
@@ -255,14 +256,14 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
             <p className="popup-note">{t("∅ No eligible opportunities · — No sample · ◦ Fewer than 30 opportunities")}</p>
           </section>
         </div>}
-        {pane==="history"&&<section className="popup-history">
+        {pane!=="tables"&&<section className="popup-history" hidden={pane!=="history"}>
           <div className="analysis-toolbar">
             {!focusIsResult&&<><button className="btn" aria-pressed={hits} onClick={()=>setHits(true)}>{t("Events")}</button>
               <button className="btn" aria-pressed={!hits} onClick={()=>setHits(false)}>{t("Opportunities")}</button></>}
             {!!hand&&<button className="btn" onClick={()=>setHand("")}>{hand} ×</button>}
             <small>{t("The lists show distinct hands. One hand may contain several eligible decisions.")}</small>
           </div>
-          <History key={JSON.stringify(historyQuery)} query={historyQuery} openReplay={openReplay}/>
+          <History key={JSON.stringify(historyQuery)} inactive={pane!=="history"} holding={hand} query={historyQuery} openReplay={openReplay}/>
         </section>}
         {pane==="matrix"&&<section className="popup-matrix">
           {matrix?.value?<ReportMatrix data={matrix.value} label={focusLabel+" · "+rowLabel(pick.group)}
@@ -275,41 +276,4 @@ export function StatisticsPopup({start,stage,data,query,openReplay,close}:{start
       </div>
     </section>
   </div>;
-}
-
-// Keep hover updates local to the matrix. Distribution views only show counts.
-function ReportMatrix({data,label,distribution,query,onHand,children}:{
-  data:StatData;label:string;distribution:boolean;query:object;onHand:(h:string)=>void;children:React.ReactNode;
-}) {
-  const ru=useLanguage()==="ru";
-  const [hand,setHand]=useState("");
-  const row=hand?data.classes[hand]:undefined;
-  const sample=hand?row:data;
-  const missing=!sample||!!hand&&!(distribution?row?.hands:row?.opportunities);
-  const inspect=(e:React.SyntheticEvent)=>{
-    if(e.target instanceof Element)setHand(e.target.closest<HTMLElement>("[data-holding]")?.dataset.holding??"");
-  };
-  return <>
-    <div onPointerOver={inspect} onFocus={inspect} onPointerLeave={()=>setHand("")} onBlur={()=>setHand("")}>
-      <StatMatrix compact data={data} leakQuery={query} distribution={distribution} onHand={onHand}/>
-    </div>
-    <div className="popup-matrix-info">
-      <h2>{label}</h2>
-      <div className="ix-frequency"><b>{hand||t("Total")}</b>
-        <b>{missing?"∅":distribution?fmt(row?.hands??data.known_hands):compactRate(sample.hits,sample.opportunities)}</b>
-      </div>
-      {missing&&<p>{t("No known sample")}</p>}
-      {!distribution&&<>
-        {!missing&&<p>{t("Events / opportunities")}　{fmt(sample.hits)} / {fmt(sample.opportunities)}</p>}
-        <div className="mx-guide">{[0,25,50,75,100].map(n=><span key={n}><i style={{width:n+"%"}}/>{n}%</span>)}</div>
-        <p>{ru?"Тёмные клетки — нет наблюдений. Контур без заливки — 0%.":"Dark cells have no observations. An empty outlined cell is 0%."}</p>
-      </>}
-      <p>{ru?"Наведите на руку для проверки выборки. Нажмите, чтобы открыть раздачи.":"Hover to inspect the sample. Click to see hands."}</p>
-      {children}
-      <details><summary>{t("Diagnostics")}{data.known_hands<data.seen&&" · "+t("Incomplete data")}</summary>
-        <p>{t("Hands")} {data.known_hands}/{data.seen} · {t("Opportunities")} {data.known_opps}/{data.opportunities}</p>
-        <p>{t("Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.")}</p>
-      </details>
-    </div>
-  </>;
 }

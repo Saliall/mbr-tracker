@@ -43,11 +43,9 @@ class Usability(Gate):
         def select(selector, option):
             write(selector, option, "HTMLSelectElement", "change")
 
-        def cards(group, seq):
-            click(group+" .rl-cardstrip")
+        def cards(seq):
             for c in seq:
-                click(f'.rl-deck [aria-label="{c}"]')
-            click('.rl-picker .primary')
+                click(f'.rl-quick-cards [aria-label="{c}"]')
 
         def equity():
             wait(q('.rl-eq-row strong')+"&&!document.querySelector('.rl-equity [role=status]')&&document.querySelector('.rl-equity').dataset.equityPreview!=='true'", timeout=45)
@@ -69,6 +67,8 @@ class Usability(Gate):
         snap('02-action-frequency')
         click('.popup-matrix '+tt)
         wait(q('.popup-history .scope-strip'))
+        assert '10/16' in js(q('.popup-history .scope-strip')+'.innerText')
+        assert '7,00' in js(q('.popup-history .scope-strip')+'.innerText')
         snap('03-call-hands')
         click('.popup-head-actions button:last-child')
         select('.study-topics', 'cbet')
@@ -79,7 +79,7 @@ class Usability(Gate):
         click('.cbet-drill .analysis-toolbar button:nth-of-type(2)')
         click('.cbet-drill .analysis-toolbar:nth-child(2) button:last-of-type')
         wait(q('.cbet-drill [data-holding="JJ"][data-frequency="75"]'))
-        js(q('.cbet-drill')+'.scrollIntoView({block:"start"})')
+        js(q('.cbet-drill [data-holding="JJ"]')+'.focus()')
         snap('05-size-frequency')
         click('.cbet-drill '+tt)
         wait(q('.cbet-drill .scope-strip b')+'?.textContent.endsWith("11")')
@@ -103,7 +103,7 @@ class Usability(Gate):
         wait(q('.cbet-drill .scope-strip b')+'?.textContent.endsWith("11")')
         click('.popup-head-actions button:last-child')
         click('[data-workspace="Range Lab"]')
-        cards('.rl-cardgroup', ['Ks','Qs'])
+        cards(['Ks','Qs'])
         wait(q('.rl-quick-load option:nth-child(3)'))
         for label in ('BB', 'BTN'):
             value = js("Array.from(document.querySelectorAll('.rl-quick-load option')).find(x=>x.textContent.startsWith('"+label+"')).value")
@@ -112,7 +112,7 @@ class Usability(Gate):
             equity()
         geometry('.rl-matrix')
         snap('08-preflop')
-        cards('.rl-boardgroup', ['Td','9d','6h'])
+        cards(['Td','9d','6h'])
         first = equity()
         click('[data-category="made:pair"]')
         click('[data-category="draw:flush_draw"]')

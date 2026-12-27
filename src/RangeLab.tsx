@@ -253,7 +253,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
         ]}/>}
         {displayView==="category"&&v!=null&&<MatrixFill parts={[{fraction:v,color:"#956916"}]}/>}
         {c}<small>{displayView==="weights"?cell?.original?(!cell.available?"×":cell.available<total?(cell.available/total<.005?"<1":cell.available/total>=.995?">99":fmt(cell.available/total*100,0))+"%":""):"":state==="none"?"":state==="blocked"||state==="incompatible"?"×":state==="pending"?"—":fmt((v??0)*100,0)+"%"}</small></button>})}</div></div>
-    <div className="rl-totals" title={dist?tr("Unweighted source / available combos","Число конкретных комбинаций: исходное / доступное")+": "+dist.original_count+" / "+dist.available_count:""}>{dist?<><span>{tr("Source","Исходный")} <b>{fmt(dist.original_weight,1)}</b></span><span>{tr("Available","Доступно")} <b>{fmt(dist.available_weight,1)}</b> / {dist.legal}</span><b>{fmt(dist.legal?dist.available_weight/dist.legal*100:null,1)}%</b></>:tr("Checking…","Проверка…")}</div>
+    <div className="rl-totals" title={dist?tr("Unweighted source / available combos","Число конкретных комбинаций: исходное / доступное")+": "+dist.original_count+" / "+dist.available_count:""}>{dist?<><span>{(locked?tr("Filtered","После фильтра"):tr("Source","Исходный"))} <b>{fmt(dist.original_weight,1)}</b></span><span>{tr("Available","Доступно")} <b>{fmt(dist.available_weight,1)}</b> / {dist.legal}</span><b>{fmt(dist.legal?dist.available_weight/dist.legal*100:null,1)}%</b></>:tr("Checking…","Проверка…")}</div>
     {d?.key===key&&d.error&&<small role="alert">{local(d.error,ru)}</small>}
     <div className="rl-controls rl-top" hidden={!!locked}><label>{tr("Top","Топ")} <input type="range" min={0} max={100} step={.5} value={percent} onChange={e=>setPercent(+e.target.value)} aria-label={tr("Top percentage slider","Слайдер топ %")}/></label><input aria-label={tr("Top percentage","Топ %")} type="number" min={0} max={100} value={percent} onChange={e=>setPercent(Math.max(0,Math.min(100,+e.target.value)))}/>%<select aria-label={tr("Ranking criterion","Критерий ранжирования")} value={criterion} onChange={e=>setCriterion(e.target.value)}><option value="chen">Chen</option><option value="random">{tr("vs random","vs случайной")}</option><option value="opponent">{tr("vs player","vs диапазона")}</option></select>{criterion==="opponent"&&<select value={rankOpponent===active?ranges.findIndex((_,i)=>i!==active):rankOpponent} onChange={e=>setRankOpponent(+e.target.value)}>{ranges.map((_,i)=>i===active?null:<option key={i} value={i}>{cn(i)}</option>)}</select>}<button className="btn" disabled={rankBusy} title={tr("Ranking, not strategy","Ранжирование, не стратегия")} onClick={()=>void setTop()}>{tr("Apply","Применить")}</button><button className="btn" onClick={()=>{textEditing.current=false;setTextOpen(true)}}>{tr("Range text","Текст")}</button></div>
     <div className="rl-caption">{displayView==="category"?tr("Cell % = share of this class matching the category · Click for suits","% в ячейке — доля класса в категории · Клик — масти"):displayView==="equity"?tr("Conditional equity · × blocked or incompatible · — no sample","Equity класса · × блок или несовместимость · — нет выборки"):tr("Available weight / class · Hatched = blocked · Right-click for suits","Вес от класса · Штриховка — блокеры · ПКМ — масти")}</div>
@@ -262,12 +262,12 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
     <div className="rl-panel-heading"><h3>{board?tr("Board distribution","Попадание в борд"):tr("Hand vs range","Рука против диапазона")}</h3><span>{cn(active)}</span></div>
     <div className="rl-tabs" hidden={!board}><button className="btn" aria-pressed={statsTab==="main"} onClick={()=>setStatsTab("main")}>{tr("Made & draws","Руки и дро")}</button><button className="btn" aria-pressed={statsTab==="detail"} onClick={()=>setStatsTab("detail")}>{tr("Details","Подробности")}</button></div>
     <div className="rl-stat-scroll">{!cards(board).length?<div className="rl-empty-board">
-      <strong>{tr("Preflop equity","Эквити на префлопе")}</strong>
-      <button className="btn" onClick={()=>openPicker("hero")}>{hero.length?title(0):tr("Choose Hero cards","Выбрать карты Hero")}</button>
-      {ranges.map((_,i)=><button key={i} className="btn" aria-pressed={active===i} onClick={()=>setActive(i)}>{cn(i)} · {ranges[i].trim()?tr("Edit","Изменить"):tr("Set range","Задать диапазон")}</button>)}
+      <QuickCards key={JSON.stringify([ranges[0],dead])} ru={ru} hero={hero} ranges={ranges} dead={cards(dead)}
+        onHand={cs=>{change(cs.join(""),0);if(active===0)setActive(1);clearPick()}}
+        onFlop={cs=>{setBoard(cs.join(" "));clearPick()}}/>
       <button className="btn primary" disabled={!validInput||!desktop} onClick={()=>void run()}>{tr("Calculate preflop equity","Рассчитать эквити префлопа")}</button>
-      <button className="btn" onClick={()=>openPicker("board")}>+ {tr("Choose board","Выбрать борд")}</button></div>:statsTab==="main"?<>{group(tr("Made hands","Готовые руки"),dist?.made,"made")}{dist?.structures.some(x=>["top_pair","middle_pair","bottom_pair","overpair","underpair","set"].includes(x.name))&&<div className="rl-pair-quick">{group(tr("Key structures","Основные структуры"),dist.structures.filter(x=>["top_pair","middle_pair","bottom_pair","overpair","underpair","set"].includes(x.name)),"structure")}</div>}{group(tr("Draws · overlapping","Дро · пересекаются"),dist?.draws,"draw")}</>:<>{group(tr("Pair / trips structure","Структура пар / трипсов"),dist?.structures,"structure")}{group(tr("Kickers (one pair)","Кикеры (одна пара)"),dist?.kickers,"kicker")}{group(tr("Best-five contribution","Участие карманных карт"),dist?.contributions,"contribution")}</>}</div>
-    {cards(board).length>=3&&<div className="rl-continue">
+      </div>:statsTab==="main"?<>{group(tr("Made hands","Готовые руки"),dist?.made,"made")}{dist?.structures.some(x=>["top_pair","middle_pair","bottom_pair","overpair","underpair","set"].includes(x.name))&&<div className="rl-pair-quick">{group(tr("Key structures","Основные структуры"),dist.structures.filter(x=>["top_pair","middle_pair","bottom_pair","overpair","underpair","set"].includes(x.name)),"structure")}</div>}{group(tr("Draws · overlapping","Дро · пересекаются"),dist?.draws,"draw")}</>:<>{group(tr("Pair / trips structure","Структура пар / трипсов"),dist?.structures,"structure")}{group(tr("Kickers (one pair)","Кикеры (одна пара)"),dist?.kickers,"kicker")}{group(tr("Best-five contribution","Участие карманных карт"),dist?.contributions,"contribution")}</>}</div>
+    {cards(board).length>=3&&(canAppend||highlight)&&<div className="rl-continue">
       <select className="btn" value={all?"all":"any"} onChange={e=>setAll(e.target.value==="all")} aria-label={tr("Combine filters","Объединение категорий")}>
         <option value="any">{tr("Any (OR)","Любая (ИЛИ)")}</option><option value="all">{tr("All (AND)","Все (И)")}</option>
       </select>
@@ -337,4 +337,31 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
   {textOpen&&<div className="rl-tool-shade" onMouseDown={e=>{if(e.target===e.currentTarget)setTextOpen(false)}}><div className="rl-popover rl-text-popup" role="dialog"><div className="rl-pop-head"><strong>{tr("Range text","Текст диапазона")} · {cn(active)}</strong><button className="btn" onClick={()=>setTextOpen(false)}>×</button></div><label className="rl-input">{tr("QQ+, A5s-A2s, AKs:50, AsKs:0","QQ+, A5s-A2s, AKs:50, AsKs:0")}<textarea value={ranges[active]} onFocus={()=>{textEditing.current=false}} onChange={e=>{change(e.target.value,active,textEditing.current);textEditing.current=true}} rows={6}/></label><div className="rl-controls"><button className="btn" onClick={()=>void compact()}>{tr("Compact notation","Свернуть запись")}</button><button className="btn" onClick={e=>{const a=e.currentTarget.closest(".rl-text-popup")?.querySelector("textarea");a?.focus();a?.select()}}>{tr("Select text","Выделить текст")}</button><button className="btn primary" onClick={()=>setTextOpen(false)}>{tr("Done","Готово")}</button></div></div></div>}
   {advanced&&<div className="rl-tool-shade" onMouseDown={e=>{if(e.target===e.currentTarget)setAdvanced(false)}}><div className="rl-popover rl-settings" role="dialog"><div className="rl-pop-head"><strong>{tr("Calculation settings","Настройки расчёта")}</strong><button className="btn" onClick={()=>setAdvanced(false)}>×</button></div><label>{tr("MC samples","MC выборок")} <input type="number" min={1000} max={200000} step={5000} value={samples} onChange={e=>setSamples(+e.target.value)}/></label>{result&&<><p>{result.method} · {result.table?tr("Preflop table","Префлоп-таблица"):result.iterations+" "+tr("evaluations","вычислений")}</p>{result.bound95!=null&&<p>{tr("95% conservative margin per player","95% консервативная граница на игрока")}: ±{fmt(result.bound95*100)} pp</p>}{result.players.map((p,i)=>p.stderr!=null&&<p key={i}>{cn(i)} · SE {fmt(p.stderr*100)} pp</p>)}</>}<button className="btn primary" onClick={()=>{setAdvanced(false);void run()}} disabled={!validInput}>{tr("Refine","Уточнить")}</button></div></div>}
  </section>
+}
+
+// Complete a hand or flop atomically. Partial selections never enter a calculation.
+function QuickCards({ru,hero,ranges,dead,onHand,onFlop}:{
+ ru:boolean;hero:string[];ranges:string[];dead:string[];onHand:(cs:string[])=>void;onFlop:(cs:string[])=>void;
+}){
+ const [flop,setFlop]=useState(!!ranges[0].trim());
+ const [pending,setPending]=useState<string[]>([]);
+ const blocked=[...dead,...ranges.slice(flop?0:1).flatMap(exactHand)];
+ function pick(card:string){
+   const next=toggleCard(pending,card,blocked,flop?3:2);
+   if(next.length===(flop?3:2)){
+     if(flop)onFlop(next);else onHand(next);
+     setPending([]);
+   }else setPending(next);
+ }
+ return <>
+   <div className="rl-tabs">
+    <button className="btn" aria-pressed={!flop} onClick={()=>{setFlop(false);setPending([])}}>Hero · {hero.map(c=>c[0]+symbols[c[1]]).join(" ")||(ru?"две карты":"two cards")}</button>
+    <button className="btn" aria-pressed={flop} onClick={()=>{setFlop(true);setPending([])}}>{ru?"Флоп":"Flop"}</button>
+   </div>
+   <div className="rl-quick-cards">{deck.map(c=><button type="button" key={c} aria-label={c}
+     aria-pressed={pending.includes(c)} disabled={blocked.includes(c)} onClick={()=>pick(c)}><Card card={c}/></button>)}</div>
+   <div className="rl-draft">{pending.length?<button className="btn" onClick={()=>setPending([])}>{pending.map(c=>c[0]+symbols[c[1]]).join(" ")} ×</button>:
+    !flop&&!hero.length&&ranges[0].trim()?(ru?"Рука заменит диапазон игрока 1":"A hand replaces Player 1’s range"):
+    flop?(ru?"Выберите три карты флопа":"Choose three flop cards"):(ru?"Выберите две карты Hero":"Choose two Hero cards")}</div>
+ </>;
 }

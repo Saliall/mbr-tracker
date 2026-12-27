@@ -59,7 +59,7 @@ const historyChoices:Record<string,[string,string[]]> = {
 };
 const historyNumbers:Record<string,string>={net_min:"Net min",net_max:"Net max",ev_min:"EV min",ev_max:"EV max",delta_min:"Net minus EV min",delta_max:"Net minus EV max"};
 
-export function History({query,openReplay,holding}:{query:object;holding?:string;openReplay?:OpenReplay}) {
+export function History({query,openReplay,holding,inactive}:{query:object;holding?:string;inactive?:boolean;openReplay?:OpenReplay}) {
   const ru=useLanguage()==="ru";
   const review=!!reportStat(query)&&!!openReplay;
   const [disclosed,disclose]=useState(true);
@@ -81,7 +81,7 @@ export function History({query,openReplay,holding}:{query:object;holding?:string
     .some(([lo,hi])=>advanced[lo]&&advanced[hi]&&Number(advanced[lo])>Number(advanced[hi]));
   const duplicateCard=!!advanced.hero_card&&advanced.hero_card.toLowerCase()===advanced.hero_card2?.toLowerCase();
   const invalid=impossibleBounds||duplicateCard;
-  const result=useQuery<Page>(invalid?null:request);
+  const result=useQuery<Page>(invalid||inactive?null:request);
   const d=result?.value;
   const reset=(n=0)=>{show("");move(n);};
   const amount=(x:number|null,bb:number)=>x==null?null:chips?x:bb?x/bb:null;

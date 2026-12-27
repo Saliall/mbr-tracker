@@ -15,7 +15,8 @@ export function replayPageSize(s:ReplaySelection){return s.kind==='review'?50:10
 export function replayPageRequest(s:ReplaySelection,offset:number){
  if(s.kind==='ordered')return {replay_ids:s.rows.slice(offset,offset+replayPageSize(s)).map(r=>r.id)};
  if(s.kind==='review')return {job:s.job,receipt:s.receipt,offset};
- return {...s.query,offset,compact_history:false};
+ const {cohort:_cohort,...query}=s.query as {cohort?:boolean};
+ return {...query,offset,compact_history:false};
 }
 export function replayUsesChips(s:ReplaySelection){
  return !s.kind||s.kind==='query' ? !(s.query as {chips?:boolean;compact_history?:boolean}).compact_history&&(s.query as {chips?:boolean}).chips!==false : false;
