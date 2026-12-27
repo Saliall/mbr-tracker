@@ -19,17 +19,19 @@ let lang='ru';
 try{lang=localStorage.getItem('feltarc-lang')==='en'?'en':'ru'}catch{}
 const modules=['Tracker','Replayer','Range Lab','Strategy Lab','Trainer'],glyphs=['chart','replay','grid','layers','target'];
 const release='https://github.com/Saliall/mbr-tracker/releases/tag/mbr-ui-test-v0.3.0-beta.1-test.4';
+const binary=release.replace('/tag/','/download/')+'/MBRTrackerTest.exe';
 const logo=()=>`<a href="#home" class="brand" aria-label="Feltarc"><img alt="" src="assets/mark.svg" width="34" height="34">Feltarc</a>`;
 const language=()=>`<button data-action="language" class="language" aria-label="${tr('Switch to English','Переключить на русский')}" title="${tr('Switch to English','Переключить на русский')}">${ico('globe',17)} ${lang.toUpperCase()}</button>`;
 function chrome(){
   document.documentElement.lang=lang;
   document.title=tr('Feltarc — Покерная аналитика','Feltarc — Poker analysis software');
+  $('meta[name=description]').content=tr("Feltarc — разбор покерных раздач, диапазоны, стратегии и тренировки после сессии.","Feltarc — desktop poker analysis, hand replays, range analysis and preflop practice.");
   $('#skip').textContent=tr('К демо','Skip to demo');
   $('#head').innerHTML=`<div class="wrap bar">${logo()}<nav id="nav"><a href="#studio">${tr('Платформа','Platform')}</a><a href="#case">${tr('Разбор','Hand study')}</a><a href="#local">${tr('Приватность','Privacy')}</a><a href="#road">${tr('Планы','Roadmap')}</a><a href="#faq">FAQ</a></nav><div class="right">${language()}<a class="btn small snow" href="${release}" data-action="download">${ico('download',16)}${tr('Скачать','Download')}</a><button data-action="menu" id="burger" aria-controls="nav" aria-expanded="false" aria-label="${tr('Меню','Menu')}">${ico('menu',22)}</button></div></div>`;
   $('#hero').innerHTML=`<div class="pitch">
     <div class="eyebrow">${tr('Покерная аналитика','Poker analytics')}</div>
     <h1>${tr('Ваша игра','Your game')}<br><span>${tr('в деталях','in focus')}</span><b>.</b></h1>
-    <p>${tr('Разбирайте сыгранные раздачи, исследуйте диапазоны и тренируйте решения в одном приложении для Windows.','Review hands, explore ranges and practise your decisions in one desktop app for Windows.')}</p>
+    <p>${tr('Разбирайте сыгранные раздачи, исследуйте диапазоны и тренируйте решения в одном приложении для Windows.','Review hands, explore ranges and drill tough spots in one desktop app for Windows.')}</p>
     <div class="actions"><a href="#studio" class="btn mint" data-start>${ico('play',18)}${tr('Открыть демо','Try the demo')}</a><a class="btn glass" href="${release}" data-action="download">${ico('win',17)}${tr('Скачать для Windows','Download for Windows')}</a></div>
   </div>`;
 }
@@ -48,7 +50,13 @@ document.addEventListener('click',e=>{
   if(!el)return;
   if(el.dataset.action==='language'){
     lang=lang==='ru'?'en':'ru';try{localStorage.setItem('feltarc-lang',lang)}catch{}
-    init();return
+    const inFooter=el.closest('footer'),prev=$$('.questions details').map(d=>d.open);
+    const anchor=['#studio','#case','#local','#road','#faq','#download'].map(s=>[s,$(s).getBoundingClientRect().top]).filter(([,y])=>y<=105).at(-1);
+    init();$$('.questions details').forEach((d,i)=>d.open=prev[i]);
+    if(page===1)replayFrame();
+    $(inFooter?'footer .language':'header .language').focus({preventScroll:true});
+    if(anchor)window.scrollBy({top:$(anchor[0]).getBoundingClientRect().top-anchor[1],behavior:'instant'});
+    return
   }
 });
 Object.assign(shapes,{
@@ -64,11 +72,18 @@ Object.assign(shapes,{
 function archiveArt(){
   return `<div class="stack" aria-hidden="true"><div class="mesh"></div>${[0,1,2,3,4].map(i=>`<div class="plate" style="--i:${i}">${i===4?'<img alt="" src="assets/mark.svg" loading="lazy">':''}</div>`).join('')}</div>`
 }
+function horizon(){
+  const lines=Array.from({length:42},(_,i)=>{
+    const x=i/41;
+    return `<path opacity="${.06+.24*(1-x)}" d="M-30 ${364-280*x} C280 ${315+360*x} 520 ${534-204*x} 762 ${420+40*x} S1120 ${311+309*x} 1470 ${128+234*x}"/>`
+  }).join('');
+  return `<svg viewBox="0 0 1440 500" preserveAspectRatio="none" fill="none" class="horizon" aria-hidden="true"><g stroke="#74e4c4" stroke-width="0.85">${lines}</g></svg>`
+}
 function narrative(){
   const ru=lang==='ru';
   const roadmap=ru?[
     ['Сейчас','Mystery Battle Royale','Rush и Final, импорт PokerCraft, разбор сессий, реплеер, диапазоны, редактор стратегий и тренажёр. Доступна тестовая сборка для Windows.'],
-    ['В планах','MTT и Cash','Полная поддержка многостоловых турниров и кеш-игр. Для каждого формата нужны свои фильтры, отчёты и показатели.'],
+    ['В планах','MTT и Cash','Полная поддержка многостоловых турниров и кэш-игр. Для каждого формата нужны свои фильтры, отчёты и показатели.'],
     ['В планах','Публичный запуск 1.0','Планируем подготовить авторизацию и лицензирование, а после запуска дать несколько месяцев бесплатного доступа. Условия подписки ещё не определены.'],
     ['Далее','ICM и турнирная математика','Следующий этап — разбор решений с учётом структуры призов, стеков соперников и давления выплат.']
   ]:[
@@ -108,7 +123,7 @@ function narrative(){
       <div class="copy"><div class="eyebrow">FAQ</div><h2>${tr('Вопросы<br>и ответы.','Common<br>questions.')}</h2></div>
       <div class="qa">${qa.map(([q,a])=>`<details><summary>${q}${ico('plus',22)}</summary><p>${a}</p></details>`).join('')}</div>
     </section>
-    <section class="outro" id="download"><div class="wrap">
+    <section class="outro" id="download">${horizon()}<div class="wrap">
       <img class="endmark" src="assets/mark.svg" alt="" width="58" height="58">
       <h2>${tr('Разберите свою игру.','Study your own hands.')}</h2>
       <p>${tr('MBR Tracker · Тестовая сборка для Windows x64','MBR Tracker · Test build for Windows x64')}</p>
@@ -126,7 +141,8 @@ function download(){
   <h3>MBR Tracker Test</h3>
   <p>${tr('Feltarc — новое имя в этом демо. Текущая версия приложения для Mystery Battle Royale выходит под прежним названием.','Feltarc is the name of this prototype. The current Mystery Battle Royale desktop build still uses its original name.')}</p>
   <p>${tr('На странице релиза откройте Assets и выберите','Open Assets on the release page and choose')} <strong>MBRTrackerTest.exe</strong>. ${tr('Перед обновлением сохраните копию своей базы.','Back up your database before updating.')}</p>
-  <a class="btn mint" href="${release}" target="_blank" rel="noopener">${ico('download')}${tr('Открыть релиз на GitHub','View release on GitHub')}</a>`)
+  <a class="btn mint" href="${binary}" rel="noopener">${ico('download')}${tr('Скачать Test.4 · 216 МБ','Download Test.4 · 216 MB')}</a>
+  <a class="release" href="${release}" target="_blank" rel="noopener">${tr('Открыть релиз на GitHub','View release on GitHub')}</a>`)
 }
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-action]')?.dataset.action;

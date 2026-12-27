@@ -78,14 +78,15 @@ function spotFor(k){
 // 5-handed BB vs BTN. Each change in chips has an equal opposite entry in the pot.
 function timeline(spot){
   let stacks=[25,25,25,25,25],pot=0,street=0,out=[],states=[];
+  const [flop,turn,river]=[[2,0,5],[2,5,8],[3,4,9],[1.5,2,3],[2,3,7]][sample.indexOf(spot)]||[2,0,5];
   const pay=(i,v)=>{stacks[i]-=v;pot+=v};
   const save=(i,key,amt='')=>{states.push({stacks:stacks.slice(),out:out.slice(),i,key,amt,pot,street})};
   const act=(i,key,v=0)=>{pay(i,v);if(key==='fold')out.push(i);save(i,key,v||'')};
   stacks.forEach((v,i)=>pay(i,.1));pay(3,.5);pay(4,1);save(-1,'ante');
   act(0,'fold');act(1,'fold');act(2,'open',2.5);act(3,'fold');act(4,'call',1.5);
-  street=1;save(-1,'flop');act(4,'check');act(2,'bet',2);act(4,'call',2);
-  street=2;save(-1,'turn');act(4,'check');act(2,'check');
-  street=3;save(-1,'river');act(4,'check');act(2,'bet',5);act(4,'call',5);
+  street=1;save(-1,'flop');act(4,'check');act(2,'bet',flop);act(4,'call',flop);
+  street=2;save(-1,'turn');act(4,'check');if(turn){act(2,'bet',turn);act(4,'call',turn)}else act(2,'check');
+  street=3;save(-1,'river');act(4,'check');act(2,'bet',river);act(4,'call',river);
   const a=score(spot.hero.concat(spot.board)),b=score(spot.villain.concat(spot.board));
   street=4;let sum=pot;
   if(a>=b)pay(4,a===b?-sum/2:-sum);

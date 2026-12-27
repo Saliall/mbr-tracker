@@ -202,3 +202,9 @@ html{overflow-anchor:none}
   .case .boardcase .card.big,.case .boardcase .blank{font-size:clamp(.73rem,3.8vw,1.15rem)}
   .duel{gap:11px}.duel .card{font-size:.94rem}
 }
+.release{font-size:.92rem;display:block;margin:17px auto 0;color:var(--silver);text-align:center;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#758382}
+.release:hover{color:var(--mint)}
+.outro{position:relative;isolation:isolate;overflow:clip}
+.horizon{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;mask-image:linear-gradient(to right,#0007 0%,#000 10%,#0002 37%,#0003 58%,#000 90%,#0006 100%)}
+@media(min-width:761px) and (max-width:1070px){#nav{gap:17px;font-size:.86rem}}
+@media(max-width:760px){.horizon{transform:translateY(12%)}}

@@ -25,6 +25,7 @@ const coaches=()=>lang==='ru'?[
 ];
 const nextText=()=>[tr('Разобрать','Replay')+' '+keyNow(),tr('Открыть в Range Lab','Open in Range Lab'),tr('К стратегии BB','Review BB strategy'),tr('Тренировать','Practise')+' '+(typeof strategyKey==='string'?strategyKey:keyNow()),tr('К статистике','Back to Tracker')];
 function render(){
+  const prev=document.activeElement;
   const panel=[tracker,replayer,rangeView,strategyView,trainerView][page]();
   $('#studio').innerHTML=`<div class="console">
     <div class="tabs" role="group" aria-label="${tr('Инструменты','Tools')}">${modules.map((m,i)=>`<button data-tab="${i}" aria-pressed="${page===i}">${ico(glyphs[i],20)}<span>${m}</span></button>`).join('')}</div>
@@ -38,7 +39,11 @@ function render(){
   </div>`;
   if(page===0&&!showMatrix)graphEvents();
   if(page===2)rangeEvents();
-  if(page===3)strategyEvents()
+  if(page===3)strategyEvents();
+  if(prev&&prev.dataset.do){
+    const same=$$('#studio [data-do]').find(b=>b.dataset.do===prev.dataset.do&&b.dataset.value===prev.dataset.value);
+    same?.focus({preventScroll:true})
+  }
 }
 function group(keys,value,action,label=i=>i){
   return `<div class="group">${keys.map(i=>`<button data-do="${action}" data-value="${i}" aria-pressed="${i===value}">${label(i)}</button>`).join('')}</div>`
@@ -82,7 +87,7 @@ function tracker(){
   const options=sample.includes(spot)?sample:[spot,...sample.slice(0,4)];
   return `<div class="metrics">${items.map(([t,v],i)=>`<div><small>${t}</small><strong class="${i===1||i===2?d.profit>=0?'up':'negative':''}">${v}</strong></div>`).join('')}</div>
     <div class="trackcols"><div class="chart block">
-      <div class="blocktitle"><strong>${showMatrix?tr('Частота рук','Hand counts'):tr('Прибыль, $','Profit, $')}</strong>${group([0,1],+showMatrix,'matrix',i=>i?tr('Матрица','Matrix'):tr('График','Graph'))}</div>
+      <div class="blocktitle"><strong>${showMatrix?tr('Руки, шт.','Hand counts'):tr('Прибыль, $','Profit, $')}</strong>${group([0,1],+showMatrix,'matrix',i=>i?tr('Матрица','Matrix'):tr('График','Graph'))}</div>
       ${showMatrix?`<div class="mini-grid">${grid('find',k=>`style="--pct:${(d.keys[k]||0)/mx*.74}" title="${k} · ${d.keys[k]||0}" aria-label="${k} · ${d.keys[k]||0}" ${!d.keys[k]?'disabled':''}`)}</div>` :chart(d)}
     </div><div class="hands block">
       <div class="blocktitle"><strong>${tr('Раздачи для разбора','Hands to review')}</strong><small>BB vs BTN</small></div>
@@ -109,19 +114,32 @@ function replayer(){
       <input type="range" min="0" max="${states.length-1}" value="${step}" id="scrub" aria-label="${tr('Событие','Event')}"><small>${step+1} / ${states.length}</small>
     </div></div>
     <div class="events block">${group([0,1,2,3],Math.min(s.street,3),'street',i=>levels()[i])}
-      <div class="eventlog">${states.map((f,i)=>`<button data-do="event" data-value="${i}" aria-current="${step===i}" ${i>step?'class="future"':''}>${i===states.length-1&&!up?levels()[4]:eventLabel(f)}</button>`).join('')}</div>
+      <div class="eventlog">${states.map((f,i)=>`<button data-do="event" aria-label="${tr('Событие','Event')} ${i+1} · ${i===states.length-1&&!up?levels()[4]:eventLabel(f)}" data-value="${i}" aria-current="${step===i}" ${i>step?'class="future"':''}>${i===states.length-1&&!up?levels()[4]:eventLabel(f)}</button>`).join('')}</div>
       <div class="readout"><small>${levels()[s.street]}</small><b>${eventLabel(s)}</b>${up?`<span>Hero · ${made()[Math.floor(score(spot.hero.concat(spot.board))/BASE)]} · ${signed(sampleResult(spot))} BB</span>`:''}</div>
     </div></div>`
 }
 function stop(){if(timer)clearInterval(timer);timer=null}
 function replayFrame(){
   if(step>=timeline(spot).length-1)stop();
-  const old=$('#scrub');let focus=document.activeElement?.dataset.do, focusValue=document.activeElement?.dataset.value;
-  if(old){old.replaceWith(document.createElement('span'));$('#panel .replayer').outerHTML=replayer();$('#scrub').replaceWith(old);old.value=step}
-  else render();
+  const view=$('.replayer');if(!view)return;
+  // Keep the native scrubber and transport in the document during pointer capture.
+  const next=document.createElement('template');next.innerHTML=replayer();
+  const root=next.content;
+  const before=$$('.community .card').length;
+  const activeElement=document.activeElement,focus=activeElement?.dataset.do, focusValue=activeElement?.dataset.value;
+  for(let sel of ['.tableZone','.events'])view.querySelector(sel).replaceWith(root.querySelector(sel));
+  for(let b of $$('.transport button')){
+    const update=root.querySelector('[data-do="'+b.dataset.do+'"]');
+    b.disabled=update.disabled;
+    if(update.getAttribute('aria-label')!==b.getAttribute('aria-label')){
+      b.setAttribute('aria-label',update.getAttribute('aria-label'));b.innerHTML=update.innerHTML
+    }
+  }
+  $('#scrub').value=step;$('.transport small').textContent=root.querySelector('.transport small').textContent;
   const active=$('.eventlog [aria-current=true]'),l=$('.eventlog');
   if(active)l.scrollTop=active.offsetTop-l.clientHeight/2+17;
-  if(focus)$$('#panel [data-do]').find(b=>b.dataset.do===focus&&b.dataset.value===focusValue)?.focus({preventScroll:true})
+  if(focus&&!activeElement.isConnected)$$('#panel [data-do]').find(b=>b.dataset.do===focus&&b.dataset.value===focusValue)?.focus({preventScroll:true});
+  if(!reduced.matches)$$('.community .card').slice(before).forEach((el,i)=>el.animate([{opacity:0,transform:'translateY(-9px) rotateY(60deg)'},{opacity:1,transform:'none'}],{duration:225,delay:i*55,fill:'backwards'}))
 }
 function review(s){stop();spot=s;step=0;syncSpot();go(1)}
 function go(to,scroll=true){
@@ -138,7 +156,11 @@ $('#studio').addEventListener('input',e=>{if(e.target.id==='scrub'){stop();step=
 $('#studio').addEventListener('click',e=>{
   let el=e.target.closest('button');if(!el)return;
   const {tab,do:cmd,value:v}=el.dataset;
-  if(tab!=null){if(+tab!==page)go(+tab);else toStudio();return}
+  if(tab!=null){
+    if(+tab===2&&page===1)resetRange(Math.min(5,Math.max(3,timeline(spot)[step].street+2)));
+    if(+tab!==page)go(+tab);else toStudio();
+    $('#studio [aria-pressed=true]')?.focus({preventScroll:true});return
+  }
   switch(cmd){
     case 'info':info();return;
     case 'continue':
