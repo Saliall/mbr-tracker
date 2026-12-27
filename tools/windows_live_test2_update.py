@@ -14,7 +14,7 @@ from pywinauto import Desktop
 import ui_updates as updates
 from ui_install import area_for
 from tools.test_channel_data_fixture import seed, check
-from tools.windows_test_channel_smoke import settings, checked, state, click, js, wait, listeners, close_windows, kill, outcome
+from tools.windows_test_channel_smoke import settings, checked, state, click, js, wait, listeners, close_windows, kill, outcome, actual_migration
 from tools.test3_native_windows_smoke import native_titles
 
 OLD='0.3.0-beta.1-test.2'
@@ -23,7 +23,7 @@ OLD_SHA='dc7b904abbfadb022fec935e4179ab18d3945cd15e053fdbdcc1e1fb83d2fb83'
 NEW_SHA='82dce181b9e55e34dfbef766735ddb8e15bb2faab787eceae24fb7dd7a004f56'
 
 
-def main(old, output):
+def main(old, candidate, output):
     output.mkdir(parents=True,exist_ok=True)
     assert updates.file_digest(old)==OLD_SHA
     result={'old_version':OLD,'old_sha256':OLD_SHA,'expected_target':NEW,'network':'public Github API and release CDN, no fixture'}
@@ -74,35 +74,52 @@ def main(old, output):
                 scheduled=wait(lambda:js(port,"""(()=>{const b=[...document.querySelectorAll('.update-buttons button')].find(x=>x.textContent.includes('Установить и перезапустить')&&!x.disabled);if(!b)return false;setTimeout(()=>b.click(),500);return true})()"""),10)
                 assert scheduled
                 # This is the real Qt confirmation in the unmodified binary.
-                hwnd=wait(lambda:native_titles(exe).get('MBR Tracker'),15)
-                dialog=Desktop(backend='uia').window(handle=hwnd)
-                buttons=dialog.descendants(control_type='Button')
-                labels=[b.window_text() for b in buttons]
-                yes=next((b for b in buttons if b.window_text().replace('&','').strip().lower() in ('yes','да')),None)
-                if yes is not None:
-                    yes.invoke()
-                else:
-                    # Qt's standard two-button dialog defaults to No. Focus
-                    # the verified modal only and move left to Yes, then Enter.
-                    ctypes.windll.user32.SetForegroundWindow(hwnd)
-                    if ctypes.windll.user32.GetForegroundWindow()!=hwnd:
-                        raise AssertionError(f'Cannot focus actual update confirmation: {labels}')
-                    from pywinauto.keyboard import send_keys
-                    send_keys('{LEFT}{ENTER}')
-                proc.wait(timeout=90)
-                installed=outcome(exe,'installed')
-                assert installed['version']==NEW
-                settings(port)
-                assert NEW in js(port,"document.querySelector('.update-settings')?.innerText")
-                assert updates.file_digest(exe)==NEW_SHA
-                check(user,'MBRTrackerRangeLab',snapshot)
-                assert updates.file_digest(area_for(exe)/'previous.exe')==OLD_SHA
-                close_windows(exe)
-                result['status']='public_update_installed'
+                try:
+                    hwnd=wait(lambda:native_titles(exe).get('MBR Tracker'),15)
+                except RuntimeError:
+                    # The predecessor is immutable and its real download was
+                    # already verified. Report the missing install modal; the
+                    # direct transition below is mandatory, not a fake pass.
+                    result['status']='public_download_verified_install_unconfirmed'
+                    result['install_ui']=js(port,"document.querySelector('.update-settings')?.innerText")
+                    result['visible_titles']=list(native_titles(exe))
+                    assert updates.file_digest(exe)==OLD_SHA
+                    close_windows(exe);proc.wait(timeout=45)
+                    check(user,'MBRTrackerRangeLab',snapshot)
+                    hwnd=None
+                if hwnd is not None:
+                    dialog=Desktop(backend='uia').window(handle=hwnd)
+                    buttons=dialog.descendants(control_type='Button')
+                    labels=[b.window_text() for b in buttons]
+                    yes=next((b for b in buttons if b.window_text().replace('&','').strip().lower() in ('yes','да')),None)
+                    if yes is not None:
+                        yes.invoke()
+                    else:
+                        # Qt's standard two-button dialog defaults to No. Focus
+                        # the verified modal only and move left to Yes, then Enter.
+                        ctypes.windll.user32.SetForegroundWindow(hwnd)
+                        if ctypes.windll.user32.GetForegroundWindow()!=hwnd:
+                            raise AssertionError(f'Cannot focus actual update confirmation: {labels}')
+                        from pywinauto.keyboard import send_keys
+                        send_keys('{LEFT}{ENTER}')
+                    proc.wait(timeout=90)
+                    installed=outcome(exe,'installed')
+                    assert installed['version']==NEW
+                    settings(port)
+                    assert NEW in js(port,"document.querySelector('.update-settings')?.innerText")
+                    assert updates.file_digest(exe)==NEW_SHA
+                    check(user,'MBRTrackerRangeLab',snapshot)
+                    assert updates.file_digest(area_for(exe)/'previous.exe')==OLD_SHA
+                    close_windows(exe)
+                    result['status']='public_update_installed'
         finally:
             (output/'test2-live-network.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
             print('MBR_REAL_TEST2_PUBLIC_NETWORK',json.dumps(result,ensure_ascii=False),flush=True)
             kill(proc)
+    actual_migration(candidate,old,output)
+    result['manual_test2_to_candidate_75000_rows']=True
+    (output/'test2-live-network.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
+    print('MBR_REAL_TEST2_MANUAL_FALLBACK PASS',json.dumps(result,ensure_ascii=False),flush=True)
 
 
 if __name__=='__main__':

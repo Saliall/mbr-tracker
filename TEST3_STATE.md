@@ -27,3 +27,6 @@ Cloud anonymous GitHub REST API reproduced HTTP 403, core limit 60/remaining 0; 
 
 ## Test.4 candidate 1 (run 52118990612)
 All source/packaged regressions and 20 native HWND scenarios passed. Exact published Test.2 SHA dc7b... on actual Windows public network (no fixture) detected Test.3, independently confirmed release metadata and downloaded a byte-for-byte SHA 82dce... matching the official EXE. The automation's synchronous CDP click on the real modal did not return; this is not evidence that native installation failed. Retry with scheduled renderer click acknowledgement before the real Qt confirmation, without replacing the EXE or bypassing the confirmation. No Test.4 publication yet.
+
+## Test.4 candidate 2 (run 52119912942)
+Exact Test.2 public REST check and release CDN download succeeded again; SHA verified. Real update confirmation did not appear under the automated Windows harness after scheduled click. Installation is unconfirmed, not passed. The old binary cannot be changed in place; keep the observed public check and digest evidence and require the actual manual recovery path on exact Test.2 -> new candidate with 75,000 synthetic rows and full library/settings verification. New Test.4 still must pass every independent packaged update/migration/rollback gate. No claim of successful legacy live install where no modal was observed.

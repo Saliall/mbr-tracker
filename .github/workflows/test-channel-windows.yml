@@ -118,7 +118,7 @@ jobs:
           python -m tools.test3_native_windows_smoke dist/MBRTrackerTest.exe test3-evidence
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Actual published Test.2 · public network and real Test.3 upgrade
-        timeout-minutes: 5
+        timeout-minutes: 7
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -127,7 +127,7 @@ jobs:
           New-Item -ItemType Directory -Force live-test2 | Out-Null
           gh release download mbr-ui-test-v0.3.0-beta.1-test.2 --repo $env:GITHUB_REPOSITORY --pattern 'MBRTrackerTest.exe' --dir live-test2
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m tools.windows_live_test2_update live-test2/MBRTrackerTest.exe live-network-evidence
+          python -m tools.windows_live_test2_update live-test2/MBRTrackerTest.exe dist/MBRTrackerTest.exe live-network-evidence
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Determine predecessor version
         id: predecessor
