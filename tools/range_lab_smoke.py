@@ -125,6 +125,22 @@ class Gate:
                     assert run(cursor+".getAttribute('data-hand-id')")==origin
                     click('.hr-lab');actual=run(labels)
                     tab(2);restored=read_range()
+                    # Astra's partial fills must display Dot's restored, suit-sensitive
+                    # source (not reweighted to the remaining suits or defaulted to 100%).
+                    # Hero As Kh blocks spades and hearts. Of the four AKs physical
+                    # combinations diamonds contribute 29%, clubs zero, hearts 29%
+                    # blocked, spades 0.000001% blocked.
+                    ks='.rl-matrix button[aria-label="AKs"] .mx-fill'
+                    wait(q(ks+' [data-blocked=true]'))
+                    percentages=run("Array.from("+q(ks)+".children,e=>[parseFloat(e.style.width),e.dataset.blocked==='true'])")
+                    assert len(percentages)==2 and [v[1] for v in percentages]==[False,True],percentages
+                    # CSS may round the subpixel share; exact unit preservation is checked below.
+                    assert abs(percentages[0][0]-7.25)<.00001 and abs(percentages[1][0]-7.25000025)<.00001,percentages
+                    click('.rl-matrix button[aria-label="22"]')
+                    painted=set(read_range().split(','))
+                    assert {'KsAs:0.000001','KhAh:29','KdAd:29'}<=painted and not any('KcAc' in x for x in painted),painted
+                    click('.rl-history button:first-child');assert read_range()==distinct
+                    print('PASS restored AKs: live/blocked widths',percentages,'micropercent preserved on paint and undo',flush=True)
                     click('.rl-snapshot-button');wait(q('.rl-snapshot'))
                     from PySide6.QtCore import Qt
                     QTest.keyClick(window.focusProxy() or window,Qt.Key.Key_Escape)
