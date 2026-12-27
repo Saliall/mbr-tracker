@@ -63,3 +63,37 @@ def test_index_failure_is_atomic_and_derived_rows_are_lookup(tmp_path):
         assert not any("TEMP B-TREE" in p[3] for p in plan)
         assert c.execute("PRAGMA integrity_check").fetchone()==("ok",)
         assert c.execute("PRAGMA foreign_key_check").fetchall()==[]
+
+def test_staged_snapshot_is_complete_or_invisible(tmp_path):
+    db=tmp_path/"study.db"
+    ids=[f"{i:032x}" for i in range(200)]
+    spots={k:dict(SPOT,context={"a":"♠"*2000,"b":"я"*2000,"c":"中"*2000}) for k in ids}
+    rows=[dict(sample(i),id=k) for i,k in enumerate(ids)]
+    token="a"*32
+    study(db,"study_stage",token=token,part=1,spots={k:spots[k] for k in ids[100:]})
+    with pytest.raises(ValueError):
+        study(db,"study_finish",name="R",token=token,parts=2,data=dict(answers=rows))
+    assert study(db,"study_index")["total"]==0
+    study(db,"study_stage",token=token,part=0,spots={k:spots[k] for k in ids[:100]})
+    with pytest.raises(ValueError):
+        study(db,"study_finish",name="R",token=token,parts=2,data=dict(answers=[]))
+    assert study(db,"study_index")["total"]==0
+    key=study(db,"study_finish",name="R",token=token,parts=2,data=dict(answers=rows))
+    assert study(db,"study_session",id=key)==dict(answers=rows,spots=spots)
+    with closing(sqlite3.connect(db)) as c:
+        assert c.execute("SELECT COUNT(*) FROM training_stage_v1").fetchone()==(0,)
+        assert c.execute("PRAGMA integrity_check").fetchone()==("ok",)
+
+def test_legacy_client_append_after_upgrade(tmp_path):
+    db=tmp_path/"study.db"
+    def data(i):return dict(spots={"s":SPOT},answers=[sample(i)])
+    new=lambda i:study(db,"study_finish",name="R",data=data(i))
+    def old(i):
+        with closing(sqlite3.connect(db)) as c,c:
+            c.execute("insert into training_log_v1(id,name,count,data) values(?,?,?,?)",
+                      (str(i),"R",1,json.dumps(data(i))))
+    new(0);old(1)
+    fetch=lambda:[r["roll"] for r in study(db,"study_distance",id="s",spot=SPOT,rng=True)]
+    assert fetch()==[1,0]
+    old(2);old(3);new(4)
+    assert fetch()==[4,3,2,1,0]
