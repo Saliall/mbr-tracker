@@ -5,13 +5,14 @@ import {pollUpdateStatus} from "../../src/updateStatus.ts";
 test("Test Settings sees delayed startup check without clicking Check again",()=>{
   const snapshot=(state)=>({channel:"Test",enabled:true,state});
   assert.equal(pollUpdateStatus(snapshot("idle"),false),true);
+  assert.equal(pollUpdateStatus(snapshot("available"),false),true); // a late pre-download snapshot must not stop discovery of ready
   assert.equal(pollUpdateStatus(snapshot("checking"),false),true);
-  assert.equal(pollUpdateStatus(snapshot("available"),true),false);
-  assert.equal(pollUpdateStatus(snapshot("error"),true),false);
-  assert.equal(pollUpdateStatus(snapshot("current"),true),false);
+  assert.equal(pollUpdateStatus(snapshot("available"),true),true);
+  assert.equal(pollUpdateStatus(snapshot("error"),true),true);
+  assert.equal(pollUpdateStatus(snapshot("current"),true),true);
   assert.equal(pollUpdateStatus(snapshot("downloading"),true),true);
   assert.equal(pollUpdateStatus(snapshot("installing"),true),true);
-  assert.equal(pollUpdateStatus(snapshot("ready"),true),false);
+  assert.equal(pollUpdateStatus(snapshot("ready"),true),true);
 });
 test("manual and Alpha idle polling behavior unchanged",()=>{
   assert.equal(pollUpdateStatus({channel:"Manual",enabled:false,state:"idle"},false),false);

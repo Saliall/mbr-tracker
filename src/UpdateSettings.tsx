@@ -15,8 +15,8 @@ export default function UpdateSettings(){
   const [statusFault,setStatusFault]=useState(false),[retry,setRetry]=useState(0);
   const state=value?.state??"idle";
   const busy=["checking","downloading","installing"].includes(state);
-  // Test startup can check after Settings has already mounted. Observe idle
-  // until the automatic check starts; manual/Alpha behavior stays unchanged.
+  // Test Settings observes the local controller continuously while mounted,
+  // including when a late settled snapshot races an action. Alpha is unchanged.
   // Allow only one status read in flight.
   useEffect(()=>{
     if(!desktop)return;

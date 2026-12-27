@@ -82,7 +82,16 @@ def settings(port):
 
 
 def state(port,expected):
-    return wait(lambda:js(port,"document.querySelector('.update-settings')?.dataset.updateState")==expected)
+    def read():
+        observed=js(port,"document.querySelector('.update-settings')?.dataset.updateState")
+        if expected=="ready" and observed=="error":
+            raise RuntimeError("Download failed: "+str(js(port,"document.querySelector('.update-settings')?.innerText")))
+        return observed==expected
+    try:
+        return wait(read)
+    except RuntimeError:
+        print("UPDATE STATE EXPECTED",expected,"OBSERVED",js(port,"document.querySelector('.update-settings')?.innerText"),flush=True)
+        raise
 
 
 def checked(port,expected):
@@ -121,8 +130,10 @@ def install_fixture(root,mode,production,predecessor,version=UI_VERSION):
     target=folder/"MBR Tracker UI.exe"
     copy2(predecessor,target)
     user=folder/"User Data"
+    runtime=folder/"runtime-temp"
+    runtime.mkdir()
     port=listeners()
-    env=dict(os.environ,LOCALAPPDATA=str(user),QTWEBENGINE_REMOTE_DEBUGGING=f"127.0.0.1:{port}",
+    env=dict(os.environ,LOCALAPPDATA=str(user),TEMP=str(runtime),TMP=str(runtime),QTWEBENGINE_REMOTE_DEBUGGING=f"127.0.0.1:{port}",
              QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu",
              MBR_TEST_UPDATE_EXE=str(production), MBR_TEST_UPDATE_VERSION=version,MBR_TEST_UPDATE_MODE=mode,MBR_TEST_BASE_VERSION=PREVIOUS,MBR_TEST_FUTURE_VERSION=FUTURE,
              MBR_TEST_BUSY_RESULT=str(folder/"busy.json"))
@@ -153,6 +164,12 @@ def install_fixture(root,mode,production,predecessor,version=UI_VERSION):
         except Exception:
             pass
         kill(app)
+        # Each fixture deploys a 226MB binary and expands Qt to a temporary
+        # directory. Keeping all prior cases could exhaust the runner drive and
+        # invalidate the real updater free-space check. Evidence lives outside.
+        from shutil import rmtree,disk_usage
+        print("UPDATE FIXTURE",mode,"free bytes",disk_usage(folder).free,flush=True)
+        rmtree(folder,ignore_errors=True)
 
 
 def outcome(target,expected):
@@ -242,6 +259,8 @@ def actual_migration(production, legacy, root):
         close_app(after,production)
     finally:
         kill(after)
+    from shutil import rmtree
+    rmtree(folder,ignore_errors=True)
     print("MBR_ACTUAL_LEGACY_EXE_MIGRATION PASS",flush=True)
 
 
