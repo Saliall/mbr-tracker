@@ -1,6 +1,8 @@
 """Exercise the actual packaged UI, using a local deterministic release fixture."""
 from contextlib import contextmanager, closing
 import json
+import ctypes
+import psutil
 import os
 from pathlib import Path
 from shutil import copy2
@@ -18,6 +20,7 @@ from tests.fixtures import walk
 from ui_install import area_for, write_json
 from ui_updates import file_digest
 from desktop import UI_VERSION
+from tools.test_channel_data_fixture import seed, check
 
 # Fixture represents immediately prior test-channel version; the candidate is unmodified production EXE.
 PREFIX, serial = UI_VERSION.rsplit('.',1)
@@ -115,6 +118,11 @@ def install_fixture(root,mode,production,predecessor,version=UI_VERSION):
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         database_snapshot=db_snapshot(conn)
         assert len(database_snapshot[0])==1 and database_snapshot[0][0][0]=="BR871"
+    if mode in ('normal','failed','manual-rollback'):
+        # Replace the minimal fixture with an independently seeded profile.
+        from shutil import rmtree
+        rmtree(user/'MBRTrackerRangeLab')
+        database_snapshot=seed(user,count=100)
     if mode=="manual-rollback":
         backup=area_for(target)
         backup.mkdir()
@@ -151,6 +159,38 @@ def screenshot(port,path):
                 return
 
 
+def close_windows(exe):
+    """Send normal WM_CLOSE only to visible windows of this exact isolated executable."""
+    wanted=os.path.normcase(str(exe.resolve()))
+    def processes():
+        found=[]
+        for proc in psutil.process_iter(['exe']):
+            if proc.info.get('exe') and os.path.normcase(proc.info['exe'])==wanted:
+                found.append(proc)
+        return found
+    pids={p.pid for p in processes()}
+    assert pids
+    user32=ctypes.windll.user32
+    callback_type=ctypes.WINFUNCTYPE(ctypes.c_bool,ctypes.c_void_p,ctypes.c_void_p)
+    from ctypes import wintypes
+    user32.GetWindowThreadProcessId.argtypes=(wintypes.HWND,ctypes.POINTER(wintypes.DWORD))
+    user32.IsWindowVisible.argtypes=(wintypes.HWND,)
+    user32.PostMessageW.argtypes=(wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM)
+    windows=[]
+    @callback_type
+    def callback(hwnd,_):
+        pid=wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
+        if pid.value in pids and user32.IsWindowVisible(hwnd):
+            windows.append(hwnd)
+        return True
+    user32.EnumWindows(callback,0)
+    assert windows
+    for hwnd in windows:
+        user32.PostMessageW(hwnd,0x0010,0,0)
+    wait(lambda:not processes(),seconds=45)
+
+
 def actual_migration(production, legacy, root):
     """Run the exact older published EXE, then the production candidate, with
     a shared isolated profile and a persisted UI setting. Never reimport."""
@@ -159,29 +199,20 @@ def actual_migration(production, legacy, root):
     user=folder/'User Data'
     profile=user/'MBRTrackerRangeLab'/'MBRTracker'
     profile.mkdir(parents=True)
-    with closing(store.connect(profile/'tracker.sqlite3')) as conn:
-        fixture=folder/'fixture.txt'
-        fixture.write_text(walk(871),encoding='utf-8')
-        assert not store.import_paths(conn,[fixture])[1]
-        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        expected=db_snapshot(conn)
+    expected=seed(user, count=75000)
     port=listeners()
     env=dict(os.environ,LOCALAPPDATA=str(user),QTWEBENGINE_REMOTE_DEBUGGING=f"127.0.0.1:{port}",
              QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu")
-    def close_app(proc):
-        ws=wait(lambda:probe(port))
-        try:
-            with closing(create_connection(ws,suppress_origin=True,timeout=3)) as c:
-                c.send(json.dumps(dict(id=1,method="Browser.close")))
-        except Exception:
-            pass
+    def close_app(proc, exe):
+        close_windows(exe)
         proc.wait(timeout=45)
         assert proc.returncode==0
     before=subprocess.Popen([str(legacy)],env=env,cwd=folder)
     try:
         settings(port)
         assert js(port,"localStorage.setItem('dense','1'); localStorage.setItem('mbr-research-presets-v1','[{\\\"name\\\":\\\"migration-check\\\",\\\"filters\\\":{}}]'); true")
-        close_app(before)
+        close_app(before,legacy)
+        check(user,'MBRTrackerRangeLab',expected)
     finally:
         kill(before)
     after=subprocess.Popen([str(production)],env=env,cwd=folder)
@@ -189,12 +220,10 @@ def actual_migration(production, legacy, root):
         settings(port)
         assert js(port,"localStorage.getItem('dense')")=="1"
         assert "migration-check" in js(port,"localStorage.getItem('mbr-research-presets-v1')")
-        with closing(sqlite3.connect(profile/'tracker.sqlite3')) as conn:
-            assert db_snapshot(conn)==expected
-            assert conn.execute("PRAGMA quick_check").fetchone()[0]=="ok"
+        check(user,'MBRTrackerRangeLab',expected)
         assert not (user/'MBRTracker').exists()
         screenshot(port,root/'actual-migration.png')
-        close_app(after)
+        close_app(after,production)
     finally:
         kill(after)
     print("MBR_ACTUAL_LEGACY_EXE_MIGRATION PASS",flush=True)
@@ -236,22 +265,13 @@ def main(production,predecessor,output,legacy):
             settings(port)
             assert file_digest(exe)==file_digest(predecessor if mode=="failed" else production)
             assert o["version"]==(PREVIOUS if mode=="failed" else UI_VERSION)
-            with closing(sqlite3.connect(user/"MBRTrackerRangeLab"/"MBRTracker"/"tracker.sqlite3")) as conn:
-                # Compare the bytes read from the database, not the pre-import
-                # fixture string: Windows writes CRLF in the synthetic TXT.
-                actual=db_snapshot(conn)
-                assert actual==snapshot, "Raw database contents or schema changed after replacement"
-                assert conn.execute("PRAGMA quick_check").fetchone()[0]=="ok"
+            check(user,'MBRTrackerRangeLab',snapshot)
             if mode=="normal":
                 assert js(port,"localStorage.getItem('dense')")=="1"
                 assert "update-check" in js(port,"localStorage.getItem('mbr-research-presets-v1')")
                 assert (area_for(exe)/"previous.exe").is_file()
                 screenshot(port,output/"update-after.png")
-            # Deliberately close the installed window via its CDP browser, not
-            # by process name, to leave all unrelated processes alone.
-            ws=wait(lambda:probe(port))
-            with closing(create_connection(ws,suppress_origin=True,timeout=3)) as c:
-                c.send(json.dumps(dict(id=1,method="Browser.close")))
+            close_windows(exe)
             results[mode]=True
             print("MBR_UI_UPDATE_CASE",mode,"passed",flush=True)
     (output/"update-smoke.json").write_text(json.dumps(results),encoding="utf-8")
