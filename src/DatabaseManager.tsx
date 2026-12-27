@@ -1,7 +1,7 @@
 import {t,localError,locale,formatMessage,getLanguage} from "./i18n";
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Database, X, Plus, FolderOpen, RotateCcw, Check, HardDrive, ChevronDown } from 'lucide-react';
+import { Database, X, Plus, FolderOpen, Check, HardDrive, ChevronDown } from 'lucide-react';
 import { call } from './data';
 import "./interactions-workspace.css";
 
@@ -103,9 +103,9 @@ export function DatabaseManager({ disabled,activeName,onActiveChange }: { disabl
         <fieldset className="modalbody db-content" disabled={busy}>
           <div className="db-commands"><span>{local("Library","Каталог")} <b>{files.length}</b></span>
             <div className="db-command-actions">
-            {([['create',Plus],['open',FolderOpen],['restore',RotateCcw]] as const).map(([a,Icon])=><button type="button" key={a} className="btn capitalize" aria-pressed={a===form} onClick={()=>{reset();setForm(a)}}><Icon size={14} aria-hidden="true"/>{t(a)}</button>)}
+            {([['create',Plus],['open',FolderOpen]] as const).map(([a,Icon])=><button type="button" key={a} className="btn capitalize" aria-pressed={a===form} onClick={()=>{reset();setForm(a)}}><Icon size={14} aria-hidden="true"/>{a==="open"?local("Open a copy","Открыть копию"):t(a)}</button>)}
             </div></div>
-          <p className="db-intro">{t("Switch to a database before importing PokerCraft. Opening or restoring adds a separate entry.")}</p>
+          <p className="db-intro">{local("Open a database or backup as a verified copy, then switch to it. The original stays untouched.","Выберите базу или резервную копию. После проверки переключитесь на новую запись. Оригинал останется без изменений.")}</p>
           <div className="db-split">
             <div className="db-index" aria-label={t("Databases")}>
               {files.map(f=><button type="button" key={f.id} className="db-entry" aria-label={f.name} aria-pressed={key===f.id} onClick={()=>{reset(); select(f.id)}}>
@@ -138,7 +138,7 @@ export function DatabaseManager({ disabled,activeName,onActiveChange }: { disabl
           </section>}
           {form && form!=='copy' && <form className={"db-operation"+(form==="remove"?" is-destructive":"")} onSubmit={e=>{e.preventDefault();perform(form)}}>
             <h3>{t(form==='recover_copy'?'Archive recovery':form==='classify_copy'?'Check stages in a new copy':form)}</h3>
-            <p>{form==='open'?local("Choose a display name. Next select the existing file; it stays in its current location.","Укажите имя, затем выберите файл. База останется в своей папке."):form==='restore'?local("Choose a name for the separate restored copy. Your current database will not change.","Укажите имя для восстановленной копии. Текущая база не изменится."):form==='remove' ? formatMessage(selected?.owned?"Permanently delete this database file? Enter its exact name: {name}":"Remove this entry without deleting its file? Enter its exact name: {name}",{name:selected?.name}) : form==='classify_copy' ? t("A new verified copy will be created. Only proven stages will change. The original and active database will stay as they are.") : t("Enter a unique display name.")}</p>
+            <p>{form==='open'?local("Name the copy, then select the original database or backup.","Задайте имя копии и выберите исходную базу или резервный файл."):form==='restore'?local("Choose a name for the separate restored copy. Your current database will not change.","Укажите имя для восстановленной копии. Текущая база не изменится."):form==='remove' ? formatMessage(selected?.owned?"Permanently delete this database file? Enter its exact name: {name}":"Remove this entry without deleting its file? Enter its exact name: {name}",{name:selected?.name}) : form==='classify_copy' ? t("A new verified copy will be created. Only proven stages will change. The original and active database will stay as they are.") : t("Enter a unique display name.")}</p>
             {form==='classify_copy' && <label style={{display:'block',marginBlock:'8px'}}><input type="checkbox" checked={withSummaries}
               onChange={event=>setWithSummaries(event.target.checked)} /> {t("Use original PokerCraft tournament summaries (optional)")}</label>}
             <input className="btn" key={form} autoFocus aria-label={t("Database name")} required maxLength={100} value={name} onChange={e=>edit(e.target.value)} placeholder={t("Database name")}/>{' '}

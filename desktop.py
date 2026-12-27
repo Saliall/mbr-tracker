@@ -1,7 +1,6 @@
 """PySide6 host for the analysis UI. Local only: no HTTP server, no remote data.
 
-The Qt application has its own Alpha update channel. The original Tk client
-(app.py), its updater, and the mathematical and storage layers remain separate.
+Feltarc design branch. This desktop entry has no update transport.
 """
 import json
 import sys
@@ -12,7 +11,6 @@ from pathlib import Path
 from contextlib import closing
 
 import store  # noqa: F401  (re-exported for the UI layer)
-import updater
 import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
@@ -167,11 +165,11 @@ def run(kind, payload, report=lambda event: None, cancelled=lambda:False, *, aud
         return equity(state["hole"] or [], state["board"], payload["ranges"],
                       samples=payload["samples"], seed=payload["seed"], cancelled=cancelled)
     if kind == 'check':
-        # Informational only: this build never calls updater.install, so the
-        # packaged Tk release and its assets are left untouched.
-        release = updater.check(ENGINE_VERSION)
-        return {'tag': release['tag_name']} if release else None
+        return None
     if kind == 'database':
+        if payload.get('action')=='open':
+            # Never attach a writable external file to the design catalogue.
+            payload = dict(payload, action='restore')
         return databases.command(payload, report=report, lease_timeout=.35)
     with databases.session(lease_timeout=.35) as manager, closing(manager.connect(archive_id,migrate=False)) as c:
         if kind != 'status':
@@ -286,34 +284,15 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
         raise SystemExit('UI build not found: run "npm ci && npm run build" first')
     app = QApplication(sys.argv)
     smoke_trace("QApplication")
-    from ui_install import area_for, assert_idle, copy_atomic, pending_launch, prune, write_json
-    from ui_updates import UpdateError
-    from update_controller import Controller
-    executable = Path(sys.executable).absolute() if os.name == 'nt' and getattr(sys, 'frozen', False) and not (smoke or soak) else None
-    probation = None
-    if executable:
-        try:
-            probation = pending_launch(executable, update_token)
-        except (OSError,UpdateError) as exc:
-            if str(exc) != 'busy':
-                QMessageBox.warning(None, 'MBR Tracker', 'Не удалось восстановить обновление. Используйте предыдущую сборку. / Update recovery failed. Use the previous build.')
-            return 2
-        if probation == 'recovering':
-            return 0
-        if probation is not None and probation['new'] != UI_VERSION:
-            return 3
-    elif update_token:
-        return 3
-    updater_ui = Controller(UI_VERSION, executable, store.db_path().with_name("update-network-diagnostic.json") if "-test." in UI_VERSION else None)
-    if executable and not probation:
-        try:
-            prune(area_for(executable))
-        except OSError:
-            pass
+    from ui_install import copy_atomic
+    from PySide6.QtGui import QIcon
+    app.setApplicationName("Feltarc Design")
+    icon = Path(getattr(sys,'_MEIPASS',Path(__file__).parent/'src'/'feltarc'))/'feltarc.ico'
+    app.setWindowIcon(QIcon(str(icon)))
     try:
         lock = databases.instance_lock()
     except RuntimeError as error:
-        QMessageBox.warning(None, 'MBR Tracker', str(error))
+        QMessageBox.warning(None, 'Feltarc', str(error))
         return
     # Stable path and a disk-backed profile keep existing Qt UI preferences
     # across different PyInstaller extraction directories and EXE rollbacks.
@@ -327,7 +306,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
         profile_root.mkdir(exist_ok=True)
         shell=profile_root/'index.html'
         copy_atomic(source,shell)
-        web_profile=QWebEngineProfile('MBRTrackerUI',app)
+        web_profile=QWebEngineProfile('FeltarcDesignUI',app)
         web_profile.setPersistentStoragePath(str(profile_root/'storage'))
         web_profile.setCachePath(str(profile_root/'cache'))
     smoke_trace("profile and instance lock ready")
@@ -371,7 +350,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 event.ignore()
             elif normal.metrics()["writes"]:
                 event.ignore()
-                QMessageBox.information(self, "MBR Tracker", bridge.text(
+                QMessageBox.information(self, "Feltarc", bridge.text(
                     "A database operation is still running. Close again once it has finished.",
                     "Операция с базой ещё выполняется. Дождитесь её завершения и снова закройте окно."))
             else:
@@ -442,15 +421,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                     self.reply(key,self.importing)
                     return
                 if kind == 'ui_update':
-                    self.update(key, payload.get("action"))
-                    return
-                # A child which has not passed startup must not write user data.
-                if self.installing:
-                    raise Rejected(self.text("An update is being installed.", "Сейчас устанавливается обновление."))
-                if probation and kind!='status' and (area_for(executable)/'pending.json').exists():
-                    if mutates(kind,payload) or kind=='night_bulk':
-                        raise Rejected(self.text("An update is being installed.", "Сейчас устанавливается обновление."))
-                    QTimer.singleShot(180,lambda: self.dispatch(message,owner,archive_id) if owner is None or owner.serial in replay_windows else None)
+                    self.reply(key, {"error":"disabled"})
                     return
                 if kind not in COMMANDS and kind != 'diagnostics':
                     raise ValueError("Unknown command")
@@ -475,54 +446,6 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
             except (ValueError, TypeError, Rejected) as exc:
                 if type(key) is int:
                     self.reply(key, error=str(exc))
-
-        def update(self, key, action):
-            if action == 'status':
-                self.reply(key, updater_ui.snapshot())
-                return
-            if probation and (area_for(executable)/'pending.json').exists():
-                self.reply(key, {"error":"busy"})
-                return
-            try:
-                if action == 'check':
-                    updater_ui.check()
-                elif action == 'download':
-                    updater_ui.download()
-                elif action in ('install','rollback'):
-                    if self.importing:raise UpdateError('busy')
-                    assert_idle(normal.metrics(),analysis.metrics(),preview.metrics())
-                    state=updater_ui.snapshot()
-                    version=state['rollback'] if action=='rollback' else state['available']
-                    if not version or (action=='install' and state['state']!='ready'):
-                        raise UpdateError("not_ready")
-                    prompt=self.text(
-                        f"Install {version} and restart? Databases and settings will be kept.",
-                        f"Установить {version} и перезапустить приложение? Базы и настройки сохранятся.")
-                    box=QMessageBox.StandardButton
-                    if QMessageBox.question(window,"MBR Tracker",prompt,box.Yes|box.No,box.No)!=box.Yes:
-                        self.reply(key,updater_ui.snapshot())
-                        return
-                    assert_idle(normal.metrics(),analysis.metrics(),preview.metrics())
-                    self.installing=True
-                    try:
-                        updater_ui.install(action=='rollback',self.update_finished.emit)
-                    except UpdateError:
-                        self.installing=False
-                        raise
-                else:
-                    raise UpdateError("metadata")
-            except UpdateError as exc:
-                self.reply(key,{"error":str(exc)})
-                return
-            self.reply(key,updater_ui.snapshot())
-
-        @Slot(bool)
-        def finish_update(self,ready):
-            if ready:
-                self.restart_requested=True
-                QTimer.singleShot(100,app.quit)
-            else:
-                self.installing=False
 
         def reply(self, key, value=None, error=None):
             if soak:
@@ -617,9 +540,6 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 self.progress.emit(json.dumps(event, allow_nan=False, default=str))
 
             def finished(result, error, queued, elapsed):
-                if probation and kind=='status' and error is None:
-                    # Signals from the worker enter Qt in the main thread.
-                    self.healthy.emit()
                 diagnostics.record(command=kind, request=key, error=error,
                                    queued=queued, backend=elapsed, result=result)
                 if soak:
@@ -649,17 +569,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     page = Page(web_profile,window)
     window.setPage(page)
     bridge = Bridge()
-    bridge.update_finished.connect(bridge.finish_update)
     bridge.import_finished.connect(bridge.finish_import)
-    if probation:
-        def mark_ready():
-            if not bridge.installing:
-                # The renderer called the real backend and received valid local
-                # metadata. This cannot be emitted by a failed WebEngine start.
-                work=area_for(executable)
-                write_json(work/f"ready-{update_token}.json",{"version":UI_VERSION,"token":update_token})
-        bridge.healthy.connect(mark_ready)
-
     # Each window has its own WebChannel and client request space. The delegates
     # translate request IDs into negative process-wide IDs; main uses positive IDs.
     # Shared writer/analysis lanes and updater retain one application-wide guard.
@@ -733,7 +643,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
         def closeEvent(self,event):
             if normal.metrics()['writes'] and self.delegate.writes:
                 event.ignore()
-                QMessageBox.information(self,'MBR Tracker',bridge.text('A database operation is still running.','Операция с базой ещё выполняется.'))
+                QMessageBox.information(self,'Feltarc',bridge.text('A database operation is still running.','Операция с базой ещё выполняется.'))
                 return
             self.delegate.dispose()
             replay_windows.pop(self.serial,None)
@@ -793,7 +703,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
         language_script.setSourceCode(
             "try { localStorage.setItem('mbr-language', " + json.dumps(fixture_language) + "); } catch (_) {}")
         page.scripts().insert(language_script)
-    window.setWindowTitle('MBR Tracker %s (engine %s)' % (UI_VERSION, ENGINE_VERSION))
+    window.setWindowTitle('Feltarc   /   Design Edition')
     # Qt reports logical available geometry (excludes the Windows taskbar).
     # Leave room for non-client borders/title bar and permit scaled laptops.
     usable = app.primaryScreen().availableGeometry()
@@ -803,16 +713,6 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     window.load(url)
     window.show()
     smoke_trace("window shown")
-    if executable and not probation:
-        def auto_check():
-            try:
-                if updater_ui.channel=='test':
-                    updater_ui.check_if_idle()
-                else:
-                    updater_ui.check()
-            except UpdateError:
-                pass
-        QTimer.singleShot(1500,auto_check)
     if smoke:
         import faulthandler
         stack_log=open(smoke[0]+'.stack','w',encoding='utf-8')
@@ -831,7 +731,6 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
             faulthandler.cancel_dump_traceback_later()
             stack_log.close()
         smoke_trace("event loop finished")
-        updater_ui.close()
         preview.close()
         analysis.close()
         normal.close()
@@ -887,11 +786,8 @@ def package_smoke(destination):
 
 
 def cli():
-    if len(sys.argv)==2 and sys.argv[1] in ('--ui-update-helper','--ui-update-recover'):
-        from ui_install import helper_main
-        return helper_main(sys.argv[1]=='--ui-update-recover')
-    if len(sys.argv)==3 and sys.argv[1]=='--ui-update-health':
-        return main(update_token=sys.argv[2])
+    if len(sys.argv)>1 and sys.argv[1].startswith('--ui-update'):
+        return 2
     if len(sys.argv)==4 and sys.argv[1]=='--qt-layout-smoke':
         if os.environ.get('MBR_LAYOUT_ALPHA25'):
             from alpha25_qt_smoke import Layout
@@ -936,15 +832,14 @@ def cli():
 
 
 if __name__ == '__main__':
-    # The manual Windows test build must never auto-open the regular catalogue.
-    if getattr(sys, 'frozen', False) and os.name == 'nt' and '-test.' in UI_VERSION:
-        from test_channel_profile import configure
-        try:
-            configure()
-        except (RuntimeError, OSError, UnicodeError) as error:
+    from feltarc_profile import configure
+    try:
+        configure(sys.argv[1:] == ['--copy-profile'])
+    except (OSError, sqlite3.Error, ValueError, RuntimeError) as error:
+        if os.name == 'nt':
             import ctypes
-            ctypes.windll.user32.MessageBoxW(None, str(error), 'MBR Tracker — test profile', 0x10)
-            sys.exit(2)
-    elif getattr(sys, 'frozen', False) and os.name == 'nt' and '-ux.' in UI_VERSION:
-        os.environ['LOCALAPPDATA'] = str(Path(os.environ['LOCALAPPDATA']) / ('MBRTrackerRangeLab' if 'range-lab' in UI_VERSION or 'strategy-lab' in UI_VERSION or 'integrated-labs' in UI_VERSION else 'MBRTrackerUX'))
+            ctypes.windll.user32.MessageBoxW(None, str(error), 'Feltarc — профиль / profile', 0x10)
+        else:
+            print(error,file=sys.stderr)
+        sys.exit(2)
     sys.exit(cli())

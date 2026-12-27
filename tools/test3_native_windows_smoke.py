@@ -61,7 +61,7 @@ def main(exe, output):
     output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='mbr-test3-') as tmp:
         folder=Path(tmp); base=folder/'User'
-        profile=base/'MBRTrackerRangeLab'
+        profile=base/'FeltarcDesign'
         profile.mkdir(parents=True)
         old=os.environ.get('LOCALAPPDATA')
         os.environ['LOCALAPPDATA']=str(profile)
@@ -72,7 +72,7 @@ def main(exe, output):
         if old is None: os.environ.pop('LOCALAPPDATA',None)
         else: os.environ['LOCALAPPDATA']=old
         port=listeners()
-        env=dict(os.environ,LOCALAPPDATA=str(base if os.name=='nt' else profile),QTWEBENGINE_REMOTE_DEBUGGING=f'127.0.0.1:{port}',QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu')
+        env=dict(os.environ,LOCALAPPDATA=str(base),QTWEBENGINE_REMOTE_DEBUGGING=f'127.0.0.1:{port}',QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu')
         args=[str(exe)] if os.name=='nt' else [sys.executable,str(exe)]
         proc=subprocess.Popen(args,env=env,cwd=folder)
         start=time.monotonic()
@@ -111,7 +111,7 @@ def main(exe, output):
             check('three distinct archived hands and independent web pages',len(set(ids))==3 and len(targets(port))==4)
             if os.name=='nt':
                 titles=wait(lambda: native_titles(exe) if len(native_titles(exe))>=4 else None)
-                check('three independent native HWNDs and tracker',all(any(hand in title for title in titles) for hand in ids) and any(title.startswith('MBR Tracker') for title in titles))
+                check('three independent native HWNDs and tracker',all(any(hand in title for title in titles) for hand in ids) and any(title.startswith('Feltarc') for title in titles))
                 from PIL import ImageGrab
                 # Cascade distinct OS windows to show their separate titles, not a montage.
                 screen=ImageGrab.grab()
@@ -222,7 +222,7 @@ def main(exe, output):
             check('closing one leaves the others intact',a in targets(port) and c in targets(port) and step(a)==values[0] and step(c)==values[2])
             if os.name=='nt':
                 titles=native_titles(exe)
-                hwnd=next(v for k,v in titles.items() if k.startswith('MBR Tracker'))
+                hwnd=next(v for k,v in titles.items() if k.startswith('Feltarc'))
                 ctypes.windll.user32.PostMessageW(hwnd,0x0010,0,0)
                 proc.wait(timeout=45)
                 check('closing tracker shuts all native windows cleanly',proc.returncode==0)
