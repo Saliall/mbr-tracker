@@ -1,3 +1,4 @@
+import {useHandGrid} from "./feltarc/useHandGrid";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useLanguage} from "./i18n";
 import {archivePath,StudyLayer,study,readStrategy} from "./StudyLayer";
@@ -94,6 +95,7 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
    setSession(data);void save(data);
  }
  function reset(){historyEpoch.current++;setPastTitle("");setSession(undefined);setError("");setNotice("");setUnsaved(false)}
+ const handGrid=useHandGrid();
  const playing=!!questions.length;
  function goBack(){if(saving)return;if(playing)finish();else if(session)reset();else close()}
  const existing=index.sets.some(s=>s.name===name.trim());
@@ -106,7 +108,7 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
  }
  return <StudyLayer back={goBack} title={tr("Trainer","Тренажёр")}>
   <div className="ut-root">
-   <header className="ut-header"><strong>{tr("Trainer","Тренажёр")}</strong><span>{session?title:tr("Training setup","Настройка тренировки")}</span>
+   <header className="ut-header"><i className="fa-signet" aria-hidden="true"/><strong>{tr("Trainer","Тренажёр")}</strong><span>{session?title:tr("Training setup","Настройка тренировки")}</span>
     {saving&&<small>{tr("Saving…","Сохранение…")}</small>}
     {error&&<span role="alert" className="ut-bad">{error}</span>}
     {notice&&<span className="ut-ok">{notice}</span>}
@@ -136,6 +138,7 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
        <div className="ut-scroll ut-pick">{visible.map(id=><label key={id}><input type="checkbox" checked={id in config.weights} onChange={e=>pick([id],e.target.checked)}/>{entry(id)!.name}<small>{archivePath(archive,entry(id)!.folder)}</small></label>)}
        {!visible.length&&<p>{archive.ranges.length?tr("No matches","Нет совпадений"):tr("Create a strategy in Strategy Lab first.","Создайте стратегию в Strategy Lab.")}</p>}</div>
        <div className="ut-row"><h3>{tr("Dealing weights","Частота появления")}</h3><small>{tr("Relative weights · 1–1000","Относительные веса · 1–1000")}</small></div>
+       {active.length>1&&total>0&&<div className="fa-pool-weight" aria-hidden="true">{active.map((id,i)=><i key={id} style={{width:(100*config.weights[id]/total)+"%",background:["#72f3cc","#82afff","#eac17d","#bf9fea"][i%4]}}/>)}</div>}
        <div className="ut-scroll ut-weight-list">{active.map(id=>{
         const s=docs[id],pool=byPool.get(id),n=pool?.rows.length,fold=s?foldFilter(id,s,config):undefined;
         return <div key={id} className="ut-weight"><div><b>{entry(id)?.name??tr("Deleted strategy","Стратегия удалена")}</b>
@@ -148,7 +151,12 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
      </section>
      <section className="ut-side ut-options">
        <div className="ut-row ut-options-hands"><h3>{tr("Starting hands","Стартовые руки")}</h3><small>{config.hands.length||169} / 169</small><button className="btn" disabled={!config.hands.length} onClick={()=>update({hands:[]})}>{tr("Select all","Все руки")}</button></div>
-       <div className="ut-grid" title={tr("Clear the selection to use all hands","Пустой выбор включает все руки")}>{matrixClasses.map(h=><button key={h} aria-pressed={config.hands.includes(h)} data-lit={config.hands.includes(h)} onClick={()=>update({hands:config.hands.includes(h)?config.hands.filter(x=>x!==h):[...config.hands,h]})}>{h}</button>)}</div>
+       <div className="fa-presets">{[tr("Pairs","Пары"),tr("Suited","Одномастные"),tr("Offsuit","Разномастные")].map((label,i)=>{
+         const hands=matrixClasses.filter(h=>i===0?h.length===2:h.endsWith(i===1?"s":"o"));
+         const chosen=hands.length===config.hands.length&&hands.every(h=>config.hands.includes(h));
+         return <button key={i} className="btn" aria-pressed={chosen} onClick={()=>update({hands:chosen?[]:hands})}>{label}</button>;
+       })}</div>
+       <div className="ut-grid" title={tr("Clear the selection to use all hands","Пустой выбор включает все руки")}>{matrixClasses.map((h,i)=><button key={h} {...handGrid(i)} aria-pressed={config.hands.includes(h)} data-lit={config.hands.includes(h)} onClick={()=>update({hands:config.hands.includes(h)?config.hands.filter(x=>x!==h):[...config.hands,h]})}>{h}</button>)}</div>
 
        <label><input type="checkbox" className="ut-fold" checked={config.skipFolds} onChange={e=>update({skipFolds:e.target.checked})}/>{tr("Exclude 100% folds","Исключить чистые фолды")}</label>
        <label><input type="checkbox" className="ut-use-rng" checked={config.rng} onChange={e=>update({rng:e.target.checked})}/>{tr("Match an RNG interval","Играть по RNG")}</label>

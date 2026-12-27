@@ -16,7 +16,7 @@ export function NativeReplay({start}:{start:ReplayStart}){
  const [hand,setHand]=useState(start);
  const [analysis,setAnalysis]=useState<{id:string;action:number}>();
  const close=()=>void call("close_replay_window").catch(()=>{});
- useEffect(()=>{document.title=t("Replayer")+" · "+hand.id},[hand.id]);
+ useEffect(()=>{document.title="Feltarc · "+t("Replayer")+" · "+hand.id},[hand.id]);
  return <main className="native-replay-shell">
   <div className="floating-replayer native-replayer" hidden={!!analysis}>
    <div className="floating-replay-content"><Replay hand={hand} moment={hand.moment} selection={hand.selection}

@@ -197,7 +197,7 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
 
       <div className="hr-layout">
         <div className="hr-stage-scroll"><div className="hr-arena" aria-label={t("Poker table")}>
-          <div className="hr-felt" aria-hidden="true" />
+          <div className="hr-felt" aria-hidden="true"><i className="fa-table-mark"/></div>
           <div className="hr-center">
             <div className="hr-street">{t(streetNames[frame.street])}</div>
             <div className="hr-board" role="group" aria-label={t("Board")}><Cards list={frame.board} /></div>
@@ -251,6 +251,15 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
             <div className="hr-streets" role="group" aria-label={t("Go to street")}>
               {jumps.map(({i,street})=><button key={street} className="btn" aria-pressed={frame.street===street} onClick={()=>seek(i)}>{t(streetNames[street])}</button>)}
             </div>
+            {!guarded&&!concealed&&<div className="fa-hero-nav" role="group" aria-label={ru?"Решения Hero":"Hero decisions"}>
+              {[-1,1].map(dir=>{
+                const events=data.frames.map((f,i)=>f.event.player==="Hero"&&["folds","checks","calls","raises","bets"].includes(f.event.kind)?i:-1);
+                const next=dir>0?events.find(i=>i>index):events.filter(i=>i>=0&&i<index).at(-1);
+                const name=dir>0?(ru?"Следующее действие Hero":"Next Hero action"):(ru?"Предыдущее действие Hero":"Previous Hero action");
+                return <button key={dir} type="button" className="btn" aria-label={name} title={name} disabled={next===undefined} onClick={()=>next!==undefined&&seek(next)}>
+                  {dir<0?<ChevronLeft size={13}/>:null}Hero{dir>0?<ChevronRight size={13}/>:null}</button>;
+              })}
+            </div>}
             {decision&&<div className="hr-decision-center" data-call={decision.call} data-odds={decision.odds??undefined} data-eligible-pot={decision.eligible_pot??undefined}>
               <span>{t("To call")} <b>{amount(decision.call)}</b></span><span title={decision.eligible_pot==null?t("Not available"):t("Eligible pot after call")+": "+amount(decision.eligible_pot)}>{t("Pot odds · required equity")} <b>{decision.odds==null?"—":percent(decision.odds)}</b></span>
             </div>}
@@ -261,9 +270,15 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
             <button className="icon ix-play" aria-label={t(playing&&index<last?"Pause playback":"Play hand")} title={t(playing&&index<last?"Pause playback":"Play hand")} disabled={last===0} onClick={()=>{if(index===last){setStep(0);setPlaying(true);}else setPlaying(!playing);}}>
               {playing&&index<last?<Pause/>:<Play/>}
             </button>
+            <div className="fa-track">
             <input type="range" min={0} max={last} value={index} disabled={!last}
               aria-label={t("Step")} aria-valuetext={formatMessage("Step {current} of {total}",{current:index+1,total:last+1})}
               onChange={event => seek(Number(event.target.value))} />
+            <div className="fa-ticks" aria-hidden="true">{data.frames.map((f,i)=>{
+              const street=f.event.kind==="street",hero=f.event.player==="Hero";
+              if(!street&&!hero)return null;
+              return <i key={i} data-street={street} data-current={i===index} style={{left:100*i/(last||1)+"%"}}/>;
+            })}</div></div>
             <button className="icon" aria-label={t("Next")} title={t("Next")} disabled={index === last} onClick={() => seek(index + 1)}><ChevronRight /></button>
             <button className="icon" aria-label={t("Last step")} title={t("Last step")} disabled={index === last} onClick={() => seek(last)}><SkipForward /></button>
             <select className="btn hr-speed" aria-label={t("Playback speed")} value={speed} onChange={e=>setSpeed(Number(e.target.value))}>

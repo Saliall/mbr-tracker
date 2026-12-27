@@ -16,16 +16,16 @@ function Board({q,spot}:{q:Question;spot:Spot}){
  const seatsOnTable=seats.slice(0,8);
  return <div className="ut-board">
   <div className="ut-situation">{[c.format,c.stage,c.players&&(c.players+(ru?" игр.":" players")),c.description].filter(Boolean).join(" · ")}</div>
-  {table?<div className="ut-felt">
+  {table?<div className="ut-felt"><i aria-hidden="true" className="fa-table-mark"/>
     {seatsOnTable.map((seat,i)=>{
      const angle=seatsOnTable.length===1?0:(i/(seatsOnTable.length-1)-.5)*(seatsOnTable.length>5?4.5:3.2);
-     return <span key={i} className="ut-seat" title={seat} style={{left:(50+48*Math.sin(angle))+"%",top:(50-48*Math.cos(angle))+"%"}}>{seat}</span>
+     return <span key={i} className="ut-seat" title={seat} style={{left:(50+48*Math.sin(angle))+"%",top:(50-48*Math.cos(angle))+"%"}}>{seat.split(/\s+/).length>1&&/^[A-Z][A-Z0-9+\/]*$/.test(seat.split(" ")[0])?<><b>{seat.split(" ")[0]}</b> {seat.slice(seat.indexOf(" ")+1)}</>:seat}</span>
     })}
     <div className="ut-prior">{[c.previous,c.sizes,seats.slice(8).join(", ")].filter(Boolean).join(" · ")}</div>
-    <div className="ut-hole"><Cards list={cards(q)}/></div>
+    <div className="ut-hole" key={q.combo}><Cards list={cards(q)}/></div>
     <span className="ut-seat ut-hero">{["Hero",c.hero,c.stack].filter(Boolean).join(" · ")}</span>
   </div>:<div className="ut-bare"><div className="ut-grid">{matrixClasses.map(h=><span key={h} data-lit={h===q.hand}>{h}</span>)}</div>
-   <div><h2>{q.hand}</h2><div className="ut-hole"><Cards list={cards(q)}/></div></div></div>}
+   <div><h2>{q.hand}</h2><div className="ut-hole" key={q.combo}><Cards list={cards(q)}/></div></div></div>}
  </div>
 }
 function Reference({spot,a,compact=false}:{spot:Spot;a:Answer;compact?:boolean}){
@@ -59,6 +59,7 @@ export function Table({session,questions,answer,finish}:{session:Session;questio
    <section className="ut-center">
     <div className="ut-row ut-round">
      <h2>{spot.name}</h2>
+     {!!session.answers.length&&<div className="fa-score">{ru?"По стратегии":"In mix"} <b>{session.answers.filter(r=>grade(session.spots[r.id],r).allowed).length} / {session.answers.length}</b></div>}
      <button className="btn" popoverTarget="ut-rounds" disabled={!session.answers.length}>
        {ru?"Раздача":"Hand"} {at+1} / {questions.length} {session.answers.length?"▾":""}
      </button>
@@ -69,6 +70,10 @@ export function Table({session,questions,answer,finish}:{session:Session;questio
      {q.roll!==null&&<b className="ut-rng" title={pct(q.roll)}>RNG {rollText(spot,q)}</b>}
     </div>
     <progress max={questions.length} value={session.answers.length}/>
+    <div className="fa-streak" aria-hidden="true">{questions.map((v,i)=>{
+      const r=session.answers[i], g=r&&grade(session.spots[v.id],r);
+      return <i key={i} data-grade={!g?i===at?"now":"later":!g.allowed?"outside":g.miss?"rng":"ok"}/>;
+    })}</div>
     <Board q={q} spot={spot}/>
     <div className="ut-response">
      {a?<><Reference spot={spot} a={a} compact/>
@@ -94,6 +99,9 @@ export function Results({session,retry,reset}:{session:Session;retry:(q:Question
  const grades=answers.map(a=>grade(spots[a.id],a)),wrong=misses(session);
  const ok=grades.filter(g=>g.allowed).length,rng=grades.filter(g=>g.matched!==null),hit=rng.filter(g=>g.matched).length;
  const [i,setI]=useState(()=>Math.max(0,grades.findIndex(g=>g.miss)));
+ const [subset,filter]=useState(0);
+ const sections=[ru?"Все":"All",ru?"Вне микса":"Outside mix",ru?"Только RNG":"RNG only"];
+ const accepts=(k:number,j:number)=>!k||(k===1?!grades[j].allowed:grades[j].allowed&&grades[j].miss);
  const a=answers[i],spot=spots[a.id];
  const [series,showSeries]=useState(false);
  const [history,load]=useState<{key:string;data:Answer[];error?:string}>();
@@ -111,7 +119,12 @@ export function Results({session,retry,reset}:{session:Session;retry:(q:Question
  return <div className="ut-results">
   <section className="ut-side">
    <h3>{ru?"Решения":"Decisions"} · {answers.length}</h3>
-   <div className="ut-scroll">{answers.map((r,j)=><button className="ut-result-choice" key={j} aria-pressed={i===j} onClick={()=>setI(j)}>
+   <div className="fa-review">{sections.map((name,k)=>{
+      const first=grades.findIndex((_,j)=>accepts(k,j));
+      if(k===2&&!rng.length)return null;
+      return <button key={k} className="btn" aria-pressed={subset===k} disabled={first<0} onClick={()=>{filter(k);if(!accepts(k,i))setI(first)}}>{name}</button>
+   })}</div>
+   <div className="ut-scroll">{answers.map((r,j)=>accepts(subset,j)&&<button className="ut-result-choice" key={j} aria-pressed={i===j} onClick={()=>setI(j)}>
     <Cards list={cards(r)}/><span>{spots[r.id].name}<small>{spots[r.id].actions.find(x=>x.id===r.choice)?.name}</small></span>
     <b className={!grades[j].allowed?"ut-bad":grades[j].miss?"ut-warn":"ut-ok"}>{!grades[j].allowed?"×":grades[j].miss?"RNG":"✓"}</b>
    </button>)}</div>

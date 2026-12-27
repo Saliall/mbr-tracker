@@ -1,0 +1,113 @@
+/* Trainer and replay have the same material and colors. Seat layout and
+   chip placement are owned by the two independent event models. */
+body main.native-replay-shell{margin:0;padding:0;max-width:none;width:100%;height:100%;background:#080b0c}
+body .native-replay-shell .native-replayer{background:var(--wb-canvas)}
+body .native-replay-shell .hr-heading{border-color:var(--wb-rule);background:var(--wb-chrome)}
+body .native-replay-shell .hr-heading .panelhead:before{content:"";width:21px;height:24px;flex:none;background:url(./mark.svg) center/contain no-repeat}
+body .native-replay-shell .hr-heading .panelhead h2{font-weight:550;letter-spacing:-.02em}
+body .native-replay-shell :is(.btn,.icon,.hr-units button){border-radius:5px}
+body .native-replay-shell .btn:not(.primary):not([aria-pressed=true]):not(:hover){background:#191d21;border-color:#343b3e;color:var(--wb-secondary)}
+body .native-replay-shell .hr-layout{background:var(--wb-surface)}
+body .native-replay-shell :is(.hr-controls,.hr-playback,.hr-toolbar,.hr-log,.hr-event,.hr-log-head,.hr-lookup,.hr-stage-scroll){border-color:var(--wb-rule)}
+body .native-replay-shell .hr-arena{border:1px solid var(--wb-rule);border-radius:10px;overflow:hidden}
+body .native-replay-shell .hr-arena,body .ut-root .ut-play{
+ background:radial-gradient(ellipse at 50% 49%,#162422 0%,#101817 43%,#090c0e 74%,#07090b)
+}
+body .ut-root .ut-play .ut-center{background:none}
+body .ut-play .ut-felt,body .hand-replayer .hr-arena .hr-felt{
+ background:repeating-linear-gradient(45deg,#cffffa04 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 35%,#16423b 0%,#103930 38%,#0d2e27 68%,#08211e 85%,#061512);
+ border:7px solid #222b2c;
+ box-shadow:0 0 0 1px #52605e,0 0 0 4px #0f1415,0 0 0 5px #303837,0 8px 0 5px #060909,0 20px 34px #000b,inset 0 0 0 2px #070d0c,inset 0 0 20px #0008;
+}
+body .hand-replayer .hr-arena .hr-felt{border-width:5px}
+body :is(.ut-felt,.hr-arena .hr-felt):after{inset:10px;border-color:#8ae5cb37}
+.fa-table-mark{display:block;position:absolute;inset:12% 27%;background:url(./mark.svg) no-repeat center/contain;opacity:.065;pointer-events:none}
+body .ut-felt .ut-seat,body .hand-replayer .hr-arena .hr-seat{
+ background:#111617;border:1px solid #44504f;box-shadow:0 4px 8px #0007,0 0 0 3px #070a0a9c;
+ border-radius:7px;color:#e8edeb;letter-spacing:-.015em
+}
+body .hand-replayer .hr-arena .hr-seat.is-folded{opacity:.64;color:var(--wb-secondary)}
+body .ut-felt .ut-seat.ut-hero,body .hand-replayer .hr-arena .hr-seat.is-hero{background:#102e26;border-color:var(--fa-key);color:#e1fff6}
+body .hand-replayer .hr-arena .hr-seat.is-actor{border-color:#f8cb8e;box-shadow:0 0 0 3px #f3c99024}
+.hr-stack{font-variant-numeric:tabular-nums}
+body .native-replay-shell .hr-stack{font-weight:570}
+body .native-replay-shell .hr-seat-name span,body .ut-felt .ut-seat b{color:#92e2cc;font-weight:600}
+body .native-replay-shell .hr-seat.is-folded .hr-seat-name span{color:#ccd6d2}
+body .native-replay-shell .hr-pot{border:1px solid #adc8bc30;background:#09201cd4;border-radius:6px;letter-spacing:.01em}
+body .hr-arena .cards .card.card-back{
+ background:url(./mark.svg) center/62% auto no-repeat, repeating-linear-gradient(42deg,#223231 0px 2px,#1c2929 2px 4px);
+ border:1px solid #748987;box-shadow:0 3px 4px #0005
+}
+body .hr-arena .hr-board .card,body .ut-felt .ut-hole .card{animation:fa-deal .17s var(--fa-ease)}
+@keyframes fa-deal{from{opacity:.45;translate:0 -4px}to{opacity:1;translate:0 0}}
+body .native-replay-shell .hr-now{background:#142b25;border-color:#315149;color:#b9fae7}
+body .native-replay-shell .hr-log .hr-event[aria-current=step]{background:#1b3c34;box-shadow:inset 2px 0 var(--fa-key);color:#ebfffa}
+body .native-replay-shell .hr-log .hr-event:hover{background:#222a2b}
+body .native-replay-shell .hr-streets .btn[aria-pressed=true]{color:var(--fa-key);border-color:#326052;background:#15332d}
+body .native-replay-shell .hr-metrics{font-variant-numeric:tabular-nums;color:#afbab9}
+.fa-hero-nav{display:inline-flex;gap:3px}
+body .hand-replayer .fa-hero-nav button{padding-inline:6px;font-size:11px;gap:3px;min-height:26px;height:27px}
+.fa-track{position:relative;flex:1;display:flex;align-items:center;min-width:40px;padding-bottom:5px}
+body .hr-controls .fa-track input{width:100%;margin:0;padding:0;accent-color:var(--fa-key)}
+.fa-ticks{position:absolute;inset:auto 8px 1px;height:5px;pointer-events:none}
+.fa-ticks i{position:absolute;width:3px;border-radius:4px;height:3px;bottom:1px;background:#90d9c5}
+.fa-ticks i[data-street=true]{background:#838f8f;height:6px;width:2px;bottom:0}
+.fa-ticks i[data-current=true]{background:white}
+body .ut-root .ut-side{background:var(--wb-surface);border-color:#2b3032}
+body .ut-root .ut-select{background:var(--wb-canvas)}
+body .ut-root :is(.ut-weight-list>div,.ut-history button,.ut-pick label,.ut-sets button){border-color:var(--wb-rule);border-radius:5px}
+body .ut-root .ut-pick label:has(input:checked){background:var(--wb-selected);color:#ddfff5}
+body .ut-root .ut-pick label:hover{background:var(--wb-hover)}
+body .ut-root input[type=checkbox]{accent-color:var(--fa-key)}
+body .ut-root :is(.ut-options,.ut-side) h3{color:var(--wb-text);letter-spacing:-.02em}
+body .ut-root :is(.ut-options,.ut-side) :is(small,p){color:var(--wb-muted)}
+body .ut-root .ut-grid>*{background:#1c2226;border-color:transparent;color:#c3ccce;font-weight:480;border-radius:2px}
+body .ut-root .ut-grid>*:nth-child(14n+1){background:#2b3437;color:white}
+body .ut-root .ut-grid>*[data-lit=true]{background:#236e5c;outline:1px solid #67e2bd;outline-offset:-1px;color:white}
+body .ut-root .ut-grid button:hover{outline:2px solid #72f3cc;outline-offset:-2px}
+.fa-presets{display:flex;gap:4px}
+body .ut-root .fa-presets .btn{flex:1;padding:3px;min-height:26px;font-size:12px}
+.fa-pool-weight{display:flex;overflow:hidden;border-radius:2px;min-height:6px}
+body .ut-root .ut-center h2{letter-spacing:-.036em;font-weight:565;font-size:clamp(20px,1.55vw,32px)}
+body .ut-root .ut-round .ut-rng{background:#16322b;color:var(--fa-key);border:1px solid #345e52;border-radius:6px;padding:5px 12px}
+body .ut-felt .ut-seat{padding:10px 16px;font-weight:500;min-width:100px}
+body .ut-felt .ut-seat b{margin-right:5px}
+body .ut-play .ut-seat.ut-hero{padding-inline:24px;letter-spacing:.01em}
+body .ut-play .ut-felt .ut-prior{color:#c0d8d1;letter-spacing:.01em;font-weight:450}
+body .ut-root .ut-play .ut-choices button{background:color-mix(in srgb,var(--action) 13%,#0d1214);border:1px solid color-mix(in srgb,var(--action) 58%,#12191c);box-shadow:inset 0 -3px var(--action);border-radius:7px}
+body .ut-play .ut-choices button:is([aria-pressed=true],:enabled:hover){outline:1px solid #ecfaf9;outline-offset:0;background:color-mix(in srgb,var(--action) 26%,#111618)}
+body .ut-root .ut-choices button kbd{color:#cedbd7;background:#131819;border-color:#ffffff30}
+.fa-score{font-size:13px;color:var(--wb-muted)}
+.fa-score b{color:var(--fa-key);padding-left:6px}
+.ut-play .ut-center progress{position:absolute;clip-path:inset(100%);height:1px;width:1px}
+.fa-streak{height:5px;display:flex;gap:3px;flex-shrink:0}
+.fa-streak i{background:#2b3436;flex:1;border-radius:2px}
+.fa-streak i[data-grade=now]{background:#c2d4d0}
+.fa-streak i[data-grade=ok]{background:var(--fa-key)}
+.fa-streak i[data-grade=rng]{background:var(--wb-warn)}
+.fa-streak i[data-grade=outside]{background:var(--wb-loss)}
+.fa-review{display:flex;gap:4px;overflow-x:auto;padding-block:4px;flex-shrink:0}
+body .ut-root .fa-review .btn{min-height:26px;font-size:11px;padding:3px 6px}
+body .ut-root .ut-results .ut-result-choice[aria-pressed=true]{background:var(--wb-selected);box-shadow:inset 2px 0 var(--fa-key)}
+body .ut-root .ut-results .ut-ref-row[data-picked=true]{box-shadow:inset 2px 0 var(--fa-key);background:#192b27}
+body .ut-root .ut-analysis th{background:var(--wb-raised)}
+body .ut-root .ut-analysis .ut-summary{border-color:var(--wb-rule);gap:22px;padding:16px 0}
+body .ut-root .ut-analysis .ut-summary span{background:none;color:var(--wb-secondary)}
+body .native-replay-shell .hr-arena{max-height:none}
+body .native-replay-shell .hr-heading .panelhead{min-height:37px;height:auto}
+body .native-replay-shell .hr-heading .hr-lookup{min-height:35px}
+body .native-replay-shell .hr-heading .btn{min-height:30px}
+body .native-replay-shell .hr-toolbar{min-height:36px}
+@media(min-width:1450px) and (min-height:850px){
+ body .native-replay-shell .hr-layout{grid-template-columns:minmax(0,1fr) clamp(220px,19%,355px)}
+ body .native-replay-shell .hr-seat{width:clamp(115px,14%,154px);padding:7px}
+ body .native-replay-shell .hr-seat-name,body .native-replay-shell .hr-stack{font-size:clamp(14px,1vw,20px)}
+ body .native-replay-shell .hr-event{font-size:14px;min-height:30px}
+ body .native-replay-shell .hr-board .card{min-width:37px;min-height:49px;font-size:19px}
+}
+body .ut-root .ut-summary span{background:#171d1e;border-color:var(--wb-rule)}
+body .ut-root .ut-summary b{color:var(--fa-key);letter-spacing:-.04em}
+body .ut-root .ut-analysis :is(td,th){border-color:var(--wb-rule)}
+@media(max-height:740px){body .ut-play .ut-board{min-height:260px;gap:18px}body .ut-root .ut-choices button{min-height:64px}}
+@media(max-width:940px){.fa-score{display:none}.fa-hero-nav{gap:1px}body .hand-replayer .fa-hero-nav button{padding-inline:3px}}
+@media(max-width:760px){.fa-streak{gap:1px}.fa-track{flex:1 0 100%;order:2}}

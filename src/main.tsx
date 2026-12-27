@@ -21,3 +21,4 @@ import "./feltarc/shell.css";
 import "./feltarc/analytics.css";
 import "./feltarc/labs.css";
 import "./feltarc/strategy.css";
+import "./feltarc/tables.css";

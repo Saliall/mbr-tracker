@@ -41,7 +41,7 @@ export function WorkspaceSettings({data,compact,setCompact,refreshArchive,import
     </section>
     <section className="wb-setting-section">
       <h2 className="wb-section-heading">{ru?"Версия и обслуживание":"Version and maintenance"}</h2>
-      
+
       {desktop&&<div className="wb-setting-row"><Info/><div><h3>{t("Local diagnostics")}</h3>
         <p>{t("Export bounded application timings and error categories. Nothing is sent online.")}</p></div>
         <button className="btn wb-row-control" disabled={busy} onClick={exportDiagnostics}>{t("Export diagnostics")}</button></div>}
