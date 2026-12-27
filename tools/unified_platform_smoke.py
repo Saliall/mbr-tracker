@@ -109,7 +109,7 @@ class Gate:
         pass
 
     def start(self,app,window,page,*args):
-        from PySide6.QtCore import QEventLoop,QTimer
+        from PySide6.QtCore import QEventLoop,QTimer,Qt
         from PySide6.QtTest import QTest
         window.resize(*self.size)
 
@@ -298,7 +298,8 @@ class Gate:
                 segments('.sl-matrix [aria-label="Q7s"]',[.20,.50,.30])
                 geometry('.sl-matrix')
                 snap('05-strategy-lab')
-                js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',key:'f',ctrlKey:true}))")
+                window.setFocus()
+                QTest.keyClick(window.focusProxy() or window, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
                 wait("document.activeElement.matches('.sl-search')")
                 write('.sl-search','Open 25')
                 assert js("document.querySelectorAll('.sl-tree [data-strategy]').length") == 1
