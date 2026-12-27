@@ -123,14 +123,23 @@ def import_payload(c,data,parent,validator=range_text,format_id="mbr-range",max_
     for r in rs:make_range(c,mapped[r['folder']],r['name'],r['text'],validator)
     return root
 
+def prepare_archive(c):
+    # All tables and the root become visible in one commit; a reader must not
+    # run INSERT OR IGNORE or reserve a write lock on an initialized archive.
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone() or not c.execute(
+            "SELECT 1 FROM folders WHERE id='root'").fetchone():
+        c.executescript('BEGIN IMMEDIATE;' + SCHEMA + 'COMMIT;')
+
 def command(db,payload,*,validator=range_text,format_id="mbr-range",allow_txt=True,max_bytes=LIMIT,max_depth=None):
     db=Path(db);db.parent.mkdir(parents=True,exist_ok=True)
     with closing(sqlite3.connect(db)) as c:
-        c.row_factory=sqlite3.Row;c.execute('PRAGMA foreign_keys=ON');c.executescript(SCHEMA)
+        c.row_factory=sqlite3.Row;c.execute('PRAGMA foreign_keys=ON');prepare_archive(c)
         try:
             with c:
-                c.execute('BEGIN IMMEDIATE')
                 action=payload.get('action'); created=None
+                read_only = (action in ('get','export_file','export_data') or
+                             action == 'list' and not (format_id == 'mbr-range' and isinstance(payload.get('legacy'),dict)))
+                c.execute('BEGIN' if read_only else 'BEGIN IMMEDIATE')
                 if action=='list':
                     legacy=payload.get('legacy')
                     if format_id=='mbr-range' and isinstance(legacy,dict) and not c.execute("SELECT 1 FROM meta WHERE key='legacy_v1'").fetchone():

@@ -1,11 +1,12 @@
 """Small versioned study records alongside, but independent of, strategy exports."""
 from contextlib import closing
+from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
 from uuid import uuid4
 
-from range_library import SCHEMA, name, one
+from range_library import name, one, prepare_archive
 
 STUDY = """
 CREATE TABLE IF NOT EXISTS training_sets_v1 (
@@ -27,6 +28,47 @@ def signature(text):
     doc = json.loads(text)
     return encode([doc["actions"], doc["context"]])
 
+
+# One candidate per immutable session, spot and RNG mode, only for mixed
+# non-retry answers. rowid order in the existing log is the historical order.
+CANDIDATES = """
+CREATE TABLE training_candidates_v1(
+ ord INTEGER PRIMARY KEY, session TEXT NOT NULL REFERENCES training_log_v1(id) ON DELETE CASCADE,
+ spot TEXT NOT NULL, rng INTEGER NOT NULL, sig BLOB NOT NULL);
+CREATE INDEX training_candidates_lookup_v1 ON training_candidates_v1(spot,rng,sig,ord DESC);
+"""
+DISTANCE_SQL = """
+SELECT l.data FROM training_candidates_v1 k JOIN training_log_v1 l ON l.id=k.session
+WHERE k.spot=? AND k.rng=? AND k.sig=? ORDER BY k.ord DESC
+"""
+
+def fingerprint(spot):
+    return sha256(encode([spot['actions'], spot['context']]).encode('utf-8')).digest()
+
+def add_candidates(c, session, data):
+    if data.get('retry'):
+        return
+    eligible = {(a['id'], a['roll'] is not None) for a in data['answers'] if len(a['mix']) > 1}
+    c.executemany('INSERT INTO training_candidates_v1(session,spot,rng,sig) VALUES(?,?,?,?)',
+                  ((session,key,rng,fingerprint(data['spots'][key])) for key,rng in eligible))
+
+def prepare_history(c):
+    prepare_archive(c)
+    def ready():
+        return c.execute("SELECT 1 FROM sqlite_master WHERE name='training_candidates_v1' AND type='table'").fetchone()
+    if ready():
+        return
+    # A legacy archive may be opened by two processes at once. Do not publish
+    # a partially backfilled index or duplicate rows on the second opener.
+    with c:
+        c.execute('BEGIN IMMEDIATE')
+        if ready():
+            return
+        for ddl in (STUDY+CANDIDATES).split(';'):
+            if ddl.strip():
+                c.execute(ddl)
+        for key, raw in c.execute('SELECT id,data FROM training_log_v1 ORDER BY rowid'):
+            add_candidates(c,key,json.loads(raw))
 
 def check_config(cfg):
     from strategy_lab import model
@@ -67,7 +109,7 @@ def execute(c, p):
         # rescore an old question with the current document or pool retries.
         key, spot = p['id'], p['spot']
         rows = []
-        for (raw,) in c.execute('SELECT data FROM training_log_v1 ORDER BY rowid DESC'):
+        for (raw,) in c.execute(DISTANCE_SQL,(key,p['rng'],fingerprint(spot))):
             data = json.loads(raw)
             saved = data['spots'].get(key)
             if (data.get('retry') or not saved or saved['context'] != spot['context']
@@ -92,6 +134,7 @@ def execute(c, p):
         key = uuid4().hex
         c.execute('INSERT INTO training_log_v1(id,name,count,data) VALUES(?,?,?,?)',
                   (key, name(p['name']), len(data['answers']), encode(data)))
+        add_candidates(c,key,data)
         return key
     elif action == 'study_session':
         return json.loads(one(c, 'SELECT data FROM training_log_v1 WHERE id=?', (p['id'],))['data'])
@@ -131,7 +174,7 @@ def command(db, payload):
     with closing(sqlite3.connect(db)) as c:
         c.row_factory = sqlite3.Row
         c.execute('PRAGMA foreign_keys=ON')
-        c.executescript(SCHEMA + STUDY)
+        prepare_history(c)
         with c:
             c.execute('BEGIN' if payload['action'] in ('study_link','study_index','study_session','study_distance') else 'BEGIN IMMEDIATE')
             return execute(c, payload)

@@ -41,3 +41,25 @@ def test_reader_does_not_wait_on_reserved_writer(tmp_path,monkeypatch):
         monkeypatch.setattr(sqlite3,"connect",lambda path:conn(path,timeout=0))
         assert study(db,"study_index")["total"]==0
         assert study(db,"list")["ranges"]==[]
+
+def test_index_failure_is_atomic_and_derived_rows_are_lookup(tmp_path):
+    db=tmp_path/"study.db"
+    study(db,"study_index")
+    with closing(sqlite3.connect(db)) as c,c:
+        c.execute("""create trigger forced before insert on training_candidates_v1
+                     begin select raise(abort,'simulated interruption'); end""")
+    data=dict(spots={"s":SPOT},answers=[sample(7)])
+    with pytest.raises(sqlite3.IntegrityError,match="simulated interruption"):
+        study(db,"study_finish",name="R",data=data)
+    assert study(db,"study_index")["total"]==0
+    with closing(sqlite3.connect(db)) as c,c:
+        c.execute("drop trigger forced")
+    key=study(db,"study_finish",name="R",data=data)
+    assert study(db,"study_session",id=key)==data
+    from training_store import DISTANCE_SQL,fingerprint
+    with closing(sqlite3.connect(db)) as c:
+        plan=c.execute("EXPLAIN QUERY PLAN "+DISTANCE_SQL,("s",True,fingerprint(SPOT))).fetchall()
+        assert any("SEARCH k USING INDEX training_candidates_lookup_v1" in p[3] for p in plan)
+        assert not any("TEMP B-TREE" in p[3] for p in plan)
+        assert c.execute("PRAGMA integrity_check").fetchone()==("ok",)
+        assert c.execute("PRAGMA foreign_key_check").fetchall()==[]
