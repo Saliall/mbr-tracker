@@ -1,0 +1,132 @@
+name: MBR Tracker · Unified Final · Windows x64
+on:
+  push:
+    branches: [development/unified-final]
+    paths-ignore:
+      - 'docs/**'
+      - 'UNIFIED_FINAL_STATE.md'
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
+jobs:
+  package:
+    defaults:
+      run:
+        shell: pwsh
+    if: github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/development/unified-final'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Build actual application UI
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run typecheck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --experimental-strip-types --test tests/ui/*.test.mjs tests/test_study_transport.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node audit2/gaps/test_popup_totals.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tools/check_localization.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile native equity including Range Lab rank bridge
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
+          call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /O2 /std:c++17 /LD equity.cpp /Fe:equity.dll
+      - name: Complete existing Python suite (benchmarks disabled) and adapter regression
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}
+        run: |
+          python -m pip install -r requirements-dev.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest -v test_adapter
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pytest --benchmark-disable -q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package experimental Unified Final x64
+        run: |
+          python -m pip install PySide6==6.12.1 pyinstaller==6.11.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name MBRTrackerUnifiedFinal --add-binary "equity.dll;." --add-data "preflop_equity.bin;." --add-data "tools/OMPEval-LICENSE.txt;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" desktop.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          (Get-FileHash dist/MBRTrackerUnifiedFinal.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii dist/MBRTrackerUnifiedFinal.exe.sha256
+          @{"source_sha"=$env:GITHUB_SHA;"architecture"="x64";"exe_sha256"=(Get-Content dist/MBRTrackerUnifiedFinal.exe.sha256);"version"=(Get-Content 'package.json' -Raw | ConvertFrom-Json).version} | ConvertTo-Json | Set-Content -Encoding utf8NoBOM dist/build-info.json
+          Write-Host "EXE SHA256 $(Get-Content dist/MBRTrackerUnifiedFinal.exe.sha256)"
+      - name: Smoke-test packaged resources and Qt WebChannel
+        timeout-minutes: 4
+        run: |
+          $version=(Get-Content 'package.json' -Raw | ConvertFrom-Json).version
+          $exe=(Resolve-Path 'dist/MBRTrackerUnifiedFinal.exe').Path
+          $package=Join-Path $env:RUNNER_TEMP 'mbr-package.json'
+          $proc=Start-Process -FilePath $exe -ArgumentList @('--package-smoke', ('"{0}"' -f $package)) -PassThru
+          if (-not $proc.WaitForExit(90000)) { $proc.Kill(); throw 'package smoke timed out' }
+          if ($proc.ExitCode -ne 0 -or -not (Test-Path $package)) { throw 'package smoke failed' }
+          $p=Get-Content $package -Raw | ConvertFrom-Json
+          if (-not $p.bundled -or $p.version -ne $version -or $p.native_equity -ne 0.5 -or $p.preflop_digest -ne 'fc0cd21dae824b3374e4aade78235ab02bd5b8d7653882542cd7ee287f451cc1') { throw 'packaged resources incorrect' }
+          $fixture=Join-Path $env:RUNNER_TEMP 'mbr-uiux-hands.txt'
+          python -c "from tests.fixtures import walk; from pathlib import Path; import sys; Path(sys.argv[1]).write_text(walk(871), encoding='utf-8')" $fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $result=Join-Path $env:RUNNER_TEMP 'mbr-uiux-smoke.json'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          $proc=Start-Process -FilePath $exe -ArgumentList @('--qt-smoke', ('"{0}"' -f $result), ('"{0}"' -f $fixture)) -PassThru
+          if (-not $proc.WaitForExit(90000)) { if (Test-Path $result) { Get-Content $result }; if (Test-Path "$result.stack") { Get-Content "$result.stack" }; $proc.Kill(); if (Test-Path "$result.trace") { Get-Content "$result.trace" }; throw 'Qt timeout' }
+          if (Test-Path "$result.trace") { Get-Content "$result.trace" }; if (Test-Path $result) { Get-Content $result }; if ($proc.ExitCode -ne 0 -or -not (Test-Path $result)) { throw 'Qt smoke failed' }
+          $r=Get-Content $result -Raw | ConvertFrom-Json
+          Get-Content $result
+          if (-not $r.pending_write_close_refused -or -not $r.trainer_history_verified -or -not $r.normal_close_accepted -or $r.phase_count -lt 66) { throw 'Packaged trainer, SQLite close guard or clean shutdown not verified' }
+          if ($r.version -ne $version -or -not $r.window_loaded -or -not $r.webchannel -or $r.imported -ne 1 -or -not $r.replay -or -not $r.recovered -or -not $r.switched -or -not $r.analysis_cancelled -or -not $r.profile_popup_round_trip -or -not $r.integrated_labs_verified) { throw 'Qt acceptance failed' }
+      - name: Native Windows Qt · targeted technical and UX regressions
+        run: |
+          foreach ($case in @('race','sizes','fold','feedback')) {
+            if ($case -eq 'race') { python tools/review_trainer_smoke.py } else { python tools/review_trainer_smoke.py $case }
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          python tools/range_lab_smoke.py --transfer-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/review_qt_slow_library.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/unified_platform_smoke.py --width 1366 --height 768
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($script in @('tools/review_strategy_context_qt.py','tools/review_matrix_qt.py','tools/storage_review_smoke.py')) {
+            if (-not (Test-Path $script)) { throw "Missing integrated acceptance test $script" }
+            python $script
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Save synthetic acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MBRTrackerUnifiedFinal-acceptance
+          retention-days: 60
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/mbr-package.json
+            ${{ runner.temp }}/mbr-uiux-smoke.json
+            ${{ runner.temp }}/mbr-uiux-smoke.json.trace
+            ${{ runner.temp }}/mbr-uiux-smoke.json.stack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MBRTrackerUnifiedFinal-Windows-x64
+          retention-days: 60
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            dist/MBRTrackerUnifiedFinal.exe
+            dist/MBRTrackerUnifiedFinal.exe.sha256
+            dist/build-info.json
