@@ -159,7 +159,7 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
                 return
         result = dict(version=version, pending_write_close_refused=guard_checked, trainer_history_verified=paint_index is not None,
                       phase_count=len(scripts), normal_close_accepted=True, window_loaded=True, webchannel=True,
-                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, research_round_trip=True, profile_popup_round_trip=True, language_switched=True, integrated_labs_verified=("integrated-labs" in version), scenario_seconds=round(perf_counter()-started, 3))
+                      imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, research_round_trip=True, profile_popup_round_trip=True, language_switched=True, integrated_labs_verified=(("integrated-labs" in version or "-test." in version)), scenario_seconds=round(perf_counter()-started, 3))
         Path(destination).write_text(json.dumps(result), encoding="utf-8")
         saved = True
         trace('normal close accepted; result saved')
@@ -518,7 +518,7 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
     paint_index = None
     hold = None
     guard_checked = False
-    if "integrated-labs" in version:
+    if ("integrated-labs" in version or "-test." in version):
         scripts += [
             """(() => {const b=document.querySelector('[data-workspace="Range Lab"]');if(!b)return false;b.click();return true})()""",
             """(() => {const w=document.querySelector('.rl-workspace');if(!w||w.querySelectorAll('.rl-matrix button').length!==169||!w.querySelector('.rl-totals b'))return false;w.querySelector('.rl-matrix [aria-label="AA"]').click();return true})()""",
