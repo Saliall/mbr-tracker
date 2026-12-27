@@ -806,7 +806,10 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     if executable and not probation:
         def auto_check():
             try:
-                updater_ui.check()
+                if updater_ui.channel=='test':
+                    updater_ui.check_if_idle()
+                else:
+                    updater_ui.check()
             except UpdateError:
                 pass
         QTimer.singleShot(1500,auto_check)

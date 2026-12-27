@@ -53,6 +53,15 @@ class Controller:
                     self.error=str(exc) if isinstance(exc,updates.UpdateError) else "permission"
         threading.Thread(target=run,name="mbr-update",daemon=True).start()
 
+    def check_if_idle(self):
+        # The delayed startup check must never restart a manually initiated
+        # check or replace a release that the user is about to download.
+        with self._lock:
+            if self.status!="idle":
+                return False
+            self.check()
+            return True
+
     def check(self):
         def run():
             try:
