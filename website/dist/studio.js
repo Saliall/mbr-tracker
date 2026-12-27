@@ -160,14 +160,3 @@ $('#studio').addEventListener('click',e=>{
   render()
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer){stop();replayFrame()}});
-function rangeView(){return ''}
-function strategyView(){return ''}
-function trainerView(){return ''}
-function rangeEvents(){}
-function strategyEvents(){}
-function syncSpot(){}
-function resetRange(){}
-function syncStrategy(){}
-function startDrill(){}
-function more(){}
-init()

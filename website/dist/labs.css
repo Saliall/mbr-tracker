@@ -1,0 +1,68 @@
+.labtop,.labtitle,.eqhead,.eqdet,.weightline,.choices button,.subbtn,.crumbs,.crumbs button,.catlist button,.freq,.answers,.pickmix,.trainingtop,.explain,.rangelegend{display:flex;align-items:center;gap:8px}
+.labtop,.labtitle,.eqhead,.eqdet,.catlist button,.freq,.trainingtop,.explain{justify-content:space-between}
+.labtop{gap:20px;flex-wrap:wrap;border-block:1px solid var(--line);padding:15px 0}
+.field{gap:10px}.field button:focus-visible,.field button:hover,.deck button:not(:disabled):hover{outline:2px solid var(--mint);outline-offset:2px;border-radius:4px}
+.labtop .group{margin-left:auto}
+.subbtn{min-height:36px;border:1px solid var(--line);border-radius:8px;color:#c8d0d4;justify-content:center}
+.labcols{display:grid;grid-template-columns:1.55fr 1.02fr .83fr;gap:clamp(16px,2vw,34px);margin-top:19px}
+.labcols>*{min-width:0}
+.labtitle{margin-bottom:13px;font-size:.985rem;min-height:25px}
+.labtitle b{letter-spacing:-.03em}.labtitle small{white-space:nowrap}
+.matrix button[data-do=weight]{background:linear-gradient(to right,#328973 var(--p),#192329 var(--p));color:#c1ced5}
+.matrix button[data-do=weight].lit{color:white;background:linear-gradient(to right,#247360 var(--p),#192329 var(--p))}
+.matrix button:disabled{opacity:.42}
+.labcols .hint,.rangelegend{margin-top:12px}
+.crumbs{flex-wrap:wrap;gap:4px;min-height:34px}
+.crumbs button{padding:7px 10px;border-radius:7px;background:#224138;color:#7bfad3;font-size:.78rem}
+.catlist{margin:12px 0 0}
+.catlist button{width:100%;font-size:.865rem;color:#cdd5da;position:relative;padding:11px 0}
+.catlist button b{font-weight:500;color:white}
+.catlist button::before,.catlist button::after{content:'';position:absolute;inset:auto 0 2px 0;height:3px;border-radius:4px;background:#202529}
+.catlist button::after{width:var(--width);background:var(--mint)}
+.catlist button[data-value$=d]::after{background:#75aafa}
+.catlist button:hover{color:var(--mint)}
+.catlist button:disabled{opacity:.83}
+.labanalysis>.subbtn{margin-top:12px}
+.eqhead,.eqdet{font-size:.88rem;line-height:1.2}
+.eqhead strong{font-size:clamp(1.75rem,2.4vw,2.4rem);color:var(--mint);letter-spacing:-.065em}
+.eqbar{margin:12px 0;height:7px;border-radius:10px;background:#467bc9;overflow:hidden}
+.eqbar div{height:100%;background:var(--mint)}
+.eqdet b{color:#8fbbff;font-size:1.1rem}
+.editor{border-top:1px solid var(--line);padding-top:15px;margin-top:18px}
+.weightline{margin:12px 0}.weightline input{flex:1;min-width:0}.weightline output{color:var(--mint)}
+.editor .btn{width:100%}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(91px,1fr));gap:4px;margin-top:14px;max-height:133px;overflow:auto;scrollbar-width:thin}
+.choices button{gap:5px;border:1px solid var(--line);border-radius:6px;min-height:34px;justify-content:center}
+.choices button:hover{border-color:var(--mint)}.choices .card{font-size:.67rem}
+.choices small{font-size:.7rem}.choices .cards{gap:1px}
+.deck{margin:22px 0;display:grid;gap:9px}
+.deck>div{display:grid;grid-template-columns:repeat(13,1fr);gap:3px}
+.deck .card.big{font-size:1.02rem;width:100%;height:2.9em}
+.deck button:disabled{opacity:.23}
+@media(max-width:1100px){
+  .labcols{grid-template-columns:1.45fr 1fr .87fr;gap:18px}
+  .labcols .matrix button{aspect-ratio:1.01}
+  .labtop{gap:14px}.labtitle{font-size:.88rem}
+  .labtitle small{font-size:.75rem}
+}
+@media(max-width:960px){
+  .labcols{grid-template-columns:1.35fr 1fr}
+  .labside{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0 24px;align-items:start;grid-template-rows:34px 42px 28px 30px 1fr}
+  .labside>*{grid-column:1}.labside .editor{grid-area:1/2/6/3;margin:0;padding:0;border:none}
+  .labtop .group{margin-left:0}.labcols .hint{font-size:.78rem}
+}
+@media(max-width:760px){
+  .labcols{display:flex;flex-direction:column}
+  .labmain{order:1}.labside{order:2}.labanalysis{order:3}
+  .labcols .matrix button{aspect-ratio:.96}.labtop .field{gap:6px}.labtop .cards{gap:3px}
+  .labtop{column-gap:4px;row-gap:12px}.labtop .card{font-size:.75rem}
+  .labtop .group{flex:1}.labtop .group button,.labtop .subbtn{padding:0 7px;font-size:.765rem}
+  .labside{gap:0 15px;grid-template-columns:1fr 1.15fr}
+  .labside .labtitle{flex-wrap:wrap;line-height:1.1;margin-bottom:8px}
+  .labside .eqhead{flex-direction:column;align-items:start;gap:0}
+  .labside .choices{grid-template-columns:1fr;max-height:74px}
+  .labside .editor .btn{min-height:34px;padding:0 7px;font-size:.765rem}.labside .hint{font-size:.73rem}
+  .labside .eqbar{margin-top:16px}
+  .labside .eqdet{margin-top:6px}
+  .deck .card.big{font-size:.85rem}.deck>div{gap:2px}.deck{gap:6px}
+}

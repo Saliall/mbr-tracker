@@ -127,3 +127,61 @@ function stats(days){
   }
   return {keys,series,line,n:sum('hands'),profit:sum('profit'),roi:100*sum('profit')/sum('buyins'),vp:100*sum('vpip')/sum('hands'),pfr:100*sum('pfr')/sum('hands'),three:100*sum('three')/sum('opp')}
 }
+function strength(k){
+  let a=ranks.indexOf(k[0]),b=ranks.indexOf(k[1]);
+  return a===b?14+b*1.35:a+.74*b+(k.endsWith('s')?3.6:0)+(a-b<=2?1.1:0)
+}
+const idOf=pair=>pair[0]*52+pair[1];
+function newWeights(){
+  const weights={};
+  for(let k of matrix){
+    let x=strength(k);
+    for(let p of combos[k])weights[idOf(p)]=x>=14||k.length===2?100:x>=12.5?65:x>=11.4?30:0
+  }
+  return weights
+}
+function distribution(hero,board,weights,filters){
+  const blocked=new Set(hero.concat(board)),items=[],by={},cats={},pool=[];
+  let total=0,raw=0;
+  for(let k of matrix){
+    const row=by[k]={possible:0,mass:0,choices:[]};
+    for(let pair of combos[k]){
+      if(pair.some(c=>blocked.has(c)))continue;
+      let id=idOf(pair),w=weights[id]/100;
+      raw+=w;row.possible++;
+      if(!filters.every(f=>f.ids.has(id)))continue;
+      row.choices.push(pair);
+      if(!w)continue;
+      const tags=describe(pair,board);
+      total+=w;row.mass+=w;
+      for(let tag of tags)cats[tag]=(cats[tag]||0)+w;
+      items.push({id,pair,w,tags,cum:total})
+    }
+  }
+  for(let c of deck)if(!blocked.has(c))pool.push(c);
+  return {items,total,by,cats,raw,pool}
+}
+function equity(hero,board,dist){
+  let {items,total,pool}=dist,n=0,win=0,tie=0;
+  if(!total)return null;
+  let rng=randomSeed(46294);
+  function tally(a,b,w){win+=a>b?w:0;tie+=a===b?w:0;n+=w}
+  if(board.length>=4){
+    for(let c of board.length===4?pool:[-1]){
+      const table=c<0?board:board.concat(c),a=score(hero.concat(table));
+      for(let {pair,w} of items)if(!pair.includes(c))tally(a,score(pair.concat(table)),w)
+    }
+  }else{
+    for(let i=0;i<16000;i++){
+      let m=rng()*total,l=0,h=items.length-1;
+      while(l<h){const mid=(l+h)>>1;if(items[mid].cum<=m)l=mid+1;else h=mid}
+      const villain=items[l].pair,table=[...board];
+      while(table.length<5){
+        let card=pool[Math.floor(rng()*pool.length)];
+        if(!villain.includes(card)&&!table.includes(card))table.push(card)
+      }
+      tally(score(hero.concat(table)),score(villain.concat(table)),1)
+    }
+  }
+  return {pct:100*(win+tie/2)/n,tie:100*tie/n,exact:board.length>=4}
+}

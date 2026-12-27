@@ -15,3 +15,17 @@ assert(score(cards('Ah Ad Ac 3h 3d 3c 2h'))>score(cards('Kh Kd Kc As Ah 7s 8s'))
 assert(score(cards('As Ks Qs Js Ts 2h 4h'))>score(cards('Ah Ac As Ad 9d Ts Kc')));
 console.log('Cards, ledger, chip conservation and hand ranks OK')
 `)
+eval(fs.readFileSync('dist/poker.js','utf8')+`
+const s=sample[0],flop=s.board.slice(0,3),weights=newWeights(),d=distribution(s.hero,flop,weights,[]);
+const onlyPair={ids:new Set(d.items.filter(c=>c.tags.includes('c1')).map(c=>c.id))};
+const a=distribution(s.hero,flop,weights,[onlyPair]);
+assert(a.total>0&&a.total<d.total&&a.items.every(c=>c.tags.includes('c1')));
+const fd={ids:new Set(a.items.filter(c=>c.tags.includes('fd')).map(c=>c.id))};
+const t=distribution(s.hero,s.board.slice(0,4),weights,[onlyPair,fd]);
+assert(t.total<a.total&&t.total>0);
+const royal=cards('As Ks Qs Js Ts'),hero=cards('3c 3h'),dr=distribution(hero,royal,weights,[]);
+assert.equal(equity(hero,royal,dr).pct,50);
+assert.equal(equity(hero,royal,dr).tie,100);
+assert(Math.abs(equity(s.hero,flop,d).pct-89)<2);
+console.log('Filters, ties and weighted equity OK')
+`)
