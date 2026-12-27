@@ -131,3 +131,6 @@
 .rl-picker-layer .rl-pop-head{padding-bottom:4px}
 .rl-detail .rl-empty-board{min-height:0;text-align:left;padding:10px 4px}
 .rl-reset{border-color:#b88461!important;color:#ffd9bc!important}
+.rl-workspace[data-preflop=true] .rl-columns{grid-template-columns:minmax(400px,1.55fr) minmax(245px,1fr)}
+.rl-workspace[data-preflop=true] .rl-matrix{width:min(100cqw,100cqh);height:min(100cqw,100cqh)}
+@media(max-width:840px){.rl-workspace[data-preflop=true] .rl-columns{grid-template-columns:minmax(310px,1fr) minmax(220px,.65fr)}.rl-workspace[data-preflop=true] .rl-equity{grid-column:auto;min-height:0}}

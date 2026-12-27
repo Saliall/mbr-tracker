@@ -17,7 +17,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-beta.1-test.2'
+UI_VERSION = '0.3.0-beta.1-test.3'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak', 'range_lab', 'range_lab_equity', 'range_lab_rank', 'range_library', 'strategy_lab')
@@ -676,11 +676,13 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
             self.view, self.archive_id = view, archive_id
             self.pending = {}
             self.local = {}
+            self.writes = set()
             bridge.result.connect(self.receive)
 
         @Slot(str)
         def receive(self, message):
             reply = json.loads(message)
+            self.writes.discard(reply[0])
             request = self.pending.pop(reply[0], None)
             if request is not None:
                 self.local.pop(request, None)
@@ -709,6 +711,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                     payload={**payload,'token':str(self.view.serial)+':'+payload['token']}
                 remote = next(child_requests)
                 self.local[key],self.pending[remote]=remote,key
+                if mutates(kind,payload or {}):self.writes.add(remote)
                 bridge.dispatch(json.dumps([remote,kind,payload]), self.view, self.archive_id)
             except (TypeError, ValueError) as error:
                 if type(key) is int:
@@ -719,6 +722,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
             pending=list(self.pending)
             self.pending.clear()
             self.local.clear()
+            self.writes.clear()
             for remote in pending:
                 deferred_preview.pop(remote,None)
                 normal.cancel(key=remote)
@@ -727,7 +731,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
 
     class ReplayWindow(QWebEngineView):
         def closeEvent(self,event):
-            if normal.metrics()['writes'] and self.delegate.pending:
+            if normal.metrics()['writes'] and self.delegate.writes:
                 event.ignore()
                 QMessageBox.information(self,'MBR Tracker',bridge.text('A database operation is still running.','Операция с базой ещё выполняется.'))
                 return

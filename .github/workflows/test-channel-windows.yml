@@ -110,6 +110,13 @@ jobs:
             python $script
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+      - name: Test.3 normal packaged EXE · independent native replay windows and Range Lab
+        timeout-minutes: 5
+        run: |
+          python -m pip install websocket-client psutil pillow
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m tools.test3_native_windows_smoke dist/MBRTrackerTest.exe test3-evidence
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Determine predecessor version
         id: predecessor
         run: |
@@ -161,6 +168,8 @@ jobs:
             ${{ runner.temp }}/mbr-uiux-smoke.json.stack
             update-evidence/*.json
             update-evidence/*.png
+            test3-evidence/*.png
+            test3-evidence/*.json
       - uses: actions/upload-artifact@v4
         with:
           name: MBRTrackerTest-Windows-x64
@@ -184,6 +193,10 @@ jobs:
         with:
           name: MBRTrackerTest-Windows-x64
           path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: MBRTrackerTest-acceptance
+          path: acceptance
       - name: Publish new test-only version (immutable tag)
         shell: bash
         env:
@@ -202,7 +215,9 @@ jobs:
             echo "Test tag already exists; refusing to replace assets or move tag. Increment version before publishing any changed binary."
             exit 1
           fi
-          gh release create "$tag" release/MBRTrackerTest.exe release/MBRTrackerTest.exe.sha256 release/build-info.json --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --draft --prerelease --latest=false --title "MBR Tracker $version (Test)" --notes 'Opt-in test channel only. Stable Alpha update channel is unchanged. Windows packaged regression and isolated synthetic migration/update acceptance passed. Keep your existing executable for rollback and Backups of your local data.'
+          mapfile -t screenshots < <(find acceptance -type f -path '*/test3-evidence/*.png' | sort)
+          test "${#screenshots[@]}" -ge 6
+          gh release create "$tag" release/MBRTrackerTest.exe release/MBRTrackerTest.exe.sha256 release/build-info.json "${screenshots[@]}" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --draft --prerelease --latest=false --title "MBR Tracker $version (Test)" --notes 'Opt-in test channel only. Stable Alpha update channel is unchanged. Windows packaged regression and isolated synthetic migration/update acceptance passed. Keep your existing executable for rollback and Backups of your local data.'
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
       - name: Verify ordinary anonymous GitHub feed and complete download
         shell: bash
