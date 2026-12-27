@@ -492,11 +492,12 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
         """(() => {
             const rows=document.querySelectorAll('.profile-detail-pane .profile-hand');
             const b=document.querySelector('.profile-detail-pane [aria-label="Replay BR998"]');
-            if(rows.length!==1||!b)return false;
+            if(rows.length!==1||!b||!document.querySelector('.profile-detail-pane .scope-strip'))return false;
             b.click();return true;
         })()""",
         """(() => {
             const b=document.querySelector('.floating-replayer [aria-label="Back to Statistics"]');
+            if(document.querySelector('.hr-report')||!document.querySelector('.hr-events [data-replay-street=river]'))return false;
             if(!b||document.querySelectorAll('[data-replay-seat]').length!==2||!document.querySelector('[data-page="Player Profile"]'))return false;
             b.click();return true;
         })()""",
@@ -521,7 +522,16 @@ def exercise(app, window, page, destination, version, retained, writes_pending):
         scripts += [
             """(() => {const b=document.querySelector('[data-workspace="Range Lab"]');if(!b)return false;b.click();return true})()""",
             """(() => {const w=document.querySelector('.rl-workspace');if(!w||w.querySelectorAll('.rl-matrix button').length!==169||!w.querySelector('.rl-totals b'))return false;w.querySelector('.rl-matrix [aria-label="AA"]').click();return true})()""",
-            """(() => {const w=document.querySelector('.rl-workspace');const totals=w?.querySelectorAll('.rl-totals span b');if(!totals||totals.length!==2||Array.from(totals).some(b=>Number(b.textContent)!==6))return false;w.querySelector('.rl-back').click();return true})()""",
+            """(() => {const w=document.querySelector('.rl-workspace');const totals=w?.querySelectorAll('.rl-totals span b');if(!totals||totals.length!==2||Array.from(totals).some(b=>Number(b.textContent)!==6))return false;w.querySelector('.rl-player:nth-child(2) button').click();return true})()""",
+            """(() => {const e=document.querySelector('.rl-matrix [aria-label="KK"]');if(!e||!document.querySelector('.rl-totals b'))return false;e.click();return true})()""",
+            """(() => {if(!document.querySelector('.rl-eq-row strong'))return false;document.querySelector('.rl-matrix [aria-label="QQ"]').click();return true})()""",
+            """(() => {if(Number(document.querySelector('.rl-totals b')?.textContent)!==12)return false;document.querySelector('.rl-boardgroup .rl-cardstrip').click();return true})()""",
+            *[f"(() => {{const b=document.querySelector('.rl-deck [aria-label={json.dumps(card)}]');if(!b||b.disabled)return false;b.click();return true}})()" for card in ("Kh","8s","2c")],
+            """(() => {const b=document.querySelector('.rl-picker .primary');if(!b||b.disabled)return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('[data-category="made:pair"]');if(!b||!document.querySelector('.rl-eq-row strong'))return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.rl-apply-filter');if(!b||b.disabled)return false;b.click();return true})()""",
+            """(() => {const b=document.querySelector('.rl-toggle-filter');if(!b||Number(document.querySelector('.rl-totals b')?.textContent)!==6||!document.querySelector('.rl-eq-row strong'))return false;b.click();return true})()""",
+            """(() => {if(Number(document.querySelector('.rl-totals b')?.textContent)!==12)return false;document.querySelector('.rl-back').click();return true})()""",
             """(() => {if(document.querySelector('.rl-workspace'))return false;const b=document.querySelector('[data-workspace="Strategy Lab"]');if(!b)return false;b.click();return true})()""",
             """(() => {const b=[...document.querySelectorAll('.sl-create button')].find(x=>x.textContent.trim()==='+ Стратегия');if(!b||b.disabled)return false;b.click();return true})()""",
             """(() => {const e=document.querySelector('.sl-create-form input');if(!e)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'Packaged smoke');e.dispatchEvent(new Event('input',{bubbles:true}));return true})()""",
