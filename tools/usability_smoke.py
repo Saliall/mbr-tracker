@@ -134,6 +134,14 @@ class Usability(Gate):
         second = equity()
         assert first != second
         snap('10-filter')
+        # Editing controls are disabled for the continuation range. A shortcut
+        # must not undo the underlying source and silently pause the line.
+        js("document.querySelector('.rl-toggle-filter').focus()")
+        js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyZ',key:'z',ctrlKey:true,bubbles:true,cancelable:true}))")
+        from PySide6.QtTest import QTest
+        QTest.qWait(250)
+        assert js("document.querySelector('.rl-workspace').dataset.filtered") == 'true'
+        assert equity() == second
         click('.rl-toggle-filter')
         assert equity() == first
         click('.rl-toggle-filter')

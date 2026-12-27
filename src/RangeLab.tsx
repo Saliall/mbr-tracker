@@ -87,6 +87,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
  }
  function assign(text:string){optimistic.current=undefined;change(text)}
  function step(redo:boolean){
+   if(locked)return;
    drag.current=null;optimistic.current=undefined;
    setEdits(v=>v.map((h,i)=>i===active?stepRange(h,redo):h));
  }
@@ -108,7 +109,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
      window.removeEventListener("pointercancel",release);
      window.removeEventListener("blur",release);
    };
- },[active]);
+ },[active,locked]);
  function startStroke(c:string){
    if(locked||!source||displayView!=="weights")return;
    const value=mode==="paint"?strokeWeight(source,c,brush/100):0;
