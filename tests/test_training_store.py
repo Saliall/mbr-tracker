@@ -18,7 +18,8 @@ def test_study_roundtrip_and_stale_links(tmp_path):
     assert run('study_link',scope='bb') is None
     doc['context']['hero']='BB'
     run('text_update',id=rid,text=json.dumps(doc))
-    assert run('study_link',scope='btn')['stale']
+    stale = run('study_link',scope='btn')
+    assert stale['stale'] and stale['context'] == meta[1]
     with pytest.raises(ValueError):
         run('study_bind',scope='btn',id=rid,metadata=meta,actions=['raise'])
     data=dict(spots={rid:dict(name='Open',actions=doc['actions'],context={})},

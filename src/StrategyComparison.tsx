@@ -11,19 +11,20 @@ import type {StatData} from "./StatDetail";
 import {compare,conditions,conflicts,scopeKey,smallSample,supported,type Physical,type Situation} from "./comparisonModel";
 import "./comparison.css";
 
-type Link={id:string;name:string;actions:string[];stale:boolean};
+type Link={id:string;name:string;actions:string[];stale:boolean;context:Strategy["context"]};
 type Data=StatData&{physical:Physical};
 type Cell=ReturnType<typeof compare>;
 const fmt=(n:number|null)=>n===null?"—":frequency(n*100,1);
 const gap=(n:number|null)=>n===null?"—":(n>0?"+":"")+(100*n).toFixed(1);
 function sourceText(query:Situation,ru:boolean){
- const {hero,stage,players,low,high}=conditions(query);
+ const {hero,stage,players,low,high,unknownDepth}=conditions(query);
+ const details=(k:string,v:unknown)=>k+" "+(typeof v==="object"?JSON.stringify(v):String(v));
  const p=(query.popup_scope??{}) as Situation;
- return [stage==="rush"?"Rush":"Final",hero||(ru?"Все позиции":"All positions"),
-  players&&players+(ru?" игр.":" players"),(low||isFinite(high))?(low+"–"+(isFinite(high)?"<"+high:"∞")+" BB"):"",
-  ...Object.entries(p).filter(([k])=>!["position","depth","seats","context_stat"].includes(k)).map(([k,v])=>k+" "+String(v)),
-  ...Object.entries(query).filter(([k,v])=>!!v&&!["popup_scope","chosen","position","profile_depth","stage","stat","seats","min_bb","max_bb","research"].includes(k)).map(([k,v])=>k+" "+String(v)),
-  Object.keys(query.research??{}).length?(ru?"Доп. фильтры":"Advanced filters"):""
+ return [stage==="rush"?"Rush":stage==="final"?"Final":stage,hero||(ru?"Все позиции":"All positions"),
+  players&&players+(ru?" игр.":" players"),unknownDepth?(ru?"Эфф. стек неизвестен":"Unknown effective stack"):(low||isFinite(high))?(low+"–"+(isFinite(high)?"<"+high:"∞")+" BB"):"",
+  ...Object.entries(p).filter(([k])=>!["position","depth","seats","context_stat"].includes(k)).map(([k,v])=>details(k,v)),
+  ...Object.entries(query).filter(([k,v])=>!!v&&!["popup_scope","chosen","position","profile_depth","stage","stat","seats","min_bb","max_bb","research"].includes(k)).map(([k,v])=>details(k,v)),
+  ...Object.entries(query.research??{}).filter(([,v])=>v!==undefined&&v!==null&&v!=="").map(([k,v])=>details(k,v))
  ].filter(Boolean).join(" · ");
 }
 function Grid({cells,mode,hand,pick}:{cells:Record<string,Cell>;mode:"actual"|"target"|"delta";hand:string;pick:(h:string)=>void}){
@@ -71,7 +72,7 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
    return ()=>{live=false};
  },[id]);
  const selectedConditions=conditions(query);
- const unspecific=doc&&[!selectedConditions.hero&&doc.context.hero&&tr("position","позиция"),
+ const unspecific=doc&&[(!selectedConditions.hero||!selectedConditions.allowed||selectedConditions.allowed.length>1)&&doc.context.hero&&tr("position","позиция"),
    !selectedConditions.players&&doc.context.players&&tr("players","число игроков"),
    !selectedConditions.low&&!isFinite(selectedConditions.high)&&doc.context.stack&&tr("stack","стек")].filter(Boolean).join(", ");
  const bad=doc?conflicts(query,doc.context):[];
@@ -108,14 +109,14 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
      {source.archive.ranges.map(r=><option key={r.id} value={r.id}>{[r.name,archivePath(source.archive,r.folder)].filter(Boolean).join(" · ")}</option>)}
     </select>
     {!source.archive.ranges.length&&<p>{tr("Create a strategy in Strategy Lab.","Создайте стратегию в Strategy Lab.")}</p>}
-    {link?.stale&&<p className="ut-warn">{tr("Strategy changed. Check the link.","Стратегия изменилась. Проверьте привязку.")}</p>}
+    {link?.stale&&<p className="ut-warn">{tr("Check the link: strategy or context differs.","Проверьте привязку: стратегия или контекст отличаются.")}</p>}
     <div className="ut-scroll uc-def">
      <p>{ru?spec?.help:spec?.en}</p>
      {doc&&<>
       <h3>{tr("Context","Контекст стратегии")}</h3>
       <p>{["format","stage","players","hero","stack","opponents","previous","sizes","description"].map(k=>doc.context[k]&&(k==="players"?doc.context[k]+tr(" players"," игр."):doc.context[k])).filter(Boolean).join(" · ")||tr("No metadata. Verify the situation manually.","Нет описания. Сверьте ситуацию вручную.")}</p>
-      {unspecific&&<p className="ut-warn">{tr("No filter for","В выборке не заданы")} · {unspecific}</p>}
-      {!!bad.length&&<p className="ut-warn">{tr("Different context","Отличается контекст")} · {bad.map(k=>({hero:tr("position","позиция"),players:tr("players","игроки"),stage:tr("stage","стадия"),stack:tr("stack","стек")})[k]).join(", ")}</p>}
+      {unspecific&&<p className="ut-warn">{tr("Broader selection","Выборка шире стратегии")} · {unspecific}</p>}
+      {!!bad.length&&<p className="ut-warn">{tr("Different context","Отличается контекст")} · {bad.map(k=>({hero:tr("position","позиция"),players:tr("players","игроки"),stage:tr("stage","стадия"),stack:tr("stack","стек"),format:tr("game format","формат игры"),previous:tr("prior actions","предыдущие действия"),sizes:tr("opening size","сайзинг открытия"),opponents:tr("opponents","соперники")})[k]).join(", ")}</p>}
       <h3>{tr("Actions counted as","Что считать за")} {spec?.label??stat}</h3>
       {doc.actions.map(a=><label key={a.id}><input type="checkbox" data-map={a.id} checked={actions.includes(a.id)} onChange={e=>{
         setActions(e.target.checked?[...actions,a.id]:actions.filter(x=>x!==a.id));agree(false);
@@ -155,6 +156,9 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
 }
 
 export function StrategyEntry({query}:{query:Situation}){
+ return <ScopedEntry key={scopeKey(query)} query={query}/>;
+}
+function ScopedEntry({query}:{query:Situation}){
  const ru=useLanguage()==="ru",scope=scopeKey(query);
  const [link,setLink]=useState<Link|null>(),[open,setOpen]=useState(false),[training,setTraining]=useState<{id:string;hand?:string}>();
  const train=(id:string,hand?:string)=>setTraining({id,hand});
@@ -165,7 +169,7 @@ export function StrategyEntry({query}:{query:Situation}){
    let seq=0;
    function refresh(){
     const n=++seq;setLink(undefined);setError("");
-    study<Link|null>("study_link",{scope}).then(r=>{if(n===seq)setLink(r)}).catch(e=>{if(n===seq)setError(String(e))});
+    study<Link|null>("study_link",{scope}).then(r=>{if(n===seq)setLink(r&&!r.stale&&conflicts(query,r.context).length?{...r,stale:true}:r)}).catch(e=>{if(n===seq)setError(String(e))});
    }
    refresh();window.addEventListener("mbr-strategy-changed",refresh);
    return ()=>{seq++;window.removeEventListener("mbr-strategy-changed",refresh)};
