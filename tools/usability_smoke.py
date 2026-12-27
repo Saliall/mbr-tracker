@@ -57,8 +57,11 @@ class Usability(Gate):
         select('.popup-tools label:nth-child(4) select', 'mid10')
         click('.popup-content tr[data-total=false] td:nth-child(4) button')
         wait(q('.scope-results tbody tr:first-child td'))
-        print(js(q('.popup-inspect')+'.innerText'), flush=True)
-        assert js(q('.scope-results tbody tr:last-child td')+'.textContent') == '80'
+        geometry('.scope-results')
+        assert js(q('.scope-results tbody tr:first-child td')+'.textContent') == '51'
+        assert js(q('.scope-results tbody tr:nth-child(2) td')+'.textContent') == '+51,00'
+        assert js(q('.scope-results tbody tr:last-child td')+'.textContent') == '+100,00'
+        assert js(q('.scope-results tbody tr:first-child td:last-child')+'.textContent') == '80'
         snap('01-blind-defense')
         click('.popup-inspect-actions button:last-child')
         tt = '[data-holding="TT"]'
@@ -86,6 +89,15 @@ class Usability(Gate):
         assert js("document.querySelectorAll('.cbet-drill .history-grid tbody tr').length") == 11
         assert '27,50' in js(q('.cbet-drill .scope-strip')+'.innerText')
         snap('06-size-TT')
+        write('.cbet-drill input[type=search]', 'BR5080')
+        wait(q('.cbet-drill .scope-strip b')+'?.textContent.endsWith(" 1")')
+        assert '+2,50' in js(q('.cbet-drill .scope-strip')+'.innerText')
+        click('.cbet-drill .analysis-toolbar button:nth-of-type(2)')
+        wait(q('.cbet-drill .stat-matrix'))
+        click('.cbet-drill .analysis-toolbar button:first-of-type')
+        wait(q('.cbet-drill .scope-strip b')+'?.textContent.endsWith(" 1")')
+        write('.cbet-drill input[type=search]', '')
+        wait(q('.cbet-drill .scope-strip b')+'?.textContent.endsWith("11")')
         click('.cbet-drill .replay-shortcut')
         wait(q('.hr-events [data-event-kind="bets"]'))
         assert not js(q('.hr-report'))
@@ -134,6 +146,16 @@ class Usability(Gate):
         equity()
         wait("document.querySelectorAll('.rl-rollback').length===2")
         snap('11-turn')
+        click('.rl-boardgroup .rl-cardstrip > :nth-child(5)')
+        click('.rl-deck [aria-label="4h"]')
+        equity()
+        click('[data-category="made:pair"]')
+        click('.rl-apply-filter')
+        equity()
+        wait("document.querySelectorAll('.rl-rollback').length===3")
+        snap('12-river')
+        click('.rl-line .rl-rollback:last-child')
+        wait("document.querySelectorAll('.rl-rollback').length===2")
         click('.rl-line .rl-rollback:last-child')
         equity()
         click('.rl-boardgroup .rl-cardstrip > :first-child')

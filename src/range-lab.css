@@ -102,7 +102,7 @@
 .rl-lib-list{min-height:76px}
 
 .rl-workspace [hidden]{display:none!important}
-.rl-detail .rl-empty-board{display:grid;align-content:center;justify-content:stretch;gap:10px;padding:4% 8%;text-align:center;height:100%;min-height:260px}
+.rl-detail .rl-empty-board{display:grid;align-content:start;justify-content:stretch;justify-items:stretch;gap:8px;padding:2% 5%;text-align:center;min-height:260px}
 .rl-detail .rl-empty-board .btn{min-height:34px}
 .rl-category span:before{content:"+";display:inline-block;width:16px;color:#bbcfdf}
 .rl-category[aria-pressed=true] span:before{content:"✓";color:#88f6d2}
@@ -113,7 +113,7 @@
 .rl-continue .primary{flex:1}
 .rl-library .rl-quick-load{max-width:clamp(145px,19vw,335px);margin-left:5px}
 .rl-workspace[data-filtered=true] .rl-matrix button{cursor:zoom-in}
-.rl-detail .rl-empty-board{padding:3%;align-content:start;margin-top:8px}
+.rl-empty-board .rl-quick-cards{width:min(100%,314px);justify-self:center}
 .rl-quick-cards{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(13,clamp(23px,3.8vh,40px));grid-auto-flow:column;gap:3px}
 .rl-quick-cards button{border:0;background:none;padding:0}
 .rl-quick-cards .rl-card{width:100%;height:100%;background:#c9d5e0;font-size:15px;border:0;border-radius:2px}

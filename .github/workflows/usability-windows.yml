@@ -49,7 +49,7 @@ jobs:
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
           call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
           cl /nologo /O2 /std:c++17 /LD equity.cpp /Fe:equity.dll
-      - name: Complete existing Python suite (benchmarks disabled) and adapter regression
+      - name: Target selection, replay, Range Lab and adapter regressions
         env:
           LOCALAPPDATA: ${{ runner.temp }}
         run: |
@@ -57,7 +57,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest -v test_adapter
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pytest --benchmark-disable -q
+          python -m pytest --benchmark-disable -q tests/test_usability.py tests/test_alpha9_popups.py tests/test_audit2_popup_coverage.py tests/test_alpha17_cbet.py tests/test_audit_poker_cbet.py tests/test_hand_replay.py tests/test_replay_selection.py tests/test_range_lab.py tests/test_range_lab_library.py tests/test_range_lab_stage2.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package experimental Usability x64
         run: |

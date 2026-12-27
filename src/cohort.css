@@ -1,9 +1,9 @@
 .scope-results,.scope-strip{font-variant-numeric:tabular-nums;overflow:auto;flex:none}
-.scope-results table{width:100%;border-collapse:collapse;font-size:12px}
-.scope-results :is(td,th){text-align:right;padding:5px 3px;border-bottom:1px solid #36485a}
+.scope-results table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px}
+.scope-results :is(td,th){text-align:right;padding:4px 3px;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid #36485a}
 .scope-results th:first-child{text-align:left}
 .scope-results thead,.scope-results small{color:#acbfd1}
-.scope-results tbody tr:first-child,.scope-strip b{color:#96ddff}
+.scope-results tr>:nth-child(2),.scope-strip b{color:#96ddff}
 .scope-strip{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap;padding:6px 9px;background:#172b3b;font-size:13px}
 .popup-table tr[data-actionable=true]{cursor:pointer}
 .popup-table tr[data-actionable=true]:hover{background:#294459}
@@ -14,3 +14,8 @@
 .desktop-workspace .tactical-popup .cbet-drill .popup-matrix{width:100%;padding:4px 10px}
 .tactical-popup .cbet-drill .popup-matrix .stat-matrix button{height:clamp(20px,calc((100vh - 395px)/13),46px)}
 .cbet-drill:has(.scope-strip){min-height:min(320px,42vh);align-content:start}
+
+.scope-results thead th{vertical-align:bottom}
+.scope-results tr>:first-child{width:28%}
+.scope-results tbody tr:nth-child(even){background:#15202e}
+.scope-results small{display:block;margin-top:5px}
