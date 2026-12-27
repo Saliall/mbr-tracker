@@ -217,9 +217,9 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
   const current = result?.id === id ? result : undefined;
   const practice=selection?.practiceStat;
   const reportStat=reviewStat(selection);
-  const [disclosed,disclose]=useState("");
-  useEffect(()=>{disclose("")},[id,reportStat]);
-  const guarded=!!reportStat&&disclosed!==id;
+  // Concealment is an explicit choice for this replay window.
+  const [blind,setBlind]=useState(!!selection?.concealReport);
+  const guarded=!!reportStat&&blind;
   const [differences,remember]=useState<number[]>([]);
   function mark(different:boolean){
     if(!selection)return;
@@ -298,11 +298,11 @@ export function Replay({ hand, back, backLabel = "Hands", onAnalyze, moment, sel
       )}
       </div>
       <div className={"ix-replay-body"+(selection?(expanded?" has-selection":" has-collapsed-selection"):"")}>
-      {selection&&<ReplayHandList selection={selection} id={id} expanded={expanded} onToggle={()=>setExpanded(v=>!v)} onChoose={chooseRow}/>}
+      {selection&&<ReplayHandList selection={selection} conceal={blind} id={id} expanded={expanded} onToggle={()=>setExpanded(v=>!v)} onChoose={chooseRow}/>}
       <div className="ix-replay-main">
       {current?.data ? (
         <>
-          <div className="hr-content" hidden={raw&&!practice&&!guarded}><HandReplayer reportStat={guarded?reportStat:undefined} revealReport={()=>disclose(id)} key={String(reportStat)+":"+id+":"+String(moment?.action??"")+":"+String(moment?.street??"")} data={current.data} practice={practice?{stat:practice,mark}:undefined} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
+          <div className="hr-content" hidden={raw&&!practice&&!guarded}><HandReplayer reportStat={reportStat} guarded={guarded} hideReport={()=>setBlind(true)} revealReport={()=>setBlind(false)} key={String(reportStat)+":"+id+":"+String(moment?.action??"")+":"+String(moment?.street??"")} data={current.data} practice={practice?{stat:practice,mark}:undefined} initialMoment={id===hand?.id?moment:undefined} onAnalyze={current.data.stage === "final" && onAnalyze ? (action,street)=>onAnalyze(id,action,street) : undefined} /></div>
           {raw && !guarded && !practice && <pre>{current.data.raw}</pre>}
         </>
       ) : (

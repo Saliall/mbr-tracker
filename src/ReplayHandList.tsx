@@ -1,4 +1,4 @@
-import {reviewStat} from "./replaySelection";
+
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {Cards} from "./HandReplayer";
 import {call} from "./data";
@@ -28,7 +28,7 @@ export async function fetchSelectionPage(s:ReplaySelection,offset:number,signal:
 }
 
 const ROW=46, EXTRA=8, MAX_TRACK=24000000;
-export function ReplayHandList({selection,id,expanded,onToggle,onChoose}:{selection:ReplaySelection;id:string;expanded:boolean;onToggle:()=>void;onChoose:(row:ReplaySummary,index:number)=>void}){
+export function ReplayHandList({conceal,selection,id,expanded,onToggle,onChoose}:{conceal:boolean;selection:ReplaySelection;id:string;expanded:boolean;onToggle:()=>void;onChoose:(row:ReplaySummary,index:number)=>void}){
   const scroll=useRef<HTMLDivElement>(null);
   const [view,setView]=useState({top:0,height:480});
   const [,redraw]=useState(0);
@@ -108,8 +108,8 @@ export function ReplayHandList({selection,id,expanded,onToggle,onChoose}:{select
               <button type="button" className="ix-list-item" data-hand-index={i} data-hand-id={row.id} aria-current={active?"true":undefined}
                 aria-label={formatMessage("Replay {id}",{id:row.id})+(row.moment?" · "+t(row.moment.street)+" #"+row.moment.action:"")}
                 title={row.id+(row.moment?" · "+t(row.moment.street)+" #"+row.moment.action:"")} onClick={()=>onChoose(row,i)}>
-                <span className="ix-list-primary"><Cards list={row.cards}/><b>{row.position||"—"}</b>{!selection.practiceStat&&!reviewStat(selection)&&<strong className={value==null?"":resultTone(value)}>{value==null?"—":fmt(value,chips?0:1,true)}<small>{chips?t("chips"):"BB"}</small></strong>}</span>
-                <span className="ix-list-secondary">{!selection.practiceStat&&!reviewStat(selection)&&<Cards list={row.board}/>}<small>{row.moment?t(row.moment.street)+" #"+row.moment.action:fmt(i+1,0)}</small></span>
+                <span className="ix-list-primary"><Cards list={row.cards}/><b>{row.position||"—"}</b>{!selection.practiceStat&&!conceal&&<strong className={value==null?"":resultTone(value)}>{value==null?"—":fmt(value,chips?0:1,true)}<small>{chips?t("chips"):"BB"}</small></strong>}</span>
+                <span className="ix-list-secondary">{!selection.practiceStat&&!conceal&&<Cards list={row.board}/>}<small>{row.moment?t(row.moment.street)+" #"+row.moment.action:fmt(i+1,0)}</small></span>
               </button>
             </div>;
           })}

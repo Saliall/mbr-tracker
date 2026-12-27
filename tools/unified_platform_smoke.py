@@ -225,6 +225,8 @@ class Gate:
                 click('.ut-back')
                 click('.profile-outcomes button:nth-of-type(2)')
                 wait(q('.profile-hand-pane .profile-replay-start'))
+                wait(q('.profile-hand-pane .profile-action-street'))
+                click('.profile-hand-pane .profile-visibility')
                 assert not js(q('.profile-hand-pane .profile-action-street'))
                 click('.profile-hand-pane .profile-visibility')
                 wait(q('.profile-hand-pane .profile-action-street'))
@@ -232,6 +234,10 @@ class Gate:
                 click('.profile-pinned-matrix [data-holding="AKo"]')
                 wait(q('.profile-hand-pane [data-profile-holding="AKo"] .profile-replay-start'))
                 click('.profile-hand-pane .profile-replay-start')
+                wait(q('.hr-hide'))
+                wait(q('.hr-events [data-event-kind="raises"]'))
+                wait(q('.hr-decision-center'))
+                click('.hr-hide')
                 wait(q('.hr-report'))
                 assert js(q('.hr-report')+".textContent.includes('До решения')")
                 wait(q('.ix-list-item[aria-current="true"]'))
@@ -268,6 +274,8 @@ class Gate:
                 click('.popup-inspect-actions .primary')
                 wait(q('.popup-history .replay-shortcut'))
                 cells="document.querySelectorAll('.popup-history tbody tr:first-child .table-cards').length"
+                assert js(cells)==2
+                click('.popup-history .history-reveal')
                 assert js(cells)==1
                 click('.popup-history .history-reveal')
                 assert js(cells)==2

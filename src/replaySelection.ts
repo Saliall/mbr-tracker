@@ -2,7 +2,7 @@
  * to that source, never to the currently visible global filters. */
 export type ReplayMoment={action:number;street:string};
 export type ReplayTarget={id:string;stage?:string;moment?:ReplayMoment};
-type Cursor={index:number;count:number;practiceStat?:string};
+type Cursor={index:number;count:number;concealReport?:boolean;practiceStat?:string};
 export type ReplaySelection=Cursor&({kind?:'query';query:object}|{kind:'ordered';rows:ReplayTarget[]}|{kind:'review';job:string;receipt:string});
 export type ReplaySummary={id:string;stage:string;position:string|null;cards:string[];board:string[];net:number|null;bb:number;moment?:ReplayMoment};
 export function orderedSelection(rows:ReplayTarget[],index:number):ReplaySelection {
@@ -28,7 +28,7 @@ export function selectionIdentity(s:ReplaySelection){
  return JSON.stringify(source);
 }
 
-// A statistical drill-down should stop before the decision. Generic history,
+// A report can bookmark a decision without concealing the rest of the hand. Generic history,
 // explicit bookmarks and the independent binary quiz have their own start rules.
 export function reviewStat(s?:ReplaySelection){
  if(!s||s.practiceStat||!("query" in s))return;

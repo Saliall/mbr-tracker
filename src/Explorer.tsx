@@ -44,9 +44,9 @@ import type {ReplaySelection,ReplayMoment} from "./replaySelection";
 export type {ReplaySelection} from "./replaySelection";
 export type OpenReplay = (id:string, stage:string, selection?:ReplaySelection,moment?:ReplayMoment) => void;
 const handColumns:{title:string;key?:string}[]=[
-  {title:"Hand"},{title:"Tournament"},{title:"Played",key:"played"},{title:"Stage"},{title:"Seats"},
-  {title:"Position",key:"position"},{title:"Hero cards"},{title:"Board"},{title:"Effective BB",key:"effective"},
-  {title:"Net",key:"net"},{title:"EV",key:"ev"},{title:"Coverage"}
+  {title:"Hero cards"},{title:"Board"},{title:"Position",key:"position"},{title:"Effective BB",key:"effective"},
+  {title:"Net",key:"net"},{title:"EV",key:"ev"},{title:"Played",key:"played"},
+  {title:"Hand"},{title:"Tournament"},{title:"Stage"},{title:"Seats"},{title:"Coverage"}
 ];
 const historyChoices:Record<string,[string,string[]]> = {
   street:["Street",["preflop","flop","turn","river"]],
@@ -61,14 +61,14 @@ const historyNumbers:Record<string,string>={net_min:"Net min",net_max:"Net max",
 export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}) {
   const ru=useLanguage()==="ru";
   const review=!!reportStat(query)&&!!openReplay;
-  const [disclosed,disclose]=useState(false);
+  const [disclosed,disclose]=useState(true);
   const masked=review&&!disclosed;
   const columns=masked?handColumns.filter(col=>!["Board","Net","EV","Coverage"].includes(col.title)):handColumns;
   const handFilterPanel=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{const outside=(e:PointerEvent)=>{if(handFilterPanel.current?.open&&e.target instanceof Node&&!handFilterPanel.current.contains(e.target))handFilterPanel.current.open=false;};const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"&&handFilterPanel.current?.open)handFilterPanel.current.open=false;};document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc);return ()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc);};},[]);
   const [offset,move]=useState(0), [raw,show]=useState(''), [search,setSearch]=useState('');
   const [sort,setSort]=useState("played"),[descending,setDescending]=useState(true);
-  const [chips,setChips]=useState(()=>localStorage.getItem("mbr-history-units")!=="BB");
+  const [chips,setChips]=useState(()=>localStorage.getItem("mbr-history-units")==="chips");
   const [advanced,setAdvanced]=useState<Record<string,string>>({});
   const scopedSeats=(query as {seats?:string}).seats;
   const request={...query,...advanced,seats:scopedSeats||advanced.seats,action:advanced.street?advanced.action:"",page:true,offset,sort,descending,chips,search};
@@ -120,10 +120,13 @@ export function History({query,openReplay}:{query:object;openReplay?:OpenReplay}
       {col.key?<button onClick={()=>{setSort(col.key!);setDescending(col.key===sort?!descending:true);reset()}}>
         {t(col.title)}{(col.key==="net"||col.key==="ev")?(" · "+(chips?t("chips"):"BB")):""} {col.key===sort?(descending?"↓":"↑"):""}
       </button>:t(col.title)}</th>)}</tr></thead>
-    <tbody>{d.rows.map((r,i)=><tr key={r.id} onDoubleClick={()=>openReplay?.(r.id,r.stage,{query:request,index:offset+i,count:d.count})}>{openReplay && <td className="replay-start"><button className="history-link replay-shortcut" aria-label={formatMessage("Replay {id}",{id:r.id})} title={t("Replay")+" "+r.id}
-        onDoubleClick={e=>e.stopPropagation()} onClick={()=>openReplay(r.id,r.stage,{query:request,index:offset+i,count:d.count})}><SquarePlay size={15}/></button></td>}<td>{masked?r.id:<button className="history-link" onClick={()=>show(r.id)}>{r.id}</button>}</td><td>{r.tournament}</td><td>{r.played}</td><td>{t(r.stage)}</td><td>{r.seats}</td><td>{r.position}</td>
-      <td className="table-cards">{r.cards.length?<Cards list={r.cards}/>:"—"}</td>{!masked&&<td className="table-cards">{r.board.length?<Cards list={r.board}/>:"—"}</td>}<td>{num(r.effective_bb)}</td>
-      {!masked&&<><ResultCell field="chips" value={amount(r.net,r.bb)}/><ResultCell field="ev" value={amount(r.ev,r.bb)}/><td>{t(r.ev_status??"Unknown")}</td></>}
+    <tbody>{d.rows.map((r,i)=><tr key={r.id} onDoubleClick={()=>openReplay?.(r.id,r.stage,{query:request,index:offset+i,count:d.count,concealReport:masked})}>{openReplay && <td className="replay-start"><button className="history-link replay-shortcut" aria-label={formatMessage("Replay {id}",{id:r.id})} title={t("Replay")+" "+r.id}
+        onDoubleClick={e=>e.stopPropagation()} onClick={()=>openReplay(r.id,r.stage,{query:request,index:offset+i,count:d.count,concealReport:masked})}><SquarePlay size={15}/></button></td>}<td className="table-cards">{r.cards.length?<Cards list={r.cards}/>:"—"}</td>
+      {!masked&&<td className="table-cards">{r.board.length?<Cards list={r.board}/>:"—"}</td>}
+      <td>{r.position}</td><td>{num(r.effective_bb)}</td>
+      {!masked&&<><ResultCell field="chips" value={amount(r.net,r.bb)}/><ResultCell field="ev" value={amount(r.ev,r.bb)}/></>}
+      <td>{r.played}</td><td>{masked?r.id:<button className="history-link" onClick={()=>show(r.id)}>{r.id}</button>}</td>
+      <td>{r.tournament}</td><td>{t(r.stage)}</td><td>{r.seats}</td>{!masked&&<td>{t(r.ev_status??"Unknown")}</td>}
 </tr>)}</tbody></table>
       {!d.rows.length && <p className="analysis-note">{t("No recorded hands match this selection.")}</p>}
     </HandScroll></>}

@@ -73,8 +73,8 @@ function ChipPile({kind,value,amount,label}:{kind:"bank"|"bet"|"ante"|"return"|"
 }
 
 /** Presentation only: render snapshots without access to the DB or global navigation. */
-export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,reportStat,revealReport }: {
-  reportStat?:string;revealReport?:()=>void;
+export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,reportStat,guarded,hideReport,revealReport }: {
+  reportStat?:string;guarded?:boolean;hideReport?:()=>void;revealReport?:()=>void;
   data:ReplayData; onAnalyze?: (action:number, street:string)=>void;initialMoment?:{action:number;street:string};
   practice?:{stat:string;mark:(different:boolean)=>void};
 }) {
@@ -89,8 +89,8 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
   const stop=useMemo(()=>reportStat?reviewFrame(full.frames,reportStat):undefined,[full,reportStat]);
   const [manual,setManual]=useState(0);
   const boundary=stop??manual;
-  const data=concealed?prefix(full,at??0):reportStat?prefix(full,boundary):full;
-  const [step, setStep] = useState(()=>concealed?at??0:reportStat?stop??0:Math.max(0,initialMoment?full.frames.findIndex(
+  const data=concealed?prefix(full,at??0):guarded?prefix(full,boundary):full;
+  const [step, setStep] = useState(()=>concealed?at??0:reportStat&&(guarded||!initialMoment)?stop??0:Math.max(0,initialMoment?full.frames.findIndex(
     f=>f.action_count===initialMoment.action&&f.street===initialMoment.street):0));
   const answerText=(v:boolean)=>ru?(v?"да":"нет"):(v?"yes":"no");
   const actual=practice&&at!=null?recorded(full.frames[at+1],practice.stat):undefined;
@@ -100,7 +100,7 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
     setStep(at==null?0:at+1);
     if(choice!=="skip"&&actual!==undefined)practice?.mark(choice!==actual);
   }
-  const [useBB, setBB] = useState(!!practice);
+  const [useBB, setBB] = useState(true);
   const list = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLButtonElement>(null);
   const last = data.frames.length - 1;
@@ -171,7 +171,9 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
           <button type="button" className="link" onClick={()=>reveal("skip")}>{at==null?(ru?"Открыть с начала":"Start at beginning"):(ru?"Показать ход":"Reveal action")}</button></>:
           typeof answer==="boolean"&&actual!==undefined&&<span>{ru?"Сейчас":"Now"} · {answerText(answer)} / {ru?"В игре":"Played"} · {answerText(actual)}</span>}
         </div>}
-        {reportStat&&<><b className="hr-report">{reportStat} · {stop==null?(ru?"Момент неоднозначен":"Ambiguous decision"):(ru?"До решения":"Before action")}</b>
+        {reportStat&&!guarded&&<button className="btn hr-hide" onClick={()=>{setPlaying(false);setManual(0);setStep(stop??0);hideReport?.()}}>
+          {ru?"Скрыть продолжение":"Hide continuation"}</button>}
+        {guarded&&reportStat&&<><b className="hr-report">{reportStat} · {stop==null?(ru?"Момент неоднозначен":"Ambiguous decision"):(ru?"До решения":"Before action")}</b>
          {stop==null&&<button className="btn hr-decision" onClick={()=>{
            setPlaying(false);
            const next=full.frames.findIndex((f,i)=>i>boundary+1&&f.event.player==="Hero"&&["folds","checks","calls","raises","bets"].includes(f.event.kind));
@@ -180,7 +182,7 @@ export function HandReplayer({ data:full,onAnalyze,initialMoment,practice,report
          <button className="btn hr-reveal" onClick={revealReport}>{ru?"Показать продолжение":"Reveal continuation"}</button></>}
         {!practice&&!reportStat&&<div className="hr-kicker">{t("Archived hand")} <span>·</span> {count} {t("players")}</div>}
         {data.blinds && <div className="hr-blinds" data-level={data.level}>{t("Level")} <b>{data.level??"—"}</b> · SB <b>{chips.format(data.blinds.sb)}</b> / BB <b>{chips.format(data.blinds.bb)}</b> · {t("Ante")} <b>{chips.format(data.blinds.ante)}</b> {t("chips")}</div>}
-        {onAnalyze && !concealed && !reportStat && <div className="hr-analyze">
+        {onAnalyze && !concealed && !guarded && <div className="hr-analyze">
           <button className="btn" disabled={reason!==null} title={reason||decision?.money_reason?t(reason??decision!.money_reason!):undefined} onClick={()=>onAnalyze(frame.action_count,frame.street)}>{t("Analyze Final decision")}</button>
           {(reason||decision?.money_reason) && <small>{t(reason??decision!.money_reason!)}</small>}
           {reason && latestDecision>=0 && <button className="link" onClick={()=>seek(latestDecision)}>{t("Jump to supported decision")}</button>}
