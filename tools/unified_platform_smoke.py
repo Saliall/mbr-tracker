@@ -128,8 +128,8 @@ class Gate:
         def q(selector):
             return "document.querySelector("+json.dumps(selector)+")"
 
-        def wait(expr):
-            until=time.monotonic()+9
+        def wait(expr, timeout=9):
+            until=time.monotonic()+timeout
             while time.monotonic()<until:
                 if js("!!("+expr+")"):
                     return
@@ -170,6 +170,10 @@ class Gate:
             try:
                 wait(q('[data-workspace="Strategy Lab"]'))
                 QTest.qWait(650)
+                if hasattr(self, "exercise"):
+                    self.exercise(js, q, wait, click, write, snap, geometry)
+                    app.exit(0)
+                    return
                 wait(q('.overview-links [data-metric="roi"]'))
                 snap('01-overview')
                 assert not js(q('.wb-navigation [data-workspace^="Decision"]'))
