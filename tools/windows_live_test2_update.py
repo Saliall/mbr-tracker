@@ -67,7 +67,12 @@ def main(old, output):
                 state(port,'ready')
                 verified=area_for(exe)/f'{NEW}-{NEW_SHA}.exe'
                 assert verified.is_file() and updates.file_digest(verified)==NEW_SHA
-                click(port,'Установить и перезапустить')
+                result['public_download_sha_verified']=True
+                # A real modal QMessageBox can suspend the renderer's CDP
+                # evaluation. Return the acknowledgement before invoking click;
+                # then use the actual native modal rather than waiting on JS.
+                scheduled=wait(lambda:js(port,"""(()=>{const b=[...document.querySelectorAll('.update-buttons button')].find(x=>x.textContent.includes('Установить и перезапустить')&&!x.disabled);if(!b)return false;setTimeout(()=>b.click(),500);return true})()"""),10)
+                assert scheduled
                 # This is the real Qt confirmation in the unmodified binary.
                 hwnd=wait(lambda:native_titles(exe).get('MBR Tracker'),15)
                 dialog=Desktop(backend='uia').window(handle=hwnd)
