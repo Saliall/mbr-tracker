@@ -117,3 +117,101 @@
   .uc-pair>div .ut-row {gap:6px}
   .uc-pair>div .ut-row b {font-size:15px}
 }
+
+/* Training and review. Progress and the decision stay in the same column. */
+.ut-root .ut-setup,.ut-root .ut-results {background:var(--wb-rule)}
+.ut-root .ut-setup .ut-select,.ut-root .ut-pick {background:var(--wb-canvas)}
+.ut-root .ut-pick label {min-height:39px;border-bottom:1px solid var(--wb-rule)}
+.ut-root .ut-pick label:has(input:checked) {background:var(--wb-selected)}
+.ut-root .ut-pages[hidden] {display:none}
+.ut-root .ut-history button {border-left:2px solid var(--wb-accent);padding-left:12px}
+.ut-root .ut-sets button[aria-pressed=true],.ut-root .ut-result-choice[aria-pressed=true] {
+  background:var(--wb-selected);box-shadow:inset 3px 0 var(--wb-accent)
+}
+.ut-root .ut-options .ut-grid {max-width:min(440px,calc(100vh - 320px))}
+.ut-root .ut-grid>*[data-lit=true] {background:#286dab;outline:1px solid #83c7fc;outline-offset:-1px}
+.ut-root .ut-options .ut-grid button:hover {outline:1px solid #fff;outline-offset:-1px}
+.ut-root .ut-play {display:flex;justify-content:center;min-height:0;background:#0b121e}
+.ut-play .ut-center {
+  width:min(100%,1220px);padding:16px clamp(24px,5vw,84px) 22px;
+  overflow:auto;gap:8px;background:radial-gradient(ellipse at 50% 45%,#152838,transparent 71%);
+}
+.ut-play .ut-round {justify-content:flex-start;gap:18px}
+.ut-play .ut-round h2 {margin-right:auto;overflow-wrap:anywhere}
+.ut-root .ut-round .btn:disabled {background:none;border-color:transparent;opacity:1;color:var(--wb-secondary)}
+.ut-play progress {height:4px;flex-shrink:0;accent-color:#69d7bd}
+.ut-play progress::-webkit-progress-bar {background:#26384d}
+.ut-play progress::-webkit-progress-value {background:#69d7bd}
+#ut-rounds {
+  inset:115px 12vw auto auto;margin:0;padding:8px 14px;
+  max-height:50vh;width:min(64vw,360px);background:#152132;color:white;
+  border:1px solid var(--wb-divider);box-shadow:0 12px 30px #03091680;
+}
+.ut-play .ut-board {min-height:320px;gap:32px;padding-bottom:24px}
+.ut-play .ut-situation {font-size:15px;letter-spacing:.025em;max-width:90%}
+.ut-play .ut-situation:empty,.ut-play .ut-prior:empty {display:none}
+.ut-play .ut-felt {width:min(86%,850px);height:73%;max-height:430px;border-radius:44% / 50%}
+.ut-play .ut-felt,.hand-replayer .hr-arena .hr-felt {
+  background:radial-gradient(ellipse at 48% 40%,#21695f,#144d49 64%,#0a3537 91%);
+  border:8px solid #233849;
+  box-shadow:0 0 0 2px #4e6577,0 0 0 6px #09111b,0 16px 27px #02091588,
+             inset 0 0 0 2px #091c26,inset 0 0 30px #06141c9e;
+}
+.ut-felt::after,.hr-arena .hr-felt::after {
+  content:"";position:absolute;inset:12px;border:1px solid #9de5d343;border-radius:inherit;pointer-events:none;
+}
+.ut-felt .ut-seat,.hand-replayer .hr-arena .hr-seat {
+  z-index:1;background:#101b2a;color:#ecf4ff;border:1px solid #526c82;
+  box-shadow:0 4px 9px #07111a80;border-radius:5px;font-variant-numeric:tabular-nums
+}
+.ut-felt .ut-seat {padding:10px 15px;min-width:105px;font-size:15px}
+.ut-felt .ut-seat.ut-hero,.hand-replayer .hr-arena .hr-seat.is-hero {background:#113938;border-color:#66d6ba}
+.hand-replayer .hr-arena .hr-seat.is-actor {border-color:#f6cb82;box-shadow:0 0 0 2px #f6cb823b}
+.hand-replayer .hr-arena {background:radial-gradient(ellipse,#192e3d,#0c1421)}
+.hand-replayer .hr-arena .hr-felt {border-width:5px}
+.ut-felt .ut-prior {top:20%;font-size:17px;font-weight:550;color:#dbf6f1;white-space:pre-wrap;max-height:22%}
+.ut-felt .ut-hole {top:65%}
+.ut-hole .cards .card,.hr-arena .cards .card:not(.card-back) {
+  background:#fafcff;box-shadow:0 3px 6px #0e162a4d,inset 0 -2px #cddbe7;
+  border:1px solid #fff;color:#152338
+}
+:is(.ut-hole,.hr-arena) .cards .card.h:not(.card-back) {color:#c72e47}
+:is(.ut-hole,.hr-arena) .cards .card.c:not(.card-back) {color:#08745a}
+:is(.ut-hole,.hr-arena) .cards .card.d:not(.card-back) {color:#175fb8}
+.ut-hole .cards .card {display:flex;flex-direction:column;line-height:1;gap:4px}
+.ut-play .ut-hole .card {height:clamp(84px,12vh,114px);width:clamp(64px,9vh,86px)}
+.ut-play .ut-hole .card:first-child {transform:rotate(-4deg)}
+.ut-play .ut-hole .card:last-child {transform:rotate(4deg)}
+.ut-response {display:flex;gap:22px;align-items:center;min-height:72px}
+.ut-response .ut-reference {display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:6px 16px;flex:1}
+.ut-response .ut-reference,.ut-response .ut-prompt {border:none;padding:0}
+.ut-response .ut-reference p {margin:0;text-align:right}
+.ut-response .ut-ruler {grid-column:1/-1;margin:6px 0}
+.ut-reference .ut-ruler,.ut-analysis tbody td:has(.mx-fill) {isolation:isolate;position:relative}
+.ut-response .ut-prompt {width:100%;text-align:center;color:var(--wb-secondary)}
+.ut-response .ut-next {margin:0;min-width:150px}
+.ut-root .ut-choices {grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:10px}
+.ut-root .ut-choices button {
+  display:flex;flex-direction:column;align-items:center;gap:4px;min-height:78px;
+  font-size:17px;border-radius:5px;border:1px solid color-mix(in srgb,var(--action) 75%,#465875);
+  border-bottom:4px solid var(--action);background:color-mix(in srgb,var(--action) 23%,#132132);
+}
+.ut-root .ut-choices button:is(:hover:enabled,[aria-pressed=true]) {
+  background:color-mix(in srgb,var(--action) 44%,#142033);outline:2px solid #fff;outline-offset:-2px;
+}
+.ut-root .ut-choices button:disabled {opacity:1}
+.ut-choices button small {color:white;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.ut-choices button kbd {background:#0d192666;color:white;font-size:13px;border-color:#e4edff55}
+.ut-root .ut-analysis {gap:18px}
+.ut-root .ut-summary {padding:16px 0}
+.ut-root .ut-analysis tbody td:has(.mx-fill) {color:white;text-shadow:0 1px 3px #081628}
+.ut-analysis td .mx-fill {inset:5px 2px;border-radius:2px}
+.ut-analysis tbody tr:hover {background:#22344b}
+.ut-root .ut-summary b {color:#92cbff}
+@media(max-width:1150px) {
+  .ut-felt .ut-seat {min-width:76px;padding:7px 8px;font-size:14px}
+  .ut-root .ut-choices {grid-template-columns:repeat(auto-fit,minmax(136px,1fr))}
+  .ut-root .ut-analysis {gap:10px}
+  .ut-analysis .ut-summary {gap:12px}
+  .ut-root .ut-select>.ut-row {gap:6px}
+}

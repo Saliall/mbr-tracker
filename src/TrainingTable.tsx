@@ -1,8 +1,9 @@
 import {useEffect,useState} from "react";
+import {MatrixFill} from "./MatrixFill";
 import {Cards} from "./HandReplayer";
 import {useLanguage} from "./i18n";
 import {matrixClasses} from "./rangeLabUI";
-import {pct} from "./strategyModel";
+import {pct,UNIT} from "./strategyModel";
 import {study} from "./StudyLayer";
 import {rollText,grade,frequencies,intervals,misses,type Question,type Session,type Spot,type Answer} from "./trainerModel";
 
@@ -27,14 +28,14 @@ function Board({q,spot}:{q:Question;spot:Spot}){
    <div><h2>{q.hand}</h2><div className="ut-hole"><Cards list={cards(q)}/></div></div></div>}
  </div>
 }
-function Reference({spot,a}:{spot:Spot;a:Answer}){
+function Reference({spot,a,compact=false}:{spot:Spot;a:Answer;compact?:boolean}){
  const ru=useLanguage()==="ru",g=grade(spot,a);
  return <div className="ut-reference" data-allowed={g.allowed} role="status">
    <h3 className={g.allowed?"ut-ok":"ut-bad"}>{g.allowed?(ru?"Действие допустимо":"Action allowed"):(ru?"Действия нет в миксе":"Outside the mix")}</h3>
    {g.matched!==null&&<p className={g.matched?"ut-ok":"ut-warn"}>{g.matched?(ru?"Попадание в RNG":"RNG hit"):(ru?"По RNG выбрано другое действие":"RNG points elsewhere")} · {g.expected?.name}</p>}
-   <div className="ut-ruler">{intervals(spot,a).map(x=><i key={x.id} style={{width:pct(x.end-x.begin)+"%",background:x.color}}/>)}
+   <div className="ut-ruler"><MatrixFill parts={intervals(spot,a).map(x=>({fraction:(x.end-x.begin)/UNIT,color:x.color}))}/>
    {a.roll!==null&&<b style={{left:pct(a.roll)+"%"}}/>}</div>
-   {intervals(spot,a).map(x=><div key={x.id} className="ut-ref-row" data-picked={x.id===a.choice}>
+   {!compact&&intervals(spot,a).map(x=><div key={x.id} className="ut-ref-row" data-picked={x.id===a.choice}>
      <span><i className="ut-dot" style={{background:x.color}}/>{x.name}{x.id===a.choice?(ru?" · ваш выбор":" · chosen"):""}</span><b>{pct(x.end-x.begin)}%</b>
      {a.roll!==null&&x.end>x.begin&&<small className="ut-interval">[{pct(x.begin)}, {pct(x.end)})</small>}
    </div>)}
@@ -53,26 +54,37 @@ export function Table({session,questions,answer,finish}:{session:Session;questio
    };
    window.addEventListener("keydown",key,true);return ()=>window.removeEventListener("keydown",key,true);
  });
+ const bands=a?intervals(spot,a):[];
  return <div className="ut-play">
-   <section className="ut-side">
-    <h3>{ru?"Раздача":"Hand"} {at+1} / {questions.length}</h3>
-    <progress max={questions.length} value={session.answers.length}/>
-    <div className="ut-log">{session.answers.map((r,i)=>{
+   <section className="ut-center">
+    <div className="ut-row ut-round">
+     <h2>{spot.name}</h2>
+     <button className="btn" popoverTarget="ut-rounds" disabled={!session.answers.length}>
+       {ru?"Раздача":"Hand"} {at+1} / {questions.length} {session.answers.length?"▾":""}
+     </button>
+     <div id="ut-rounds" popover="auto" className="ut-log">{session.answers.map((r,i)=>{
       const s=session.spots[r.id],g=grade(s,r);
       return <div key={i} title={s.name}><Cards list={cards(r)}/><span>{s.actions.find(x=>x.id===r.choice)?.name}</span><b className={!g.allowed?"ut-bad":g.miss?"ut-warn":"ut-ok"}>{!g.allowed?"×":g.miss?"RNG":"✓"}</b></div>
     }).reverse()}</div>
-    <small>{ru?"1–9  Выбор действия · Enter  Дальше":"1–9  Choose action · Enter  Next"}</small>
-   </section>
-   <section className="ut-center">
-    <div className="ut-row"><h2>{spot.name}</h2>{q.roll!==null&&<b className="ut-rng" title={pct(q.roll)}>RNG {rollText(spot,q)}</b>}</div>
+     {q.roll!==null&&<b className="ut-rng" title={pct(q.roll)}>RNG {rollText(spot,q)}</b>}
+    </div>
+    <progress max={questions.length} value={session.answers.length}/>
     <Board q={q} spot={spot}/>
-    <div className="ut-choices">{spot.actions.map((x,i)=><button key={x.id} data-answer={x.id} aria-pressed={a?.choice===x.id}
-      disabled={!!a} style={{borderBottomColor:x.color}} onClick={()=>choose(x.id)}>{i<9&&<kbd>{i+1}</kbd>}{x.name}</button>)}</div>
-   </section>
-   <section className="ut-side">
-    <h3>{q.hand} · {ru?"Разбор":"Feedback"}</h3>
-    {a?<><Reference spot={spot} a={a}/><button className="btn primary ut-next" onClick={advance}>{last?(ru?"Итоги":"Results"):(ru?"Дальше":"Next")} ↵</button></>:
-     <div className="ut-prompt">{q.roll===null?(ru?"Выберите любое действие с ненулевой частотой.":"Choose any action with positive frequency."):(ru?"Выберите действие по RNG. Шкала от 0 до 100 идёт в порядке кнопок.":"Match RNG from 0 to 100 in button order.")}<p>{ru?"Частоты откроются после ответа.":"Frequencies appear after your answer."}</p></div>}
+    <div className="ut-response">
+     {a?<><Reference spot={spot} a={a} compact/>
+       <button className="btn primary ut-next" onClick={advance}>{last?(ru?"Итоги":"Results"):(ru?"Дальше":"Next")} ↵</button></>:
+       <div className="ut-prompt">{q.roll===null?(ru?"Выберите допустимое действие":"Choose an allowed action"):(ru?"Выберите действие по RNG · от 0 до 100 слева направо":"Match RNG · 0 to 100 from left to right")}</div>}
+    </div>
+    <div className="ut-choices">{spot.actions.map((x,i)=>{
+      const band=bands[i];
+      return <button key={x.id} data-answer={x.id} aria-pressed={a?.choice===x.id}
+        disabled={!!a} style={{"--action":x.color} as React.CSSProperties} onClick={()=>choose(x.id)}>
+        <span>{!a&&i<9&&<kbd>{i+1}</kbd>}{x.name}</span>
+        {band&&<small>{pct(band.end-band.begin)}%
+          {a.roll!==null&&band.end>band.begin&&" · ["+pct(band.begin)+", "+pct(band.end)+")"}
+          {x.id===a.choice&&(ru?" · ваш выбор":" · chosen")}</small>}
+      </button>
+    })}</div>
    </section>
  </div>
 }
@@ -114,7 +126,8 @@ export function Results({session,retry,reset}:{session:Session;retry:(q:Question
     {series&&<small>{ru?"До 1 000 решений без повторов ошибок":"Up to 1,000 decisions excluding retries"} · {a.roll===null?(ru?"без RNG":"no RNG"):"RNG"}</small>}</div>
    {series&&!current?<p>…</p>:series&&current?.error?<p>{current.error}</p>:!rows[0].n?<p>{ru?"В этой ситуации выпали только чистые действия.":"Only pure decisions dealt here."}</p>:
     <div className="ut-scroll"><table><thead><tr><th>{ru?"Действие":"Action"}</th><th>{ru?"Выбор":"Actual"}</th><th>{ru?"Эталон":"Target"}</th><th>{ru?"Разница, п. п.":"Gap, pp"}</th></tr></thead>
-    <tbody>{rows.map(x=><tr key={x.action.id}><td><i className="ut-dot" style={{background:x.action.color}}/>{x.action.name}</td><td>{rate(x.count,x.n)}</td><td>{rate(x.target,x.n)}</td><td>{(100*(x.count-x.target)/x.n).toFixed(1)}</td></tr>)}</tbody></table>
+    <tbody>{rows.map(x=><tr key={x.action.id}><td><i className="ut-dot" style={{background:x.action.color}}/>{x.action.name}</td><td><MatrixFill parts={[{fraction:x.count/x.n}]}/>{rate(x.count,x.n)}</td>
+    <td><MatrixFill parts={[{fraction:x.target/x.n,color:"#17786f"}]}/>{rate(x.target,x.n)}</td><td>{(100*(x.count-x.target)/x.n).toFixed(1)}</td></tr>)}</tbody></table>
     <p>{ru?"Эталон усреднён по выпавшим смешанным комбинациям. На короткой дистанции доли могут заметно отличаться.":"Target averaged over the mixed combos dealt. Small samples can vary widely."}</p></div>}
    <div className="ut-row"><button className="btn" onClick={reset}>{ru?"Новая тренировка":"New session"}</button>
     <button className="btn primary ut-retry" disabled={!wrong.length} onClick={()=>retry(wrong)}>{ru?"Повторить ошибки":"Retry misses"} · {wrong.length}</button></div>
