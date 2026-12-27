@@ -45,6 +45,19 @@ jobs:
           python -m PyInstaller --noconfirm --clean --onefile --windowed --name MBRTrackerTechnicalReview --add-binary "equity.dll;." --add-data "preflop_equity.bin;." --add-data "tools/OMPEval-LICENSE.txt;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" desktop.py
           (Get-FileHash dist/MBRTrackerTechnicalReview.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii dist/MBRTrackerTechnicalReview.exe.sha256
           Write-Host "EXE SHA256 $(Get-Content dist/MBRTrackerTechnicalReview.exe.sha256)"
+      - name: Native integrated workflows on the final review branch
+        if: github.ref == 'refs/heads/development/unified-technical-review'
+        run: |
+          python -m pip install pytest pytest-benchmark
+          python -m pytest -q tests --benchmark-disable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/unified_platform_smoke.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($script in @('tools/review_strategy_context_qt.py','tools/review_matrix_qt.py')) {
+            if (-not (Test-Path $script)) { throw "Missing integrated acceptance test $script" }
+            python $script
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Smoke-test packaged resources and Qt WebChannel
         timeout-minutes: 4
         run: |
@@ -75,3 +88,83 @@ jobs:
           path: |
             dist/MBRTrackerTechnicalReview.exe
             dist/MBRTrackerTechnicalReview.exe.sha256
+  historical-reproduction:
+    if: github.ref == 'refs/heads/development/review-windows' && contains(github.event.head_commit.message, '[historical repro]')
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 9c0934e730d1bab0fe633699c747ece769994d66
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: cffe3f04d8933abb42f8973a34127a84530a1718
+          path: diagnostics
+      - name: Apply observation probes only; keep historical application and scenario
+        shell: pwsh
+        run: |
+          Copy-Item diagnostics/qt_smoke.py qt_smoke.py
+          @'
+          from pathlib import Path
+          p=Path("desktop.py")
+          s=p.read_text("utf-8").replace("        exercise(app, window, page", """        import faulthandler
+                  fh=open(smoke[0]+'.stack','w',encoding='utf-8')
+                  faulthandler.dump_traceback_later(20,repeat=True,file=fh)
+                  page.loadFinished.connect(lambda ok: smoke_trace(f'loadFinished={ok}'))
+                  exercise(app, window, page""").replace("            if bridge.installing and", """            smoke_trace(f'close writes={normal.metrics()["writes"]} modal={bool(app.activeModalWidget())}')
+                      if bridge.installing and""")
+          condition="    if kind == 'strategy_lab':"
+          assert s.count(condition)==1
+          s=s.replace(condition, condition+"\n        if payload.get('action')=='list' and os.getenv('MBR_REPRO_DELAY'):\n            import time; time.sleep(1.5)")
+          p.write_text(s,encoding="utf-8")
+          '@ | python -
+          python -m py_compile desktop.py qt_smoke.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Build actual application UI
+        run: |
+          npm ci
+          npm run typecheck
+          node --experimental-strip-types --test tests/ui/*.test.mjs
+          node audit2/gaps/test_popup_totals.mjs
+          node tools/check_localization.cjs
+          npm run build
+      - name: Compile native equity including Range Lab rank bridge
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
+          call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /O2 /std:c++17 /LD equity.cpp /Fe:equity.dll
+      - name: Package isolated integrated labs build
+        run: |
+          python -m pip install PySide6==6.12.1 pyinstaller==6.11.1
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name MBRTrackerTechnicalReview --add-binary "equity.dll;." --add-data "preflop_equity.bin;." --add-data "tools/OMPEval-LICENSE.txt;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" desktop.py
+          (Get-FileHash dist/MBRTrackerTechnicalReview.exe -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii dist/MBRTrackerTechnicalReview.exe.sha256
+          Write-Host "EXE SHA256 $(Get-Content dist/MBRTrackerTechnicalReview.exe.sha256)"
+      - name: Probe unmodified timing and then a delayed Strategy library open
+        shell: pwsh
+        run: |
+          $env:QTWEBENGINE_CHROMIUM_FLAGS='--disable-gpu'
+          $exe=(Resolve-Path 'dist/MBRTrackerTechnicalReview.exe').Path
+          $fixture=Join-Path $env:RUNNER_TEMP 'history.txt'
+          python -c "from tests.fixtures import walk; from pathlib import Path; import sys; Path(sys.argv[1]).write_text(walk(871),encoding='utf-8')" $fixture
+          foreach ($case in @('normal','delay')) {
+            if ($case -eq 'delay') { $env:MBR_REPRO_DELAY='1' }
+            $result=Join-Path $env:RUNNER_TEMP ("history-"+$case+".json")
+            $proc=Start-Process $exe -ArgumentList @('--qt-smoke', ('"{0}"' -f $result), ('"{0}"' -f $fixture)) -PassThru
+            $exited=$proc.WaitForExit(90000)
+            Write-Host "HISTORICAL case=$case exited=$exited"
+            if(Test-Path "$result.trace"){Get-Content "$result.trace"}
+            if(Test-Path "$result"){Get-Content "$result"}
+            if(-not $exited){if(Test-Path "$result.stack"){Get-Content "$result.stack" | Select-Object -Last 40};taskkill /F /T /PID $proc.Id}
+          }
+          exit 0

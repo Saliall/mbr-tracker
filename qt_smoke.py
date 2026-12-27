@@ -102,7 +102,7 @@ def seed_recovery(fixture):
     return db.retained_path(original)
 
 
-def exercise(app, window, page, destination, version, retained):
+def exercise(app, window, page, destination, version, retained, writes_pending):
     from PySide6.QtCore import QTimer
 
     def trace(message):
@@ -131,14 +131,26 @@ def exercise(app, window, page, destination, version, retained):
         phase += 1
         if phase != len(scripts):
             return
+        # A lab may still be opening its SQLite library. Closing now would
+        # deliberately open the production database-busy modal in a headless run.
+        # Keep the watchdog armed until normal close has actually been accepted.
+        finish()
+
+    def finish():
+        nonlocal saved
+        if writes_pending():
+            return
         timer.stop()
+        trace('requesting normal close after database writes completed')
+        if not window.close():
+            Path(destination).write_text(json.dumps(dict(error="Window refused close", phase=phase)), encoding="utf-8")
+            app.exit(3)
+            return
         result = dict(version=version, window_loaded=True, webchannel=True,
                       imported=1, replay=True, recovered=retained.is_file(), switched=True, analysis_cancelled=True, review_to_analysis=True, four_seat_equity=0.5, equity=1, icm_verified=True, graph_slice_verified=True, replay_rewind_and_analysis_return=True, research_round_trip=True, profile_popup_round_trip=True, language_switched=True, integrated_labs_verified=("integrated-labs" in version), scenario_seconds=round(perf_counter()-started, 3))
         Path(destination).write_text(json.dumps(result), encoding="utf-8")
         saved = True
-        trace('result written; requesting window close')
-        accepted=window.close()
-        trace(f'close returned {accepted}')
+        trace('normal close accepted; result saved')
 
     scripts = [
         """(() => {
@@ -460,7 +472,7 @@ def exercise(app, window, page, destination, version, retained):
             b.click();return true;
         })()""",
         """(() => {
-            const b=document.querySelector('.floating-replayer [aria-label="Back to Player Profile"]');
+            const b=document.querySelector('.floating-replayer [aria-label="Back to Statistics"]');
             if(!b||document.querySelectorAll('[data-replay-seat]').length!==2||!document.querySelector('[data-page="Player Profile"]'))return false;
             b.click();return true;
         })()""",
@@ -481,15 +493,22 @@ def exercise(app, window, page, destination, version, retained):
     if "integrated-labs" in version:
         scripts += [
             """(() => {const b=document.querySelector('[data-workspace="Range Lab"]');if(!b)return false;b.click();return true})()""",
-            """(() => {const w=document.querySelector('.rl-workspace');if(!w||w.querySelectorAll('.rl-matrix button').length!==169)return false;w.querySelector('.rl-back').click();return true})()""",
+            """(() => {const w=document.querySelector('.rl-workspace');if(!w||w.querySelectorAll('.rl-matrix button').length!==169||!w.querySelector('.rl-totals b'))return false;w.querySelector('.rl-matrix [aria-label="AA"]').click();return true})()""",
+            """(() => {const w=document.querySelector('.rl-workspace');const totals=w?.querySelectorAll('.rl-totals span b');if(!totals||totals.length!==2||Array.from(totals).some(b=>Number(b.textContent)!==6))return false;w.querySelector('.rl-back').click();return true})()""",
             """(() => {if(document.querySelector('.rl-workspace'))return false;const b=document.querySelector('[data-workspace="Strategy Lab"]');if(!b)return false;b.click();return true})()""",
-            """(() => {const w=document.querySelector('.sl-workspace');if(!w||!w.querySelector('.sl-header'))return false;w.querySelector('.sl-header-actions button:last-child').click();return true})()""",
+            """(() => {const b=[...document.querySelectorAll('.sl-create button')].find(x=>x.textContent.trim()==='+ Стратегия');if(!b||b.disabled)return false;b.click();return true})()""",
+            """(() => {const e=document.querySelector('.sl-create-form input');if(!e)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'Packaged smoke');e.dispatchEvent(new Event('input',{bubbles:true}));return true})()""",
+            """(() => {const b=document.querySelector('.sl-create-form button.primary');if(!b||b.disabled)return false;b.click();return true})()""",
+            """(() => {const w=document.querySelector('.sl-workspace');if(w?.querySelector('.sl-current h3')?.textContent!=='Packaged smoke'||w.querySelectorAll('.sl-matrix button').length!==169||!w.querySelector('.sl-tree-node[data-strategy]'))return false;w.querySelector('.sl-header-actions button:last-child').click();return true})()""",
             """!document.querySelector('.sl-workspace') && !document.querySelector('.rl-workspace')""",
         ]
 
     def tick():
         nonlocal busy
-        if busy or phase >= len(scripts):
+        if phase == len(scripts):
+            finish()
+            return
+        if busy:
             return
         busy = True
         page.runJavaScript(scripts[phase], advance)

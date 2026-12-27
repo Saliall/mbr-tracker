@@ -682,7 +682,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
         faulthandler.dump_traceback_later(20, repeat=True, file=stack_log)
         page.loadFinished.connect(lambda ok: smoke_trace(f'loadFinished={ok}'))
         app.lastWindowClosed.connect(lambda: smoke_trace('lastWindowClosed'))
-        exercise(app, window, page, smoke[0], UI_VERSION, retained)
+        exercise(app, window, page, smoke[0], UI_VERSION, retained, lambda: normal.metrics()["writes"])
     if soak:
         soak.start(app, window, page, bridge, normal, analysis)
     if integration:
