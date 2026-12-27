@@ -59,6 +59,18 @@ def main():
             def grid(view,h):
                 return f'[data-view="{view}"] [data-class="{h}"]'
             def value(view,h): return js(q(grid(view,h)+' small')+'.textContent')
+            def fraction(view, hand, expected):
+                # Check the rendered widths, not style attributes: the visual and
+                # counters must describe the same cohort even on a partial target.
+                e = q(grid(view, hand))
+                widths = js("(()=>{const t="+e+".querySelector('.mx-fill');return t ? "
+                            "[...t.children].map(c=>c.getBoundingClientRect().width/t.getBoundingClientRect().width):null})()")
+                if expected is None:  # no comparable value: not a zero-width observation
+                    assert widths is None, (view, hand, widths)
+                elif expected == 0:
+                    assert widths == [], (view, hand, widths)
+                else:
+                    assert len(widths) == 1 and abs(widths[0]-expected) < .002, (view, hand, expected, widths)
             def check():
                 try:
                     click('[data-workspace="Player Profile"]')
@@ -67,6 +79,9 @@ def main():
                     until('!!'+q('.uc-strategy'))
                     assert value('actual','AKs')=='33'
                     assert value('actual','44')=='100'
+                    fraction('actual','AKs',1/3)
+                    fraction('actual','44',1)
+                    assert not js('!!'+q('[data-view="target"]'))
                     js('(()=>{let e='+q('.uc-strategy')+';Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(e,'+json.dumps(sid)+');e.dispatchEvent(new Event("change",{bubbles:true}))})()')
                     click('[data-map="raise"]'); click('.uc-confirm')
                     until('!!'+q('[data-view="target"]'))
@@ -74,11 +89,32 @@ def main():
                     assert value('actual','AKs')=='0' and value('target','AKs')=='75'
                     assert js(q(grid('actual','AKs'))+'.title').count('0/2') == 1
                     assert value('actual','QJs')=='∅' and value('target','QJs')=='25'
+                    fraction('actual','AKs',0)
+                    fraction('target','AKs',.75)
+                    fraction('actual','QJs',None)
+                    fraction('target','QJs',.25)
+                    fraction('actual','44',None)
+                    fraction('target','44',None)
                     click(grid('target','QJs'))
                     assert '25' in js(q('.uc-foot')+'.textContent')
                     click('.uc-diff')
                     assert value('delta','AKs')=='-75.0' and value('delta','44')=='—'
-                    print('PASS native Qt raw / matched / zero / no data / partial / uniform reference / delta',flush=True)
+                    fraction('delta','AKs',.75)
+                    fraction('delta','44',None)
+                    # A fully specified QJs can be trained even though it has no raw observations.
+                    click('.uc-bind')
+                    click('.uc-train-one')
+                    until('!!'+q('.ut-start')+'&&!'+q('.ut-start')+'.disabled')
+                    assert js("Array.from(document.querySelectorAll('.ut-grid [data-lit=true]'),e=>e.textContent)") == ['QJs']
+                    click('dialog:last-of-type .ut-back')
+                    assert js(q('.uc-foot h2')+'.textContent') == 'QJs' and value('delta','AKs')=='-75.0'
+                    click('.ut-back')
+                    click('.profile-pinned-matrix .uc-direct')
+                    until('!!'+q('.ut-start')+'&&!'+q('.ut-start')+'.disabled')
+                    assert not js('!!'+q('.ut-grid [data-lit=true]'))
+                    click('dialog:last-of-type .ut-back')
+                    until('!!'+q('.profile-pinned-matrix .uc-direct'))
+                    print('PASS native Qt raw / matched / zero / no data / partial / uniform reference / delta + rendered widths',flush=True)
                     app.exit(0)
                 except Exception:
                     traceback.print_exc(); app.exit(1)
