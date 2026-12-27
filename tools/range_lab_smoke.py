@@ -103,7 +103,13 @@ class Gate:
             try:
                 if self.args.transfer_only:
                     # Same frame and five named seats; no choice depends on future outcomes.
-                    click('[data-workspace="Hands"]');click('.history-grid .replay-shortcut')
+                    click('[data-workspace="Hands"]');search='.archive-history input[type=search]'
+                    wait("document.querySelectorAll('.history-grid .replay-shortcut').length===3")
+                    write(search,'BR99100');wait("document.querySelectorAll('.history-grid .replay-shortcut').length===2")
+                    click('.history-grid .replay-shortcut')
+                    ids="Array.from(document.querySelectorAll('.ix-list-item'),b=>b.dataset.handId)"
+                    wait("document.querySelectorAll('.ix-list-item').length===2")
+                    assert set(run(ids))=={'BR991001','BR991002'}
                     click('.hr-streets button:first-child')
                     before=run(q('.hr-controls input[type=range]')+'.value')
                     cursor=q('.ix-list-item[aria-current="true"]')
@@ -133,6 +139,9 @@ class Gate:
                     click('.rl-back');click('.ix-list-item:not([aria-current="true"])')
                     click('.hr-streets button:first-child');click('.hr-lab');tab(3)
                     assert read_range()=='' and run(labels)==original
+                    click('.rl-back');click('.floating-replay-title button:last-child')
+                    assert run(q(search)+'.value')=='BR99100'
+                    assert run("document.querySelectorAll('.history-grid .replay-shortcut').length") == 2
                     assert kept and wanted==actual and restored==distinct
                     print('PASS Qt transfer: hand/decision/seat isolation; exact source and Escape',flush=True)
                     app.exit(0);return
@@ -217,8 +226,8 @@ if __name__=="__main__":
         os.environ['LOCALAPPDATA']=work
         import desktop,store
         from range_library import command
-        f=Path(work)/'fixture.txt';f.write_text(HAND+('\n'+HAND.replace('991001','991002') if args.transfer_only else ''),encoding='utf-8')
-        assert desktop.run('import',[f])[0]=={'rush':2 if args.transfer_only else 1}
+        f=Path(work)/'fixture.txt';f.write_text(HAND+('\n'+HAND.replace('991001','991002')+'\n'+HAND.replace('991001','831337') if args.transfer_only else ''),encoding='utf-8')
+        assert desktop.run('import',[f])[0]=={'rush':3 if args.transfer_only else 1}
         db=store.db_path().parent/'range-library.sqlite3'
         folder=lambda p,n:command(db,{'action':'folder_create','parent':p,'name':n})['created']
         save=lambda p,n,t:command(db,{'action':'range_save','folder':p,'name':n,'text':t})
