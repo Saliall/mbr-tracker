@@ -139,7 +139,7 @@ export function Trainer({ids,close,back,initialHand}:{initialHand?:string;ids:st
      <section className="ut-side ut-options">
        <div className="ut-row ut-options-hands"><h3>{tr("Starting hands","Стартовые руки")}</h3><small>{config.hands.length||169} / 169</small><button className="btn" disabled={!config.hands.length} onClick={()=>update({hands:[]})}>{tr("Select all","Все руки")}</button></div>
        <div className="ut-grid" title={tr("Clear the selection to use all hands","Пустой выбор включает все руки")}>{matrixClasses.map(h=><button key={h} aria-pressed={config.hands.includes(h)} data-lit={config.hands.includes(h)} onClick={()=>update({hands:config.hands.includes(h)?config.hands.filter(x=>x!==h):[...config.hands,h]})}>{h}</button>)}</div>
-       
+
        <label><input type="checkbox" className="ut-fold" checked={config.skipFolds} onChange={e=>update({skipFolds:e.target.checked})}/>{tr("Exclude 100% folds","Исключить чистые фолды")}</label>
        <label><input type="checkbox" className="ut-use-rng" checked={config.rng} onChange={e=>update({rng:e.target.checked})}/>{tr("Match an RNG interval","Играть по RNG")}</label>
        <label className="ut-row">{tr("Hands per session","Раздач за тренировку")}<input type="number" min={1} max={200} value={config.count||""} onChange={e=>update({count:+e.target.value})}/></label>

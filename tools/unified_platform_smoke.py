@@ -283,6 +283,11 @@ class Gate:
                 wait(q('.popup-matrix .stat-matrix'))
                 geometry('.popup-matrix .stat-matrix')
                 snap('16-stat-matrix')
+                for hand, label in [('32s','∅'), ('K2s','0'), ('K3s','25')]:
+                    js(q(f'.popup-matrix [data-holding="{hand}"]')+'.focus()')
+                    wait(q('.popup-matrix-info .ix-frequency')+'.innerText.includes('+json.dumps(hand)+')')
+                    assert js(q('.popup-matrix-info .ix-frequency b:last-child')+'.innerText').startswith(label)
+
                 click('.popup-matrix .uc-direct')
                 wait(q('.ut-start')+'?.disabled===false')
                 click('.ut-back')
@@ -293,6 +298,11 @@ class Gate:
                 segments('.sl-matrix [aria-label="Q7s"]',[.20,.50,.30])
                 geometry('.sl-matrix')
                 snap('05-strategy-lab')
+                js("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',key:'f',ctrlKey:true}))")
+                wait("document.activeElement.matches('.sl-search')")
+                write('.sl-search','Open 25')
+                assert js("document.querySelectorAll('.sl-tree [data-strategy]').length") == 1
+                write('.sl-search','')
                 click('.sl-to-range')
                 wait(q('.rl-matrix [aria-label="AKs"][aria-pressed=true]'))
                 weight=js(q('.rl-matrix [aria-label="AKs"]')+".style.getPropertyValue('--weight')")
@@ -311,6 +321,7 @@ class Gate:
                 wait(q('.rl-eq-row strong')+'&&!'+q('.rl-equity [role=status]'))
                 wait(q('.rl-matrix [data-blocked=true]'))
                 geometry('.rl-matrix')
+                segments('.rl-matrix [aria-label="JJ"]',[.5,.5])
                 snap('04-range-lab')
                 click('.rl-back')
                 click('.sl-train-folder')
