@@ -1,6 +1,8 @@
+import {useHandGrid} from "./feltarc/useHandGrid";
+import {RangeComposition} from "./feltarc/RangeComposition";
 import {filtered,compatible,matches,passing,freeze,type Line} from "./continuation";
 import { MatrixFill } from "./MatrixFill";
-import {Undo2,Redo2} from "lucide-react";
+import {Undo2,Redo2,Settings2} from "lucide-react";
 import {rangePercent,cardInput,changeSlot,categoryRank,historyFor,editRange,stepRange,strokeWeight,exactHand,toggleCard,validSelection,completedPick,matrixClasses as classes,type CardPickerKind} from "./rangeLabUI";
 import {RangeLibrary} from "./RangeLibrary";
 import {useEffect,useRef,useState} from "react";
@@ -185,12 +187,13 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
    }
  }
  const effectiveHighlight=highlight||hover,displayView=hover&&!highlight?"category":view;
+ const handGrid=useHandGrid();
  const workspace=useRef<HTMLElement|null>(null);
  useEffect(()=>{const trigger=document.activeElement instanceof HTMLElement?document.activeElement:null;
   const root=document.getElementById("root"),old=root?.inert;
   if(root&&!root.contains(workspace.current))root.inert=true;
   const focusable=()=>Array.from(workspace.current?.querySelectorAll<HTMLElement>("button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex='0']")??[]).filter(el=>!!el.getClientRects().length);
-  focusable()[0]?.focus({preventScroll:true});
+  (workspace.current?.querySelector<HTMLButtonElement>(".rl-cardstrip")??focusable()[0])?.focus({preventScroll:true});
   const tab=(e:KeyboardEvent)=>{if(e.key!=="Tab")return;const popup=workspace.current?.querySelector<HTMLElement>(".rl-tool-shade")??(window.innerWidth<1250?workspace.current?.querySelector<HTMLElement>(".rl-lib-box"):null),els=popup?Array.from(popup.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)")).filter(el=>!!el.getClientRects().length):focusable(),first=els[0],last=els[els.length-1];if(!first||!last)return;const at=document.activeElement;
    if(e.shiftKey&&(at===first||!els.includes(at as HTMLElement))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(at===last||!els.includes(at as HTMLElement))){e.preventDefault();first.focus()}
   };window.addEventListener("keydown",tab,true);return()=>{window.removeEventListener("keydown",tab,true);if(root&&old!==undefined)root.inert=old;if(trigger?.isConnected)trigger.focus({preventScroll:true})};
@@ -228,7 +231,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
  const playerName=(i:number)=>i===0?tr("Player 1","Игрок 1"):tr("Player","Игрок")+" "+(i+1);
  const cn=(i:number)=>sourceAction&&i===0?sourceAction:context&&labels[i]?labels[i]:i===0&&hero.length?"Hero":playerName(i);
  const currentStreet=cards(board).length===5?tr("River","Ривер"):cards(board).length===4?tr("Turn","Тёрн"):cards(board).length===3?tr("Flop","Флоп"):tr("Preflop","Префлоп");
- const palette=["#5b9de9","#e7a26b","#54c5a1","#b39aef","#dbce7d","#e98eb0","#81bcd4","#e88b79","#99b384"];
+ const palette=["#72f3cc","#82afff","#f1b577","#b39aef","#dbce7d","#e98eb0","#81bcd4","#e88b79","#99b384"];
  const title=(i:number)=>cn(i)+(exactHand(ranges[i]??"").length?" · "+exactHand(ranges[i]).map(c=>c[0]+symbols[c[1]]).join(" "):"");
  function pin(kind:string,name:string){
    const key=kind+":"+name,selected=new Set(highlight.split("|").filter(Boolean));
@@ -239,7 +242,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
  <i style={{width:fmt(x.percent,2)+"%"}}/><span>{kind==="made"&&x.name==="trips"?tr("Three of a kind","Сет / трипс"):n(x.name)}</span><small>{fmt(x.weight,1)}</small><b>{fmt(x.percent,1)}%</b></button>;
  const group=(title:string,rows:Cat[]|undefined,kind:string)=><div className="rl-stat-group"><h4>{title}<span>{tr("Combos · %","Комб. · %")}</span></h4>{rows?.length?[...rows].sort((a,b)=>categoryRank(a.name)-categoryRank(b.name)).map(x=>category(x,kind)):<small className="rl-muted">—</small>}</div>;
  return <section ref={workspace} className="rl-workspace" data-filtered={!!locked} data-preflop={!board} data-range-lab="ux-refinement" role="dialog" aria-modal="true" aria-label="Range Lab">
-  <header className="rl-header"><div className="rl-heading"><strong>Range Lab</strong>{context&&<button className="rl-plain rl-snapshot-button" onClick={()=>setSnapshotOpen(!snapshotOpen)}>{tr("Replay","Реплеер")} · {ru?actionRu[context.street]??context.street:context.street} · {tr("Pot","Банк")} {context.pot} ▾</button>}</div>
+  <header className="rl-header"><div className="rl-heading"><i className="fa-signet" aria-hidden="true"/><strong>Range Lab</strong>{context&&<button className="rl-plain rl-snapshot-button" onClick={()=>setSnapshotOpen(!snapshotOpen)}>{tr("Replay","Реплеер")} · {ru?actionRu[context.street]??context.street:context.street} · {tr("Pot","Банк")} {context.pot} ▾</button>}</div>
    <div className="rl-header-actions"><button className="btn rl-reset" onClick={resetWorkspace}>{tr("Reset all","Сбросить всё")}</button>{undoReset&&<button className="btn" onClick={restoreWorkspace}>{tr("Undo reset","Отменить сброс")}</button>}<RangeLibrary ru={ru} player={cn(active)} color={palette[active]} text={ranges[active]}
      onLoad={text=>{
        if(currentKey.current!==key||generation.current!==epoch)return false;
@@ -255,7 +258,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
   </div>
   <div className="rl-columns">
    <section className="rl-editor">
-    <div className="rl-panel-heading"><h3><i className="rl-player-mark" style={{background:palette[active]}}/>{tr("Starting range","Диапазон")} <strong>{cn(active)}</strong></h3>
+    <div className="rl-panel-heading"><h3><i className="rl-player-mark" style={{background:palette[active]}}/>{locked?tr("Continuation","Продолжение"):tr("Starting range","Диапазон")} <strong>{cn(active)}</strong></h3>
     <div className="rl-history" hidden={!!locked}>{[false,true].map(redo=>{
       const label=redo?tr("Redo","Повторить")+" (Ctrl+Y)":tr("Undo","Отменить")+" (Ctrl+Z)";
       return <button key={label} aria-label={label} title={label} disabled={!!locked||!(redo?edits[active].future:edits[active].past).length} onClick={()=>step(redo)}>{redo?<Redo2 size={16}/>:<Undo2 size={16}/>}</button>
@@ -265,10 +268,10 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
     <button className="btn" disabled={!source} onClick={()=>paint(classes.filter(x=>x.length===2),mode==="paint"?brush/100:0)}>{tr("Pairs","Пары")}</button><button className="btn" disabled={!source} onClick={()=>paint(classes.filter(x=>x.endsWith("s")),mode==="paint"?brush/100:0)} title={tr("Suited","Одномастные")}>s</button><button className="btn" disabled={!source} onClick={()=>paint(classes.filter(x=>x.endsWith("o")),mode==="paint"?brush/100:0)} title={tr("Offsuit","Разномастные")}>o</button><button className="btn" onClick={()=>assign(mode==="erase"?"":brush===100?"random":"random:"+brush)}>{tr("All","Все")}</button><button className="btn" onClick={()=>assign("")}>{tr("Clear","Сброс")}</button></div>
     {locked&&<div className="rl-locked">{tr("Filtered range","Диапазон продолжения")}<button className="btn" onClick={()=>rollback(0)}>{tr("Edit original","К исходному диапазону")}</button></div>}
     <div className="rl-controls rl-view"><button className="btn" aria-pressed={displayView==="weights"} onClick={()=>{setView("weights");setHighlight("");setHover("")}}>{tr("Weights","Веса")}</button><button className="btn" aria-pressed={displayView==="equity"} onClick={()=>{setView("equity");setHover("");setHighlight("")}}>Equity</button><button className="btn" aria-pressed={displayView==="category"} disabled={!highlight} title={tr("Pin a row in Board distribution","Закрепите строку в «Попадании в борд»")} onClick={()=>{setView("category");setHover("")}}>{tr("Category","Категория")}</button><button className="btn rl-suits" onClick={()=>{setSelected(selected);setInspector(true)}}>{tr("Suits","Масти")} · {selected}</button>{displayView==="equity"&&<span className="rl-legend">0 <i/>100%</span>}{displayView==="category"&&effectiveHighlight&&<small className="rl-active-category">{n(effectiveHighlight.split(":")[1])}</small>}</div>
-    <div className="rl-matrix-wrap"><div className="rl-matrix" onPointerLeave={()=>setPeek("")} data-mode={displayView}>{classes.map(c=>{const cell=displayCells[c];const total=c.length===2?6:c.endsWith("s")?4:12;const hit=displayView==="category"&&hitWeight.has(c);const ce=classEquity[c];const share=cell?.available?(hitWeight.get(c)??0)/cell.available:0;
+    <div className="rl-matrix-wrap"><div className="rl-matrix" onPointerLeave={()=>setPeek("")} data-mode={displayView}>{classes.map((c,index)=>{const cell=displayCells[c];const total=c.length===2?6:c.endsWith("s")?4:12;const hit=displayView==="category"&&hitWeight.has(c);const ce=classEquity[c];const share=cell?.available?(hitWeight.get(c)??0)/cell.available:0;
       const v=displayView==="equity"?ce?.equity:displayView==="category"&&effectiveHighlight&&cell?.available?share:null;
       const state=!cell?.original?"none":!cell.available?"blocked":v==null?displayView==="equity"&&result?.method==="exact"?"incompatible":"pending":"value";
-      return <button key={c} aria-label={c} aria-pressed={!!cell?.original} data-highlight={hit?"yes":undefined} data-selected={preview===c} data-value-state={state} style={{"--weight":(cell?.original??0)/total,"--available":(cell?.available??0)/total,"--heat":v==null||displayView!=="equity"?undefined:`hsl(${v*120},60%,${27+v*11}%)`} as React.CSSProperties} title={displayView==="equity"?c+" · "+detail(ce):cell?c+" · "+fmt(cell.available)+"/"+fmt(cell.original)+" "+tr("available/source","доступно/исходный"):c}
+      return <button key={c} {...handGrid(index)} onFocus={()=>{handGrid(index).onFocus();setPeek(c)}} onBlur={()=>setPeek("")} aria-label={c} aria-pressed={!!cell?.original} data-highlight={hit?"yes":undefined} data-selected={preview===c} data-value-state={state} style={{"--weight":(cell?.original??0)/total,"--available":(cell?.available??0)/total,"--heat":v==null||displayView!=="equity"?undefined:`hsl(${v*120},60%,${27+v*11}%)`} as React.CSSProperties} title={displayView==="equity"?c+" · "+detail(ce):cell?c+" · "+fmt(cell.available)+"/"+fmt(cell.original)+" "+tr("available/source","доступно/исходный"):c}
       onPointerDown={e=>{if(e.button===0)startStroke(c)}}
       onPointerEnter={e=>{setPeek(c);const b=drag.current;if(!b||!(e.buttons&1)||b.classes.has(c))return;
         b.classes.add(c);setSelected(c);b.changed=paint([...b.classes],b.value,b.combos,b.changed)||b.changed}}
@@ -284,6 +287,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
     <div className="rl-controls rl-top" hidden={!!locked}><label>{tr("Top","Топ")} <input type="range" min={0} max={100} step={.5} value={percent} onChange={e=>setPercent(+e.target.value)} aria-label={tr("Top percentage slider","Слайдер топ %")}/></label><input aria-label={tr("Top percentage","Топ %")} type="number" min={0} max={100} value={percent} onChange={e=>setPercent(Math.max(0,Math.min(100,+e.target.value)))}/>%<select aria-label={tr("Ranking criterion","Критерий ранжирования")} value={criterion} onChange={e=>setCriterion(e.target.value)}><option value="chen">Chen</option><option value="random">{tr("vs random","vs случайной")}</option><option value="opponent">{tr("vs player","vs диапазона")}</option></select>{criterion==="opponent"&&<select value={rankOpponent===active?ranges.findIndex((_,i)=>i!==active):rankOpponent} onChange={e=>setRankOpponent(+e.target.value)}>{ranges.map((_,i)=>i===active?null:<option key={i} value={i}>{cn(i)}</option>)}</select>}<button className="btn" disabled={rankBusy} title={tr("Ranking, not strategy","Ранжирование, не стратегия")} onClick={()=>void setTop()}>{tr("Apply","Применить")}</button><button className="btn" onClick={()=>{textEditing.current=false;setTextOpen(true)}}>{tr("Range text","Текст")}</button></div>
     <div className="rl-caption">{displayView==="category"?tr("Cell % = share of this class matching the category · Click for suits","% в ячейке — доля класса в категории · Клик — масти"):displayView==="equity"?tr("Conditional equity · × blocked or incompatible · — no sample","Equity класса · × блок или несовместимость · — нет выборки"):tr("Available weight / class · Hatched = blocked · Right-click for suits","Вес от класса · Штриховка — блокеры · ПКМ — масти")}</div>
    </section>
+   {!board&&<RangeComposition cells={dist?.classes} name={cn(active)}/>}
    <section className="rl-detail" hidden={!board}>
     <div className="rl-panel-heading"><h3>{board?tr("Board distribution","Попадание в борд"):tr("Hand vs range","Рука против диапазона")}</h3><span>{cn(active)}</span></div>
     <div className="rl-tabs" hidden={!board}><button className="btn" aria-pressed={statsTab==="main"} onClick={()=>setStatsTab("main")}>{tr("Made & draws","Руки и дро")}</button><button className="btn" aria-pressed={statsTab==="detail"} onClick={()=>setStatsTab("detail")}>{tr("Details","Подробности")}</button></div>
@@ -299,7 +303,7 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
       {canAppend&&<button className="btn primary rl-apply-filter" disabled={!highlight||!list.length} onClick={applyStep}>{tr("Filter","Фильтр")} · {currentStreet}</button>}
     </div>}
     {line&&<div className="rl-line" role="status">
-      <b>{cn(line.player)}</b>
+      <b>{cn(line.player)} · {fmt(line.steps[0]?.base??0,1)} → {fmt(line.steps.at(-1)?.mass??0,1)}</b>
       {live?<button className="btn rl-toggle-filter" aria-pressed={line.enabled} onClick={()=>{setLine({...line,enabled:!line.enabled});clearPick()}}>
        {line.enabled?tr("Filter on","Фильтр вкл."):tr("Filter off","Фильтр выкл.")}</button>:
        <span>{tr("Filter paused · cards or ranges changed","Фильтр приостановлен · изменены карты или диапазоны")}</span>}
@@ -308,10 +312,10 @@ export function RangeLab({context,close,initialRanges,replayDraft,onReplayDraft,
     </div>}
    </section>
    <section className="rl-equity" data-equity-method={result?.method} data-equity-iterations={result?.iterations} data-equity-preview={eq?.preview===true}>
-     <div className="rl-panel-heading"><h3>Equity · {currentStreet}</h3><button className="btn" aria-label={tr("Calculation settings","Настройки расчёта")} onClick={()=>setAdvanced(true)}>⚙</button></div>
+     <div className="rl-panel-heading"><h3>{tr("Equity","Эквити")} · {currentStreet}</h3><button className="btn" aria-label={tr("Calculation settings","Настройки расчёта")} onClick={()=>setAdvanced(true)}><Settings2 size={15}/></button></div>
      <div className="rl-eq-status" title={tr("Approximate results: 95% conservative margin per player","Приближение: 95% консервативная граница на игрока")}>{busy?<span className="rl-live" role="status">{result?.method==="Monte Carlo"?tr("MC · refining","MC · уточнение")+ (result.bound95!=null?" · ±"+fmt(result.bound95*100)+" pp":""):tr("Calculating…","Расчёт…")}</span>:result?<span className="rl-live">{result.method==="exact"?tr("Exact","Точно"):eq?.preview?tr("MC preview","MC · предварительно"):tr("Monte Carlo","Monte Carlo")}{result.bound95!=null&&" · ±"+fmt(result.bound95*100)+" pp"}</span>:<small>{validInput?tr("Waiting for calculation","Ожидание расчёта"):ranges.some(s=>!s.trim())?tr("Missing range","Нужен диапазон")+" · "+ranges.map((s,i)=>s.trim()?"":cn(i)).filter(Boolean).join(", "):tr("Check sample size","Проверьте размер выборки")}</small>}</div>
      {eq?.key===equityKey&&eq.error&&<p role="alert">{local(eq.error,ru)}</p>}
-     {result&&<><div className="rl-eq-bar">{result.players.map((p,i)=><span key={i} style={{width:p.equity*100+"%",background:palette[i]}} title={title(i)+": "+fmt(p.equity*100)+"%"}/>)}</div><div className="rl-eq-players">{result.players.map((p,i)=><button className="rl-eq-row" key={i} aria-pressed={active===i} onClick={()=>{setActive(i);setView("equity");setHover("");setHighlight("")}} title={tr("Show equity matrix","Показать карту equity")}><span className="rl-eq-name"><i style={{background:palette[i]}}/>{cn(i)}</span><strong>{fmt(p.equity*100)}%</strong><span className="rl-wtl"><span title={tr("Win %","Победа, %")}>{tr("Win","Поб.")} <b>{fmt(p.win*100,1)}</b></span><span title={tr("Tie %","Делёж, %")}>{tr("Tie","Дел.")} <b>{fmt(p.tie*100,1)}</b></span><span title={tr("Loss %","Проигрыш, %")}>{tr("Loss","Проигр.")} <b>{fmt(p.loss*100,1)}</b></span></span></button>)}</div></>}
+     {result&&<><div className="rl-eq-bar">{result.players.map((p,i)=><span key={i} style={{width:p.equity*100+"%",background:palette[i]}} title={title(i)+": "+fmt(p.equity*100)+"%"}/>)}</div><div className="rl-eq-players">{result.players.map((p,i)=><button className="rl-eq-row" key={i} aria-pressed={active===i} onClick={()=>{setActive(i);setView("equity");setHover("");setHighlight("")}} title={tr("Show equity matrix","Показать карту equity")}><span className="rl-eq-name"><i style={{background:palette[i]}}/>{cn(i)}</span><strong style={{color:palette[i]}}>{fmt(p.equity*100)}%</strong><span className="rl-wtl"><span title={tr("Win %","Победа, %")}>{tr("Win","Поб.")} <b>{fmt(p.win*100,1)}</b></span><span title={tr("Tie %","Делёж, %")}>{tr("Tie","Дел.")} <b>{fmt(p.tie*100,1)}</b></span><span title={tr("Loss %","Проигрыш, %")}>{tr("Loss","Проигр.")} <b>{fmt(p.loss*100,1)}</b></span></span></button>)}</div></>}
      <div className="rl-eq-actions"><label className="rl-auto"><input type="checkbox" checked={auto} onChange={e=>setAuto(e.target.checked)}/>{tr("Auto","Авто")}</label><button className="btn primary" disabled={!validInput||!desktop} onClick={()=>void run()}>{!result?tr("Calculate","Рассчитать"):tr("Refine","Уточнить")}</button>{busy&&<button className="btn" onClick={stop}>{tr("Cancel","Отмена")}</button>}</div>
      {ranges.length<=3&&<div className="rl-preview">
        <div className="rl-preview-title"><strong>{preview}</strong>

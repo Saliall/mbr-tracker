@@ -1,0 +1,90 @@
+/* Shared instrument chrome. Keep semantic hand, suit and strategy colors. */
+body :is(.rl-workspace,.sl-workspace,.ut-root,dialog.study-layer){font-family:var(--wb-type);background:var(--wb-canvas);color:var(--wb-text);accent-color:var(--fa-key)}
+body :is(.rl-workspace,.sl-workspace,.ut-root) :is(.rl-header,.sl-header,.ut-header){
+ background:#0b0e10;border-color:var(--wb-rule);padding-inline:clamp(12px,1vw,22px)
+}
+body :is(.rl-workspace,.sl-workspace,.ut-root) .fa-signet{width:26px;height:28px;flex-shrink:0}
+body :is(.rl-workspace,.sl-workspace,.ut-root) :is(.btn,input,select,textarea,summary){border-radius:5px;font-weight:470}
+body :is(.rl-workspace,.sl-workspace,.ut-root) :is(select,input:not([type=range]),textarea){border-color:var(--wb-divider);color:var(--wb-text);background:#0b0e11}
+body :is(.rl-workspace,.sl-workspace,.ut-root) .btn:not(.primary):not([aria-pressed=true]):enabled{background:#191d21;border:1px solid #333a40;color:#d7dcdf}
+body :is(.rl-workspace,.sl-workspace,.ut-root) .btn:not(.primary):enabled:hover{background:#232a2f;border-color:#53615f;color:white}
+body :is(.rl-workspace,.sl-workspace,.ut-root) .btn[aria-pressed=true]:enabled{background:#153a31;border-color:#3a7768;color:#a6fce3}
+body :is(.rl-workspace,.sl-workspace,.ut-root) .btn.primary:enabled{color:#061814;background:var(--fa-key);border-color:#9bf6dc}
+body :is(.rl-workspace,.sl-workspace,.ut-root) .btn.primary:enabled:hover{background:#a4fbe4}
+body :is(.rl-workspace,.sl-workspace,.ut-root) :is(.rl-popover,.rl-lib-box,.sl-popover,.sl-popup,.sl-menu,.ut-dialog){
+ background:var(--wb-surface);border:1px solid var(--wb-divider);border-radius:10px;box-shadow:var(--wb-popover-shadow)}
+body :is(.rl-workspace,.sl-workspace,.ut-root) :is(.rl-panel-heading,.sl-pane-head,.rl-heading,.ut-header) strong{font-weight:620;letter-spacing:-.03em}
+body .rl-workspace :is(.rl-editor,.rl-detail,.rl-equity,.fa-composition){padding:clamp(9px,.87vw,19px);gap:clamp(6px,.73vh,10px)}
+body .rl-workspace .rl-board{background:#101316;gap:clamp(18px,2.7vw,72px);padding-inline:clamp(14px,1.25vw,24px)}
+body .rl-workspace .rl-cardgroup-label{color:var(--wb-secondary);letter-spacing:-.01em}
+body .rl-workspace .rl-cardstrip{gap:4px}
+body .rl-workspace .rl-slot{background:#14191c;border:1px dashed #465050;color:#98aba8}
+body .rl-workspace :is(.rl-heading,.rl-header-actions){gap:9px}
+body .rl-workspace .rl-player .btn i{border-radius:50%;width:7px;height:7px}
+body .rl-workspace .rl-card{letter-spacing:-.04em;border:0;background:#f0f3f5;box-shadow:inset 0 -2px #cbd1d7}
+body .rl-workspace .rl-panel-heading{border-color:var(--wb-rule);padding-bottom:7px;color:var(--wb-muted)}
+body .rl-workspace .rl-panel-heading h3{color:var(--wb-text);letter-spacing:-.02em}
+body .rl-workspace .rl-panel-heading strong,body .rl-workspace .rl-totals b{color:var(--fa-key)}
+body .rl-workspace .rl-matrix{gap:2px;height:100%;width:100%;max-width:126cqh;max-height:100cqw}
+body .rl-workspace .rl-matrix button{border:0;border-radius:3px;font-weight:520}
+body .rl-workspace .rl-matrix[data-mode=weights] button,
+body .rl-workspace .rl-matrix button[aria-pressed=false]{background:#1a2024;color:#acb5bb}
+body .rl-workspace .rl-matrix button[aria-pressed=false]:nth-child(14n+1){background:#2b3237;color:#edf1f1}
+body .rl-workspace .rl-matrix button[aria-pressed=true]{color:white}
+body .rl-workspace .rl-matrix button[data-selected=true]{outline:1.5px solid white;outline-offset:-1.5px}
+body .rl-workspace .rl-matrix button:hover{outline:2px solid var(--fa-key);outline-offset:-2px}
+body .rl-workspace .rl-key-fill{background:#226f5f}
+body .rl-workspace .rl-category{border:0;border-bottom:1px solid #242a2d;min-height:clamp(25px,3.8vh,44px);color:var(--wb-text);font-size:clamp(12px,.93vw,16px);background:#111518;isolation:isolate}
+body .rl-workspace .rl-category i{background:var(--fa-key);top:auto;bottom:0;height:2px;border-radius:2px}
+body .rl-workspace .rl-category.rl-draw i{background:var(--fa-blue)}
+body .rl-workspace .rl-category:is(:hover,[aria-pressed=true]){background:#18352f;box-shadow:inset 2px 0 var(--fa-key)}
+body .rl-workspace .rl-category small{color:#a6b1b8}
+body .rl-workspace .rl-category strong{font-weight:550}
+body .rl-workspace .rl-stat-group h4{color:#bbc6ca;margin:8px 0}
+body .rl-workspace .rl-line{background:#142a25;color:#a5f3d9;border:1px solid #326254;border-radius:6px;padding:6px}
+body .rl-workspace .rl-eq-bar{height:7px;border-radius:6px;overflow:hidden}
+body .rl-workspace .rl-eq-row{background:#14181b;border:1px solid var(--wb-rule);border-radius:6px;color:#e3e7ec}
+body .rl-workspace .rl-eq-row:is(:hover,[aria-pressed=true]){border-color:#435654;background:#192222}
+body .rl-workspace .rl-eq-row strong{font-size:clamp(20px,1.9vw,36px);font-weight:565;letter-spacing:-.035em}
+body .rl-workspace :is(.rl-wtl,.rl-eq-status,.rl-eq-guide,.rl-totals,.rl-caption,.rl-muted,.rl-preview-label){color:var(--wb-muted);border-color:var(--wb-rule)}
+body .rl-workspace :is(.rl-preview,.rl-top,.rl-eq-actions){border-color:var(--wb-rule);background:none}
+body .rl-workspace .rl-mini-grid>div:not(.blocked,.match){background:#202529;color:#d7dddf;padding:4px}
+body .rl-workspace .rl-mini-grid>.empty{display:flex;flex-direction:row;align-items:center;text-align:left;min-height:0;gap:3px}
+body .rl-workspace .rl-mini-grid>.empty>span:last-child{margin-inline:0 0;margin-left:auto}
+body .rl-workspace .rl-preview-title strong{color:var(--wb-text);font-size:18px}
+body .rl-workspace .rl-plain{color:var(--fa-key)}
+.fa-composition{display:flex;flex-direction:column;min-width:0;overflow:auto;background:var(--wb-surface)}
+.fa-composition .rl-tabs{margin-top:5px}
+.fa-weight{display:flex;align-items:baseline;color:var(--wb-muted);gap:6px;font-size:12px;padding:8px 0 2px}
+.fa-weight b{color:var(--wb-text);font-size:clamp(26px,2.2vw,40px);font-weight:550;letter-spacing:-.05em}
+.fa-weight span,.fa-family span,.fa-highcards small{margin-left:auto;color:var(--wb-muted);font-size:12px}
+.fa-family,.fa-highcards{display:flex;align-items:center;gap:8px;padding:6px 1px;color:var(--wb-secondary);font-size:clamp(12px,.94vw,16px)}
+.fa-family b{color:white;font-weight:515;min-width:58px;text-align:right}
+.fa-family i{width:7px;height:7px;border-radius:50%}
+.fa-highcards{margin-top:12px;border-top:1px solid var(--wb-rule);padding-top:16px}
+.fa-stackbar{display:flex;height:7px;background:var(--wb-rule);border-radius:3px;overflow:hidden;margin-bottom:8px;flex-shrink:0}
+.fa-stackbar i:first-child,.fa-family i[data-family="0"]{background:var(--fa-key)}
+.fa-stackbar i:nth-child(2),.fa-family i[data-family="1"]{background:var(--fa-blue)}
+.fa-stackbar i:last-child,.fa-family i[data-family="2"]{background:#bd9ce9}
+.fa-histogram{display:flex;gap:5px;flex:1;min-height:98px;max-height:30vh}
+.fa-histogram>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:6px}
+.fa-histogram span{width:77%;background:#1c2226;flex:1;position:relative;border-radius:3px;overflow:hidden}
+.fa-histogram small{font-size:10px}
+.fa-histogram i{position:absolute;inset:auto 0 0;background:#39997e;border-top:1px solid var(--fa-key)}
+.fa-histogram div:hover i{background:var(--fa-key)}
+.fa-histogram b{font-size:12px;font-weight:500}
+.fa-composition p{color:var(--wb-muted);font-size:12px;line-height:1.5;padding-top:15px;max-width:38ch}
+@media(min-width:1120px){
+ body .rl-workspace[data-preflop=true]:not(:has(.rl-lib-box)) .rl-columns{grid-template-columns: minmax(448px,1.48fr) minmax(320px,1fr) minmax(252px,.78fr)}
+ body .rl-workspace[data-preflop=true] .rl-matrix{width:100%;height:100%}
+}
+@media(max-width:1119px){.fa-composition{display:none}}
+body .rl-workspace:has(.rl-lib-box) .fa-composition{display:none}
+@media(max-height:800px){
+ body .rl-workspace :is(.rl-editor,.rl-detail,.rl-equity,.fa-composition){padding:8px;gap:5px}
+ body .rl-workspace .rl-category{min-height:25px}
+}
+.fa-histogram small{height:16px;text-align:center;white-space:nowrap;letter-spacing:-.03em}
+body .rl-workspace .rl-locked{background:#12221f;color:#ade1cf;border-color:#26473d;padding-inline:8px}
+body .rl-workspace .rl-combos>div:not(.rl-blocked,.rl-row-match){background:#191d21}
+body .rl-workspace .rl-controls .rl-presets{gap:3px}
