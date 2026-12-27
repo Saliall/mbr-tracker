@@ -39,6 +39,7 @@ def fixture_download(release,path,emit,*,cancelled,channel):
 
 original=u.download
 u.check=fixture_check
+u.check_test_channel=lambda current: fixture_check(current,channel="test")
 u.download=fixture_download
 oldmain=desktop.main
 

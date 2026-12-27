@@ -4,8 +4,9 @@ import {call, desktop, engine} from "./data";
 import {useLanguage} from "./i18n";
 import {pollUpdateStatus} from "./updateStatus";
 
+type NetworkDiagnostic={kind:string;phase:string;http_status?:number;limit?:number;remaining?:number;reset_utc?:number;retry_after_seconds?:number;errno?:number;winerror?:number;verify_code?:number;manifest_failure?:NetworkDiagnostic};
 type UpdateState={current:string;channel:string;enabled:boolean;available?:string;notes?:string;
-  state:string;error?:string;received:number;total:number;rollback?:string;last?:string};
+  state:string;error?:string;diagnostic?:NetworkDiagnostic;received:number;total:number;rollback?:string;last?:string};
 
 export default function UpdateSettings(){
   const ru=useLanguage()==="ru";
@@ -47,6 +48,12 @@ export default function UpdateSettings(){
     not_ready:l("Download and verify the update first.","Сначала скачайте обновление и дождитесь проверки."),
     disabled:l("Updates require the packaged Windows EXE.","Обновления доступны в собранном Windows EXE."),
   };
+  function diagnosis(d:NetworkDiagnostic):string {
+    const kinds:Record<string,string>={rate_limit:l("GitHub API rate limit reached","Исчерпан лимит запросов GitHub API"),dns:l("DNS name resolution failed","Ошибка DNS"),tls_certificate:l("TLS certificate verification failed","Сертификат TLS не прошёл проверку"),tls:l("TLS connection failed","Ошибка TLS-соединения"),timeout:l("Connection or response timed out","Истекло время ожидания соединения или ответа"),connection:l("Connection refused or interrupted","Соединение прервано или отклонено"),http_transport:l("HTTP response interrupted","HTTP-ответ прерван"),invalid_manifest:l("Invalid or outdated update manifest","Некорректный или устаревший файл обновлений"),http:l("HTTP request refused","Сервер отклонил HTTP-запрос")};
+    const phase=d.phase==="github_api"?"GitHub API":d.phase==="test_manifest"?"raw.githubusercontent.com":d.phase;
+    const items=[phase+": "+(kinds[d.kind]??d.kind),d.http_status!=null?"HTTP "+d.http_status:"",d.remaining!=null?l("Remaining","Осталось запросов")+": "+d.remaining+(d.limit!=null?"/"+d.limit:""):"",d.reset_utc!=null?l("Limit resets","Лимит сбросится")+": "+new Date(d.reset_utc*1000).toLocaleString():"",d.retry_after_seconds!=null?"Retry-After: "+d.retry_after_seconds+" s":"",d.errno!=null?"errno "+d.errno:"",d.winerror!=null?"WinError "+d.winerror:"",d.verify_code!=null?"TLS "+d.verify_code:""].filter(Boolean);
+    return items.join(" · ")+(d.manifest_failure?"\n"+diagnosis(d.manifest_failure):"");
+  }
   async function act(action:string){
     setFault("");
     try{
@@ -75,6 +82,7 @@ export default function UpdateSettings(){
       </div>}
       <p role="status">{fault?(errors[fault]??l("Update command failed.","Команда обновления не выполнена.")):status[state]??(
         value?.last==="restored"?l("The previous version was restored.","Предыдущая версия восстановлена."):"")}</p>
+      {value?.channel==="Test"&&state==="error"&&value.diagnostic&&<details open className="update-network-diagnostic"><summary>{l("Local failure details","Причина сетевого сбоя")}</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",userSelect:"text"}}>{diagnosis(value.diagnostic)}</pre><small>{l("Saved locally as update-network-diagnostic.json in your tracker profile. If necessary, download the verified EXE manually from GitHub Releases.","Сохранено локально в update-network-diagnostic.json в профиле трекера. При необходимости скачайте проверенный EXE вручную из GitHub Releases.")}</small></details>}
       {state==="downloading"&&!!value?.total&&<progress value={value.received} max={value.total} aria-label={l("Download progress","Прогресс скачивания")}/>}
       {value?.notes&&<details><summary>{l("What’s new","Что нового")}</summary><pre>{value.notes}</pre></details>}
       <div className="update-buttons">

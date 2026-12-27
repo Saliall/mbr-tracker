@@ -117,6 +117,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m tools.test3_native_windows_smoke dist/MBRTrackerTest.exe test3-evidence
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Actual published Test.2 · public network and real Test.3 upgrade
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install pywinauto
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force live-test2 | Out-Null
+          gh release download mbr-ui-test-v0.3.0-beta.1-test.2 --repo $env:GITHUB_REPOSITORY --pattern 'MBRTrackerTest.exe' --dir live-test2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m tools.windows_live_test2_update live-test2/MBRTrackerTest.exe live-network-evidence
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Determine predecessor version
         id: predecessor
         run: |
@@ -170,6 +182,7 @@ jobs:
             update-evidence/*.png
             test3-evidence/*.png
             test3-evidence/*.json
+            live-network-evidence/*.json
       - uses: actions/upload-artifact@v4
         with:
           name: MBRTrackerTest-Windows-x64
@@ -219,8 +232,10 @@ jobs:
           test "${#screenshots[@]}" -ge 6
           gh release create "$tag" release/MBRTrackerTest.exe release/MBRTrackerTest.exe.sha256 release/build-info.json "${screenshots[@]}" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --draft --prerelease --latest=false --title "MBR Tracker $version (Test)" --notes 'Opt-in test channel only. Stable Alpha update channel is unchanged. Windows packaged regression and isolated synthetic migration/update acceptance passed. Keep your existing executable for rollback and Backups of your local data.'
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
-      - name: Verify ordinary anonymous GitHub feed and complete download
+      - name: Verify published binary and publish canonical Test feed
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version=$(jq -er '.version' release/build-info.json)
@@ -228,18 +243,34 @@ jobs:
           expected=$(tr -d '[:space:]' < release/MBRTrackerTest.exe.sha256)
           size=$(stat -c '%s' release/MBRTrackerTest.exe)
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/MBRTrackerTest.exe"
-          # Public release list can lag successful publication. Retry the
-          # actual unauthenticated feed; never replace the immutable tag.
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > released.json
+          jq -e --arg digest "sha256:$expected" --arg url "$url" --argjson size "$size" '.draft==false and .prerelease==true and any(.assets[]; .name=="MBRTrackerTest.exe" and .digest==$digest and .browser_download_url==$url and .size==$size and .state=="uploaded")' released.json
+          curl --fail --silent --show-error --location --retry 3 "$url" -o anonymous-download.exe
+          echo "$expected  anonymous-download.exe" | sha256sum --check
+          # The manifest is updated only after the immutable asset is public
+          # and verified. Raw GitHub does not consume anonymous REST quota.
+          branch=development/test-channel
+          path=docs/test-channel/update-feed.json
+          jq -n --arg version "$version" --argjson size "$size" --arg sha256 "$expected" --arg source "$GITHUB_SHA" '{schema:1,channel:"test",version:$version,size:$size,sha256:$sha256,source_sha:$source}' > manifest.json
+          old=$(gh api "repos/$GITHUB_REPOSITORY/contents/$path?ref=$branch" --jq .sha 2>/dev/null || true)
+          encoded=$(base64 -w0 manifest.json)
+          jq -n --arg branch "$branch" --arg content "$encoded" --arg old "$old" '{message:"Publish verified Test update feed [skip ci]",branch:$branch,content:$content}+ (if $old=="" then {} else {sha:$old} end)' > manifest-request.json
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/$path" --input manifest-request.json >/dev/null
           ready=0
           for attempt in 1 2 3 4 5 6 7 8; do
-            if curl --retry 4 --retry-all-errors --fail --silent --show-error --location "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100" -o public-feed.json && jq -e --arg tag "$tag" --arg digest "sha256:$expected" --arg url "$url" --argjson size "$size" 'any(.[]; .tag_name==$tag and .draft==false and .prerelease==true and any(.assets[]; .name=="MBRTrackerTest.exe" and .digest==$digest and .browser_download_url==$url and .size==$size and .state=="uploaded"))' public-feed.json; then
+            if curl --fail --silent --show-error -H 'Cache-Control: no-cache' "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$branch/$path" -o public-manifest.json && cmp -s public-manifest.json manifest.json; then
               ready=1
               break
             fi
-            echo "Public feed not propagated (attempt $attempt); waiting 20 seconds."
             sleep 20
           done
           test "$ready" = 1
-          curl --fail --silent --show-error --location --retry 3 "$url" -o anonymous-download.exe
-          echo "$expected  anonymous-download.exe" | sha256sum --check
-          echo "Anonymous feed and executable verified: $url"
+          echo "Anonymous canonical raw feed and binary verified: $url"
+          # The legacy REST feed is separately observed, not a dependency of
+          # new clients. Rate-limit response is a diagnostic, never 'current'.
+          code=$(curl --silent --show-error --max-time 25 -D api-headers.txt -o public-feed.json -w '%{http_code}' "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100" || true)
+          echo "Legacy unauthenticated API HTTP $code"
+          grep -iE '^(x-ratelimit-|retry-after:)' api-headers.txt || true
+          if [[ "$code" == "200" ]]; then
+            jq -e --arg tag "$tag" 'any(.[]; .tag_name==$tag and .draft==false and .prerelease==true)' public-feed.json || echo "Legacy API listing propagation pending"
+          fi

@@ -20,7 +20,7 @@ class TestStartupCheck(unittest.TestCase):
                 entered.set()
                 if not finish.wait(3): raise RuntimeError('test blocked')
                 return release
-            with patch('ui_updates.check',side_effect=check) as api:
+            with patch('ui_updates.check_test_channel',side_effect=check) as api:
                 controller.check()
                 self.assertTrue(entered.wait(2))
                 self.assertFalse(controller.check_if_idle())
@@ -38,7 +38,7 @@ class TestStartupCheck(unittest.TestCase):
             exe=Path(tmp)/'MBRTrackerTest.exe'
             exe.write_bytes(b'MZ')
             controller=Controller('0.3.0-beta.1-test.2',exe)
-            with patch('ui_updates.check',return_value=None) as api:
+            with patch('ui_updates.check_test_channel',return_value=None) as api:
                 self.assertTrue(controller.check_if_idle())
                 for _ in range(100):
                     if controller.snapshot()['state']=='current': break

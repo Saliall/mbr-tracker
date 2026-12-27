@@ -17,7 +17,7 @@ import final_tables
 import database_manager as databases
 from task_lane import Lane, Rejected
 
-UI_VERSION = '0.3.0-beta.1-test.3'
+UI_VERSION = '0.3.0-beta.1-test.4'
 # Keep in step with app.py VERSION; the Qt build is not a release target.
 ENGINE_VERSION = '0.1.0-alpha.2.1'
 COMMANDS = ('status', 'report', 'import', 'replay', 'check', 'explore', 'database', 'night_candidates', 'night_context', 'night_table', 'night_model', 'night_range', 'night_equity', 'night_analyze', 'night_activity', 'night_stat_detail', 'night_review', 'night_bulk', 'night_bulk_page', 'night_bulk_list', 'leak', 'range_lab', 'range_lab_equity', 'range_lab_rank', 'range_library', 'strategy_lab')
@@ -304,7 +304,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
             return 3
     elif update_token:
         return 3
-    updater_ui = Controller(UI_VERSION, executable)
+    updater_ui = Controller(UI_VERSION, executable, store.db_path().with_name("update-network-diagnostic.json") if "-test." in UI_VERSION else None)
     if executable and not probation:
         try:
             prune(area_for(executable))

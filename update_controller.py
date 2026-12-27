@@ -2,13 +2,14 @@
 from pathlib import Path
 import threading
 import shutil
+from datetime import datetime, timezone
 
 import ui_install as install
 import ui_updates as updates
 
 
 class Controller:
-    def __init__(self,current,exe=None):
+    def __init__(self,current,exe=None,diagnostic_path=None):
         self.current=current
         self.channel=updates.channel_for(current)
         self.exe=Path(exe).absolute() if exe else None
@@ -19,6 +20,8 @@ class Controller:
         self.downloaded=None
         self.status="idle"
         self.error=""
+        self.diagnostic=None
+        self.diagnostic_path=Path(diagnostic_path) if diagnostic_path else None
         self.progress={"received":0,"total":0}
 
     def snapshot(self):
@@ -29,7 +32,7 @@ class Controller:
                     "enabled":self.exe is not None and self.channel is not None,
                     "available":self.release.version if self.release else None,
                     "notes":self.release.notes if self.release else "",
-                    "state":self.status,"error":self.error,**self.progress,
+                    "state":self.status,"error":self.error,"diagnostic":self.diagnostic,**self.progress,
                     "rollback":backup.get("version") if self.channel and updates.key(backup.get("version"),self.channel) else None,
                     "last":result.get("state")}
 
@@ -43,6 +46,7 @@ class Controller:
                 raise updates.UpdateError("busy")
             self.status=status
             self.error=""
+            self.diagnostic=None
 
         def run():
             try:
@@ -51,6 +55,13 @@ class Controller:
                 with self._lock:
                     self.status="error"
                     self.error=str(exc) if isinstance(exc,updates.UpdateError) else "permission"
+                    if self.channel=="test":
+                        self.diagnostic=getattr(exc,"detail",None) or {"phase":status,"kind":self.error}
+                        if self.diagnostic_path:
+                            try:
+                                install.write_json(self.diagnostic_path,{"utc":datetime.now(timezone.utc).isoformat(),"version":self.current,"error":self.error,**self.diagnostic})
+                            except OSError:
+                                pass
         threading.Thread(target=run,name="mbr-update",daemon=True).start()
 
     def check_if_idle(self):
@@ -65,7 +76,7 @@ class Controller:
     def check(self):
         def run():
             try:
-                release=updates.check(self.current,channel=self.channel)
+                release=updates.check_test_channel(self.current) if self.channel=="test" else updates.check(self.current,channel=self.channel)
             except Exception:
                 with self._lock:
                     self.release=self.downloaded=None

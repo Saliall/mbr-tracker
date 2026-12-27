@@ -7,7 +7,10 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
+import ssl
 import tempfile
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
@@ -16,6 +19,7 @@ EXE = "MBRTrackerUI.exe"
 PREFIX = "mbr-ui-v"
 FEED = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 TEST_FEED = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
+TEST_MANIFEST = f"https://raw.githubusercontent.com/{REPO}/development/test-channel/docs/test-channel/update-feed.json"
 MAX_ASSET = 600 * 1024**2
 HOSTS = {"api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
 CHANNELS = {"alpha": re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)(?:\.([1-9][0-9]*))?"),
@@ -25,6 +29,9 @@ RELEASE_NAMES = {"alpha": (PREFIX, EXE), "test": ("mbr-ui-test-v", "MBRTrackerTe
 
 class UpdateError(RuntimeError):
     """Stable error code, rendered in the caller's language."""
+    def __init__(self,code,detail=None):
+        super().__init__(code)
+        self.detail=detail
 
 
 @dataclass(frozen=True)
@@ -111,13 +118,49 @@ class StrictRedirect(HTTPRedirectHandler):
 
 def open_https(url):
     # Metadata cannot be redirected from the GitHub API to a different source.
-    metadata=url in (FEED,TEST_FEED)
-    hosts={"api.github.com"} if metadata else HOSTS-{"api.github.com"}
+    metadata=url in (FEED,TEST_FEED,TEST_MANIFEST)
+    hosts={"raw.githubusercontent.com"} if url==TEST_MANIFEST else {"api.github.com"} if metadata else HOSTS-{"api.github.com"}
     if not trusted_url(url,hosts):
         raise UpdateError("source")
     headers={"User-Agent":"MBRTrackerUI-Alpha-Updater",
              "Accept":"application/vnd.github+json" if metadata else "application/octet-stream"}
-    return build_opener(StrictRedirect(hosts)).open(Request(url,headers=headers),timeout=10)
+    if url==TEST_MANIFEST:
+        headers["Accept"]="application/json"
+        headers["Cache-Control"]="no-cache"
+    return build_opener(StrictRedirect(hosts)).open(Request(url,headers=headers),timeout=20 if url in (TEST_FEED,TEST_MANIFEST) else 10)
+
+
+def network_detail(error, phase):
+    """Only allowlisted status/errno fields; never log auth, proxy URLs or bodies."""
+    result={"phase":phase,"kind":"network"}
+    if isinstance(error,HTTPError):
+        result["http_status"]=error.code
+        headers=error.headers or {}
+        for name,keyname in (("X-RateLimit-Limit","limit"),("X-RateLimit-Remaining","remaining"),("X-RateLimit-Reset","reset_utc"),("Retry-After","retry_after_seconds")):
+            value=headers.get(name)
+            if isinstance(value,str) and value.isascii() and value.isdigit() and len(value)<=12:
+                result[keyname]=int(value)
+        result["kind"]="rate_limit" if error.code==429 or (error.code==403 and result.get("remaining")==0) else "http"
+        return result
+    reason=error.reason if isinstance(error,URLError) else error
+    if isinstance(reason,ssl.SSLCertVerificationError):
+        result["kind"]="tls_certificate"
+    elif isinstance(reason,ssl.SSLError):
+        result["kind"]="tls"
+    elif isinstance(reason,socket.gaierror):
+        result["kind"]="dns"
+    elif isinstance(reason,(TimeoutError,socket.timeout)):
+        result["kind"]="timeout"
+    elif isinstance(reason,ConnectionError):
+        result["kind"]="connection"
+    elif isinstance(reason,HTTPException):
+        result["kind"]="http_transport"
+    else:
+        result["kind"]="network"
+    for name in ("errno","winerror","verify_code"):
+        value=getattr(reason,name,None)
+        if type(value) is int:result[name]=value
+    return result
 
 
 def check(current, *, opener=open_https, channel="alpha"):
@@ -130,9 +173,40 @@ def check(current, *, opener=open_https, channel="alpha"):
         return select_release(json.loads(data),current,channel)
     except (OSError,HTTPException) as exc:
         # Even a public API can be offline, rate-limited, or become private.
-        raise UpdateError("network") from exc
+        raise UpdateError("network",network_detail(exc,"github_api") if channel=="test" else None) from exc
     except (ValueError, RecursionError) as exc:
         raise UpdateError("metadata") from exc
+
+
+def check_test_channel(current, *, opener=open_https):
+    """Canonical small Test feed. Never turn two failures into 'current'."""
+    try:
+        with opener(TEST_MANIFEST) as response:
+            data=response.read(32769)
+        if len(data)>32768:raise ValueError("manifest too large")
+        row=json.loads(data)
+        version=row.get("version")
+        digest=row.get("sha256")
+        size=row.get("size")
+        v,cv=key(version,"test"),key(current,"test")
+        if (row.get("schema")!=1 or row.get("channel")!="test" or not v or not cv
+            or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest)
+            or type(size) is not int or not 2<=size<=MAX_ASSET or v<cv):
+            raise ValueError("invalid or stale manifest")
+        if v==cv:return None
+        return Release(version,"Test channel / GitHub",size,digest,asset_url(version,"test"))
+    except (OSError,HTTPException) as exc:
+        failed=network_detail(exc,"test_manifest")
+    except (ValueError,TypeError,AttributeError,RecursionError,UpdateError):
+        failed={"phase":"test_manifest","kind":"invalid_manifest"}
+    # Public API is still independently usable if the manifest host fails.
+    # No authentication, TLS bypass or rate-limit retry loop.
+    try:
+        return check(current,opener=opener,channel="test")
+    except UpdateError as exc:
+        detail=dict(exc.detail or {"phase":"github_api","kind":"invalid_metadata"})
+        detail["manifest_failure"]=failed
+        raise UpdateError(str(exc),detail) from exc
 
 
 def file_digest(path):
@@ -182,7 +256,7 @@ def download(release, directory, emit=lambda event:None, *, opener=open_https, c
         return final
     except (OSError,HTTPException) as exc:
         import errno
-        raise UpdateError("space" if getattr(exc,"errno",None)==errno.ENOSPC else "download") from exc
+        raise UpdateError("space" if getattr(exc,"errno",None)==errno.ENOSPC else "download",network_detail(exc,"download") if channel=="test" else None) from exc
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
