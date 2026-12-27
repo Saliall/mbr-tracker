@@ -88,7 +88,7 @@ function DetailMatrix({matrix,pick,cache,onChoose,onHover,holding,delayed=false}
    <div className="profile-matrix-caption">{sampleMode(pick.stat)?<b>{fmt(d.known_hands)} / {fmt(d.seen)} {t("Hands")}</b>:<><b tabIndex={0} data-stat-tooltip={frequencyHelp(pick.stat,d.hits,d.opportunities)}>{rate(d.hits,d.opportunities)}</b><span>{d.opportunities>0&&d.opportunities<smallSample?t("Small sample"):""}</span></>}
     <span title={t("Unknown or showdown-only cards are excluded from the matrix. This is not an opponent range.")}>{fmt(d.known_hands)} / {fmt(d.seen)} {t("Known cards")}</span></div>
    <StatMatrix compact data={d} distribution={sampleMode(pick.stat)} onHand={onChoose} onHoverHand={onHover} selectedHand={holding} leakQuery={matrix}/>
-   {!sampleMode(pick.stat)&&<div className="profile-matrix-legend"><span>{t("Action frequency")}</span><span>0%</span><i/><span>100%</span><span className="profile-no-observation">∅ {t("No known sample")}</span></div>}
+   {!sampleMode(pick.stat)&&<div className="profile-matrix-legend"><span>{t("Action frequency")}</span><span>0%</span><i aria-hidden="true">{[0,25,50,75,100].map(n=><b key={n} style={{"--sample":n+"%"} as React.CSSProperties}/>)}</i><span>100%</span><span className="profile-no-observation">∅ {t("No known sample")}</span></div>}
    {!delayed&&<StrategyEntry key={JSON.stringify(matrix)} query={matrix}/>}
   </>}
  </div>;

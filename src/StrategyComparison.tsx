@@ -1,3 +1,4 @@
+import { MatrixFill } from "./MatrixFill";
 import {useEffect,useMemo,useState} from "react";
 import {useLanguage} from "./i18n";
 import {call} from "./data";
@@ -34,12 +35,11 @@ function Grid({cells,mode,hand,pick}:{cells:Record<string,Cell>;mode:"actual"|"t
    const n=mode==="actual"&&!matched?c.n:c.covered;
    const small=n>0&&n<smallSample;
    const value=v===null?(!c.n&&mode!=="target"?"∅":"—"):mode==="delta"?gap(v):v>0&&v<.005?"<1":Math.round(v*100)+"";
-   const hue=mode==="delta"?v!==null&&v<0?"206 145 79":"71 177 164":mode==="actual"?"76 139 223":"99 168 160";
-   const strength=v===null?0:(mode==="delta"?Math.min(1,Math.abs(v)*2):v)*.7+.12;
+   const color=mode==="delta"?(v!==null&&v<0?"#ae5727":"#137e71"):mode==="target"?"#17786f":undefined;
    return <button key={h} data-class={h} aria-pressed={h===hand} data-small={small} data-no-sample={!n}
-    style={{backgroundColor:"rgb("+hue+" / "+strength+")"}} onClick={()=>pick(h)}
+    data-unassigned={value==="—"} onClick={()=>pick(h)}
     title={h+" · "+c.hits+"/"+c.n+" · "+(ru?"Сопоставлено":"Matched")+" "+c.covered+" · "+fmt(c.target)}>
-    {h}<small>{value}</small></button>
+    {v!==null&&<MatrixFill parts={[{fraction:Math.abs(v),color}]}/>}{h}<small>{value}</small></button>
  })}</div>
 }
 
@@ -133,7 +133,7 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
     <div className="uc-pair">
      <div><div className="ut-row"><h3>{tr("Actual","Факт")} · %</h3><b>{comparable?fmt(all.covered?all.matchedHits/all.covered:null):fmt(all.actual)}</b></div>
       <Grid cells={calculated.cells} mode="actual" hand={hand} pick={pick}/></div>
-     <div><div className="ut-row"><h3>{diff?tr("Actual − target · pp","Факт − эталон · п. п."):tr("Reference","Эталон")+" · %"}</h3>
+     <div><div className="ut-row"><h3>{diff?tr("Actual − target · pp","Чаще (+) / реже (−) · п. п."):tr("Reference","Эталон")+" · %"}</h3>
       <b>{diff?gap(all.delta):fmt(all.target)}</b><button className="btn uc-diff" disabled={!comparable} onClick={()=>setDiff(!diff)}>{diff?tr("Reference","Эталон"):tr("Difference","Разница")}</button></div>
       {comparable?<Grid cells={calculated.cells} mode={diff?"delta":"target"} hand={hand} pick={pick}/>:
        <p className="uc-choose">{tr("Choose a strategy, map its actions and verify the situation.","Выберите стратегию, отметьте действия и сверьте условия решения.")}</p>}</div>
@@ -146,7 +146,7 @@ function Comparison({query,link,setLink,close,train}:{query:Situation;link?:Link
       <span>{tr("Coverage","Покрытие")} {all.covered}/{source.data.opportunities}</span>
      </div>
      <p>{tr("∅ no observations · — no complete target · amber dot under 30 opportunities · 0 observed zero","∅ нет наблюдений · — нет полного эталона · жёлтая точка < 30 возможностей · 0 действие не выбрано")}</p>
-     <p>{tr("Only matched suits enter gaps and totals. Dim reference without data averages all suits. Gaps are descriptive.","Разница и итог — по совпавшим мастям. Без наблюдений тусклым показано среднее по всем мастям. Расхождение само по себе не означает ошибку.")}</p>
+     <p>{tr("Only matched suits enter gaps and totals. Without observations the reference averages all suits. Gaps are descriptive.","Разница и итог — по совпавшим мастям. Без наблюдений эталон усреднён по всем мастям. Расхождение само по себе не означает ошибку.")}</p>
     </div>
    </div>
   </div>:<p>{error||tr("Loading…","Загрузка…")}</p>}

@@ -1,3 +1,4 @@
+import { MatrixFill } from "./MatrixFill";
 import {t,formatMessage,locale,localError} from "./i18n";
 import {useEffect,useRef,useState} from "react";
 import {call} from "./data";
@@ -69,7 +70,7 @@ export function RangeEditor({value,onChange,hero,board}: {value:string;onChange:
           onPointerEnter={e=>{const b=brush.current;if(!b||!(e.buttons&1)||b.seen.has(s))return;
             b.seen.add(s);const begin=!b.dragged;b.dragged=true;paint(begin?[b.start,s]:[s],b.clear);}}
           onClick={e=>{if(e.detail!==0&&brush.current?.dragged){brush.current=null;return;}
-            brush.current=null;paint([s],keys.has(s)&&weight===100);}}>{s}</button>;
+            brush.current=null;paint([s],keys.has(s)&&weight===100);}}>{!!cell?.legal&&cell.weighted>0&&<MatrixFill parts={[{fraction:cell.weighted/cell.legal}]}/>}{s}</button>;
       })}
     </div>
     <div className="night-row"><span role="status">{data?formatMessage("{count} combinations · weighted {weight} / {legal} legal · {share}%",{count:data.combinations,weight:rangeNumber(data.weighted),legal:data.legal,share:rangeNumber(100*data.fraction)}):t("Validating range…")}</span></div>

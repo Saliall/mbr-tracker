@@ -10,7 +10,7 @@
 .night-range { display: grid; gap: 7px; padding: 8px 0; }
 .night-matrix { display: grid; grid-template-columns: repeat(13,minmax(23px,1fr)); gap: 2px; max-width: 610px; overflow-x: auto; }
 .night-matrix button { min-height: 23px; padding: 2px; font-size: 11px; border: 1px solid #34445a; border-radius: 3px; background: #192535; }
-.night-matrix button[aria-pressed=true] { background: color-mix(in srgb,#0b4234 calc(35% + var(--selection) * 55%),#18262d); border-color: #52b591; }
+.night-matrix button[aria-pressed=true] { border-color: #52b591; }
 .night-matrix button[data-blocked=partial] { border-bottom-color: #deaa64; }
 .night-matrix button[data-blocked=full] { text-decoration: line-through; color: #a38e9b; }
 .night-detail { padding-bottom: 10px; }
@@ -20,7 +20,7 @@
 /* The same StatMatrix is rendered in standalone detail, thematic popups
    and C-Bet drilldowns. Scope to the matrix, not its optional ancestor.
    Start-hand selectors keep their own aria-pressed styling. */
-.night-matrix.stat-matrix[data-matrix-kind="frequency"] button.observed { background: color-mix(in srgb,#1b9a64 calc(var(--frequency) * 1%),#293849); color:#f0f5fa; }
+.night-matrix.stat-matrix[data-matrix-kind="frequency"] button.observed { color:#f0f5fa; }
 .night-matrix.stat-matrix[data-matrix-kind="distribution"] button.observed { background:#294865; color:#f0f5fa; }
 .night-matrix.stat-matrix button.unobserved { color:#78889a; background:#101923; }
 .night-detail .night-matrix button { position: relative; }

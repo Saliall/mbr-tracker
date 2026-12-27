@@ -86,8 +86,6 @@
 .profile-detail-head>svg{color:var(--wb-accent,#95aaff);flex:none}.profile-detail-head>strong{flex:1}
 .desktop-workspace .study-profile .profile-matrix-box .stat-matrix{max-width:none;gap:2px}
 .desktop-workspace :is(.study-profile,.profile-hover) .stat-matrix button {height:clamp(20px,1.72vw,28px);font-size:clamp(10px,.82vw,13px);line-height:1}
-.desktop-workspace .profile-matrix-legend i{background:linear-gradient(90deg,#263244,#3c76ac)}
-.desktop-workspace .night-matrix.stat-matrix[data-matrix-kind=frequency] button.observed{background:color-mix(in srgb,#3278a4 calc(var(--frequency) * 1%),#293849);color:#f5f8fc}
 .desktop-workspace .night-matrix.stat-matrix button[aria-pressed=true]{outline:2px solid var(--wb-focus,#a7b9ff);outline-offset:-2px}
 .desktop-workspace .study-profile .profile-hand-list{background:var(--wb-chrome,#16191d)}
 .desktop-workspace .study-profile .profile-hand .profile-hand-top{font-size:11px}
