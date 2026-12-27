@@ -110,7 +110,13 @@ jobs:
             python $script
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+      - name: Determine predecessor version
+        id: predecessor
+        run: |
+          $version=(Get-Content 'package.json' -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
       - name: Download exact previous integrated Windows build
+        if: steps.predecessor.outputs.version == '0.3.0-beta.1-test.2'
         uses: actions/download-artifact@v4
         with:
           name: MBRTrackerUnifiedFinal-Windows-x64
@@ -118,7 +124,102 @@ jobs:
           repository: Saliall/mbr-tracker
           run-id: 52063862235
           github-token: ${{ github.token }}
+      - name: Retrieve previous durable test release for later versions
+        if: steps.predecessor.outputs.version != '0.3.0-beta.1-test.2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version=(Get-Content 'package.json' -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^(.*-test\.)([1-9][0-9]*)
+        run: |
+          if (('${{ steps.predecessor.outputs.version }}' -eq '0.3.0-beta.1-test.2') -and ((Get-FileHash predecessor/MBRTrackerUnifiedFinal.exe -Algorithm SHA256).Hash.ToLower() -ne '1e3dfa46cd62019087f1fecebb5fb9071a9d74b8e86bc3f5b3081db7cb7b192e')) { throw 'Exact previous unified EXE integrity mismatch' }
+          python -m pip install websocket-client psutil
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m PyInstaller --noconfirm --clean --workpath build-test-update --distpath fixtures --onefile --windowed --name TestChannelFixture --paths . --add-binary "equity.dll;." --add-data "preflop_equity.bin;." --add-data "tools/OMPEval-LICENSE.txt;." --add-data "dist/index.html;." --add-data "mbr_math/rules.json;mbr_math" tools/test_channel_fixture_desktop.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m tools.windows_test_channel_smoke dist/MBRTrackerTest.exe fixtures/TestChannelFixture.exe update-evidence predecessor/MBRTrackerUnifiedFinal.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Save synthetic acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MBRTrackerTest-acceptance
+          retention-days: 60
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/mbr-package.json
+            ${{ runner.temp }}/mbr-uiux-smoke.json
+            ${{ runner.temp }}/mbr-uiux-smoke.json.trace
+            ${{ runner.temp }}/mbr-uiux-smoke.json.stack
+            update-evidence/*.json
+            update-evidence/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MBRTrackerTest-Windows-x64
+          retention-days: 60
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            dist/MBRTrackerTest.exe
+            dist/MBRTrackerTest.exe.sha256
+            dist/build-info.json
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    if: github.repository == 'Saliall/mbr-tracker' && github.ref == 'refs/heads/development/test-channel'
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MBRTrackerTest-Windows-x64
+          path: release
+      - name: Publish new test-only version (immutable tag)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version' release/build-info.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[1-9][0-9]*-test\.[1-9][0-9]*$ ]]
+          test "$(jq -er '.source_sha' release/build-info.json)" = "$GITHUB_SHA"
+          expected=$(tr -d '[:space:]' < release/MBRTrackerTest.exe.sha256)
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          echo "$expected  release/MBRTrackerTest.exe" | sha256sum --check
+          test "$expected" = "$(jq -er '.exe_sha256' release/build-info.json)"
+          tag="mbr-ui-test-v$version"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Test tag already exists; refusing to replace assets or move tag. Increment version before publishing any changed binary."
+            exit 1
+          fi
+          gh release create "$tag" release/MBRTrackerTest.exe release/MBRTrackerTest.exe.sha256 release/build-info.json --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --draft --prerelease --latest=false --title "MBR Tracker $version (Test)" --notes 'Opt-in test channel only. Stable Alpha update channel is unchanged. Windows packaged regression and isolated synthetic migration/update acceptance passed. Keep your existing executable for rollback and Backups of your local data.'
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+      - name: Verify ordinary anonymous GitHub feed and complete download
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version' release/build-info.json)
+          tag="mbr-ui-test-v$version"
+          expected=$(tr -d '[:space:]' < release/MBRTrackerTest.exe.sha256)
+          size=$(stat -c '%s' release/MBRTrackerTest.exe)
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/MBRTrackerTest.exe"
+          curl --retry 4 --retry-all-errors --fail --silent --show-error --location "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100" -o public-feed.json
+          jq -e --arg tag "$tag" --arg digest "sha256:$expected" --arg url "$url" --argjson size "$size" 'any(.[]; .tag_name==$tag and .draft==false and .prerelease==true and any(.assets[]; .name=="MBRTrackerTest.exe" and .digest==$digest and .browser_download_url==$url and .size==$size and .state=="uploaded"))' public-feed.json
+          curl --fail --silent --show-error --location --retry 3 "$url" -o anonymous-download.exe
+          echo "$expected  anonymous-download.exe" | sha256sum --check
+          echo "Anonymous feed and executable verified: $url"
+) { throw 'Invalid version' }
+          $tag='mbr-ui-test-v'+$Matches[1]+([int]$Matches[2]-1)
+          New-Item -ItemType Directory -Force predecessor | Out-Null
+          gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern 'MBRTrackerTest.exe*' --dir predecessor
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $sha=(Get-FileHash predecessor/MBRTrackerTest.exe -Algorithm SHA256).Hash.ToLower()
+          if ($sha -ne (Get-Content predecessor/MBRTrackerTest.exe.sha256).Trim()) { throw 'Previous test EXE checksum mismatch' }
+          Move-Item predecessor/MBRTrackerTest.exe predecessor/MBRTrackerUnifiedFinal.exe
       - name: Test channel packaged update acceptance
+
         run: |
           python -m pip install websocket-client psutil
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
