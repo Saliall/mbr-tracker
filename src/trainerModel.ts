@@ -19,9 +19,17 @@ export function folderIds(archive:Archive, folder:string) {
 export function actionRange(strategy:Strategy,id:string) {
  return Object.entries(strategy.combos).flatMap(([k,row])=>Object.prototype.hasOwnProperty.call(row,id)?[k+":"+pct(row[id])]:[]).join(",");
 }
+// Auto-detect only when no selection was saved. An explicit empty string means no exclusion.
+export function foldFilter(id:string,strategy:Pick<Strategy,"actions">,config:Config){
+ const explicit=Object.prototype.hasOwnProperty.call(config.folds,id);
+ const action=explicit?config.folds[id]:strategy.actions.find(a=>/^(fold|фолд)$/i.test(a.name?.trim()??""))?.id??"";
+ return {id:action,missing:!!action&&!strategy.actions.some(a=>a.id===action)};
+}
 export function makePool(id:string,strategy:Strategy,model:ComboModel,config:Config):Pool {
  const rows:Pool["rows"]=[];
- const fold=config.skipFolds?config.folds[id]:undefined;
+ const mapped=config.skipFolds?foldFilter(id,strategy,config):undefined;
+ if(mapped?.missing)return {id,weight:config.weights[id],rows};
+ const fold=mapped?.id;
  const hands=new Set(config.hands);
  for(const [hand,keys] of Object.entries(model)){
    if(hands.size&&!hands.has(hand))continue;
