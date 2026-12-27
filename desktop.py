@@ -796,6 +796,14 @@ def cli():
 
 if __name__ == '__main__':
     # The manual Windows test build must never auto-open the regular catalogue.
-    if getattr(sys, 'frozen', False) and os.name == 'nt' and '-ux.' in UI_VERSION:
+    if getattr(sys, 'frozen', False) and os.name == 'nt' and '-test.' in UI_VERSION:
+        from test_channel_profile import configure
+        try:
+            configure()
+        except (RuntimeError, OSError, UnicodeError) as error:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, str(error), 'MBR Tracker — test profile', 0x10)
+            sys.exit(2)
+    elif getattr(sys, 'frozen', False) and os.name == 'nt' and '-ux.' in UI_VERSION:
         os.environ['LOCALAPPDATA'] = str(Path(os.environ['LOCALAPPDATA']) / ('MBRTrackerRangeLab' if 'range-lab' in UI_VERSION or 'strategy-lab' in UI_VERSION or 'integrated-labs' in UI_VERSION else 'MBRTrackerUX'))
     sys.exit(cli())
