@@ -365,6 +365,7 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
 
     class Window(QWebEngineView):
         def closeEvent(self, event):
+            smoke_trace(f'window close request writes={normal.metrics()["writes"]} installing={bridge.installing}')
             if bridge.installing and not bridge.restart_requested:
                 event.ignore()
             elif normal.metrics()["writes"]:
@@ -676,7 +677,12 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
                 pass
         QTimer.singleShot(1500,auto_check)
     if smoke:
-        exercise(app, window, page, smoke[0], UI_VERSION, retained)
+        import faulthandler
+        stack_log=open(smoke[0]+'.stack','w',encoding='utf-8')
+        faulthandler.dump_traceback_later(20, repeat=True, file=stack_log)
+        page.loadFinished.connect(lambda ok: smoke_trace(f'loadFinished={ok}'))
+        app.lastWindowClosed.connect(lambda: smoke_trace('lastWindowClosed'))
+        exercise(app, window, page, smoke[0], UI_VERSION, retained, lambda: normal.metrics()["writes"])
     if soak:
         soak.start(app, window, page, bridge, normal, analysis)
     if integration:
@@ -684,6 +690,9 @@ def main(smoke=None, soak=None, update_token=None, integration=None):
     try:
         return app.exec()
     finally:
+        if smoke:
+            faulthandler.cancel_dump_traceback_later()
+            stack_log.close()
         smoke_trace("event loop finished")
         updater_ui.close()
         preview.close()
