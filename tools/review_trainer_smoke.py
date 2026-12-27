@@ -1,6 +1,6 @@
 """Reproduce trainer/history race and an obsolete fold mapping with synthetic Qt data.
 
-No rendering mocks. Run: python tools/review_trainer_smoke.py [race|fold|sizes]
+No rendering mocks. Run: python tools/review_trainer_smoke.py [race|fold|sizes|feedback]
 """
 import json
 import os
@@ -23,6 +23,9 @@ def seed():
 
     doc = blank()
     doc["combos"] = {model()["AA"][0]: {"call": UNIT}}
+    if sys.argv[1:] == ["feedback"]:
+        # Only one eligible physical combination: deterministic cards & mix, genuine RNG draw.
+        doc["combos"] = {model()["AKs"][2]: {"fold": 20_000_000, "call": 50_000_000, "raise": 30_000_000}}
     if sys.argv[1:] == ["sizes"]:
         doc["context"] = dict(sizes="Open 2.5 BB")
     if sys.argv[1:] == ["fold"]:
@@ -94,6 +97,33 @@ class Gate:
                     e.dispatchEvent(new Event('change',{bubbles:true}));return true})()""")
                     click(".ut-start")
                     wait("document.querySelector('.ut-play h2')?.textContent === 'Live spot'")
+                elif sys.argv[1:] == ["feedback"]:
+                    click(".ut-pick input")
+                    click(".ut-use-rng")
+                    click(".ut-start")
+                    wait("!!document.querySelector('.ut-play .ut-rng')")
+                    assert not js("document.querySelector('.ut-choices small') !== null"), "answers leaked before choice"
+                    roll = js("document.querySelector('.ut-rng').title")
+                    cards = js("document.querySelector('.ut-hole').textContent")
+                    # All-in has zero weight. Independent expected bands and conditional frequencies
+                    # stay in action order, including a zero-width action without a fourth rectangle.
+                    click('[data-answer="allin"]')
+                    wait("document.querySelector('.ut-reference')?.dataset.allowed === 'false'")
+                    assert js("[...document.querySelectorAll('.ut-ruler .mx-fill > span')].map(e=>parseFloat(e.style.width))") == [20, 50, 30]
+                    assert js("[...document.querySelectorAll('.ut-choices small')].map(e=>e.textContent.split(' · ')[0])") == ["20%", "50%", "30%", "0%"]
+                    assert js("document.querySelector('.ut-choices [data-answer=call] small').textContent.includes('[20, 70)')")
+                    click(".ut-back")
+                    wait("document.querySelector('.ut-result-wrap')?.inert===false")
+                    assert js("[...document.querySelectorAll('.ut-results tbody tr')].map(e=>[...e.querySelectorAll('td')].slice(1,3).map(c=>c.textContent))") == [
+                        ["0.0%", "20.0%"], ["0.0%", "50.0%"], ["0.0%", "30.0%"], ["100.0%", "0.0%"]]
+                    click(".ut-retry")
+                    wait("!!document.querySelector('.ut-play .ut-rng')")
+                    assert [roll, cards] == js("[document.querySelector('.ut-rng').title, document.querySelector('.ut-hole').textContent]")
+                    click(".ut-back")
+                    wait("[...document.querySelectorAll('.ut-history button')].some(e=>e.textContent.startsWith('Live spot'))")
+                    js("[...document.querySelectorAll('.ut-history button')].find(e=>e.textContent.startsWith('Live spot')).click()")
+                    wait("document.querySelector('.ut-results .ut-reference')?.dataset.allowed === 'false'")
+                    assert js("document.querySelector('.ut-results .ut-hole').textContent") == cards
                 elif sys.argv[1:] == ["sizes"]:
                     click(".ut-pick input")
                     click(".ut-start")
